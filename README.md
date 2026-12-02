@@ -58,7 +58,7 @@ Asset pipelines, run only when the source images change:
 npm run images   # key art and screenshots  -> AVIF/WebP + LQIP
 npm run photos   # the Teardown photographs -> AVIF/WebP + LQIP
 npm run logos    # normalises the Experience logos
-npm run og       # regenerates public/og.png
+npm run og       # the link preview (public/og.png), the favicon and the touch icon
 ```
 
 The city behind the page is rebuilt from Blender, then optimised:
