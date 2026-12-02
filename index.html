@@ -22,7 +22,8 @@
     <!-- Open Graph / Twitter. None of this existed before, so every link to the
          site unfurled as a bare URL. The image is served through the stats
          domain, which hands back public/og.png and notes which app asked for
-         it: that fetch is the only trace a pasted link leaves. -->
+         it: that fetch is the only trace a pasted link leaves. Chat apps keep
+         an image under its address, so ?v= goes up when the card changes. -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://aliyounes.dev/" />
     <meta property="og:title" content="Ali Younes · Software Engineer" />
@@ -30,7 +31,7 @@
       property="og:description"
       content="Eight shipped projects, and every number on them is checkable against the source."
     />
-    <meta property="og:image" content="https://stats.aliyounes.dev/og.png" />
+    <meta property="og:image" content="https://stats.aliyounes.dev/og.png?v=2" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -39,7 +40,7 @@
       name="twitter:description"
       content="Eight shipped projects, and every number on them is checkable against the source."
     />
-    <meta name="twitter:image" content="https://stats.aliyounes.dev/og.png" />
+    <meta name="twitter:image" content="https://stats.aliyounes.dev/og.png?v=2" />
 
     <!-- Fonts are self-hosted and imported from src/main.jsx; see the note
          there for why these particular variable-font axes. -->

@@ -1,13 +1,8 @@
-<!-- public/favicon.svg
-     Was an indigo -> fuchsia gradient ring. Two problems: that gradient is the
-     exact stock "AI portfolio" gradient, and it was a circle on a site whose
-     border-radius is zero everywhere by design. Now it matches: hard edges,
-     the ink ground, and the bone/violet split the hero name uses. -->
-<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-  <rect width="512" height="512" fill="#08070d"></rect>
-  <rect x="18" y="18" width="476" height="476" fill="none" stroke="#7b45f7" stroke-width="20"></rect>
-  <!-- Monogram: the counter is violet and the strokes are bone, echoing
-       "Ali" in bone and "Younes" in violet on the page itself. -->
-  <path d="M256 116L128 396h62l24-56h84l24 56h62L256 116zm-24 168l24-58 24 58h-48z" fill="#efece5"></path>
-  <rect x="214" y="340" width="84" height="20" fill="#7b45f7"></rect>
+<!-- public/favicon.svg: written by scripts/make-og.mjs, so edit that instead.
+     The site's volt button with its cut corner, and "AY" in Chakra Petch 700,
+     the face the name is set in. The letters are outlines because an SVG
+     favicon cannot load a webfont. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <path d="M0 0H512V392L392 512H0Z" fill="#fcee0a"/>
+  <path d="M49.79 381.52L141.6 130.48L186.07 130.48L277.88 381.52L228.39 381.52L207.94 325.93L119.72 325.93L99.28 381.52L49.79 381.52M130.84 285.77L197.19 285.77L163.83 190.37L163.12 190.37L130.84 285.77M325.93 381.52L325.93 278.95L236.63 130.48L290.07 130.48L349.96 233.41L350.68 233.41L410.57 130.48L464 130.48L374.7 278.95L374.7 381.52L325.93 381.52" fill="#0a0a0c"/>
 </svg>
