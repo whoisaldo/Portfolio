@@ -141,3 +141,5 @@ I set the bar high again and brought the judges back in. This time my photos and
 That evening I told the coordinator I was satisfied. Not only did the model outcome meet my high bar, but I also ran low on usage on my Max plan. Sol could find what was broken, but only I could say whether it was my car. So the coordinator dropped the confirming review it had planned, and wrote down why: "Ali is the judge of the look."
 
 It's parked in [the garage](/playground#garage). Go judge it yourself.
+
+<p class="post-credit">Edited by Victoria · <a href="https://www.linkedin.com/in/victoria-m-liu/">LinkedIn</a> · <a href="https://victoriamadisonliu.com/">Portfolio</a></p>

@@ -136,6 +136,14 @@ html:has(dialog[open]) {
   text-wrap: pretty;
 }
 
+/* Who edited a post, under its last paragraph. Written as raw HTML in the
+   Markdown: <p class="post-credit">. */
+.post-body .post-credit {
+  margin-top: 2.5em;
+  font-size: 0.875rem;
+  color: rgb(236 234 228 / 0.56);
+}
+
 /* An embed's chunk loads after the post, so its placeholder holds the box
    the embed will fill until it arrives and nothing below it moves. The
    eddies comparison is a 4:3 stage and 60px of controls
