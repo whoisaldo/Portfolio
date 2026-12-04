@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import sharp from "sharp";
 import {
-  PRODUCT_REPOS, SnapshotError, avatarOwners, imageType, isPublic, main, monitorStats, productStats, refuseEmptied,
-  saveAvatars, searchAll, summarize, validate, writeSnapshot,
+  MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage,
+  main, monitorStats, productStats, refuseEmptied, saveAvatars, searchAll, summarize, validate, writeSnapshot,
 } from "../scripts/github-snapshot.mjs";
 
 const pr = (repo, number, merged, title = `Change ${number}`) => ({
@@ -27,6 +28,11 @@ const repo = (full_name, stars, extra = {}) => ({
   visibility: "public",
   ...extra,
 });
+
+// A minimal Eternal Monitor block and product list that pass validate().
+const latestV1 = { id: 1, tag_name: "v1", published_at: "2026-01-01T00:00:00Z" };
+const someMonitor = () => monitorStats(repo("a/b", 1, { forks_count: 0 }), [{ ...latestV1, draft: false, assets: [] }], latestV1);
+const someProducts = () => PRODUCT_REPOS.map((_, i) => productStats(repo(`example-org/product-${i}`, i)));
 
 test("a repository the API reports as private is dropped, whatever the search said", () => {
   const items = [
@@ -101,16 +107,17 @@ test("groups by repository: most merged first, then stars; newest pull request f
     { number: 7, title: "Change 7", url: "https://github.com/example-org/busy/pull/7", merged: "2026-02-01" },
   ]);
   assert.equal(out[0].stars, 50);
-  assert.doesNotThrow(() => validate({ contributions: out, eternalMonitor: monitorStats(repo("a/b", 1, { forks_count: 0 }), [], { tag_name: "v1", published_at: "2026-01-01T00:00:00Z" }) }));
+  assert.doesNotThrow(() => validate({ contributions: out, eternalMonitor: someMonitor(), products: someProducts() }));
 });
 
 test("release numbers add every asset of every published release", () => {
   const releases = [
-    { draft: false, assets: [{ download_count: 3 }, { download_count: 4 }] },
-    { draft: false, assets: [] },
-    { draft: true, assets: [{ download_count: 100 }] },
+    { id: 3, tag_name: "v2.0.0", draft: false, assets: [{ download_count: 3 }, { download_count: 4 }] },
+    { id: 2, tag_name: "v1.0.0", draft: false, assets: [] },
+    { id: 4, tag_name: "v3.0.0", draft: true, assets: [{ download_count: 100 }] },
   ];
   const m = monitorStats(repo("example-org/display", 12, { forks_count: 2 }), releases, {
+    id: 3,
     tag_name: "v2.0.0",
     published_at: "2026-05-06T07:08:09Z",
     html_url: "https://github.com/example-org/display/releases/tag/v2.0.0",
@@ -233,15 +240,83 @@ test("a product's stars come only from a repository the API reports as public", 
   assert.equal(productStats(null), null);
 });
 
-test("a snapshot with a product missing its stars is refused", () => {
-  const m = monitorStats(repo("a/b", 1, { forks_count: 0 }), [], { tag_name: "v1", published_at: "2026-01-01T00:00:00Z" });
-  assert.doesNotThrow(() => validate({ contributions: [], eternalMonitor: m, products: [productStats(repo("a/b", 0))] }));
-  assert.throws(() => validate({ contributions: [], eternalMonitor: m, products: [{ repo: "a/b", url: "u" }] }), SnapshotError);
-  assert.throws(() => validate({ contributions: [], eternalMonitor: m, products: [{ repo: "a/b", url: "u", stars: -1 }] }), SnapshotError);
+test("a snapshot with a product missing its stars, or missing altogether, is refused", () => {
+  const m = someMonitor();
+  const [a, b] = someProducts();
+  assert.doesNotThrow(() => validate({ contributions: [], eternalMonitor: m, products: someProducts() }));
+  assert.throws(() => validate({ contributions: [], eternalMonitor: m, products: [a, b, { repo: "a/b", url: "u" }] }), SnapshotError);
+  assert.throws(() => validate({ contributions: [], eternalMonitor: m, products: [a, b, { repo: "a/b", url: "u", stars: -1 }] }), SnapshotError);
+  assert.throws(() => validate({ contributions: [], eternalMonitor: m, products: [a, b] }), SnapshotError);
+  assert.throws(() => validate({ contributions: [], eternalMonitor: m }), SnapshotError);
 });
 
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
-const JPG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+test("every product needs one complete, public answer, or none of them is taken", () => {
+  const good = PRODUCT_REPOS.map((name, i) => repo(name, i + 1));
+  assert.deepEqual(allProducts(good).map((p) => p.stars), [1, 2, 3]);
+  // An HTTP 200 with an empty object for one product.
+  assert.throws(() => allProducts([good[0], {}, good[2]]), SnapshotError);
+  assert.throws(() => allProducts([good[0], good[1], repo(PRODUCT_REPOS[2], 4, { private: true, visibility: "private" })]), SnapshotError);
+  assert.throws(() => allProducts([good[0], good[1], { ...good[2], stargazers_count: undefined }]), SnapshotError);
+  assert.throws(() => allProducts(good.slice(0, 2)), SnapshotError);
+});
+
+test("Eternal Monitor's totals need a public repository and a release list that holds the latest release", () => {
+  const releases = [{ id: 7, tag_name: "v0.3.6", draft: false, assets: [{ download_count: 5 }] }];
+  const latest = { id: 7, tag_name: "v0.3.6", published_at: "2026-11-25T00:00:00Z" };
+  assert.equal(monitorStats(repo(MONITOR_REPO, 1), releases, latest).downloads, 5);
+  assert.throws(() => monitorStats(repo(MONITOR_REPO, 1, { private: true, visibility: "private" }), releases, latest), SnapshotError);
+  assert.throws(() => monitorStats({}, releases, latest), SnapshotError);
+  // A list cut short before the latest release, or one that answered for
+  // another repository.
+  assert.throws(() => monitorStats(repo(MONITOR_REPO, 1), [], latest), SnapshotError);
+  assert.throws(() => monitorStats(repo(MONITOR_REPO, 1), [{ ...releases[0], id: 8 }], latest), SnapshotError);
+  assert.throws(() => monitorStats(repo(MONITOR_REPO, 1), [{ ...releases[0], draft: true }], latest), SnapshotError);
+  assert.throws(() => monitorStats(repo(MONITOR_REPO, 1), {}, latest), SnapshotError);
+  assert.throws(() => monitorStats(repo(MONITOR_REPO, 1), releases, {}), SnapshotError);
+});
+
+test("a repository renamed or moved since the pull request is judged by its name today", () => {
+  const items = [
+    pr("example-org/moved-home", 1, "2026-01-02T00:00:00Z"),
+    pr("example-org/moved-to-studio", 2, "2026-01-02T00:00:00Z"),
+    pr("example-org/old-list-name", 3, "2026-01-02T00:00:00Z"),
+    pr("example-org/old-widget-name", 4, "2026-01-02T00:00:00Z"),
+    pr("example-org/open-widget", 5, "2026-01-03T00:00:00Z"),
+  ];
+  const repos = {
+    "example-org/moved-home": repo("WhoIsAldo/moved-home", 3),
+    "example-org/moved-to-studio": repo("sidebandstudio/moved-to-studio", 3),
+    "example-org/old-list-name": repo("Example-Org/Link-List", 900),
+    // Renamed onto a repository that is also listed under its new name: one
+    // group, under the name GitHub gives it today.
+    "example-org/old-widget-name": repo("example-org/open-widget", 7),
+    "example-org/open-widget": repo("example-org/open-widget", 7),
+  };
+  const out = summarize(items, repos, ["example-org/link-list"]);
+  assert.deepEqual(out.map((g) => [g.repo, g.merged]), [["example-org/open-widget", 2]]);
+  const text = JSON.stringify(out);
+  assert.ok(!/moved|link-list/i.test(text));
+  // A lookup with no name of its own is not trusted either.
+  assert.deepEqual(summarize([pr("example-org/nameless", 1, "2026-01-02T00:00:00Z")], { "example-org/nameless": { ...repo("x/y", 1), full_name: undefined } }), []);
+  // The avatar is found under the name the group carries.
+  repos["example-org/old-widget-name"].owner = { avatar_url: "https://avatars.githubusercontent.com/u/9?v=4" };
+  assert.deepEqual(avatarOwners(out, { "example-org/old-widget-name": repos["example-org/old-widget-name"] }), [
+    { login: "example-org", url: "https://avatars.githubusercontent.com/u/9?v=4" },
+  ]);
+});
+
+// Real, decodable pictures: noise, so a cut anywhere loses pixels.
+const noise = (seed) => {
+  const px = new Uint8Array(48 * 48 * 3);
+  let x = seed;
+  for (let i = 0; i < px.length; i++) px[i] = (x = (x * 1103515245 + 12345) >>> 0) >>> 24;
+  return sharp(px, { raw: { width: 48, height: 48, channels: 3 } });
+};
+const PNG = new Uint8Array(await noise(1).png().toBuffer());
+const PNG2 = new Uint8Array(await noise(2).png().toBuffer());
+const JPG = new Uint8Array(await noise(3).jpeg({ quality: 90 }).toBuffer());
+// The reviewer's stub: a PNG signature and three bytes.
+const STUB = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const avatar = (id) => `https://avatars.githubusercontent.com/u/${id}?v=4`;
 
 test("an avatar is a PNG or a JPEG by its first bytes, nothing else", () => {
@@ -249,6 +324,46 @@ test("an avatar is a PNG or a JPEG by its first bytes, nothing else", () => {
   assert.equal(imageType(JPG), "jpg");
   assert.equal(imageType(new TextEncoder().encode("<html>not found</html>")), null);
   assert.equal(imageType(undefined), null);
+});
+
+test("only a picture that decodes whole counts as one", async () => {
+  assert.equal(await isWholeImage(PNG, "png"), true);
+  assert.equal(await isWholeImage(JPG, "jpg"), true);
+  assert.equal(await isWholeImage(STUB, "png"), false);
+  assert.equal(await isWholeImage(PNG.slice(0, Math.floor(PNG.length / 2)), "png"), false);
+  assert.equal(await isWholeImage(PNG.slice(0, PNG.length - 12), "png"), false);
+  assert.equal(await isWholeImage(JPG.slice(0, Math.floor(JPG.length / 2)), "jpg"), false);
+  // A whole JPEG is not a PNG because its name says so.
+  assert.equal(await isWholeImage(JPG, "png"), false);
+});
+
+test("a truncated HTTP 200 avatar, or a stub, leaves the saved one byte for byte", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "github-avatars-"));
+  const realFetch = globalThis.fetch;
+  try {
+    writeFileSync(join(dir, "cut.png"), PNG);
+    writeFileSync(join(dir, "stub.png"), PNG);
+    writeFileSync(join(dir, "cutjpg.jpg"), JPG);
+    const bodies = {
+      [avatar(1)]: PNG2.slice(0, Math.floor(PNG2.length * 0.6)),
+      [avatar(2)]: STUB,
+      [avatar(3)]: JPG.slice(0, Math.floor(JPG.length * 0.6)),
+    };
+    globalThis.fetch = async (url) => new Response(bodies[String(url).replace(/&s=96$/, "")], { status: 200 });
+    const saved = await saveAvatars(dir, [
+      { login: "cut", url: avatar(1) },
+      { login: "stub", url: avatar(2) },
+      { login: "cutjpg", url: avatar(3) },
+    ], downloadAvatar);
+    assert.equal(saved, 0);
+    assert.deepEqual(readdirSync(dir).sort(), ["cut.png", "cutjpg.jpg", "stub.png"]);
+    assert.ok(readFileSync(join(dir, "cut.png")).equals(Buffer.from(PNG)));
+    assert.ok(readFileSync(join(dir, "stub.png")).equals(Buffer.from(PNG)));
+    assert.ok(readFileSync(join(dir, "cutjpg.jpg")).equals(Buffer.from(JPG)));
+  } finally {
+    globalThis.fetch = realFetch;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("each owner is named once, lower case, with the avatar its repository's lookup gave", () => {
@@ -272,7 +387,7 @@ test("avatars are saved from GitHub's avatar host only; a failed download keeps 
     writeFileSync(join(dir, "switched.png"), "old");
     writeFileSync(join(dir, "notes.txt"), "not an avatar");
     const asked = [];
-    const answers = { [avatar(1)]: PNG, [avatar(3)]: JPG, [avatar(4)]: new TextEncoder().encode("<html>") };
+    const answers = { [avatar(1)]: PNG, [avatar(3)]: JPG, [avatar(4)]: new TextEncoder().encode("<html>"), [avatar(5)]: STUB };
     const download = async (url) => {
       asked.push(url);
       const bytes = answers[url.replace(/&s=96$/, "")];
@@ -284,15 +399,101 @@ test("avatars are saved from GitHub's avatar host only; a failed download keeps 
       { login: "kept", url: avatar(2) },
       { login: "switched", url: avatar(3) },
       { login: "not-an-image", url: avatar(4) },
+      { login: "stubbed", url: avatar(5) },
       { login: "elsewhere", url: "https://example.com/a.png" },
       { login: "../escape", url: avatar(1) },
     ], download);
     assert.equal(saved, 2);
     assert.ok(asked.every((url) => url.startsWith("https://avatars.githubusercontent.com/") && url.endsWith("&s=96")));
     assert.deepEqual(readdirSync(dir).sort(), ["fresh.png", "kept.png", "notes.txt", "switched.jpg"]);
+    assert.ok(asked.some((url) => url.startsWith(avatar(5))));
     assert.deepEqual([...readFileSync(join(dir, "fresh.png"))], [...PNG]);
     assert.equal(readFileSync(join(dir, "kept.png"), "utf8"), "old");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// The whole run against a made-up GitHub. `over` replaces the answer for a
+// path; every repository, owner and number is made up.
+function fakeGitHub(over = {}) {
+  const asked = [];
+  const answers = {
+    "/search/issues": { total_count: 1, incomplete_results: false, items: [pr("example-org/open-widget", 4, "2026-02-01T00:00:00Z")] },
+    "/repos/example-org/open-widget": repo("example-org/open-widget", 5, { owner: { avatar_url: avatar(1) } }),
+    [`/repos/${MONITOR_REPO}`]: repo(MONITOR_REPO, 12, { forks_count: 2 }),
+    [`/repos/${MONITOR_REPO}/releases`]: [{ id: 9, tag_name: "v0.3.6", draft: false, assets: [{ download_count: 40 }] }],
+    [`/repos/${MONITOR_REPO}/releases/latest`]: { id: 9, tag_name: "v0.3.6", published_at: "2026-11-25T00:00:00Z", html_url: "https://github.com/x/y/releases/tag/v0.3.6" },
+    ...Object.fromEntries(PRODUCT_REPOS.filter((n) => n !== MONITOR_REPO).map((n, i) => [`/repos/${n}`, repo(n, 20 + i)])),
+    ...over,
+  };
+  const fetch = async (url) => {
+    const u = new URL(String(url));
+    asked.push(u.pathname);
+    if (u.hostname === "avatars.githubusercontent.com") return new Response(PNG, { status: 200 });
+    if (!(u.pathname in answers)) return new Response("{}", { status: 404 });
+    const body = answers[u.pathname];
+    return new Response(typeof body === "string" ? body : JSON.stringify(body), { status: 200 });
+  };
+  return { fetch, asked };
+}
+
+async function runMain(gh, previous) {
+  const dir = mkdtempSync(join(tmpdir(), "github-snapshot-"));
+  const file = join(dir, "github.json");
+  if (previous !== undefined) writeFileSync(file, previous);
+  const realFetch = globalThis.fetch;
+  const realWarn = console.warn;
+  const realLog = console.log;
+  const said = [];
+  console.warn = (line) => said.push(String(line));
+  console.log = (line) => said.push(String(line));
+  globalThis.fetch = gh.fetch;
+  try {
+    await main(file, join(dir, "avatars"));
+    return { text: readFileSync(file, "utf8"), said };
+  } finally {
+    globalThis.fetch = realFetch;
+    console.warn = realWarn;
+    console.log = realLog;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const previous = `${JSON.stringify({ kept: true })}\n`;
+
+test("a complete answer writes all three products", async () => {
+  const { text } = await runMain(fakeGitHub(), previous);
+  const snap = JSON.parse(text);
+  assert.equal(snap.products.length, 3);
+  assert.deepEqual(snap.products.map((p) => p.repo), PRODUCT_REPOS);
+  assert.equal(snap.eternalMonitor.downloads, 40);
+  assert.deepEqual(snap.contributions.map((g) => g.repo), ["example-org/open-widget"]);
+});
+
+test("an HTTP 200 with {} for one product keeps the old file", async () => {
+  const { text, said } = await runMain(fakeGitHub({ [`/repos/${PRODUCT_REPOS[2]}`]: {} }), previous);
+  assert.equal(text, previous);
+  assert.match(said.join("\n"), /warning: product repository: not a complete public answer; kept the last snapshot/);
+});
+
+test("a product answered as private keeps the old file and is named nowhere", async () => {
+  const name = PRODUCT_REPOS[0];
+  const { text, said } = await runMain(fakeGitHub({ [`/repos/${name}`]: repo(name, 99, { private: true, visibility: "private", description: "Secret plans" }) }), previous);
+  assert.equal(text, previous);
+  assert.ok(said.every((line) => !line.includes("Secret plans") && !line.includes("99")));
+});
+
+test("Eternal Monitor answered as private is not asked for its releases, and the old file stays", async () => {
+  const gh = fakeGitHub({ [`/repos/${MONITOR_REPO}`]: repo(MONITOR_REPO, 12, { private: true, visibility: "private" }) });
+  const { text } = await runMain(gh, previous);
+  assert.equal(text, previous);
+  assert.ok(!gh.asked.some((p) => p.includes("/releases")));
+});
+
+test("a release list without the latest release keeps the old file", async () => {
+  const { text } = await runMain(fakeGitHub({ [`/repos/${MONITOR_REPO}/releases`]: [] }), previous);
+  assert.equal(text, previous);
+  const { text: other } = await runMain(fakeGitHub({ [`/repos/${MONITOR_REPO}/releases`]: { message: "not a list" } }), previous);
+  assert.equal(other, previous);
 });

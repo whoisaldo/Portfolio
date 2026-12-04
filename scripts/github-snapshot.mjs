@@ -9,12 +9,14 @@
 //
 // It also saves the avatar of each contributed repository's owner into
 // src/assets/front/avatars/, so the homepage can show it without asking
-// another host. Those files are committed too. A download that fails keeps
-// the copy already there, and a missing one only means a row shows no
-// picture.
+// another host. Those files are committed too. A download that fails, or
+// that does not decode whole, keeps the copy already there, and a missing
+// one only means a row shows no picture.
 //
 // It never fails a build. On any error it leaves the file as it is, prints a
-// warning and exits 0. deploy.yml runs it before `npm run build`, on every
+// warning and exits 0. An answer that leaves out one of the products, or
+// Eternal Monitor's latest release, is an error like any other: the file is
+// replaced only by a snapshot with everything in it. deploy.yml runs it before `npm run build`, on every
 // push and once a day.
 //
 // Only public repositories go in. The search asks for `is:public`, and every
@@ -22,7 +24,8 @@
 // is public. The file, this script's output and its warnings never name a
 // repository that did not pass that check: a warning prints only a message
 // written in this file, never an error's own text, which can quote an answer
-// that has not been checked.
+// that has not been checked. A repository renamed or moved since a pull
+// request merged is judged again under the name GitHub gives it today.
 //
 //   GH_TOKEN=... node scripts/github-snapshot.mjs
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -81,16 +84,25 @@ export function summarize(items, repos, skip = SKIP_REPOS) {
     if (skipped.has(name.toLowerCase())) continue;
     if (item.user && item.user.login?.toLowerCase() !== AUTHOR) continue;
     const repo = repos[name];
-    if (!isPublic(repo)) continue;
-    if (!groups.has(name)) {
-      groups.set(name, {
+    if (!isPublic(repo) || typeof repo.full_name !== "string" || !repo.full_name.includes("/")) continue;
+    // The search names a repository as it was when the pull request merged.
+    // GitHub answers the lookup under its name today, so a repository that
+    // was renamed or moved since is checked again under that name: one that
+    // moved to his own account or the studio's, or onto the skip list, is
+    // left out like any other.
+    const canonical = repo.full_name;
+    if (OWN_OWNERS.includes(ownerOf(canonical))) continue;
+    if (skipped.has(canonical.toLowerCase())) continue;
+    const key = canonical.toLowerCase();
+    if (!groups.has(key)) {
+      groups.set(key, {
         repo: repo.full_name,
         url: repo.html_url,
         stars: repo.stargazers_count,
         pulls: [],
       });
     }
-    groups.get(name).pulls.push({
+    groups.get(key).pulls.push({
       number: item.number,
       title: item.title,
       url: item.html_url,
@@ -108,9 +120,20 @@ export function summarize(items, repos, skip = SKIP_REPOS) {
 }
 
 /** Eternal Monitor's numbers, from its repository, every release and the
- *  latest release. */
+ *  latest release. Refused unless the repository is public and the release
+ *  GitHub reports as latest is in the list: a list without it was cut short
+ *  or answered for something else, and its totals would be wrong. */
 export function monitorStats(repo, releases, latest) {
+  if (!isPublic(repo)) throw new SnapshotError("Eternal Monitor repository: not a public answer");
+  if (!Array.isArray(releases) || !releases.every((r) => r && typeof r === "object")) {
+    throw new SnapshotError("Eternal Monitor releases: incomplete answer");
+  }
+  if (!latest || typeof latest.tag_name !== "string" || !latest.tag_name) {
+    throw new SnapshotError("Eternal Monitor latest release: incomplete answer");
+  }
   const published = releases.filter((r) => !r.draft);
+  const listed = published.some((r) => r.tag_name === latest.tag_name && (latest.id === undefined || r.id === latest.id));
+  if (!listed) throw new SnapshotError("Eternal Monitor releases: the latest release is not in the list");
   return {
     repo: repo.full_name,
     url: repo.html_url,
@@ -129,6 +152,24 @@ export function productStats(repo) {
   return { repo: repo.full_name, url: repo.html_url, stars: repo.stargazers_count };
 }
 
+/** Every product's stars, one for each of PRODUCT_REPOS and in its order,
+ *  from `answers` (each repository's lookup, in the same order). One answer
+ *  that is missing, not public or short of a number refuses them all, so a
+ *  run never writes a file with a product dropped, and nothing from a
+ *  private answer is kept. */
+export function allProducts(answers) {
+  if (!Array.isArray(answers) || answers.length !== PRODUCT_REPOS.length) {
+    throw new SnapshotError("product repositories: incomplete answers");
+  }
+  return answers.map((answer) => {
+    const stats = productStats(answer);
+    if (!stats || typeof stats.repo !== "string" || typeof stats.url !== "string" || !Number.isInteger(stats.stars) || stats.stars < 0) {
+      throw new SnapshotError("product repository: not a complete public answer");
+    }
+    return stats;
+  });
+}
+
 /** Refuses a snapshot with anything missing, so a half-answered run cannot
  *  replace a good file. */
 export function validate(snapshot) {
@@ -137,8 +178,11 @@ export function validate(snapshot) {
   if (!m || ![m.stars, m.forks, m.releases, m.downloads].every(n) || !m.latest?.tag || !m.latest?.date) {
     throw new SnapshotError("incomplete Eternal Monitor numbers");
   }
-  for (const p of snapshot.products ?? []) {
-    if (!p.repo || !p.url || !n(p.stars)) throw new SnapshotError("incomplete product numbers");
+  if (!Array.isArray(snapshot.products) || snapshot.products.length !== PRODUCT_REPOS.length) {
+    throw new SnapshotError("incomplete product numbers");
+  }
+  for (const p of snapshot.products) {
+    if (!p?.repo || !p.url || !n(p.stars)) throw new SnapshotError("incomplete product numbers");
   }
   for (const g of snapshot.contributions) {
     if (!g.repo || !g.url || !n(g.stars) || g.merged !== g.pulls.length) throw new SnapshotError("incomplete contribution group");
@@ -209,9 +253,12 @@ export function imageType(bytes) {
  *  those are the only ones `contributions` names. */
 export function avatarOwners(contributions, repos) {
   const owners = new Map();
+  // `contributions` names each repository as its lookup did, which is not
+  // always the name the search gave it.
+  const byName = new Map(Object.values(repos).filter((r) => typeof r?.full_name === "string").map((r) => [r.full_name.toLowerCase(), r]));
   for (const g of contributions) {
     const login = g.repo.split("/")[0];
-    const url = repos[g.repo]?.owner?.avatar_url;
+    const url = (repos[g.repo] ?? byName.get(g.repo.toLowerCase()))?.owner?.avatar_url;
     if (!owners.has(login.toLowerCase())) owners.set(login.toLowerCase(), { login: login.toLowerCase(), url });
   }
   return [...owners.values()];
@@ -220,12 +267,49 @@ export function avatarOwners(contributions, repos) {
 const AVATAR_HOST = /^https:\/\/avatars\.githubusercontent\.com\//;
 const LOGIN = /^[a-z0-9-]+$/;
 
+// How each kind of file ends: PNG's IEND chunk, JPEG's end-of-image marker.
+const ENDS = {
+  png: [0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82],
+  jpg: [0xff, 0xd9],
+};
+
+/**
+ * True only for a whole PNG or JPEG of `type` that decodes to the last
+ * pixel. The first bytes alone say what a file claims to be: an answer cut
+ * off after them, or a stub, starts the same way. It must end the way its
+ * kind ends, and sharp, which the image pipeline already uses, must decode
+ * every pixel without a warning, which is how libvips reports a file that
+ * ends early.
+ */
+export async function isWholeImage(bytes, type) {
+  const end = ENDS[type];
+  if (!end || !bytes || bytes.length < end.length || imageType(bytes) !== type) return false;
+  if (!end.every((b, i) => bytes[bytes.length - end.length + i] === b)) return false;
+  let sharp;
+  try {
+    ({ default: sharp } = await import("sharp"));
+  } catch {
+    // Without a decoder nothing can be checked, so nothing is saved.
+    return false;
+  }
+  try {
+    const { info } = await sharp(bytes, { failOn: "warning", limitInputPixels: 4096 * 4096 })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const meta = await sharp(bytes).metadata();
+    const format = meta.format === "jpeg" ? "jpg" : meta.format;
+    return format === type && info.width > 0 && info.height > 0;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Saves each owner's avatar as <login>.png or <login>.jpg in `dir`, and
  * removes the avatars of owners no longer listed. `download(url)` answers the
  * file's bytes or throws. Never throws itself: an avatar that cannot be
- * fetched, is not a PNG or JPEG, or cannot be written keeps whatever copy is
- * already there. Answers how many it saved.
+ * fetched, is not a whole PNG or JPEG, or cannot be written keeps whatever
+ * copy is already there. Answers how many it saved.
  */
 export async function saveAvatars(dir, owners, download) {
   let saved = 0;
@@ -242,6 +326,7 @@ export async function saveAvatars(dir, owners, download) {
     }
     const type = imageType(bytes);
     if (!type || bytes.length > 200_000) continue;
+    if (!(await isWholeImage(bytes, type))) continue;
     const file = join(dir, `${login}.${type}`);
     try {
       mkdirSync(dir, { recursive: true });
@@ -268,7 +353,7 @@ export async function saveAvatars(dir, owners, download) {
   return saved;
 }
 
-async function downloadAvatar(url) {
+export async function downloadAvatar(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new SnapshotError("avatar: HTTP error");
   return new Uint8Array(await res.arrayBuffer());
@@ -324,28 +409,32 @@ async function fetchSnapshot(token) {
     }
   }
 
+  // Its visibility first: nothing is asked about a repository that is not
+  // public, and nothing from it is kept.
   const monitor = await get(`/repos/${MONITOR_REPO}`, token, "Eternal Monitor repository");
+  if (!isPublic(monitor)) throw new SnapshotError("Eternal Monitor repository: not a public answer");
   const releases = [];
   for (let page = 1; page <= 10; page++) {
     const batch = await get(`/repos/${MONITOR_REPO}/releases?per_page=100&page=${page}`, token, "Eternal Monitor releases");
+    if (!Array.isArray(batch)) throw new SnapshotError("Eternal Monitor releases: incomplete answer");
     releases.push(...batch);
     if (batch.length < 100) break;
   }
   const latest = await get(`/repos/${MONITOR_REPO}/releases/latest`, token, "Eternal Monitor latest release");
+  const eternalMonitor = monitorStats(monitor, releases, latest);
 
-  const products = [];
+  const answers = [];
   for (const name of PRODUCT_REPOS) {
-    const repo = name === MONITOR_REPO ? monitor : await get(`/repos/${name}`, token, "product repository");
-    const stats = productStats(repo);
-    if (stats) products.push(stats);
+    answers.push(name === MONITOR_REPO ? monitor : await get(`/repos/${name}`, token, "product repository"));
   }
+  const products = allProducts(answers);
 
   const contributions = summarize(items, repos);
   const snapshot = validate({
     updated: new Date().toISOString().slice(0, 10),
     author: AUTHOR,
     contributions,
-    eternalMonitor: monitorStats(monitor, releases, latest),
+    eternalMonitor,
     products,
   });
   return { snapshot, owners: avatarOwners(contributions, repos) };
