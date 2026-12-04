@@ -209,7 +209,7 @@ test("absoluteUrls leaves what has no address, and an address it cannot read, as
 });
 
 // The published posts, as the build draws them: the page's text, without
-// the comments or any draft.
+// any draft.
 test("each published post's page carries its whole text, as the site renders it", async () => {
   const { module: prerender } = await runnerImport(fileURLToPath(new URL("../scripts/prerender-blog.jsx", import.meta.url)), {
     configFile: false,

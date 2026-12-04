@@ -7,9 +7,9 @@
 // (lib.js, useStaticCopyGone). Loaded through Vite, as static-pages.mjs loads
 // work.js, because the components are JSX and posts.js globs src/blog/.
 //
-// Comments are not here: they are a lazy chunk, and a lazy chunk renders as
-// its Suspense fallback, which is nothing. Neither are embeds, which BlogPost
-// portals in after the text; their empty placeholders are, holding the box.
+// Embeds are not here: BlogPost portals them in after the text, from a
+// layout effect, which a render to a string never runs. Their empty
+// placeholders are, holding the box.
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { Route, Routes, StaticRouter } from "react-router-dom";
@@ -21,16 +21,14 @@ import BlogPost from "../src/front/BlogPost";
 // into the separate text nodes React makes, and draws them the same. One run
 // of text in their place is anti-aliased a pixel differently.
 //
-// It also leaves a marker for each Suspense boundary that could not render
-// here, with React's reason why, and its stack, in a <template>. The one
-// expected is the comments', which renders nothing until its chunk loads on
-// the page too, so it goes. Any other is a part of the page missing from the
-// copy, and the build stops rather than ship it.
-const EMPTY_BOUNDARY = /<!--\$!-->(?:<template\b[^>]*><\/template>)?<!--\/\$-->/g;
+// It also leaves markers around each Suspense boundary, and for one that
+// could not render here, React's reason why, and its stack, in a <template>.
+// These pages draw none. One that turns up is most likely a lazy part drawn
+// as its fallback, which is a part of the page missing from the copy, so the
+// build stops rather than ship it.
 function clean(html) {
-  const out = html.replace(EMPTY_BOUNDARY, "");
-  if (/<!--\/?\$|<template\b/.test(out)) throw new Error("prerender-blog: a part of the page did not render at build time");
-  return out;
+  if (/<!--\/?\$|<template\b/.test(html)) throw new Error("prerender-blog: a part of the page did not render at build time");
+  return html;
 }
 
 // Front.jsx's own wrapper, which every page of the front site is drawn in.
