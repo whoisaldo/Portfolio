@@ -13,7 +13,7 @@
 // words are src/data/home.js.
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { featuredProjects, frontProjects } from "../data/projects";
 import { built, intro, photos, playgroundCard, timeline } from "../data/home";
@@ -24,7 +24,8 @@ import github from "../data/github.json";
 import { formatDate, posts } from "./posts";
 import { COLUMN, useTitle } from "./lib";
 import { BrandIcon } from "./icons";
-import { FollowOnX, FrontFooter, FrontHeader, PostList, SectionLabel, StudioLine } from "./parts";
+import { FollowOnX, FrontFooter, FrontHeader, PostList, SectionLabel } from "./parts";
+import Picture from "../components/Picture";
 import Lightbox from "./Lightbox";
 import { Sticker } from "./Stickers";
 
@@ -234,55 +235,131 @@ function Scatter({ items, className = "" }) {
 const textLink =
   "inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt";
 
-const stars = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// Each contributed repository's owner's avatar, saved next to the snapshot
+// by scripts/github-snapshot.mjs, so no picture comes from another host.
+// Keyed by the owner's name in lower case. A row without one shows the
+// owner's initial instead.
+const avatars = Object.fromEntries(
+  Object.entries(import.meta.glob("../assets/front/avatars/*.{png,jpg}", { eager: true, import: "default" })).map(([file, url]) => [
+    file.split("/").pop().replace(/\.\w+$/, ""),
+    url,
+  ]),
+);
+
+// The two lists below share one row: a picture in the same 48px slot, a
+// name in Chakra Petch over one line, and the stars at the end. Their rules,
+// hover and spacing are the same, so they read as one family.
+const row = "grid grid-cols-[2.5rem_1fr_auto] items-start gap-x-4 px-3 py-5 sm:grid-cols-[3rem_1fr_auto] sm:items-center sm:gap-x-5";
+const rowHover = "transition-colors duration-150 hover:bg-ink-raised active:bg-ink-line/60";
+// The picture's slot: one cut tile for a logo or an avatar alike, so a logo
+// whose own dark plate would vanish into the page still has an edge.
+const tile = "chamfer chamfer-sm flex size-10 items-center justify-center bg-ink-raised p-1 sm:size-12 sm:p-1.5";
+const rowName = "font-display text-lg font-semibold leading-snug text-bone transition-colors duration-150 sm:text-xl";
+
+/** A count of stars, with what it counts for a screen reader. */
+function Stars({ n, className = "" }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-sm tabular-nums text-dim ${className}`}>
+      <Star className="size-3.5" aria-hidden="true" />
+      <span className="sr-only">GitHub stars: </span>
+      {compact.format(n)}
+    </span>
+  );
+}
+
+/** One product: its logo, its name, one sentence and its stars, and the
+ *  whole row a link to its page. */
+function ProductRow({ project }) {
+  const hasStars = Number.isInteger(project.stars);
+  return (
+    <li className="border-b border-ink-line last:border-b-0">
+      <Link to={`/work/${project.slug}`} className={`group/row -mx-3 ${row} ${rowHover}`}>
+        <span className={tile} aria-hidden="true">
+          {project.logo && <Picture sources={project.logo} alt="" sizes="48px" loading="lazy" className="size-full object-contain" />}
+        </span>
+        <span className="min-w-0">
+          <span className={`block ${rowName} group-hover/row:text-volt`}>{project.title}</span>
+          <span className="mt-1 block text-pretty text-muted">{project.line}</span>
+          {hasStars && <Stars n={project.stars} className="mt-2 sm:hidden" />}
+        </span>
+        <span className="flex items-center gap-5">
+          {hasStars && <Stars n={project.stars} className="hidden w-16 justify-end sm:inline-flex" />}
+          <ArrowRight
+            className="size-4 text-dim transition-[color,translate] duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-volt"
+            aria-hidden="true"
+          />
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** A repository's owner, as their avatar, or their initial when there is no
+ *  saved avatar. */
+function OwnerMark({ owner }) {
+  const src = avatars[owner.toLowerCase()];
+  return (
+    <span className={`${tile} font-display font-semibold uppercase text-dim`} aria-hidden="true">
+      {src ? <img src={src} alt="" width="48" height="48" loading="lazy" decoding="async" className="size-full object-cover" /> : owner[0]}
+    </span>
+  );
+}
 
 /** Pull requests merged into other people's projects, one row a repository,
  *  from src/data/github.json (scripts/github-snapshot.mjs refreshes it on
- *  each deploy). Closed, a row is the repository, how many and its stars; open, it
- *  lists each pull request. The same <details> rows as the projects above. */
+ *  each deploy). Closed, a row is the owner's avatar, the repository, how
+ *  many and its stars; open, it lists each pull request. */
 function OpenSource({ groups }) {
   return (
     <ul className="mt-2">
-      {groups.map((group) => (
-        <li key={group.repo} className="border-b border-ink-line last:border-b-0">
-          <details className="group">
-            <summary className="group/row flex cursor-pointer list-none items-center justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
-              <div className="min-w-0">
-                <h3 className="break-words font-display text-lg font-semibold text-bone transition-colors duration-150 group-hover/row:text-volt">
-                  {group.repo}
-                </h3>
-                <p className="mt-0.5 tabular-nums text-dim">
-                  {plural(group.merged, "merged pull request", "merged pull requests")} · {stars.format(group.stars)} {group.stars === 1 ? "star" : "stars"}
-                </p>
+      {groups.map((group) => {
+        const [owner, name] = group.repo.split("/");
+        return (
+          <li key={group.repo} className="border-b border-ink-line last:border-b-0">
+            <details className="group">
+              <summary className={`group/row -mx-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden ${row} ${rowHover}`}>
+                <OwnerMark owner={owner} />
+                <span className="min-w-0">
+                  <span className={`block break-words ${rowName} group-hover/row:text-volt`}>
+                    <span className="text-dim">{owner}/</span>
+                    {name}
+                  </span>
+                  <span className="mt-1 block tabular-nums text-muted">{plural(group.merged, "merged pull request", "merged pull requests")}</span>
+                  <Stars n={group.stars} className="mt-2 sm:hidden" />
+                </span>
+                <span className="flex items-center gap-5">
+                  <Stars n={group.stars} className="hidden w-16 justify-end sm:inline-flex" />
+                  <ChevronDown
+                    className="size-4 text-dim transition-[color,transform] duration-150 group-open:rotate-180 group-hover/row:text-volt motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
+                  <span className="sr-only">Show the pull requests</span>
+                </span>
+              </summary>
+              <div className="pb-6 pl-14 sm:pl-[4.25rem] sm:pr-16">
+                <ul className="space-y-3">
+                  {group.pulls.map((pull) => (
+                    <li key={pull.number}>
+                      <a href={pull.url} target="_blank" rel="noreferrer" className="text-pretty text-muted transition-colors duration-150 hover:text-volt">
+                        {pull.title}
+                      </a>
+                      <p className="text-sm tabular-nums text-dim">
+                        #{pull.number} · merged <time dateTime={pull.merged}>{formatDate(pull.merged)}</time>
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <a href={group.url} target="_blank" rel="noreferrer" className={`${textLink} mt-5`}>
+                  <BrandIcon name="github" className="size-3.5" /> Repository
+                </a>
               </div>
-              <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-dim group-open:text-bone">
-                <span className="group-open:hidden">More</span>
-                <span className="hidden group-open:inline">Less</span>
-                <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
-              </span>
-            </summary>
-            <div className="pb-5 sm:pr-16">
-              <ul className="space-y-3">
-                {group.pulls.map((pull) => (
-                  <li key={pull.number} className="relative pl-4">
-                    <span className="absolute left-0 top-2.5 size-1 rounded-full bg-volt" aria-hidden="true" />
-                    <a href={pull.url} target="_blank" rel="noreferrer" className="text-pretty text-muted transition-colors duration-150 hover:text-volt">
-                      {pull.title}
-                    </a>
-                    <p className="text-sm tabular-nums text-dim">
-                      #{pull.number} · merged <time dateTime={pull.merged}>{formatDate(pull.merged)}</time>
-                    </p>
-                  </li>
-                ))}
-              </ul>
-              <a href={group.url} target="_blank" rel="noreferrer" className={`${textLink} mt-4`}>
-                <BrandIcon name="github" className="size-3.5" /> Repository
-              </a>
-            </div>
-          </details>
-        </li>
-      ))}
+            </details>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -398,50 +475,9 @@ export default function FrontHome() {
 
         <section aria-labelledby="built" className="relative mt-16">
           <SectionLabel id="built">Things I’ve built</SectionLabel>
-          {/* Closed, a row is a name and one sentence. Open, it adds the
-              project's own two lines, its stack and its links, one of them
-              to its page, and no more.
-              <details> because it is the disclosure the browser already
-              makes keyboard- and reader-friendly. */}
           <ul className="mt-2">
             {projects.map((project) => (
-              <li key={project.slug} className="border-b border-ink-line last:border-b-0">
-                <details className="group">
-                  <summary className="group/row flex cursor-pointer list-none items-center justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
-                    <div className="min-w-0">
-                      <h3 className="font-display text-lg font-semibold text-bone transition-colors duration-150 group-hover/row:text-volt">
-                        {project.title}
-                      </h3>
-                      <p className="mt-0.5 text-pretty text-dim">{project.line}</p>
-                    </div>
-                    <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-dim group-open:text-bone">
-                      <span className="group-open:hidden">More</span>
-                      <span className="hidden group-open:inline">Less</span>
-                      <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
-                    </span>
-                  </summary>
-                  <div className="pb-5 sm:pr-16">
-                    <p className="text-pretty text-muted">{project.description}</p>
-                    {project.sideband && <StudioLine className="mt-2" />}
-                    <p className="mt-2 text-sm text-dim">{project.tech.slice(0, 5).join(" · ")}</p>
-                    <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3">
-                      <Link to={`/work/${project.slug}`} className={textLink}>
-                        Read more <ArrowRight className="size-3.5" aria-hidden="true" />
-                      </Link>
-                      {project.live && (
-                        <a href={project.live} target="_blank" rel="noreferrer" className={textLink}>
-                          Site <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                        </a>
-                      )}
-                      {project.github && (
-                        <a href={project.github} target="_blank" rel="noreferrer" className={textLink}>
-                          <BrandIcon name="github" className="size-3.5" /> Source
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </details>
-              </li>
+              <ProductRow key={project.slug} project={project} />
             ))}
           </ul>
 

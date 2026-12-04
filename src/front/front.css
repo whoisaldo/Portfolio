@@ -149,3 +149,48 @@ html:has(dialog[open]) {
    eddies comparison is a 4:3 stage and 60px of controls
    (embeds/eddies-compare.css). */
 .post-body [data-embed="eddies-compare"]:empty { padding-bottom: calc(75% + 60px); }
+
+/* A project or role page (src/front/WorkPage.jsx). Five sizes and no
+   others: the title, a section's title (and a number in the facts, which
+   shares it), the lede (and a heading inside a section, which shares it),
+   the body (.prose-dark) and small text (Tailwind's text-sm). Each steps
+   clearly away from the next, at both widths. */
+.work-title {
+  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 2.5rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #eceae4;
+  text-wrap: balance;
+}
+.work-h2,
+.work-value {
+  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: #eceae4;
+  text-wrap: balance;
+}
+.work-value { line-height: 1; }
+.work-lede {
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  color: rgb(236 234 228 / 0.92);
+}
+.work-h3 {
+  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  color: #eceae4;
+}
+@media (min-width: 1024px) {
+  .work-title { font-size: 4rem; }
+  .work-h2,
+  .work-value { font-size: 1.75rem; }
+  .work-lede,
+  .work-h3 { font-size: 1.375rem; }
+}

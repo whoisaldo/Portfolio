@@ -5,7 +5,7 @@ import { ArrowRight, ArrowUpRight, Mail } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { PLAYGROUND } from "../data/site";
 import { formatDate } from "./posts";
-import { COLUMN, handle } from "./lib";
+import { COLUMN, WIDE, handle } from "./lib";
 import { BrandIcon } from "./icons";
 
 // One face for everything that is not a heading: Barlow, the body face, in
@@ -14,9 +14,11 @@ import { BrandIcon } from "./icons";
 // place mono stays.
 const navLink = "text-sm font-medium text-dim transition-colors duration-150 hover:text-volt";
 
-export function FrontHeader() {
+/** `wide` sets it to the project pages' frame instead of the reading
+ *  column, so the name lines up with everything under it. */
+export function FrontHeader({ wide = false }) {
   return (
-    <header className={`${COLUMN} flex items-center justify-between gap-6 pt-7`}>
+    <header className={`${wide ? WIDE : COLUMN} flex items-center justify-between gap-6 pt-7`}>
       <Link to="/" className="font-display font-semibold text-bone transition-colors duration-150 hover:text-volt">
         {profile.name}
       </Link>
@@ -36,9 +38,9 @@ export function FrontHeader() {
   );
 }
 
-export function FrontFooter() {
+export function FrontFooter({ wide = false }) {
   return (
-    <footer className={`${COLUMN} pb-10`}>
+    <footer className={`${wide ? WIDE : COLUMN} pb-10`}>
       <div className="flex flex-col-reverse gap-4 border-t border-ink-line pt-8 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-dim">
           {profile.name} · {new Date().getFullYear()}
