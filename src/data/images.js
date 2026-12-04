@@ -132,6 +132,9 @@ import SignatureCuts_SignatureCutsPhoneView_thumb from "../assets/SignatureCuts/
 import EternalRichPresence_EternalRichPresenceDiscordProfileView_759avif from "../assets/EternalRichPresence/EternalRichPresenceDiscordProfileView-1600.avif";
 import EternalRichPresence_EternalRichPresenceDiscordProfileView_759webp from "../assets/EternalRichPresence/EternalRichPresenceDiscordProfileView-1600.webp";
 import EternalRichPresence_EternalRichPresenceDiscordProfileView_thumb from "../assets/EternalRichPresence/EternalRichPresenceDiscordProfileView-320.webp";
+import EternalRichPresence_EternalRichPresenceDiscordCard_718avif from "../assets/EternalRichPresence/EternalRichPresenceDiscordCard-1600.avif";
+import EternalRichPresence_EternalRichPresenceDiscordCard_718webp from "../assets/EternalRichPresence/EternalRichPresenceDiscordCard-1600.webp";
+import EternalRichPresence_EternalRichPresenceDiscordCard_thumb from "../assets/EternalRichPresence/EternalRichPresenceDiscordCard-320.webp";
 import EternalRichPresence_EternalRichPresenceTerminal_758avif from "../assets/EternalRichPresence/EternalRichPresenceTerminal-1600.avif";
 import EternalRichPresence_EternalRichPresenceTerminal_758webp from "../assets/EternalRichPresence/EternalRichPresenceTerminal-1600.webp";
 import EternalRichPresence_EternalRichPresenceTerminal_thumb from "../assets/EternalRichPresence/EternalRichPresenceTerminal-320.webp";
@@ -499,6 +502,16 @@ export const images = {
     thumb: EternalRichPresence_EternalRichPresenceDiscordProfileView_thumb,
     lqip: lqip["EternalRichPresence/EternalRichPresenceDiscordProfileView"],
     lqipKey: "EternalRichPresence/EternalRichPresenceDiscordProfileView",
+  },
+  "EternalRichPresence/EternalRichPresenceDiscordCard": {
+    src: EternalRichPresence_EternalRichPresenceDiscordCard_718webp,
+    width: 718,
+    height: 212,
+    avif: { 718: EternalRichPresence_EternalRichPresenceDiscordCard_718avif },
+    webp: { 718: EternalRichPresence_EternalRichPresenceDiscordCard_718webp },
+    thumb: EternalRichPresence_EternalRichPresenceDiscordCard_thumb,
+    lqip: lqip["EternalRichPresence/EternalRichPresenceDiscordCard"],
+    lqipKey: "EternalRichPresence/EternalRichPresenceDiscordCard",
   },
   "EternalRichPresence/EternalRichPresenceTerminal": {
     src: EternalRichPresence_EternalRichPresenceTerminal_758webp,

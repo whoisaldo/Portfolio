@@ -90,10 +90,13 @@ export const SOURCES = [
   ["ui", "SignatureCuts/SignatureCutsWebView.png"],
   ["ui", "SignatureCuts/SignatureCutsPhoneView.png"],
 
-  // Eternal Rich Presence: its Discord card and console (the repository's
+  // Eternal Rich Presence: its Discord profile and console (the repository's
   // own captures), and eternalrichpresence.dev as sideband.studio published
   // it on 2026-10-27.
   ["ui", "EternalRichPresence/EternalRichPresenceDiscordProfileView.png"],
+  // The activity card alone, cut from that same capture at its own pixels:
+  // the project page leads with it.
+  ["ui", "EternalRichPresence/EternalRichPresenceDiscordCard.png"],
   ["ui", "EternalRichPresence/EternalRichPresenceTerminal.png"],
   ["ui", "EternalRichPresence/EternalRichPresenceSite2026.webp"],
   ["ui", "EternalRichPresence/EternalRichPresenceSetup2026.webp"],

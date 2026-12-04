@@ -113,7 +113,10 @@ const sigCutsPhone = img("SignatureCuts/SignatureCutsPhoneView");
 
 // Eternal Rich Presence: the Discord card and the console are the app's own
 // output; eternalrichpresence.dev as sideband.studio captured it, 2026-10-27.
+// The page leads with the activity card alone, cut from the profile capture
+// at its own pixels; the playground keeps the whole profile.
 const erpDiscord = img("EternalRichPresence/EternalRichPresenceDiscordProfileView");
+const erpCard = img("EternalRichPresence/EternalRichPresenceDiscordCard");
 const erpTerminal = img("EternalRichPresence/EternalRichPresenceTerminal");
 const erpSite = img("EternalRichPresence/EternalRichPresenceSite2026");
 const erpSetup = img("EternalRichPresence/EternalRichPresenceSetup2026");
@@ -161,9 +164,9 @@ const emShots = [
 
 const erpShots = [
   {
-    image: erpDiscord,
+    image: erpCard,
     label: "What a friend sees on Discord",
-    alt: "A Discord profile card showing EternalRichPresence as the activity: Man On The Moon by Kid Cudi with its cover art, the time played, and an Ask to Join button.",
+    alt: "A Discord activity card: Playing EternalRichPresence, Man On The Moon by Kid Cudi with its cover art, 1:21 played, and an Ask to Join button.",
   },
   {
     image: erpSite,
@@ -187,8 +190,10 @@ const facialFront = img("Facial/FacialRecognitionFrontPage");
 const facialHappy = img("Facial/FacialRecognitionHappy");
 const facialAngry = img("Facial/FacialRegocnitionAngryFace");
 
-// Sideband: sideband.studio (captured live, 2026-09, after the rename from
-// Eternal Reverse; eternalreverse.com now redirects there)
+// Sideband: sideband.studio, captured live after the rename from Eternal
+// Reverse (eternalreverse.com now redirects there). The landing and About
+// captures were retaken on 2026-12-04, at 1440 by 900; the rest are from
+// 2026-09.
 const sbLanding = img("SidebandStudio/SidebandLanding2026");
 const sbProducts = img("SidebandStudio/SidebandProducts2026");
 const sbProductEM = img("SidebandStudio/SidebandProductEternalMonitor2026");
@@ -450,7 +455,7 @@ export const featuredProjects = [
     github: "https://github.com/sidebandstudio/Eternal-Rich-Presence",
     live: "https://eternalrichpresence.dev",
     shots: erpShots,
-    images: [kaERP, ...erpShots.map((s) => s.image)],
+    images: [kaERP, erpDiscord, ...erpShots.slice(1).map((s) => s.image)],
     imageLabels: ["Now Playing", "Discord Profile", "eternalrichpresence.dev", "Terminal", "Setup Guide"],
     metrics: [
       ...starsMetric("sidebandstudio/Eternal-Rich-Presence"),
