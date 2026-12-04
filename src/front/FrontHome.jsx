@@ -259,11 +259,13 @@ const rowHover = "transition-colors duration-150 hover:bg-ink-raised active:bg-i
 const tile = "chamfer chamfer-sm flex size-10 items-center justify-center bg-ink-raised p-1 sm:size-12 sm:p-1.5";
 const rowName = "font-display text-lg font-semibold leading-snug text-bone transition-colors duration-150 sm:text-xl";
 
-/** A count of stars, with what it counts for a screen reader. */
+/** A count of stars, with what it counts for a screen reader. The star is
+ *  filled gold, the one place the page uses it, so the count is the first
+ *  thing the eye finds at the end of a row; volt stays the colour of links. */
 function Stars({ n, className = "" }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 text-sm tabular-nums text-dim ${className}`}>
-      <Star className="size-3.5" aria-hidden="true" />
+    <span className={`inline-flex items-center gap-1.5 text-base font-semibold tabular-nums text-bone ${className}`}>
+      <Star className="size-[1.125rem] fill-current text-[#f2b632]" aria-hidden="true" />
       <span className="sr-only">GitHub stars: </span>
       {compact.format(n)}
     </span>
@@ -286,7 +288,7 @@ function ProductRow({ project }) {
           {hasStars && <Stars n={project.stars} className="mt-2 sm:hidden" />}
         </span>
         <span className="flex items-center gap-5">
-          {hasStars && <Stars n={project.stars} className="hidden w-16 justify-end sm:inline-flex" />}
+          {hasStars && <Stars n={project.stars} className="hidden w-[5.5rem] justify-end sm:inline-flex" />}
           <ArrowRight
             className="size-4 text-dim transition-[color,translate] duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-volt"
             aria-hidden="true"
@@ -331,7 +333,7 @@ function OpenSource({ groups }) {
                   <Stars n={group.stars} className="mt-2 sm:hidden" />
                 </span>
                 <span className="flex items-center gap-5">
-                  <Stars n={group.stars} className="hidden w-16 justify-end sm:inline-flex" />
+                  <Stars n={group.stars} className="hidden w-[5.5rem] justify-end sm:inline-flex" />
                   <ChevronDown
                     className="size-4 text-dim transition-[color,transform] duration-150 group-open:rotate-180 group-hover/row:text-volt motion-reduce:transition-none"
                     aria-hidden="true"
