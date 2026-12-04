@@ -55,8 +55,11 @@ const LIVE = "#fcee0a";
 const BUILDING = "#ff2e88";
 
 const count = (n) => n.toLocaleString("en-US");
+// Joined with no-break spaces, so a date in a label never breaks inside it.
 const shortDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  new Date(`${iso}T00:00:00Z`)
+    .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+    .replace(/ /g, "\u00a0");
 const monitor = github.eternalMonitor;
 /** A product's stars from the snapshot, or null when it has none for it. */
 const starsOf = (repo) => github.products?.find((p) => p.repo.toLowerCase() === repo.toLowerCase())?.stars ?? null;
@@ -258,6 +261,13 @@ export const featuredProjects = [
     images: [kaExerly, exerlyLanding, exerlyDayLog, exerlyFeatures, exerlyIOSWeb, exerlyiOS1, exerlyiOS2, exerlyiOS3],
     imageLabels: ["A Logged Day", "Landing", "Dashboard & AI Coach", "Features", "iOS: Coming Soon", "iOS: Welcome", "iOS: 12-Step Onboarding", "iOS: AI Coach"],
     stats: { web: "Live", ios: "Built · pre-App Store", api: "51 endpoints" },
+    // The same three for the front site's page, each value short enough to
+    // sit in its cell, the context in the label.
+    metrics: [
+      { label: "Web app", value: "Live" },
+      { label: "iOS app, not on the App Store yet", value: "Built" },
+      { label: "API endpoints", value: "51" },
+    ],
   },
   {
     slug: "eternal-exchange",

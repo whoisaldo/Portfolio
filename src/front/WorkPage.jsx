@@ -106,43 +106,102 @@ function Chips({ items }) {
   );
 }
 
+/**
+ * Which facts take a whole row. A value with a run of more than eleven
+ * characters it cannot break inside (a domain, a version) does not fit half
+ * a phone's column, so it takes the row; so does a long one. A fact that
+ * would then be left alone in its row takes the row too, so the grid never
+ * has a hole in it. Everything else sits two to a row and, if it must,
+ * wraps at its own spaces.
+ */
+function factSpans(items) {
+  const wide = items.map((m) => {
+    const v = String(m.value);
+    return v.length > 18 || Math.max(...v.split(/\s+/).map((t) => t.length)) > 11;
+  });
+  const spans = [];
+  let open = false; // a narrow fact is waiting for a partner in its row
+  items.forEach((_, i) => {
+    if (wide[i]) {
+      spans.push(true);
+      open = false;
+    } else if (open) {
+      spans.push(false);
+      open = false;
+    } else {
+      const alone = i === items.length - 1 || wide[i + 1];
+      spans.push(alone);
+      open = !alone;
+    }
+  });
+  return spans;
+}
+
 /** The numbers that matter, value over label, two to a row. */
 function Facts({ items, className = "" }) {
+  const spans = factSpans(items);
   return (
     <dl className={`grid grid-cols-2 gap-x-6 gap-y-7 ${className}`}>
-      {items.map((m) => (
-        <div key={m.label} className="flex min-w-0 flex-col-reverse justify-end border-t border-ink-line pt-4">
+      {items.map((m, i) => (
+        <div key={m.label} className={`flex min-w-0 flex-col-reverse justify-end border-t border-ink-line pt-4 ${spans[i] ? "col-span-2" : ""}`}>
           <dt className="mt-2 text-pretty text-sm leading-snug text-dim">{m.label}</dt>
-          {/* A value longer than a word or two steps down a size, so it does
-              not break at its own hyphen. */}
-          <dd className={`${String(m.value).length > 14 ? "work-h3" : "work-value"} tabular-nums`}>{m.value}</dd>
+          {/* A value longer than a word or two steps down a size. break-words
+              is the last resort: it breaks a value only when nothing else
+              keeps it inside its cell. */}
+          <dd className={`${String(m.value).length > 14 ? "work-h3" : "work-value"} break-words tabular-nums`}>{m.value}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
+/** A capture's shape: "screen" for a landscape screen that sits well in a
+ *  16:10 box, "wide" for a strip much wider than that, "tall" for anything
+ *  square or upright (a phone, a portrait iPad). */
+function shapeOf(image) {
+  const ratio = image?.width && image?.height ? image.width / image.height : 1.6;
+  if (ratio > 2.2) return "wide";
+  if (ratio < 1.3) return "tall";
+  return "screen";
+}
+
 /**
  * A screen, on a flat mat with the site's cut corner, at its own shape and
- * never past its own size. From sm up the mat is a 16:10 box, so screens side
- * by side line up and the box is there before a byte of the picture arrives.
- * On a phone the picture takes the column's width at its own shape (its
- * width and height are set, so the space is held there too), because a tall
- * iPad screen in a 16:10 box would be a stamp. Pressed, it opens full size in
- * the homepage's viewer. The cut is on the mat, not the button, so the
- * button's focus ring is not clipped away.
+ * never wider than its own pixels (`maxWidth`), so nothing is drawn soft.
+ * A landscape screen sits in a 16:10 box from sm up, so screens side by side
+ * line up and the box is there before a byte of the picture arrives; on a
+ * phone it takes the column's width at its own shape. A wide strip or a tall
+ * capture keeps its own shape at every width, a tall one up to 44rem high,
+ * so a phone or an iPad screen is shown large enough to read instead of as
+ * a stamp in a landscape box. Pressed, it opens full size in the homepage's
+ * viewer. The cut is on the mat, not the button, so the button's focus ring
+ * is not clipped away.
  */
-function Screen({ shot, alt, onOpen, eager = false, sizes }) {
+function Screen({ shot, alt, onOpen, eager = false, sizes, frame }) {
+  const shape = shapeOf(shot.image);
+  const box = shape === "screen";
   return (
     <button type="button" onClick={onOpen} className="group block w-full cursor-zoom-in">
-      <span className="chamfer flex w-full items-center justify-center bg-ink-raised p-2.5 transition-colors duration-200 group-hover:bg-ink-line/70 sm:aspect-[16/10] sm:p-5 lg:p-7 [&>picture]:contents">
+      <span
+        style={frame ? { aspectRatio: frame } : undefined}
+        className={`chamfer flex w-full items-center justify-center bg-ink-raised p-2.5 transition-colors duration-200 group-hover:bg-ink-line/70 sm:p-5 lg:p-7 [&>picture]:contents ${box ? "sm:aspect-[16/10]" : ""}`}
+      >
         <ProjectImage
           image={shot.image}
           alt={alt}
           loading={eager ? "eager" : "lazy"}
           fetchPriority={eager ? "high" : undefined}
           sizes={sizes}
-          className="h-auto w-full max-w-full object-contain sm:max-h-full sm:w-auto"
+          style={{ maxWidth: shot.image?.width ? `min(100%, ${shot.image.width}px)` : "100%" }}
+          className={
+            box
+              ? "h-auto w-full object-contain sm:max-h-full sm:w-auto"
+              : frame
+                ? "h-auto max-h-full w-auto object-contain"
+                : shape === "tall"
+                  ? "h-auto max-h-[44rem] w-auto object-contain"
+                : "h-auto w-full object-contain"
+          }
         />
       </span>
     </button>
@@ -193,15 +252,24 @@ const STAT_LABELS = {
   deploy: "Hosting",
   booking: "Booking",
 };
+const host = (url) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+// A stat that only repeats the site's address is left out: the page already
+// links to the site twice.
 function factsOf(entry, role) {
   if (entry.metrics?.length) return entry.metrics;
   if (role || !entry.stats) return [];
+  const site = entry.live ? host(entry.live).toLowerCase() : null;
   return Object.entries(entry.stats)
-    .filter(([key]) => STAT_LABELS[key])
+    .filter(([key, value]) => STAT_LABELS[key] && String(value).toLowerCase() !== site)
     .map(([key, value]) => ({ label: STAT_LABELS[key], value }));
 }
 
-const host = (url) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+/** A page's title, a size down when it is long, so a role's title takes two
+ *  lines on a phone instead of four. */
+function Title({ children, className = "" }) {
+  return <h1 className={`work-title ${String(children).length > 24 ? "work-title-long" : ""} ${className}`}>{children}</h1>;
+}
 
 function ProjectHero({ entry }) {
   const lede = entry.pitch ?? entry.description;
@@ -210,26 +278,31 @@ function ProjectHero({ entry }) {
       {(entry.logo || entry.badge) && (
         <div className="flex items-center gap-5">
           {entry.logo && (
-            <span className="chamfer chamfer-sm flex size-14 shrink-0 items-center justify-center bg-ink-raised p-1.5 lg:size-16 lg:p-2" aria-hidden="true">
+            <span className="chamfer chamfer-sm flex size-12 shrink-0 items-center justify-center bg-ink-raised p-1.5 sm:size-14 lg:size-16 lg:p-2" aria-hidden="true">
               <Picture sources={entry.logo} alt="" loading="eager" sizes="64px" className="size-full object-contain" />
             </span>
           )}
           {entry.badge && <Badge>{entry.badge}</Badge>}
         </div>
       )}
-      <h1 className={`work-title ${entry.logo || entry.badge ? "mt-6" : ""}`}>{entry.title}</h1>
-      <p className="work-lede mt-5 max-w-[34rem] text-balance">{lede}</p>
+      <Title className={entry.logo || entry.badge ? "mt-5 sm:mt-6" : ""}>{entry.title}</Title>
+      <p className="work-lede mt-4 max-w-[34rem] text-balance sm:mt-5">{lede}</p>
       {entry.sideband && <StudioLine className="mt-3" />}
       {(entry.live || entry.github || entry.moreSource) && (
-        <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
+        <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-4 sm:mt-8">
+          {/* Short on a phone, so both fit on one row. */}
           {entry.live && (
             <Primary href={entry.live}>
-              Visit {host(entry.live)} <ArrowUpRight className="size-4" aria-hidden="true" />
+              <span className="sm:hidden">Website</span>
+              <span className="hidden sm:inline">Visit {host(entry.live)}</span>
+              <ArrowUpRight className="size-4" aria-hidden="true" />
             </Primary>
           )}
           {entry.github && (
             <a href={entry.github} target="_blank" rel="noreferrer" className={quietLink}>
-              <BrandIcon name="github" /> Source on GitHub
+              <BrandIcon name="github" />
+              <span className="sm:hidden">Source</span>
+              <span className="hidden sm:inline">Source on GitHub</span>
             </a>
           )}
           {entry.moreSource?.map((s) => (
@@ -255,12 +328,17 @@ function RoleHero({ entry }) {
           {entry.badge && <Badge>{entry.badge}</Badge>}
         </div>
       </div>
-      <h1 className="work-title mt-6">{entry.title}</h1>
+      <Title className="mt-5 sm:mt-6">{entry.title}</Title>
       <p className="mt-5 text-sm tabular-nums text-muted">
         {entry.period}
         {entry.location && ` · ${entry.location}`}
       </p>
       {entry.subtitle && <p className="mt-1.5 max-w-[34rem] text-pretty text-sm text-dim">{entry.subtitle}</p>}
+      {entry.github && (
+        <a href={entry.github} target="_blank" rel="noreferrer" className={`${quietLink} mt-4`}>
+          <BrandIcon name="github" className="size-3.5" /> {entry.github.replace(/^https:\/\/github\.com\//, "github.com/")}
+        </a>
+      )}
     </>
   );
 }
@@ -344,7 +422,7 @@ function Neighbour({ to, label, name, align }) {
         {label}
         {right && <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />}
       </span>
-      <span className="work-h3 mt-1.5 block text-balance transition-colors duration-150 group-hover:text-volt">{name}</span>
+      <span className="work-h3 mt-1.5 block break-words text-balance transition-colors duration-150 group-hover:text-volt">{name}</span>
     </Link>
   );
 }
@@ -362,8 +440,16 @@ export default function WorkPage() {
   const { kind, entry } = hit;
   const role = kind === "role";
   const { prev, next } = neighbours(slug);
-  const shots = role ? [] : entry.shots ?? [];
-  const [lead, ...rest] = shots;
+  const all = role ? [] : entry.shots ?? [];
+  const [lead, ...others] = all;
+  // After the lead, landscape screens two to a row, then the tall ones in a
+  // row of their own, at their own shape.
+  const rest = others.filter((s) => shapeOf(s.image) !== "tall");
+  const tall = others.filter((s) => shapeOf(s.image) === "tall");
+  const shots = lead ? [lead, ...rest, ...tall] : [];
+  // Tall captures side by side share one frame, the shape of the tallest, so
+  // their mats and captions line up.
+  const tallFrame = tall.length > 1 ? String(Math.min(...tall.map((s) => s.image.width / s.image.height))) : undefined;
   const photos = role ? workPhotos[entry.company] ?? [] : [];
   const altOf = (shot, i) => shot.alt ?? `${entry.title}, ${shot.label ?? `screen ${i + 1}`}`;
 
@@ -383,24 +469,27 @@ export default function WorkPage() {
       <FrontHeader wide />
       <main className={`${WIDE} pb-24`}>
         <article>
-          <div className="pt-10 sm:pt-14">
+          <div className="pt-6 sm:pt-14">
             <Link to="/" className={backLink}>
               <ArrowLeft className="size-3.5" aria-hidden="true" /> Home
             </Link>
           </div>
 
-          {/* The first screen: who or what, the way in, and the numbers. */}
-          <header className="mt-10 lg:mt-14 lg:grid lg:grid-cols-12 lg:items-end lg:gap-x-12">
-            <div className="lg:col-span-7">{role ? <RoleHero entry={entry} /> : <ProjectHero entry={entry} />}</div>
-            {facts.length > 0 && <Facts items={facts} className="mt-12 lg:col-span-5 lg:mt-0" />}
-          </header>
-
-          {lead && (
-            <figure className="mt-12 lg:mt-16">
-              <Screen shot={lead} alt={altOf(lead, 0)} eager onOpen={() => setShown(0)} sizes="(min-width: 1152px) 1064px, 92vw" />
-              {lead.label && <figcaption className="mt-3 text-pretty text-sm text-dim">{lead.label}</figcaption>}
-            </figure>
-          )}
+          {/* The first screen: who or what, the way in, the numbers and the
+              thing itself. From lg up the numbers sit beside the title and
+              the picture under both; below that the picture comes straight
+              after the way in, so a phone shows the product on its first
+              screen, and the numbers follow it. */}
+          <div className="mt-6 flex flex-col sm:mt-10 lg:mt-14 lg:grid lg:grid-cols-12 lg:items-end lg:gap-x-12">
+            <header className="order-1 lg:order-none lg:col-span-7">{role ? <RoleHero entry={entry} /> : <ProjectHero entry={entry} />}</header>
+            {facts.length > 0 && <Facts items={facts} className="order-3 mt-10 lg:order-none lg:col-span-5 lg:mt-0" />}
+            {lead && (
+              <figure className="order-2 mt-8 lg:order-none lg:col-span-12 lg:mt-16">
+                <Screen shot={lead} alt={altOf(lead, 0)} eager onOpen={() => setShown(0)} sizes="(min-width: 1152px) 1064px, 92vw" />
+                {lead.label && <figcaption className="mt-3 text-pretty text-sm text-dim">{lead.label}</figcaption>}
+              </figure>
+            )}
+          </div>
 
           {/* The reading, in one column, with the links and the stack in a
               rail beside it from lg up, and after it on a phone. */}
@@ -487,23 +576,39 @@ export default function WorkPage() {
             )}
           </div>
 
-          {rest.length > 0 && (
+          {(rest.length > 0 || tall.length > 0) && (
             <section aria-labelledby="screens" className="mt-24 lg:mt-32">
               <h2 id="screens" className="work-h2">
                 More screens
               </h2>
-              <ul className="mt-8 grid gap-x-8 gap-y-10 sm:grid-cols-2">
-                {/* An odd number leaves a hole at the end of a two-up grid, so
-                    the first one takes the whole row instead. */}
-                {rest.map((shot, i) => (
-                  <li key={shot.image.src} className={rest.length % 2 === 1 && i === 0 ? "sm:col-span-2" : ""}>
-                    <figure>
-                      <Screen shot={shot} alt={altOf(shot, i + 1)} onOpen={() => setShown(i + 1)} sizes={rest.length % 2 === 1 && i === 0 ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
-                      {shot.label && <figcaption className="mt-3 text-pretty text-sm text-dim">{shot.label}</figcaption>}
-                    </figure>
-                  </li>
-                ))}
-              </ul>
+              {rest.length > 0 && (
+                <ul className="mt-8 grid gap-x-8 gap-y-10 sm:grid-cols-2">
+                  {/* An odd number leaves a hole at the end of a two-up grid,
+                      so the first one takes the whole row instead. */}
+                  {rest.map((shot, i) => (
+                    <li key={shot.image.src} className={rest.length % 2 === 1 && i === 0 ? "sm:col-span-2" : ""}>
+                      <figure>
+                        <Screen shot={shot} alt={altOf(shot, i + 1)} onOpen={() => setShown(i + 1)} sizes={rest.length % 2 === 1 && i === 0 ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
+                        {shot.label && <figcaption className="mt-3 text-pretty text-sm text-dim">{shot.label}</figcaption>}
+                      </figure>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {tall.length > 0 && (
+                // Phones three to a row from lg, anything else upright two;
+                // one alone takes the row, at up to 44rem high.
+                <ul className={`grid gap-x-8 gap-y-10 ${rest.length ? "mt-10" : "mt-8"} ${tall.length === 1 ? "" : "sm:grid-cols-2"} ${tall.length >= 3 && tall.every((s) => s.image.height > 1.6 * s.image.width) ? "lg:grid-cols-3" : ""}`}>
+                  {tall.map((shot, i) => (
+                    <li key={shot.image.src}>
+                      <figure>
+                        <Screen shot={shot} alt={altOf(shot, 1 + rest.length + i)} onOpen={() => setShown(1 + rest.length + i)} frame={tallFrame} sizes="(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw" />
+                        {shot.label && <figcaption className="mt-3 text-pretty text-sm text-dim">{shot.label}</figcaption>}
+                      </figure>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
 
@@ -536,8 +641,10 @@ export default function WorkPage() {
         </article>
 
         {/* Within the same kind, so a role leads to another role and a
-            project to another project. */}
-        <nav aria-label="More work" className="mt-24 grid grid-cols-2 gap-6 border-t border-ink-line pt-8 lg:mt-32">
+            project to another project; the homepage's three products in the
+            homepage's order. Stacked on a phone, where one long name would
+            not fit half the width. */}
+        <nav aria-label="More work" className="mt-24 grid gap-6 border-t border-ink-line pt-8 sm:grid-cols-2 lg:mt-32">
           {prev ? <Neighbour to={`/work/${prev.slug}`} label="Previous" name={prev.company ?? prev.title} /> : <span />}
           {next ? (
             <Neighbour to={`/work/${next.slug}`} label="Next" name={next.company ?? next.title} align="right" />

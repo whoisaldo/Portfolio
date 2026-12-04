@@ -20,6 +20,7 @@ export default function ProjectImage({
   fetchPriority,
   loading,
   decoding = "async",
+  style,
 }) {
   const src = imageSrc(image);
   if (!src) return null;
@@ -38,6 +39,7 @@ export default function ProjectImage({
       height={variants?.height}
       sizes={sizes}
       className={className}
+      style={style}
       decoding={decoding}
       loading={loading}
       fetchPriority={fetchPriority}
