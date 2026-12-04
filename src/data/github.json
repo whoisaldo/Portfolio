@@ -1,11 +1,73 @@
 {
-  "updated": "2026-11-16",
+  "updated": "2026-12-04",
   "author": "whoisaldo",
   "contributions": [
     {
+      "repo": "pawtograder/platform",
+      "url": "https://github.com/pawtograder/platform",
+      "stars": 22,
+      "merged": 9,
+      "pulls": [
+        {
+          "number": 1417,
+          "title": "test(e2e): wait for the edit form to load before the host picker tests save",
+          "url": "https://github.com/pawtograder/platform/pull/1417",
+          "merged": "2026-11-25"
+        },
+        {
+          "number": 1327,
+          "title": "docs(operations): runbook for Forgejo and Coder on staging",
+          "url": "https://github.com/pawtograder/platform/pull/1327",
+          "merged": "2026-11-23"
+        },
+        {
+          "number": 1326,
+          "title": "fix(functions): start a workspace on its template's active version",
+          "url": "https://github.com/pawtograder/platform/pull/1326",
+          "merged": "2026-11-19"
+        },
+        {
+          "number": 1314,
+          "title": "feat(chart): nightly Forgejo and Coder backups, checked by verify and the drill (#1192)",
+          "url": "https://github.com/pawtograder/platform/pull/1314",
+          "merged": "2026-11-19"
+        },
+        {
+          "number": 1313,
+          "title": "CW-10: Repository host picker and GitHub prompts on Forgejo assignments (2/2)",
+          "url": "https://github.com/pawtograder/platform/pull/1313",
+          "merged": "2026-11-18"
+        },
+        {
+          "number": 1230,
+          "title": "CW-17c: Coder accounts and the workspace-open edge function",
+          "url": "https://github.com/pawtograder/platform/pull/1230",
+          "merged": "2026-11-17"
+        },
+        {
+          "number": 1229,
+          "title": "CW-17b: Coder workspace template that clones the student's repository",
+          "url": "https://github.com/pawtograder/platform/pull/1229",
+          "merged": "2026-11-16"
+        },
+        {
+          "number": 1228,
+          "title": "CW-14: accept push webhooks from Forgejo",
+          "url": "https://github.com/pawtograder/platform/pull/1228",
+          "merged": "2026-11-13"
+        },
+        {
+          "number": 1128,
+          "title": "CW-10: add assignment provider and GitHub guards (1/2)",
+          "url": "https://github.com/pawtograder/platform/pull/1128",
+          "merged": "2026-11-06"
+        }
+      ]
+    },
+    {
       "repo": "pingdotgg/t3code",
       "url": "https://github.com/pingdotgg/t3code",
-      "stars": 62702,
+      "stars": 89339,
       "merged": 7,
       "pulls": [
         {
@@ -53,28 +115,16 @@
       ]
     },
     {
-      "repo": "pawtograder/platform",
-      "url": "https://github.com/pawtograder/platform",
-      "stars": 22,
-      "merged": 3,
+      "repo": "openclaw/openclaw",
+      "url": "https://github.com/openclaw/openclaw",
+      "stars": 395640,
+      "merged": 1,
       "pulls": [
         {
-          "number": 1229,
-          "title": "CW-17b: Coder workspace template that clones the student's repository",
-          "url": "https://github.com/pawtograder/platform/pull/1229",
-          "merged": "2026-11-16"
-        },
-        {
-          "number": 1228,
-          "title": "CW-14: accept push webhooks from Forgejo",
-          "url": "https://github.com/pawtograder/platform/pull/1228",
-          "merged": "2026-11-13"
-        },
-        {
-          "number": 1128,
-          "title": "CW-10: add assignment provider and GitHub guards (1/2)",
-          "url": "https://github.com/pawtograder/platform/pull/1128",
-          "merged": "2026-11-06"
+          "number": 200878,
+          "title": "fix: recognize image input for GPT-6.2 models routed through ClawRouter",
+          "url": "https://github.com/openclaw/openclaw/pull/200878",
+          "merged": "2026-11-18"
         }
       ]
     },
@@ -96,14 +146,14 @@
   "eternalMonitor": {
     "repo": "sidebandstudio/EternalMonitor",
     "url": "https://github.com/sidebandstudio/EternalMonitor",
-    "stars": 180,
-    "forks": 13,
-    "releases": 19,
-    "downloads": 3544,
+    "stars": 189,
+    "forks": 15,
+    "releases": 21,
+    "downloads": 4856,
     "latest": {
-      "tag": "v0.3.4",
-      "date": "2026-11-03",
-      "url": "https://github.com/sidebandstudio/EternalMonitor/releases/tag/v0.3.4"
+      "tag": "v0.3.6",
+      "date": "2026-11-25",
+      "url": "https://github.com/sidebandstudio/EternalMonitor/releases/tag/v0.3.6"
     }
   }
 }
