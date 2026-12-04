@@ -149,11 +149,13 @@ export const timeline = [
 
 // The three products, in the order Ali gave: each a row with its logo, its
 // name, this one sentence and its stars, and the whole row a link to its
-// page (src/data/work.js), where the rest is.
+// page (src/data/work.js), where the rest is. Each sentence fits one line of
+// the column on a laptop, so the three rows are the same height. Their
+// pages link to each other in this order too.
 export const built = [
   { slug: "clawtrate", line: "A desktop app for your OpenClaw bots, in beta on the Mac." },
-  { slug: "eternal-monitor", line: "Turns an iPad into a second display for Windows, over Wi-Fi or USB." },
-  { slug: "eternal-rich-presence", line: "Puts what you play in Apple Music or Spotify on your Discord profile." },
+  { slug: "eternal-monitor", line: "Turns an iPad into a second display for Windows." },
+  { slug: "eternal-rich-presence", line: "Shows your Apple Music or Spotify song on Discord." },
 ];
 
 export const playgroundCard = {
