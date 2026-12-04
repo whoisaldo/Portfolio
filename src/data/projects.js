@@ -28,6 +28,10 @@
 // single status flag. Derived from `status` directly below each one, so the
 // two can never disagree.
 
+// `logo`, `stars`, `badge`, `pitch`, `sections` and `metrics` are what the
+// front site's page and homepage row read for the three products on the
+// homepage; a page without any of them is drawn without that part.
+
 // `sideband: true` marks a project that ships under Sideband, the studio Ali
 // co-founded, and that he built: he is the main contributor in each one's
 // repository. The front site prints one line for it (StudioLine in
@@ -40,9 +44,12 @@
 // and src/data/images.js for the generated map. Render them through
 // <Picture> / <ProjectImage>, not a bare <img src>.
 import { img } from "./images";
-// Eternal Monitor's stars, forks, releases and downloads, refreshed daily by
-// scripts/github-snapshot.mjs.
+// Eternal Monitor's stars, forks, releases and downloads, and every
+// product's stars, refreshed daily by scripts/github-snapshot.mjs.
 import github from "./github.json";
+// Eternal Rich Presence's logo is a vector, eternalrichpresence.dev's own
+// icon, so it skips the raster pipeline.
+import erpLogoSvg from "../assets/Products/eternal-rich-presence.svg";
 
 const LIVE = "#fcee0a";
 const BUILDING = "#ff2e88";
@@ -51,6 +58,13 @@ const count = (n) => n.toLocaleString("en-US");
 const shortDate = (iso) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const monitor = github.eternalMonitor;
+/** A product's stars from the snapshot, or null when it has none for it. */
+const starsOf = (repo) => github.products?.find((p) => p.repo.toLowerCase() === repo.toLowerCase())?.stars ?? null;
+/** The stars metric, or nothing, so a page without them leaves no gap. */
+const starsMetric = (repo) => {
+  const stars = starsOf(repo);
+  return stars === null ? [] : [{ label: "GitHub stars", value: count(stars) }];
+};
 
 // Key art: generated device-mockup plates, 3:2 (1536x1024). Each is a
 // photorealistic shot of the real product running on real hardware; the
@@ -89,18 +103,84 @@ const eeInstall = img("EternalExchange/EternalExchangeInstall");
 const sigCutsWeb = img("SignatureCuts/SignatureCutsWebView");
 const sigCutsPhone = img("SignatureCuts/SignatureCutsPhoneView");
 
-// Eternal Rich Presence: eternalrichpresence.dev + real app captures
-const erpWeb = img("EternalRichPresence/EternalRichPresenceWebLanding");
-const erpWebFeatures = img("EternalRichPresence/EternalRichPresenceWebFeatures");
-const erpWebSetup = img("EternalRichPresence/EternalRichPresenceWebSetup");
+// The three products on the homepage show the product as it is today, in
+// captures the product or the studio already publishes, each checked against
+// the current app before it went in. `shots` is that list for the front
+// site's page, in order, the first one large; each has a caption (`label`)
+// and its own alt text. For the two that are also boards in the playground,
+// `images` is the same list behind the key art, because that is the shape
+// the playground reads.
+
+// Eternal Rich Presence: the Discord card and the console are the app's own
+// output; eternalrichpresence.dev as sideband.studio captured it, 2026-10-27.
 const erpDiscord = img("EternalRichPresence/EternalRichPresenceDiscordProfileView");
 const erpTerminal = img("EternalRichPresence/EternalRichPresenceTerminal");
+const erpSite = img("EternalRichPresence/EternalRichPresenceSite2026");
+const erpSetup = img("EternalRichPresence/EternalRichPresenceSetup2026");
+const erpLogo = { src: erpLogoSvg, width: 512, height: 512 };
 
-// Eternal Monitor: eternalmonitor.dev + real device captures
-const emWeb = img("EternalMonitor/EternalMonitorWebLanding");
-const emWebFeatures = img("EternalMonitor/EternalMonitorWebFeatures");
-const emPC = img("EternalMonitor/EternalMonitorPCView");
-const emIpad = img("EternalMonitor/EternalMonitorIpadView");
+// Eternal Monitor 0.3: the Windows app from sideband.studio's product
+// captures and the iPad app from eternalmonitor.dev, both October 2026.
+const emHostStream = img("EternalMonitor/EternalMonitorHostStream");
+const emHostPerformance = img("EternalMonitor/EternalMonitorHostPerformance");
+const emIpadConnect = img("EternalMonitor/EternalMonitorIpadConnect");
+const emIpadSettings = img("EternalMonitor/EternalMonitorIpadSettings");
+const emLogo = img("Products/EternalMonitorIcon");
+
+// Clawtrate's beta, from clawtrate.dev: the app window (2026-11-28) and the
+// pictures in its docs (2026-12-03). The logo is the repository's
+// assets/brand/logo.png.
+const ctRun = img("Clawtrate/ClawtrateRun");
+const ctRoutines = img("Clawtrate/ClawtrateRoutines");
+const ctUsage = img("Clawtrate/ClawtrateUsage");
+const ctSearch = img("Clawtrate/ClawtrateSearch");
+const ctLogo = img("Products/ClawtrateLogo");
+
+const emShots = [
+  {
+    image: emHostStream,
+    label: "The Windows app, streaming to an iPad over USB",
+    alt: "Eternal Monitor's Windows app on its Stream page: streaming to an iPad Pro over USB at 1920 by 1080 and 60 fps, a choice between Mirror my screen and Second screen, the frame rate, the delay and the connection, an address and pairing code for a new iPad, and the connected iPad's round-trip time, decode rate and loss.",
+  },
+  {
+    image: emHostPerformance,
+    label: "Performance: capture, encode and send rates, and the time each frame takes to encode",
+    alt: "Eternal Monitor's Performance page: capture, encode and send at 60 fps, the bandwidth in megabits a second, and a chart of the milliseconds each frame took to encode.",
+  },
+  {
+    image: emIpadConnect,
+    label: "The iPad app's connect screen",
+    alt: "The iPad app's connect screen: four steps on how it works, a PC address and port, Connect, Scan QR code, a search for PCs, a USB cable switch and two recent PCs.",
+  },
+  {
+    image: emIpadSettings,
+    label: "The iPad app's settings: input, Apple Pencil and pairing",
+    alt: "The iPad app's settings: what the command key acts as, an Apple Pencil drawing mode switch, the connected PC, a note on second screen or mirror, and a paired PC.",
+  },
+];
+
+const erpShots = [
+  {
+    image: erpDiscord,
+    label: "What a friend sees on Discord",
+    alt: "A Discord profile card showing EternalRichPresence as the activity: Man On The Moon by Kid Cudi with its cover art, the time played, and an Ask to Join button.",
+  },
+  {
+    image: erpSite,
+    label: "eternalrichpresence.dev",
+    alt: "The eternalrichpresence.dev homepage: the headline What you're listening to, live on Discord, download and GitHub buttons, and a now playing card with Listen on Spotify and Listen Along.",
+  },
+  {
+    image: erpTerminal,
+    label: "Started from source: tray up, connected to Discord, songs as they change",
+    alt: "A Windows console running python main.py: the EternalRichPresence banner, then lines saying the system tray started, Discord RPC connected, and three songs now playing.",
+  },
+  {
+    image: erpSetup,
+    label: "The setup guide on eternalrichpresence.dev",
+    alt: "The setup guide page on eternalrichpresence.dev, starting with downloading and running the app.",
+  },
+];
 
 // Facial Recognition: the "Regocnition" spelling is the real filename
 const facialFront = img("Facial/FacialRecognitionFrontPage");
@@ -245,13 +325,40 @@ export const featuredProjects = [
     accent: LIVE,
     status: "live",
     sideband: true,
+    logo: emLogo,
+    stars: starsOf(monitor.repo) ?? monitor.stars,
+    badge: monitor.latest.tag,
+    pitch: "Turns an iPad into a second display for Windows, over Wi-Fi or USB.",
     description:
       "A Rust host and a native Swift iPad app that turn an iPad into a second display for Windows. Extend or mirror, over Wi-Fi or USB, with touch, Apple Pencil and PC audio.",
-    longDescription:
-      "Wireless second-monitor apps either cost a subscription, need a dongle, or buckle the moment the network gets busy.\n\n" +
-      "A Rust host captures the Windows desktop through DXGI and encodes it through FFmpeg on NVIDIA NVENC, AMD AMF or Intel Quick Sync, chosen by the graphics cards it finds, with libx264 as the software fallback. H.264 by default, HEVC if you ask for it. Each frame goes out as numbered UDP fragments to a SwiftUI iPad app that decodes on VideoToolbox and draws through Metal. Over USB the same messages go through the tunnel Apple's device service provides. UDP over TCP was deliberate. A late packet should not hold up everything behind it.\n\n" +
-      "Design details I'd defend: H.264 Baseline specifically because that's what the iPad's hardware decoder is happiest with; fragment counters widened u8 → u16 once frames started exceeding 255 fragments; on Wi-Fi the iPad asks again for a missing fragment as soon as a later one shows the gap, and gives the repair an 8 to 25 ms window, which pauses for up to 100 ms while traffic stalls; a keyframe is held and repaired for up to about a second instead of being dropped at that deadline, because on Wi-Fi losing 4 to 22% of its packets each replacement arrived incomplete too; the bitrate follows the iPad's own reports between 4 and 50 Mbps; discovery is mDNS, with manual IP and a QR code as the reliable paths.\n\n" +
-      "Honest status: the Windows installer is on GitHub Releases and the iPad app is on TestFlight, not the App Store yet. The installer is not code-signed yet either, so Windows SmartScreen asks before it runs. Mirroring works on Windows 10, version 1809 or later, and on Windows 11. Extending is built for Windows 11 and only works on some Windows 10 PCs. Every tap, keystroke and Pencil stroke goes back to the PC. I have not instrumented true glass-to-glass latency, so I don't quote a number for it. MIT, and the repository lives under Sideband now.",
+    // The facts were checked against v0.3.6. The sections are the same words
+    // as the paragraphs they replaced, with the inline labels made titles and
+    // the defended details made a list.
+    sections: [
+      {
+        title: "The problem",
+        body: "Wireless second-monitor apps either cost a subscription, need a dongle, or buckle the moment the network gets busy.",
+      },
+      {
+        title: "How it works",
+        body: "A Rust host captures the Windows desktop through DXGI and encodes it through FFmpeg on NVIDIA NVENC, AMD AMF or Intel Quick Sync, chosen by the graphics cards it finds, with libx264 as the software fallback. H.264 by default, HEVC if you ask for it. Each frame goes out as numbered UDP fragments to a SwiftUI iPad app that decodes on VideoToolbox and draws through Metal. Over USB the same messages go through the tunnel Apple's device service provides. UDP over TCP was deliberate. A late packet should not hold up everything behind it.",
+      },
+      {
+        title: "Design details I'd defend",
+        list: [
+          "H.264 Baseline specifically, because that's what the iPad's hardware decoder is happiest with.",
+          "Fragment counters widened u8 → u16 once frames started exceeding 255 fragments.",
+          "On Wi-Fi the iPad asks again for a missing fragment as soon as a later one shows the gap, and gives the repair an 8 to 25 ms window, which pauses for up to 100 ms while traffic stalls.",
+          "A keyframe is held and repaired for up to about a second instead of being dropped at that deadline, because on Wi-Fi losing 4 to 22% of its packets each replacement arrived incomplete too.",
+          "The bitrate follows the iPad's own reports between 4 and 50 Mbps.",
+          "Discovery is mDNS, with manual IP and a QR code as the reliable paths.",
+        ],
+      },
+      {
+        title: "Honest status",
+        body: "The Windows installer is on GitHub Releases and the iPad app is on TestFlight, not the App Store yet. The installer is not code-signed yet either, so Windows SmartScreen asks before it runs. Mirroring works on Windows 10, version 1809 or later, and on Windows 11. Extending is built for Windows 11 and only works on some Windows 10 PCs. Every tap, keystroke and Pencil stroke goes back to the PC. I have not instrumented true glass-to-glass latency, so I don't quote a number for it. MIT, and the repository lives under Sideband now.",
+      },
+    ],
     tech: ["Rust", "SwiftUI", "DXGI", "FFmpeg", "H.264 / HEVC", "VideoToolbox", "Metal", "Opus", "tokio", "mDNS"],
     features: [
       "Extend the desktop onto the iPad, landscape or portrait, or mirror any screen",
@@ -267,8 +374,9 @@ export const featuredProjects = [
     ],
     github: monitor.url,
     live: "https://eternalmonitor.dev",
-    images: [kaEternalMonitor, emWeb, emWebFeatures, emPC, emIpad],
-    imageLabels: ["Frame Transport", "eternalmonitor.dev", "Features", "Windows Host", "iPad Client"],
+    shots: emShots,
+    images: [kaEternalMonitor, ...emShots.map((s) => s.image)],
+    imageLabels: ["Frame Transport", "Windows App", "Performance", "iPad: Connect", "iPad: Settings"],
     // From the GitHub snapshot, so they are as new as the last deploy.
     metrics: [
       { label: "GitHub stars", value: count(monitor.stars) },
@@ -281,33 +389,65 @@ export const featuredProjects = [
   {
     slug: "eternal-rich-presence",
     title: "Eternal Rich Presence",
-    tagline: "Apple Music → Discord · eternalrichpresence.dev",
+    tagline: "Apple Music and Spotify → Discord · eternalrichpresence.dev",
     why:
       "Apple Music does not talk to Discord. So I made it talk, over Discord's raw IPC named pipes.",
     accent: LIVE,
     status: "live",
     sideband: true,
+    logo: erpLogo,
+    stars: starsOf("sidebandstudio/Eternal-Rich-Presence"),
+    badge: "Beta",
+    pitch: "Puts what you play in Apple Music or Spotify on your Discord profile, with cover art and Listen Along.",
     description:
       "Windows system-tray bridge putting Apple Music and Spotify on your Discord profile, with a Listen Along built on raw named pipes.",
-    longDescription:
-      "Apple Music doesn't talk to Discord, period. And Discord's Listen Along is Spotify-only, so an Apple Music listener can't share what they're playing at all.\n\n" +
-      "A Python tray app that reads Now Playing from the iTunes COM interface and Windows' System Media Transport Controls, then pushes it to Discord through pypresence. Cover art is pulled from the media session and uploaded so Discord has a public URL to show, with a fallback chain (litterbox → 0x0 → catbox) so a single host being down doesn't kill the artwork.\n\n" +
-      "The part I'm actually proud of: pypresence is send-only, so Listen Along was impossible with it. The app opens Discord's IPC named pipes (\\\\.\\pipe\\discord-ipc-0..9) directly over ctypes/kernel32, speaks the frame protocol by hand, and subscribes to ACTIVITY_JOIN, so when a friend clicks Join, it registers eternalrp:// and discord-{client_id}:// in HKCU and catches the launch. That's how an Apple Music listener and a Spotify listener end up in sync.\n\n" +
-      "Shipped as v1.0.0-beta: a PyInstaller --onefile build distributed through GitHub Releases, with a SHA-256 published for every build. Windows-only by construction, because it is built on the registry, COM and WinRT.",
-    tech: ["Python 3.9+", "pypresence", "spotipy", "WinRT", "pywin32", "pystray", "PyInstaller", "Astro"],
-    features: [
-      "iTunes COM + Windows SMTC metadata extraction",
-      "Raw named-pipe Discord listener for ACTIVITY_JOIN",
-      "eternalrp:// + discord-{client_id}:// URI schemes, no admin",
-      "Cover-art upload w/ litterbox → 0x0 → catbox fallback",
-      "PyInstaller --onefile build, SHA-256 per release",
-      "Tkinter settings window + pystray tray menu",
-      "74 tests across ~3.9k lines of Python",
+    // Checked against sidebandstudio/Eternal-Rich-Presence (README, CHANGELOG,
+    // the source and its one release) on 2026-12-04.
+    sections: [
+      {
+        title: "The problem",
+        body: "Apple Music doesn't talk to Discord, period. And Discord's own Listen Along is Spotify-only.",
+      },
+      {
+        title: "How it works",
+        body:
+          "A Python tray app reads Now Playing from Apple Music, through the iTunes COM interface or Windows' System Media Transport Controls, and from Spotify through its Web API once you add your own Spotify app's keys. Spotify is checked first. The song goes to Discord through pypresence, and paused music is not shown as live.\n\n" +
+          "Cover art is uploaded so Discord has a public address to show. The source tries hosts that delete it after about 24 hours first, litterbox and then 0x0, and only falls back to the permanent catbox if both fail. You can turn uploads off and show the app's icon instead.",
+      },
+      {
+        title: "The part I'm actually proud of",
+        body:
+          "pypresence is send-only, so Listen Along was impossible with it. The app opens Discord's IPC named pipes (\\\\.\\pipe\\discord-ipc-0..9) directly over ctypes/kernel32, speaks the frame protocol by hand, and subscribes to ACTIVITY_JOIN. It registers eternalrp:// and discord-{client_id}:// under HKCU, so it needs no admin rights, and catches the launch when a friend clicks Join.\n\n" +
+          "The join opens the song in Spotify at the same point when it can, and falls back to an Apple Music search when it can't. That's how an Apple Music listener and a Spotify listener end up in sync. Playing it on someone's Spotify needs Premium and an active device.",
+      },
+      {
+        title: "Honest status",
+        body:
+          "The one published release is v1.0.0-beta, from February 2026, a portable build on GitHub Releases. In that build you paste your own Discord Client ID. The source has moved on since: it reads 2.0.0, comes with the app's own Discord application so there is nothing to set up, and its build script writes a zip and SHA-256 checksums for the next release. Windows 10 or later only, by construction, because it is built on the registry, COM and WinRT. GPL-3.0.",
+      },
     ],
-    github: "https://github.com/whoisaldo/Eternal-Rich-Presence",
+    tech: ["Python 3.9+", "pypresence", "spotipy", "WinRT", "pywin32", "pystray", "Tkinter", "PyInstaller", "Astro"],
+    features: [
+      "Apple Music through iTunes COM or Windows SMTC",
+      "Spotify through its Web API, checked first when set up",
+      "Raw named-pipe Discord listener for ACTIVITY_JOIN",
+      "eternalrp:// + discord-{client_id}:// handlers for your user, no admin",
+      "Cover art on 24-hour hosts first, permanent catbox last, or off",
+      "Join requests accepted for you, unless you turn that off",
+      "Tray menu with the Listen Along link, pause, reconnect and settings",
+      "74 tests across about 4,900 lines of Python",
+    ],
+    github: "https://github.com/sidebandstudio/Eternal-Rich-Presence",
     live: "https://eternalrichpresence.dev",
-    images: [kaERP, erpWeb, erpWebFeatures, erpWebSetup, erpTerminal, erpDiscord],
-    imageLabels: ["Now Playing", "eternalrichpresence.dev", "Features", "Setup Guide", "Terminal", "Discord Profile"],
+    shots: erpShots,
+    images: [kaERP, ...erpShots.map((s) => s.image)],
+    imageLabels: ["Now Playing", "Discord Profile", "eternalrichpresence.dev", "Terminal", "Setup Guide"],
+    metrics: [
+      ...starsMetric("sidebandstudio/Eternal-Rich-Presence"),
+      { label: "Latest release, Feb 2026", value: "v1.0.0-beta" },
+      { label: "Runs on", value: "Windows 10+" },
+      { label: "License", value: "GPL-3.0" },
+    ],
     stats: { lang: "Python 3.9+", tests: "74", os: "Windows" },
   },
   {
@@ -369,68 +509,97 @@ export const featuredProjects = [
   },
 ];
 
+// Every other board's captures, for its page on the front site: the images
+// behind its key art. The generated plates stay the playground's and lead no
+// page there.
+for (const p of featuredProjects) {
+  p.shots ??= (p.images ?? []).slice(1).map((image, i) => ({ image, label: p.imageLabels?.[i + 1] }));
+}
+
 // Projects with a page on the front site and nowhere else. The playground
 // builds its boards, Work deck, braindance places and cinema from
 // featuredProjects, one each, so these stay out of it: an entry there is a
-// new board in the city. src/data/work.js gives them their /work/ pages. No
-// key art, so their pages start at the words.
+// new board in the city. src/data/work.js gives them their /work/ pages.
 export const frontProjects = [
+  // Every statement here comes from sidebandstudio/clawtrate (README,
+  // docs/architecture.md, docs/decisions.md, its releases and contributors)
+  // or clawtrate.dev, as of 2026-12-04. The reviewer's list of each claim
+  // and its source was kept with this change.
   {
-    slug: "agent-workflow",
-    title: "Agentic workflow",
-    tagline: "skills and recipes for Claude Code and Codex · open source",
-    accent: LIVE,
-    status: "live",
-    description:
-      "The skills and setup recipes I use to run Claude Code and Codex like a small dev team, published so anyone can take the parts that fit their own setup.",
-    longDescription:
-      "Three public repositories. aldos-agentic-workflow is the main one: the 27 bundled skills, orchestration rules and command-line tools I run every day. A coordinator agent hands builds and reviews across Claude and Codex accounts, moves the builders to a second account when a usage window closes, and sends GPU and display tests to a Windows PC. One skill, aldo-mode, is the front door. It reads the request and picks the workflow for it. The setup recipes around that cover T3 Code, Tailscale and Cloudflare preview tunnels, among others.\n\n" +
-      "Its own skills install as a Claude Code plugin, or through the skills CLI for Codex, Cursor and other Agent Skills harnesses. The vendored and optional skills, the fleet command-line tools and a small Python selector come with a clone of the repository. The selector plans a selection from a preset such as minimal, personal-code or student and copies only those files into a new folder, with a manifest, checking each file's hash. It installs nothing and signs in to nothing. Credentials and sessions stay out of Git, and CI runs Gitleaks over the whole history.\n\n" +
-      "claude-codex-skills is three skills that let Claude Code hand off the jobs it is bad at. codex-image gets a real PNG out of the Codex CLI's image generator. codex-3d has Codex model a three.js module, a Blender GLB or an animatable SVG, renders it headlessly and lets Codex fix what it sees in its own render. codex-computer-use drives a running page in headless Chrome, screenshots every state and answers pass or fail with the evidence. Claude writes the code, Codex draws, models or inspects, and Claude looks at what came back before wiring it in.\n\n" +
-      "codex-image-skill is where it started, the image skill on its own. It runs Codex read-only and takes only the images from its own thread, so parallel runs never mix. It uses the ChatGPT login Codex already has, with no API key.",
-    tech: ["Python", "Claude Code", "Codex CLI", "Agent Skills", "headless Chrome", "Blender MCP", "three.js", "Gitleaks"],
-    features: [
-      "A selector that lists, plans and pulls a kit from presets",
-      "27 bundled skills, with aldo-mode as the entry point",
-      "Its own skills install as a Claude Code plugin or through the skills CLI",
-      "Exports only inventoried files and checks their hashes",
-      "Gitleaks over the whole history on every push",
-      "codex-image: real raster images through Codex's image_gen",
-      "codex-3d: geometry rendered headlessly, then fixed from its own render",
-      "codex-computer-use: headless Chrome checks with screenshots as evidence",
-      "Wrappers in plain Python, standard library only",
-    ],
-    github: "https://github.com/whoisaldo/aldos-agentic-workflow",
-    moreSource: [
-      { label: "claude-codex-skills", href: "https://github.com/whoisaldo/claude-codex-skills" },
-      { label: "codex-image-skill", href: "https://github.com/whoisaldo/codex-image-skill" },
-    ],
-    live: null,
-  },
-  {
-    slug: "github-reskin",
-    title: "GitHub Reskin",
-    tagline: "browser extension and userscript · themes for github.com",
-    accent: LIVE,
-    status: "live",
+    slug: "clawtrate",
+    title: "Clawtrate",
+    tagline: "desktop app for OpenClaw · clawtrate.dev",
+    accent: BUILDING,
+    status: "beta",
     sideband: true,
+    logo: ctLogo,
+    stars: starsOf("sidebandstudio/clawtrate"),
+    badge: "Beta",
+    pitch: "A free, open-source desktop app for working with your OpenClaw bots.",
     description:
-      "A browser extension and userscript that restyle github.com and gist.github.com in your own browser, with 25 themes, a theme builder, and a GitHub Action that draws your contribution graph in your colours.",
-    longDescription:
-      "Thirteen anime themes and twelve classic editor themes. A theme sets more than colours: the header, panels, fonts, code highlighting, diffs and the contribution graph. Full draws each theme's backgrounds and effects, and Calm keeps only the colours.\n\n" +
-      "The builder starts from three colours and goes as far as fonts, patterns and your own images. It imports a theme from a file, pasted JSON or a share code, and it can give you a prompt to paste into a chatbot. GitHub Reskin itself never contacts an AI service. It asks for one permission, storage, plus the two GitHub sites, and it makes no network requests.\n\n" +
-      "It isn't in the Chrome Web Store or on Firefox Add-ons yet, so you build it from source, or install the userscript, which is how it runs in Safari. I built it with Ali Tleis. MIT.",
-    tech: ["JavaScript", "WebExtensions", "Userscript", "GitHub Actions", "GraphQL", "Astro"],
-    features: [
-      "13 anime themes and 12 classic editor themes",
-      "Theme builder with import and export by file, JSON or share code",
-      "Full or Calm, and reduced motion is respected",
-      "Userscript for Safari and other browsers",
-      "GitHub Action that draws your contribution graph as an SVG",
-      "One permission, no network requests, no analytics",
+      "A free, open-source desktop app for OpenClaw. It sets up a gateway on your Mac or connects to one you run, and shows each bot's tasks, conversation and work in one window. In beta on macOS, with new builds every day.",
+    sections: [
+      {
+        title: "What it is",
+        body:
+          "OpenClaw runs AI agents on a gateway you host, with their models, tools and memory. Clawtrate is a desktop app for them, and it calls them bots. It sets up a local OpenClaw gateway on your Mac, or connects to one you already run. Your bots live in a sidebar with their tasks under each one, the conversation sits in the middle, and the Work pane beside it shows the task's files.\n\n" +
+          "A run's actions fold into one line at the end of the run. Open it and each action is a card in plain words: read notes.md, edited house-log.md, searched the web. Approvals, questions and messages to other bots stay in view.",
+      },
+      {
+        title: "How it works",
+        body:
+          "OpenClaw runs the bots, and Clawtrate is only the client. One host process holds the gateway connection and the device key. On the desktop that host is Electron's main process, and for a browser it is a small web host. The interface never talks to the gateway. It draws the state the host sends and sends commands back.\n\n" +
+          "It joins the gateway as a paired device that starts read-only, asks once for more the first time you send or answer something, and never asks for admin. Where the gateway lacks something a feature needs, the project adds an OpenClaw plugin, and the Mac beta installs none onto your gateway when you connect.",
+      },
+      {
+        title: "Honest status",
+        body:
+          "Clawtrate is in beta, on macOS 13 or later for Apple silicon and Intel. Every build is signed with a Developer ID and notarized by Apple. A new beta build comes out every day, and Settings → Updates installs it. Windows builds are not published yet, and the iPhone app is still in development with no public release. Connecting over SSH, per-bot tool permissions and voice are on the roadmap, not in the beta.\n\n" +
+          "You bring your own model provider account, and its credentials stay on the gateway. It is MIT, built in the open, and not affiliated with OpenClaw. I have written nearly nine in ten of its commits.",
+      },
     ],
-    github: "https://github.com/sidebandstudio/GitHub-Reskin",
-    live: "https://sidebandstudio.github.io/GitHub-Reskin/",
+    tech: ["TypeScript", "React 19", "Electron", "electron-vite", "OpenClaw gateway client", "Expo", "Vitest", "Playwright"],
+    features: [
+      "Sets up OpenClaw on your Mac, or connects to a gateway on this computer or another",
+      "Bots with their own name, job, avatar, model and reasoning effort",
+      "Tasks under each bot, and a running turn you can steer or stop",
+      "Plain-words action cards, with commands and thinking shown on request",
+      "Approvals and bot questions answered in the chat",
+      "Routines in list and calendar views, with run history",
+      "Usage by bot, with daily or weekly token warning budgets",
+      "Search across bots, tasks, messages, files and settings with ⌘ K",
+      "Read-only following, or full control with the exact grants shown",
+    ],
+    github: "https://github.com/sidebandstudio/clawtrate",
+    live: "https://clawtrate.dev",
+    shots: [
+      {
+        image: ctRun,
+        label: "A finished run: the answer, its actions folded into one line, and the bots in the sidebar",
+        alt: "Clawtrate's dark window. The sidebar lists bots named Otto, Juniper, Marlow, Pip and Quartermaster, with Otto's tasks under him. In the middle Otto reports that the disk is now at 61 percent, with a before and after table, and the run's actions sit behind a line that reads 2 actions.",
+      },
+      {
+        image: ctRoutines,
+        label: "Routines on a week calendar",
+        alt: "Clawtrate's Routines page as a week calendar: a nightly backup check every morning at 4 AM, a morning digest on weekdays at 8 AM, and checks that repeat every 30 minutes and every 2 hours.",
+      },
+      {
+        image: ctUsage,
+        label: "A bot's weekly token budget, warned at 82%",
+        alt: "A bot's Usage page in Clawtrate: 1,640,000 of 2,000,000 tokens used this week, a warning that Otto has used 82% of its weekly budget, and input, output and cache totals with a cost of about $3.29.",
+      },
+      {
+        image: ctSearch,
+        label: "Search with ⌘ K",
+        alt: "Clawtrate's search box with the word router, listing one task named Router firmware and two messages from it.",
+      },
+    ],
+    metrics: [
+      ...starsMetric("sidebandstudio/clawtrate"),
+      { label: "Runs on", value: "macOS 13+" },
+      { label: "Builds", value: "Daily betas" },
+      { label: "License", value: "MIT" },
+    ],
   },
 ];
 

@@ -84,16 +84,31 @@ const SOURCES = [
   ["ui", "SignatureCuts/SignatureCutsWebView.png"],
   ["ui", "SignatureCuts/SignatureCutsPhoneView.png"],
 
-  ["ui", "EternalRichPresence/EternalRichPresenceWebLanding.png"],
-  ["ui", "EternalRichPresence/EternalRichPresenceWebFeatures.png"],
-  ["ui", "EternalRichPresence/EternalRichPresenceWebSetup.png"],
+  // Eternal Rich Presence: its Discord card and console (the repository's
+  // own captures), and eternalrichpresence.dev as sideband.studio published
+  // it on 2026-10-27.
   ["ui", "EternalRichPresence/EternalRichPresenceDiscordProfileView.png"],
   ["ui", "EternalRichPresence/EternalRichPresenceTerminal.png"],
+  ["ui", "EternalRichPresence/EternalRichPresenceSite2026.webp"],
+  ["ui", "EternalRichPresence/EternalRichPresenceSetup2026.webp"],
 
-  ["ui", "EternalMonitor/EternalMonitorWebLanding.png"],
-  ["ui", "EternalMonitor/EternalMonitorWebFeatures.png"],
-  ["ui", "EternalMonitor/EternalMonitorPCView.png"],
-  ["ui", "EternalMonitor/EternalMonitorIpadView.png"],
+  // Eternal Monitor 0.3: the Windows app and the iPad app, from
+  // sideband.studio's product captures and eternalmonitor.dev (2026-10).
+  ["ui", "EternalMonitor/EternalMonitorHostStream.webp"],
+  ["ui", "EternalMonitor/EternalMonitorHostPerformance.webp"],
+  ["ui", "EternalMonitor/EternalMonitorIpadConnect.webp"],
+  ["ui", "EternalMonitor/EternalMonitorIpadSettings.webp"],
+
+  // Clawtrate's beta, from clawtrate.dev: the app window and its docs'
+  // pictures (2026-11-28 and 2026-12-03).
+  ["ui", "Clawtrate/ClawtrateRun.webp"],
+  ["ui", "Clawtrate/ClawtrateRoutines.webp"],
+  ["ui", "Clawtrate/ClawtrateUsage.webp"],
+  ["ui", "Clawtrate/ClawtrateSearch.webp"],
+
+  // The products' own logos, from their repositories.
+  ["logo", "Products/ClawtrateLogo.png"],
+  ["logo", "Products/EternalMonitorIcon.png"],
 
   ["ui", "Facial/FacialRecognitionFrontPage.png"],
   ["ui", "Facial/FacialRecognitionHappy.png"],

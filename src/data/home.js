@@ -147,18 +147,13 @@ export const timeline = [
   },
 ];
 
-// Chosen to cover the range: systems, a mod, a desktop tool, a product, the
-// agent tooling and a browser extension.
-// `line` is the one sentence a row shows closed; opening it shows the
-// project's own description, stack and links from projects.js, and the way
-// to its page.
+// The three products, in the order Ali gave: each a row with its logo, its
+// name, this one sentence and its stars, and the whole row a link to its
+// page (src/data/work.js), where the rest is.
 export const built = [
+  { slug: "clawtrate", line: "A desktop app for your OpenClaw bots, in beta on the Mac." },
   { slug: "eternal-monitor", line: "Turns an iPad into a second display for Windows, over Wi-Fi or USB." },
-  { slug: "eternal-exchange", line: "Equivalent-exchange alchemy for Minecraft, on Fabric." },
-  { slug: "eternal-rich-presence", line: "Puts Apple Music on your Discord profile." },
-  { slug: "exerly-fitness", line: "A fitness platform with an AI coach. Live on the web, iOS in review." },
-  { slug: "agent-workflow", line: "Skills and recipes that run Claude Code and Codex like a small team." },
-  { slug: "github-reskin", line: "Themes for GitHub, and a builder for your own." },
+  { slug: "eternal-rich-presence", line: "Puts what you play in Apple Music or Spotify on your Discord profile." },
 ];
 
 export const playgroundCard = {
