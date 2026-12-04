@@ -83,7 +83,7 @@ TypeScript · JavaScript · C++ · Python · Java · C# · Rust · Swift · Go
             "README.md": { type: "file", content: `# Eternal Monitor\niPad as a second display for Windows, over Wi-Fi or USB: Rust host + SwiftUI iPad client\n\nTech: Rust, SwiftUI, DXGI, H.264/HEVC, VideoToolbox, UDP\nLive: eternalmonitor.dev\nRepo: github.com/sidebandstudio/EternalMonitor` }
           }},
           "exerly-fitness": { type: "dir", children: {
-            "README.md": { type: "file", content: `# Exerly Fitness\nWeb (React 19) + Node/Express API + AI coach, with a native SwiftUI iOS client built and awaiting the App Store\n\nTech: SwiftUI, React 19, Node.js, Express 5, MongoDB/SQLite, gemini-2.0-flash-lite, JWT\n51 REST endpoints · AI capped at 5/hr · 20/day\nLive: exerlyfitness.com\nRepo: github.com/whoisaldo/Exerly-Fitness` }
+            "README.md": { type: "file", content: `# Exerly Fitness\nWeb (React 19) + Node/Express API + AI coach, with a native SwiftUI iOS client built and awaiting the App Store\n\nTech: SwiftUI, React 19, Node.js, Express 5, PostgreSQL, gemini-2.0-flash-lite, JWT\n51 REST endpoints · AI capped at 5/hr · 20/day\nLive: exerlyfitness.com\nRepo: github.com/whoisaldo/Exerly-Fitness` }
           }},
           "eternal-exchange": { type: "dir", children: {
             "README.md": { type: "file", content: `# EternalExchange\nEquivalent-exchange alchemy for Minecraft 1.21.1 on Fabric, a spin-off of ProjectE\n\nA recipe-graph solver prices every item at world load using exact BigFraction math.\nCarries a 2,031-line compatibility layer + 9 Mixins for primitives Fabric doesn't provide.\n\n39,399 LOC · 450 Java files · 86 items · 21 blocks · 15 GUIs\nTech: Java 21, Fabric Loader, Fabric API, Gradle/Loom, Mixin\nLive: eternalexchangemod.com\nRepo: github.com/whoisaldo/EternalExchange` }
@@ -92,7 +92,7 @@ TypeScript · JavaScript · C++ · Python · Java · C# · Rust · Swift · Go
             "README.md": { type: "file", content: `# Moops Bookstore\nSocial reading tracker: shelves, reviews, clubs, streaks\n\nTech: React, TypeScript, Node.js, MongoDB, Google Books API, JWT\nLive: moopsbooks.com\nRepo: private` }
           }},
           "eternal-rich-presence": { type: "dir", children: {
-            "README.md": { type: "file", content: `# Eternal Rich Presence\nWindows tray app bridging Apple Music & Spotify → Discord Rich Presence\n\nListen Along built on Discord's raw IPC named pipes (pypresence is send-only).\n\nTech: Python 3.9+, pypresence, spotipy, WinRT, pywin32, PyInstaller\n74 tests · ~3.9k lines\nLive: eternalrichpresence.dev\nRepo: github.com/whoisaldo/Eternal-Rich-Presence` }
+            "README.md": { type: "file", content: `# Eternal Rich Presence\nWindows tray app bridging Apple Music & Spotify → Discord Rich Presence\n\nListen Along on its own connection to Discord's raw IPC named pipes, in the source.\n\nTech: Python 3.9+, pypresence, spotipy, WinRT, pywin32, PyInstaller\n74 tests · ~4.9k lines\nLive: eternalrichpresence.dev\nRepo: github.com/whoisaldo/Eternal-Rich-Presence` }
           }},
           "signature-cuts-413": { type: "dir", children: {
             "README.md": { type: "file", content: `# Signature Cuts 413\nProduction barbershop site (Chicopee, MA)\n\nTech: Next.js 14, TypeScript, Tailwind, Framer Motion (SSG on GitHub Pages)\nLive: signaturecutschicopee.com` }
@@ -694,7 +694,7 @@ AUTHOR
 
   02  EXERLY FITNESS
       Web live · native SwiftUI iOS built, awaiting the App Store
-      React 19 · SwiftUI · Node · Express 5 · MongoDB · Gemini · JWT
+      React 19 · SwiftUI · Node · Express 5 · PostgreSQL · Gemini · JWT
       → exerlyfitness.com  ·  github.com/whoisaldo/Exerly-Fitness
 
   03  ETERNALEXCHANGE

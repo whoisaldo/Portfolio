@@ -77,7 +77,7 @@ export default function RichPresenceDemo({ toolbar }) {
           </div>
           {join && (
             <p className="mt-3 prose-dark text-[0.9375rem] leading-[1.6]">
-              pypresence is send-only, so Listen Along could not exist on it. The app opens Discord's IPC named pipes directly over ctypes, frames the protocol by hand, subscribes to ACTIVITY_JOIN, and registers eternalrp:// so a friend's click launches into it.
+              In the source, the app keeps a second connection to Discord of its own for this. It opens Discord's IPC named pipes directly over ctypes, frames the protocol by hand, subscribes to ACTIVITY_JOIN, and registers eternalrp:// so a friend's click launches into it.
             </p>
           )}
         </div>

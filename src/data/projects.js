@@ -237,13 +237,13 @@ export const featuredProjects = [
     longDescription:
       "An npm-workspaces monorepo (apps/api, apps/web, apps/ios) behind one REST backend, so the browser and the phone read the same account and the same data. The AI coach builds its prompt from your real profile: age, weight, goals, logged progress. It does not answer in a vacuum.\n\n" +
       "Where it stands: the web app is live at exerlyfitness.com (GitHub Pages) against an Express API on DigitalOcean. The iOS client is real and written. 71 Swift files, roughly 9k lines, and a 12-step onboarding that computes maintenance calories via Mifflin-St Jeor. It has not shipped to the App Store yet, so the site says 'coming soon' and so do I.\n\n" +
-      "Details worth keeping: nutrition lookups fall back FatSecret → Open Food Facts so a barcode scan rarely dead-ends, the API runs MongoDB in production and SQLite locally so a contributor can boot it with zero services, and AI usage is capped at 5 credits an hour / 20 a day to keep the bill sane.",
-    tech: ["SwiftUI", "React 19", "TypeScript", "Node.js", "Express 5", "MongoDB", "SQLite", "Gemini 2.0 Flash-Lite", "HealthKit"],
+      "Details worth keeping: nutrition lookups fall back FatSecret → Open Food Facts so a barcode scan rarely dead-ends, the API runs on PostgreSQL through one data adapter that every route goes through, and AI usage is capped at 5 credits an hour / 20 a day to keep the bill sane.",
+    tech: ["SwiftUI", "React 19", "TypeScript", "Node.js", "Express 5", "PostgreSQL", "Gemini 2.0 Flash-Lite", "HealthKit"],
     features: [
       "51 REST endpoints shared by web + iOS",
       "React 19 web dashboard + admin panel",
       "AI coach on gemini-2.0-flash-lite, 5/hr · 20/day credits",
-      "Dual-mode DB: MongoDB (prod) / SQLite (local)",
+      "PostgreSQL behind one data adapter",
       "Barcode scanning w/ FatSecret → Open Food Facts fallback",
       "12-step Mifflin-St Jeor onboarding on iOS",
       "Apple Health reads steps + active energy",
@@ -400,9 +400,13 @@ export const featuredProjects = [
     badge: "Beta",
     pitch: "Puts what you play in Apple Music or Spotify on your Discord profile, with cover art and Listen Along.",
     description:
-      "Windows system-tray bridge putting Apple Music and Spotify on your Discord profile, with a Listen Along built on raw named pipes.",
+      "A Windows tray app that puts what you play in Apple Music or Spotify on your Discord profile, with cover art and a Listen Along link.",
     // Checked against sidebandstudio/Eternal-Rich-Presence (README, CHANGELOG,
-    // the source and its one release) on 2026-12-04.
+    // the source and its one release) on 2026-12-04. The downloadable beta and
+    // the current source differ, so the page keeps them apart: what the beta
+    // does is from its release notes, the source it was built from (ffe518d)
+    // and the modules inside its exe; the rest is the source today, much of it
+    // under the changelog's Unreleased.
     sections: [
       {
         title: "The problem",
@@ -411,26 +415,32 @@ export const featuredProjects = [
       {
         title: "How it works",
         body:
-          "A Python tray app reads Now Playing from Apple Music, through the iTunes COM interface or Windows' System Media Transport Controls, and from Spotify through its Web API once you add your own Spotify app's keys. Spotify is checked first. The song goes to Discord through pypresence, and paused music is not shown as live.\n\n" +
-          "Cover art is uploaded so Discord has a public address to show. The source tries hosts that delete it after about 24 hours first, litterbox and then 0x0, and only falls back to the permanent catbox if both fail. You can turn uploads off and show the app's icon instead.",
+          "A Python tray app reads Now Playing from Apple Music, through the iTunes COM interface or Windows' System Media Transport Controls, and from Spotify through its Web API once you add your own Spotify app's keys. The song goes to Discord through pypresence, with its cover art uploaded so Discord has a public address to show. Each song carries a Listen Along link with the track and the point in it, and opening the link plays that song in Spotify at the same point when it can. Windows only, because it is built on COM and WinRT.",
+      },
+      {
+        title: "The beta you can download",
+        body:
+          "The one published release is v1.0.0-beta, from February 2026, a portable build on GitHub Releases. It comes with the app's own Discord Client ID, so Discord needs no setup. Spotify does: you add keys from your own Spotify app. It checks Apple Music before Spotify and uploads cover art to catbox, which keeps it for good. Its release notes describe an older licence, for personal use only.",
+      },
+      {
+        title: "What the source does now",
+        body:
+          "The source has moved on and reads 2.0.0, with no release yet. It is GPL-3.0 and needs Windows 10 or later. It checks Spotify first and does not show paused music as live. Cover art goes first to hosts that delete it after about 24 hours, litterbox and then 0x0, and only falls back to the permanent catbox if both fail. Two switches the beta does not have turn uploads off, to show the app's icon instead, and stop it accepting join requests for you. Its build script writes a zip and SHA-256 checksums for the next release.",
       },
       {
         title: "The part I'm actually proud of",
         body:
-          "pypresence is send-only, so Listen Along was impossible with it. The app opens Discord's IPC named pipes (\\\\.\\pipe\\discord-ipc-0..9) directly over ctypes/kernel32, speaks the frame protocol by hand, and subscribes to ACTIVITY_JOIN. It registers eternalrp:// and discord-{client_id}:// under HKCU, so it needs no admin rights, and catches the launch when a friend clicks Join.\n\n" +
-          "The join opens the song in Spotify at the same point when it can, and falls back to an Apple Music search when it can't. That's how an Apple Music listener and a Spotify listener end up in sync. Playing it on someone's Spotify needs Premium and an active device.",
-      },
-      {
-        title: "Honest status",
-        body:
-          "The one published release is v1.0.0-beta, from February 2026, a portable build on GitHub Releases. In that build you paste your own Discord Client ID. The source has moved on since: it reads 2.0.0, comes with the app's own Discord application so there is nothing to set up, and its build script writes a zip and SHA-256 checksums for the next release. Windows 10 or later only, by construction, because it is built on the registry, COM and WinRT. GPL-3.0.",
+          "This is in the source, not the beta yet. Beside pypresence, which sends the song, the app keeps a second connection to Discord of its own to hear when a friend clicks Join. It opens Discord's IPC named pipes, \\\\.\\pipe\\discord-ipc-0 to 9, directly over ctypes and kernel32, speaks the frame protocol by hand, and subscribes to ACTIVITY_JOIN. It registers eternalrp:// and discord-{client_id}:// under HKCU, so it needs no admin rights, and catches the launch that follows.\n\n" +
+          "The join opens the song in Spotify at the same point when it can. If Spotify has no active device or its servers fail, it asks you to try again. Otherwise it falls back to an Apple Music search. That's how an Apple Music listener and a Spotify listener end up in sync. Playing it on someone's Spotify needs Premium.",
       },
     ],
     tech: ["Python 3.9+", "pypresence", "spotipy", "WinRT", "pywin32", "pystray", "Tkinter", "PyInstaller", "Astro"],
+    // Everything here is the source today; the beta is its own section.
+    featuresTitle: "What the source does",
     features: [
       "Apple Music through iTunes COM or Windows SMTC",
       "Spotify through its Web API, checked first when set up",
-      "Raw named-pipe Discord listener for ACTIVITY_JOIN",
+      "Its own named-pipe connection to Discord, listening for ACTIVITY_JOIN",
       "eternalrp:// + discord-{client_id}:// handlers for your user, no admin",
       "Cover art on 24-hour hosts first, permanent catbox last, or off",
       "Join requests accepted for you, unless you turn that off",
@@ -446,7 +456,7 @@ export const featuredProjects = [
       ...starsMetric("sidebandstudio/Eternal-Rich-Presence"),
       { label: "Latest release, Feb 2026", value: "v1.0.0-beta" },
       { label: "Runs on", value: "Windows 10+" },
-      { label: "License", value: "GPL-3.0" },
+      { label: "Source license", value: "GPL-3.0" },
     ],
     stats: { lang: "Python 3.9+", tests: "74", os: "Windows" },
   },
@@ -537,7 +547,7 @@ export const frontProjects = [
     badge: "Beta",
     pitch: "A free, open-source desktop app for working with your OpenClaw bots.",
     description:
-      "A free, open-source desktop app for OpenClaw. It sets up a gateway on your Mac or connects to one you run, and shows each bot's tasks, conversation and work in one window. In beta on macOS, with new builds every day.",
+      "A free, open-source desktop app for OpenClaw. It sets up a gateway on your Mac or connects to one you run, and shows each bot's tasks, conversation and work in one window. In beta on macOS, with frequent builds.",
     sections: [
       {
         title: "What it is",
@@ -554,7 +564,7 @@ export const frontProjects = [
       {
         title: "Honest status",
         body:
-          "Clawtrate is in beta, on macOS 13 or later for Apple silicon and Intel. Every build is signed with a Developer ID and notarized by Apple. A new beta build comes out every day, and Settings → Updates installs it. Windows builds are not published yet, and the iPhone app is still in development with no public release. Connecting over SSH, per-bot tool permissions and voice are on the roadmap, not in the beta.\n\n" +
+          "Clawtrate is in beta, on macOS 13 or later for Apple silicon and Intel. Its built-in OpenClaw setup downloads Node.js and OpenClaw builds that do not support macOS 13.0 to 13.4, so on those you install OpenClaw separately and connect to it. Every build is signed with a Developer ID and notarized by Apple. Beta builds come out often, at least one a day from November 22 to December 4, and Settings → Updates installs them. Windows builds are not published yet, and the iPhone app is still in development with no public release. Connecting over SSH, per-bot tool permissions and voice are on the roadmap, not in the beta.\n\n" +
           "You bring your own model provider account, and its credentials stay on the gateway. It is MIT, built in the open, and not affiliated with OpenClaw. I have written nearly nine in ten of its commits.",
       },
     ],
@@ -597,7 +607,7 @@ export const frontProjects = [
     metrics: [
       ...starsMetric("sidebandstudio/clawtrate"),
       { label: "Runs on", value: "macOS 13+" },
-      { label: "Builds", value: "Daily betas" },
+      { label: "Builds", value: "Frequent betas" },
       { label: "License", value: "MIT" },
     ],
   },

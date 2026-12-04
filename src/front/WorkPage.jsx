@@ -432,7 +432,7 @@ export default function WorkPage() {
                 </Part>
               )}
               {entry.features && (
-                <Part title="What it does">
+                <Part title={entry.featuresTitle ?? "What it does"}>
                   <Ticks items={entry.features} />
                 </Part>
               )}
