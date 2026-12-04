@@ -6,7 +6,8 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  SnapshotError, isPublic, main, monitorStats, refuseEmptied, searchAll, summarize, validate, writeSnapshot,
+  PRODUCT_REPOS, SnapshotError, avatarOwners, imageType, isPublic, main, monitorStats, productStats, refuseEmptied,
+  saveAvatars, searchAll, summarize, validate, writeSnapshot,
 } from "../scripts/github-snapshot.mjs";
 
 const pr = (repo, number, merged, title = `Change ${number}`) => ({
@@ -211,6 +212,86 @@ test("a warning never repeats an error's own text, which can quote an unchecked 
     assert.match(warned[1], /pull request search: no answer/);
     assert.ok(warned.every((line) => !line.includes("closed-widget")));
     assert.equal(readFileSync(file, "utf8"), kept);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the co-founder's calendar repository is on the skip list, so it is not listed as someone else's", () => {
+  const items = [pr("alitleis123/NEU-Academic-Calendar-ICS", 1, "2026-01-02T00:00:00Z"), pr("example-org/open-widget", 2, "2026-01-02T00:00:00Z")];
+  const repos = {
+    "alitleis123/NEU-Academic-Calendar-ICS": repo("alitleis123/NEU-Academic-Calendar-ICS", 0),
+    "example-org/open-widget": repo("example-org/open-widget", 1),
+  };
+  assert.deepEqual(summarize(items, repos).map((g) => g.repo), ["example-org/open-widget"]);
+});
+
+test("a product's stars come only from a repository the API reports as public", () => {
+  assert.equal(PRODUCT_REPOS.length, 3);
+  assert.deepEqual(productStats(repo("example-org/app", 7)), { repo: "example-org/app", url: "https://github.com/example-org/app", stars: 7 });
+  assert.equal(productStats(repo("example-org/app", 7, { private: true, visibility: "private" })), null);
+  assert.equal(productStats(null), null);
+});
+
+test("a snapshot with a product missing its stars is refused", () => {
+  const m = monitorStats(repo("a/b", 1, { forks_count: 0 }), [], { tag_name: "v1", published_at: "2026-01-01T00:00:00Z" });
+  assert.doesNotThrow(() => validate({ contributions: [], eternalMonitor: m, products: [productStats(repo("a/b", 0))] }));
+  assert.throws(() => validate({ contributions: [], eternalMonitor: m, products: [{ repo: "a/b", url: "u" }] }), SnapshotError);
+  assert.throws(() => validate({ contributions: [], eternalMonitor: m, products: [{ repo: "a/b", url: "u", stars: -1 }] }), SnapshotError);
+});
+
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const JPG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const avatar = (id) => `https://avatars.githubusercontent.com/u/${id}?v=4`;
+
+test("an avatar is a PNG or a JPEG by its first bytes, nothing else", () => {
+  assert.equal(imageType(PNG), "png");
+  assert.equal(imageType(JPG), "jpg");
+  assert.equal(imageType(new TextEncoder().encode("<html>not found</html>")), null);
+  assert.equal(imageType(undefined), null);
+});
+
+test("each owner is named once, lower case, with the avatar its repository's lookup gave", () => {
+  const groups = [{ repo: "Example-Org/one" }, { repo: "example-org/two" }, { repo: "other/three" }];
+  const repos = {
+    "Example-Org/one": { owner: { avatar_url: avatar(1) } },
+    "example-org/two": { owner: { avatar_url: avatar(1) } },
+    "other/three": null,
+  };
+  assert.deepEqual(avatarOwners(groups, repos), [
+    { login: "example-org", url: avatar(1) },
+    { login: "other", url: undefined },
+  ]);
+});
+
+test("avatars are saved from GitHub's avatar host only; a failed download keeps the copy there, and owners no longer listed lose theirs", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "github-avatars-"));
+  try {
+    writeFileSync(join(dir, "kept.png"), "old");
+    writeFileSync(join(dir, "gone.png"), "old");
+    writeFileSync(join(dir, "switched.png"), "old");
+    writeFileSync(join(dir, "notes.txt"), "not an avatar");
+    const asked = [];
+    const answers = { [avatar(1)]: PNG, [avatar(3)]: JPG, [avatar(4)]: new TextEncoder().encode("<html>") };
+    const download = async (url) => {
+      asked.push(url);
+      const bytes = answers[url.replace(/&s=96$/, "")];
+      if (!bytes) throw new Error("could not reach example-org");
+      return bytes;
+    };
+    const saved = await saveAvatars(dir, [
+      { login: "fresh", url: avatar(1) },
+      { login: "kept", url: avatar(2) },
+      { login: "switched", url: avatar(3) },
+      { login: "not-an-image", url: avatar(4) },
+      { login: "elsewhere", url: "https://example.com/a.png" },
+      { login: "../escape", url: avatar(1) },
+    ], download);
+    assert.equal(saved, 2);
+    assert.ok(asked.every((url) => url.startsWith("https://avatars.githubusercontent.com/") && url.endsWith("&s=96")));
+    assert.deepEqual(readdirSync(dir).sort(), ["fresh.png", "kept.png", "notes.txt", "switched.jpg"]);
+    assert.deepEqual([...readFileSync(join(dir, "fresh.png"))], [...PNG]);
+    assert.equal(readFileSync(join(dir, "kept.png"), "utf8"), "old");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

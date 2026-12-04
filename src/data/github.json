@@ -67,7 +67,7 @@
     {
       "repo": "pingdotgg/t3code",
       "url": "https://github.com/pingdotgg/t3code",
-      "stars": 89339,
+      "stars": 89411,
       "merged": 7,
       "pulls": [
         {
@@ -117,7 +117,7 @@
     {
       "repo": "openclaw/openclaw",
       "url": "https://github.com/openclaw/openclaw",
-      "stars": 395640,
+      "stars": 395641,
       "merged": 1,
       "pulls": [
         {
@@ -125,20 +125,6 @@
           "title": "fix: recognize image input for GPT-6.2 models routed through ClawRouter",
           "url": "https://github.com/openclaw/openclaw/pull/200878",
           "merged": "2026-11-18"
-        }
-      ]
-    },
-    {
-      "repo": "Alitleis123/neu-academic-calendar-ics",
-      "url": "https://github.com/Alitleis123/neu-academic-calendar-ics",
-      "stars": 0,
-      "merged": 1,
-      "pulls": [
-        {
-          "number": 1,
-          "title": "Fix calendar data loss and harden validation, logging, and publishing",
-          "url": "https://github.com/Alitleis123/neu-academic-calendar-ics/pull/1",
-          "merged": "2026-09-14"
         }
       ]
     }
@@ -149,11 +135,28 @@
     "stars": 189,
     "forks": 15,
     "releases": 21,
-    "downloads": 4856,
+    "downloads": 4864,
     "latest": {
       "tag": "v0.3.6",
       "date": "2026-11-25",
       "url": "https://github.com/sidebandstudio/EternalMonitor/releases/tag/v0.3.6"
     }
-  }
+  },
+  "products": [
+    {
+      "repo": "sidebandstudio/clawtrate",
+      "url": "https://github.com/sidebandstudio/clawtrate",
+      "stars": 3
+    },
+    {
+      "repo": "sidebandstudio/EternalMonitor",
+      "url": "https://github.com/sidebandstudio/EternalMonitor",
+      "stars": 189
+    },
+    {
+      "repo": "sidebandstudio/Eternal-Rich-Presence",
+      "url": "https://github.com/sidebandstudio/Eternal-Rich-Presence",
+      "stars": 20
+    }
+  ]
 }

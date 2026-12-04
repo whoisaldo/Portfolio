@@ -1,11 +1,17 @@
 // scripts/github-snapshot.mjs: refresh src/data/github.json from the GitHub API.
 //
-// Two things on the site are counts that change on their own: the pull
-// requests Ali has had merged into other people's projects, and Eternal
-// Monitor's stars, forks, releases and downloads. This asks GitHub for both
-// and writes them to one JSON file that the site imports. The file is
-// committed, so a local build, a fork or a build during a GitHub outage uses
-// the last snapshot.
+// Three things on the site are counts that change on their own: the pull
+// requests Ali has had merged into other people's projects, Eternal
+// Monitor's stars, forks, releases and downloads, and the stars of each
+// product on the homepage. This asks GitHub for all of them and writes them
+// to one JSON file that the site imports. The file is committed, so a local
+// build, a fork or a build during a GitHub outage uses the last snapshot.
+//
+// It also saves the avatar of each contributed repository's owner into
+// src/assets/front/avatars/, so the homepage can show it without asking
+// another host. Those files are committed too. A download that fails keeps
+// the copy already there, and a missing one only means a row shows no
+// picture.
 //
 // It never fails a build. On any error it leaves the file as it is, prints a
 // warning and exits 0. deploy.yml runs it before `npm run build`, on every
@@ -19,7 +25,8 @@
 // that has not been checked.
 //
 //   GH_TOKEN=... node scripts/github-snapshot.mjs
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const AUTHOR = "whoisaldo";
@@ -29,11 +36,19 @@ export const OWN_USER = "whoisaldo";
 export const OWN_ORG = "sidebandstudio";
 export const OWN_OWNERS = [OWN_USER, OWN_ORG];
 export const MONITOR_REPO = "sidebandstudio/EternalMonitor";
-// Merged pull requests that are not contributions of code. This one adds his
-// own site to a list of portfolios.
-export const SKIP_REPOS = ["emmabostian/developer-portfolios"];
+// Merged pull requests that are not contributions to someone else's project.
+export const SKIP_REPOS = [
+  // Adds his own site to a list of portfolios.
+  "emmabostian/developer-portfolios",
+  // Belongs to Ali Tleis, who co-founded Sideband with him, so it is not
+  // really someone else's project.
+  "Alitleis123/neu-academic-calendar-ics",
+];
+// The products on the homepage, whose stars it shows, in its order.
+export const PRODUCT_REPOS = ["sidebandstudio/clawtrate", MONITOR_REPO, "sidebandstudio/Eternal-Rich-Presence"];
 
 const OUT = fileURLToPath(new URL("../src/data/github.json", import.meta.url));
+const AVATARS = fileURLToPath(new URL("../src/assets/front/avatars/", import.meta.url));
 const API = "https://api.github.com";
 
 /** An error whose message was written in this file, so it is safe to print. */
@@ -107,6 +122,13 @@ export function monitorStats(repo, releases, latest) {
   };
 }
 
+/** A product's stars, from its repository, or null when the API does not
+ *  report it public. */
+export function productStats(repo) {
+  if (!isPublic(repo)) return null;
+  return { repo: repo.full_name, url: repo.html_url, stars: repo.stargazers_count };
+}
+
 /** Refuses a snapshot with anything missing, so a half-answered run cannot
  *  replace a good file. */
 export function validate(snapshot) {
@@ -114,6 +136,9 @@ export function validate(snapshot) {
   const m = snapshot.eternalMonitor;
   if (!m || ![m.stars, m.forks, m.releases, m.downloads].every(n) || !m.latest?.tag || !m.latest?.date) {
     throw new SnapshotError("incomplete Eternal Monitor numbers");
+  }
+  for (const p of snapshot.products ?? []) {
+    if (!p.repo || !p.url || !n(p.stars)) throw new SnapshotError("incomplete product numbers");
   }
   for (const g of snapshot.contributions) {
     if (!g.repo || !g.url || !n(g.stars) || g.merged !== g.pulls.length) throw new SnapshotError("incomplete contribution group");
@@ -170,6 +195,83 @@ export function writeSnapshot(file, snapshot) {
     }
     throw new SnapshotError("could not write the snapshot");
   }
+}
+
+/** "png" or "jpg" from a file's first bytes, or null for anything else. */
+export function imageType(bytes) {
+  if (bytes?.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "png";
+  if (bytes?.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
+  return null;
+}
+
+/** Each contributed repository's owner, with the avatar address the API gave
+ *  for it. Only owners of repositories that passed the public check, since
+ *  those are the only ones `contributions` names. */
+export function avatarOwners(contributions, repos) {
+  const owners = new Map();
+  for (const g of contributions) {
+    const login = g.repo.split("/")[0];
+    const url = repos[g.repo]?.owner?.avatar_url;
+    if (!owners.has(login.toLowerCase())) owners.set(login.toLowerCase(), { login: login.toLowerCase(), url });
+  }
+  return [...owners.values()];
+}
+
+const AVATAR_HOST = /^https:\/\/avatars\.githubusercontent\.com\//;
+const LOGIN = /^[a-z0-9-]+$/;
+
+/**
+ * Saves each owner's avatar as <login>.png or <login>.jpg in `dir`, and
+ * removes the avatars of owners no longer listed. `download(url)` answers the
+ * file's bytes or throws. Never throws itself: an avatar that cannot be
+ * fetched, is not a PNG or JPEG, or cannot be written keeps whatever copy is
+ * already there. Answers how many it saved.
+ */
+export async function saveAvatars(dir, owners, download) {
+  let saved = 0;
+  const wanted = new Set();
+  for (const { login, url } of owners) {
+    if (!LOGIN.test(login)) continue;
+    wanted.add(login);
+    if (typeof url !== "string" || !AVATAR_HOST.test(url)) continue;
+    let bytes;
+    try {
+      bytes = await download(`${url}${url.includes("?") ? "&" : "?"}s=96`);
+    } catch {
+      continue;
+    }
+    const type = imageType(bytes);
+    if (!type || bytes.length > 200_000) continue;
+    const file = join(dir, `${login}.${type}`);
+    try {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(`${file}.tmp`, bytes);
+      renameSync(`${file}.tmp`, file);
+      rmSync(join(dir, `${login}.${type === "png" ? "jpg" : "png"}`), { force: true });
+      saved++;
+    } catch {
+      try {
+        rmSync(`${file}.tmp`, { force: true });
+      } catch {
+        // Nothing of ours to clear away.
+      }
+    }
+  }
+  try {
+    for (const name of readdirSync(dir)) {
+      const m = name.match(/^([a-z0-9-]+)\.(png|jpg)$/);
+      if (m && !wanted.has(m[1])) rmSync(join(dir, name), { force: true });
+    }
+  } catch {
+    // No folder yet, or one that cannot be read: nothing to tidy.
+  }
+  return saved;
+}
+
+async function downloadAvatar(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new SnapshotError("avatar: HTTP error");
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 function readPrevious(file) {
@@ -231,24 +333,37 @@ async function fetchSnapshot(token) {
   }
   const latest = await get(`/repos/${MONITOR_REPO}/releases/latest`, token, "Eternal Monitor latest release");
 
-  return validate({
+  const products = [];
+  for (const name of PRODUCT_REPOS) {
+    const repo = name === MONITOR_REPO ? monitor : await get(`/repos/${name}`, token, "product repository");
+    const stats = productStats(repo);
+    if (stats) products.push(stats);
+  }
+
+  const contributions = summarize(items, repos);
+  const snapshot = validate({
     updated: new Date().toISOString().slice(0, 10),
     author: AUTHOR,
-    contributions: summarize(items, repos),
+    contributions,
     eternalMonitor: monitorStats(monitor, releases, latest),
+    products,
   });
+  return { snapshot, owners: avatarOwners(contributions, repos) };
 }
 
-export async function main(file = OUT) {
+export async function main(file = OUT, avatars = AVATARS) {
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
   try {
-    const snapshot = refuseEmptied(await fetchSnapshot(token), readPrevious(file));
+    const { snapshot, owners } = await fetchSnapshot(token);
+    refuseEmptied(snapshot, readPrevious(file));
     writeSnapshot(file, snapshot);
+    const pictures = await saveAvatars(avatars, owners, downloadAvatar);
     const prs = snapshot.contributions.reduce((s, g) => s + g.merged, 0);
     const m = snapshot.eternalMonitor;
     console.log(
       `github-snapshot: ${prs} merged pull requests in ${snapshot.contributions.length} repositories; ` +
-        `Eternal Monitor ${m.stars} stars, ${m.releases} releases, ${m.downloads} downloads`,
+        `Eternal Monitor ${m.stars} stars, ${m.releases} releases, ${m.downloads} downloads; ` +
+        `${snapshot.products.length} products; ${pictures} of ${owners.length} avatars saved`,
     );
   } catch (err) {
     const why = err instanceof SnapshotError ? err.message : "unexpected error";
