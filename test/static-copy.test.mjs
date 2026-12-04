@@ -9,17 +9,18 @@ import assert from "node:assert/strict";
 import React, { act, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { loadModule, unload } from "./page.mjs";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const h = React.createElement;
 
-let ErrorBoundary, Root, useStaticCopyGone;
+let ErrorBoundary, Root, useStaticCopyGone, keepStaticMedia;
 before(async () => {
   ({ default: ErrorBoundary } = await loadModule("/src/components/ErrorBoundary.jsx"));
   ({ default: Root } = await loadModule("/src/Root.jsx"));
   ({ useStaticCopyGone } = await loadModule("/src/front/lib.js"));
+  ({ keepStaticMedia } = await loadModule("/src/lib/static-copy.js"));
 });
 after(unload);
 
@@ -34,8 +35,8 @@ afterEach(async () => {
 });
 
 /** The served page: the copy, then an empty #root. */
-function served() {
-  document.body.innerHTML = '<div id="static-copy"><main><h1>The served copy</h1></main></div><div id="root"></div>';
+function served(copyBody = "") {
+  document.body.innerHTML = `<div id="static-copy"><main><h1>The served copy</h1>${copyBody}</main></div><div id="root"></div>`;
   host = document.getElementById("root");
   root = createRoot(host);
 }
@@ -126,4 +127,45 @@ test("a published post opened at its address: the page replaces the copy, once",
   assert.equal(document.querySelectorAll("h1").length, 1);
   assert.ok(document.querySelector("main article .post-body"), "the post itself");
   assert.doesNotMatch(document.body.textContent, /The served copy|Render fault/);
+});
+
+// The post with the reel at its top, opened at its address while the copy's
+// reel plays. The copy holds the post's own <video>, as written.
+test("a video playing in the copy: the same element plays on in the page", async () => {
+  const slug = "night-city-final";
+  const reel = readFileSync(new URL(`../src/blog/${slug}.md`, import.meta.url), "utf8").match(/<video\b[^>]*><\/video>/)[0];
+  // happy-dom has no document.fonts. Front waits on it when it puts the
+  // reader back at their place, which it does here because a test above
+  // already kept one.
+  document.fonts ??= { ready: Promise.resolve() };
+  served(`<div class="post-body">${reel}</div>`);
+  const started = document.querySelector("#static-copy video");
+  // As if playing, and as if the browser paused it on the way and then
+  // refused to play it again: nothing throws, nothing rejects unhandled.
+  let asked = 0;
+  Object.defineProperty(started, "paused", { value: false, configurable: true });
+  started.play = () => (asked++, Promise.reject(new Error("A made-up refusal.")));
+  await act(async () => root.render(h(MemoryRouter, { initialEntries: [`/blog/${slug}/`] }, h(Root))));
+  await settle(() => !copy() || /Render fault/.test(document.body.textContent));
+  assert.ok(!copy(), "the copy is gone");
+  assert.doesNotMatch(document.body.textContent, /Render fault/);
+  const videos = document.querySelectorAll("video");
+  assert.equal(videos.length, 1, "one video");
+  assert.ok(videos[0] === started, "the element the reader started");
+  assert.ok(videos[0].closest("#root .post-body"), "in the page's post body");
+  assert.equal(asked, 1, "asked to play on");
+});
+
+test("media in the copy that is not the page's, or not all of it: the page's own stay", () => {
+  const twin = '<video controls src="/a.mp4"></video>';
+  for (const [inCopy, inPage] of [
+    ['<video controls src="/b.mp4"></video>', twin],
+    [twin, twin + '<audio controls src="/c.mp3"></audio>'],
+    ["", twin],
+  ]) {
+    document.body.innerHTML = `<div id="static-copy"><div class="post-body">${inCopy}</div></div><div id="root"><div class="post-body">${inPage}</div></div>`;
+    const page = [...document.querySelectorAll("#root :is(video, audio)")];
+    keepStaticMedia(document.querySelector("#root .post-body"));
+    assert.deepEqual([...document.querySelectorAll("#root :is(video, audio)")], page, `${inCopy} | ${inPage}`);
+  }
 });
