@@ -20,6 +20,14 @@
 // the current lqip.js), which lets a new image be added without restoring
 // every old source. An entry with neither a source nor its files fails the
 // run.
+//
+// Before either module is written, every entry's files are decoded and
+// checked against each other: the AVIF and WebP of each width the same size
+// and in the format their names say, each width what its bucket and the
+// largest one allow, the fallback and the thumbnail the same shape, and an
+// entry read back from its files the size the current images.js records for
+// it. A file swapped for another (a thumbnail saved over the full-size
+// WebP, say) stops the run with a message, and nothing is written.
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -27,8 +35,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ASSETS = path.join(ROOT, "src/assets");
-const DATA = path.join(ROOT, "src/data");
 
 // ---------------------------------------------------------------------------
 // What we encode.
@@ -48,7 +54,7 @@ const DATA = path.join(ROOT, "src/data");
 //            fallback because these are the hero images.
 //   ui     : product screenshots, text-heavy, up to 3200x2000. Capped at 1600.
 // ---------------------------------------------------------------------------
-const SOURCES = [
+export const SOURCES = [
   ["keyart", "KeyArt/KeyArt_Sideband.png"],
   ["keyart", "KeyArt/KeyArt_Exerly.png"],
   ["keyart", "KeyArt/KeyArt_EternalExchange.png"],
@@ -139,7 +145,7 @@ const SOURCES = [
 // (sharp/libvips ignores `chromaSubsampling` on AVIF output: verified, the
 // bytes are identical either way, so it is not passed.)
 // ---------------------------------------------------------------------------
-const PROFILES = {
+export const PROFILES = {
   keyart: {
     widths: [1600, 1024],
     avif: { quality: 52, effort: 6 },
@@ -198,7 +204,7 @@ PROFILES.logo = {
   jpeg: null,
 };
 
-const THUMB_WIDTH = 320;
+export const THUMB_WIDTH = 320;
 const THUMB = { quality: 75, effort: 6, smartSubsample: true };
 
 // 20px wide. These are not only placeholders: the redesign blurs them up as an
@@ -259,7 +265,7 @@ async function encode(src, out, width, format, options) {
  * this pipeline: any surviving raw raster import in the data modules should
  * either be in SOURCES or be one of the logos we deliberately leave alone.
  */
-async function assertNoStrayImports() {
+async function assertNoStrayImports(DATA, SOURCES) {
   const known = new Set(SOURCES.map(([, rel]) => rel));
   const stray = [];
   for (const file of ["projects.js", "experience.js", "profile.js"]) {
@@ -285,7 +291,7 @@ async function assertNoStrayImports() {
  * so a 1536px plate stays 1536w), the fallback, the thumbnail and the LQIP.
  * Null when any of them is missing.
  */
-async function entryFromFiles(cls, key, lqipUri) {
+export async function entryFromFiles(cls, key, lqipUri, ASSETS) {
   const profile = PROFILES[cls];
   const out = { avif: {}, webp: {} };
   let width = 0;
@@ -322,7 +328,106 @@ async function entryFromFiles(cls, key, lqipUri) {
     fallbackSuffix: profile.jpeg ? "jpg" : `${profile.widths[0]}webpSrc`,
     thumbFile,
     lqip,
+    fromFiles: true,
   };
+}
+
+/** Each entry's width and height as images.js records them now, read from
+ *  its text: the module imports the encoded files, so Node cannot load it. */
+export function recordedSizes(text) {
+  const sizes = {};
+  for (const m of String(text).matchAll(/^ {2}("(?:[^"\\]|\\.)*"): \{\n {4}src: \w+,\n {4}width: (\d+),\n {4}height: (\d+),/gm)) {
+    sizes[JSON.parse(m[1])] = { width: Number(m[2]), height: Number(m[3]) };
+  }
+  return sizes;
+}
+
+const FORMAT_OF = { avif: "avif", webp: "webp", jpg: "jpeg" };
+
+/** The size of a file decoded to its last pixel, and the format it really
+ *  is, or the reason it is not usable. */
+async function decoded(file) {
+  try {
+    // Read from the bytes, not the path: libvips caches what it opened by
+    // path, and a file replaced since would answer as the old one.
+    const bytes = await fs.readFile(file);
+    const meta = await sharp(bytes).metadata();
+    const { info } = await sharp(bytes, { failOn: "warning", limitInputPixels: false }).raw().toBuffer({ resolveWithObject: true });
+    const format = meta.format === "heif" ? (meta.compression === "av1" ? "avif" : "heif") : meta.format;
+    return { format, width: info.width, height: info.height };
+  } catch {
+    return { error: "does not decode" };
+  }
+}
+
+/** True when w x h has the shape of W x H, to the pixel a resize rounds to. */
+const sameShape = (w, h, W, H) => Math.abs(h - (H * w) / W) <= 1;
+
+/**
+ * Every reason one entry's files do not belong together, or an empty list.
+ * `recorded` is its size in the current images.js, checked only for an entry
+ * read back from its files, whose files should not have changed.
+ */
+export async function checkEntry(entry, ASSETS, recorded) {
+  const problems = [];
+  const profile = PROFILES[entry.cls];
+  const at = async (file, ext) => {
+    const d = await decoded(path.join(ASSETS, file));
+    if (d.error) problems.push(`${file} ${d.error}`);
+    else if (d.format !== FORMAT_OF[ext]) problems.push(`${file} is ${d.format}, not ${FORMAT_OF[ext]}`);
+    else return d;
+    return null;
+  };
+
+  const buckets = [];
+  for (const w of profile.widths) {
+    const avif = await at(`${entry.key}-${w}.avif`, "avif");
+    const webp = await at(`${entry.key}-${w}.webp`, "webp");
+    if (avif && webp && (avif.width !== webp.width || avif.height !== webp.height)) {
+      problems.push(`${entry.key}-${w}: AVIF is ${avif.width}x${avif.height} but WebP is ${webp.width}x${webp.height}`);
+    }
+    buckets.push({ w, size: avif ?? webp });
+  }
+  if (problems.length) return problems;
+
+  // The largest width there is, and what each bucket must then be: its own
+  // width, or the largest when the source was narrower than the bucket.
+  const W = Math.max(...buckets.map((b) => b.size.width));
+  const H = buckets.find((b) => b.size.width === W).size.height;
+  for (const { w, size } of buckets) {
+    if (size.width !== Math.min(w, W) || !sameShape(size.width, size.height, W, H)) {
+      problems.push(`${entry.key}-${w}: ${size.width}x${size.height} does not fit the ${w} bucket of a ${W}x${H} image`);
+    }
+  }
+  // A resize to another width (the fallback, the thumbnail) is made from
+  // the source, which is W wide unless it was wider than the largest bucket.
+  // So it is exactly min(target, W) when W is under that bucket, and
+  // otherwise anything from there up to the target.
+  const top = Math.max(...profile.widths);
+  const fits = (width, target) =>
+    W < top ? width === Math.min(target, W) : width >= Math.min(target, W) && width <= target;
+  if (entry.width !== W || entry.height !== H) {
+    problems.push(`${entry.key}: entry says ${entry.width}x${entry.height}, its files are ${W}x${H}`);
+  }
+
+  if (profile.jpeg) {
+    const jpg = await at(entry.fallbackFile, "jpg");
+    if (jpg && (!fits(jpg.width, profile.jpegWidth) || !sameShape(jpg.width, jpg.height, W, H))) {
+      problems.push(`${entry.fallbackFile}: ${jpg.width}x${jpg.height} is not the fallback of a ${W}x${H} image`);
+    }
+  } else if (entry.fallbackFile !== `${entry.key}-${profile.widths[0]}.webp`) {
+    problems.push(`${entry.key}: fallback ${entry.fallbackFile} is not its ${profile.widths[0]} WebP`);
+  }
+
+  const thumb = await at(entry.thumbFile, "webp");
+  if (thumb && (!fits(thumb.width, THUMB_WIDTH) || !sameShape(thumb.width, thumb.height, W, H))) {
+    problems.push(`${entry.thumbFile}: ${thumb.width}x${thumb.height} is not the thumbnail of a ${W}x${H} image`);
+  }
+
+  if (entry.fromFiles && recorded && (recorded.width !== W || recorded.height !== H)) {
+    problems.push(`${entry.key}: its files are ${W}x${H} but images.js records ${recorded.width}x${recorded.height}, and there is no source to say which is right`);
+  }
+  return problems;
 }
 
 // ---------------------------------------------------------------------------
@@ -439,26 +544,33 @@ export default images;
 // Main
 // ---------------------------------------------------------------------------
 
-async function main() {
-  await assertNoStrayImports();
+/**
+ * The whole run. Answers { ok, problems }; writes the two modules only when
+ * every entry is there and every entry's files check out.
+ */
+export async function main({ root = ROOT, sources = SOURCES } = {}) {
+  const ASSETS = path.join(root, "src/assets");
+  const DATA = path.join(root, "src/data");
+  await assertNoStrayImports(DATA, sources);
 
   const entries = [];
   const lost = [];
   const rows = [];
   let reused = 0;
   const { lqip: currentLqip } = await import(pathToFileURL(path.join(DATA, "lqip.js")).href).catch(() => ({ lqip: {} }));
+  const recorded = recordedSizes(await fs.readFile(path.join(DATA, "images.js"), "utf8").catch(() => ""));
   let beforeTotal = 0;
   let afterTotal = 0;
   let encoded = 0;
   let skipped = 0;
 
-  for (const [cls, rel] of SOURCES) {
+  for (const [cls, rel] of sources) {
     const src = path.join(ASSETS, rel);
     const key = keyOf(rel);
 
     if (!existsSync(src)) {
       // Already converted and pruned: read the entry back from its files.
-      const entry = await entryFromFiles(cls, key, currentLqip[key]);
+      const entry = await entryFromFiles(cls, key, currentLqip[key], ASSETS);
       if (entry) {
         entries.push(entry);
         reused++;
@@ -528,8 +640,18 @@ async function main() {
   if (lost.length) {
     console.error(`\n  ! neither a source nor its encoded files for: ${lost.join(", ")}`);
     console.error("    src/data/{lqip,images}.js left as they were.\n");
-    process.exitCode = 1;
-    return;
+    return { ok: false, problems: lost.map((key) => `${key}: missing`) };
+  }
+
+  // The same for an entry whose files do not belong together: the modules
+  // would point the page at the wrong picture.
+  const problems = [];
+  for (const e of entries) problems.push(...(await checkEntry(e, ASSETS, recorded[e.key])));
+  if (problems.length) {
+    console.error("\n  ! encoded files that do not match:");
+    for (const p of problems) console.error(`      ${p}`);
+    console.error("    Re-encode them from their sources. src/data/{lqip,images}.js left as they were.\n");
+    return { ok: false, problems };
   }
 
   await fs.mkdir(DATA, { recursive: true });
@@ -541,7 +663,7 @@ async function main() {
   console.log(`  ${reused} already encoded and read back from their files.`);
   if (!rows.length) {
     console.log("  wrote src/data/lqip.js and src/data/images.js\n");
-    return;
+    return { ok: true, problems: [] };
   }
   rows.sort((a, b) => b.before - a.before);
   const w = Math.max(...rows.map((r) => r.key.length));
@@ -560,9 +682,16 @@ async function main() {
   console.log(`  LQIP: ${rows.length} inline previews, ${kb(lqipTotal)} raw / ~${kb((lqipTotal * 4) / 3)} base64`);
   console.log(`  wrote src/data/lqip.js and src/data/images.js`);
   console.log("");
+  return { ok: true, problems: [] };
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main()
+    .then((r) => {
+      if (!r.ok) process.exitCode = 1;
+    })
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}
