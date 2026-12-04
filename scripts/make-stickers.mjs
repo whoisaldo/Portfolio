@@ -30,6 +30,8 @@ const BORDER = 9;
 
 // `backing`: a shape the mark sits on, with `pad` of it showing round the
 // mark. `fit` scales the mark inside a circle so its corners clear the edge.
+// A "disc" is the circle for a mark that is round already: it clears the
+// mark's sides, where a "circle" clears its corners.
 const STICKERS = {
   claude: { file: SRC + "claude.svg" },
   openai: { file: SRC + "openai.svg", backing: { shape: "circle", color: "#ffffff", pad: 0.24 } },
@@ -44,6 +46,9 @@ const STICKERS = {
   jackal: { file: SRC + "jackal.png", oval: true },
   aws: { file: EXP + "awslogosvg.norm.png" },
   philips: { file: EXP + "PhilipsLogo.svg" },
+  // Northeastern's seal is line work on nothing, so it gets a white disc.
+  // The link preview uses it (scripts/make-og.mjs); the homepage does not.
+  neu: { file: EXP + "NEULOGO.png", backing: { shape: "disc", color: "#ffffff", pad: 0.05 } },
   pinnatec: { file: LOGO + "pinnatec-mark.png", backing: { shape: "circle", color: "#18322a", pad: 0.3 } },
   eddies: { file: SRC + "eddies.png" },
   gourd: { file: SRC + "gourd.png" },
@@ -76,7 +81,8 @@ async function onBacking(buf, { shape, color, pad }) {
   let w = width + 2 * p;
   let h = height + 2 * p;
   if (shape === "circle") w = h = Math.ceil(Math.hypot(width, height)) + p;
-  const r = shape === "circle" ? Math.min(w, h) / 2 : Math.min(w, h) * 0.22;
+  if (shape === "disc") w = h = Math.max(width, height) + 2 * p;
+  const r = shape === "round" ? Math.min(w, h) * 0.22 : Math.min(w, h) / 2;
   const backing = Buffer.from(`<svg width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${r}" fill="${color}"/></svg>`);
   return sharp(backing)
     .composite([{ input: buf, left: Math.round((w - width) / 2), top: Math.round((h - height) / 2) }])
