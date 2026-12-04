@@ -127,7 +127,7 @@ export const featuredProjects = [
     description:
       "An independent software studio I co-founded in Boston, four founders now. Ships its own products instead of doing client work.",
     longDescription:
-      "What it is: an independent studio founded in Boston in 2025 as Eternal Reverse and renamed Sideband in 2026. It started as two of us and is four founders now. Its products span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video pipelines (DaVinci Resolve + OpenCV), and modern web (Next.js + a Chrome MV3 extension). The live ones include EternalMonitor, EternalRichPresence, Signature Cuts 413, Upflow2x and Eternal Summary. Exerly Fitness is still in development. Products shipped before the rename kept their names.\n\n" +
+      "What it is: an independent studio founded in Boston in 2025 as Eternal Reverse and renamed Sideband in 2026. It started as two of us and is four founders now. Its products span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video pipelines (DaVinci Resolve + OpenCV), and modern web (Next.js + a Chrome MV3 extension). The live ones include EternalMonitor, EternalRichPresence, Signature Cuts 413, Upflow2x and Eternal Summary. Exerly Fitness is still in development. Most products shipped before the rename kept their names.\n\n" +
       "What I do here: co-founder and lead engineer. Wrote the Rust host + Swift client behind EternalMonitor (DXGI capture, hardware H.264, Metal render); the SwiftUI iOS app + Node API behind Exerly Fitness; and most of the studio site itself, which is Next.js 14 with a page per product, an engineer dossier per founder, and an interactive terminal on the hero.",
     tech: ["Next.js 14", "TypeScript", "React", "Tailwind CSS", "Framer Motion", "Rust", "SwiftUI", "Node.js"],
     features: [
@@ -250,8 +250,8 @@ export const featuredProjects = [
     longDescription:
       "Wireless second-monitor apps either cost a subscription, need a dongle, or buckle the moment the network gets busy.\n\n" +
       "A Rust host captures the Windows desktop through DXGI and encodes it through FFmpeg on NVIDIA NVENC, AMD AMF or Intel Quick Sync, chosen by the graphics cards it finds, with libx264 as the software fallback. H.264 by default, HEVC if you ask for it. Each frame goes out as numbered UDP fragments to a SwiftUI iPad app that decodes on VideoToolbox and draws through Metal. Over USB the same messages go through the tunnel Apple's device service provides. UDP over TCP was deliberate. A late packet should not hold up everything behind it.\n\n" +
-      "Design details I'd defend: H.264 Baseline specifically because that's what the iPad's hardware decoder is happiest with; fragment counters widened u8 → u16 once frames started exceeding 255 fragments; on Wi-Fi the iPad asks again for a missing fragment as soon as a later one shows the gap, and gives the repair an 8 to 25 ms window, counted only while traffic is flowing; a keyframe is held and repaired for up to a second instead of being dropped at that deadline, since on lossy Wi-Fi its replacement arrives incomplete as well; the bitrate follows the iPad's own reports between 4 and 50 Mbps; discovery is mDNS, with manual IP and a QR code as the reliable paths.\n\n" +
-      "Honest status: the Windows installer is on GitHub Releases and the iPad app is on TestFlight, not the App Store yet. The installer is not code-signed yet either, so Windows SmartScreen asks before it runs. Mirroring works on Windows 10 and 11. Extending is built for Windows 11 and only works on some Windows 10 PCs. Every tap, keystroke and Pencil stroke goes back to the PC. I have not instrumented true glass-to-glass latency, so I don't quote a number for it. MIT, and the repository lives under Sideband now.",
+      "Design details I'd defend: H.264 Baseline specifically because that's what the iPad's hardware decoder is happiest with; fragment counters widened u8 → u16 once frames started exceeding 255 fragments; on Wi-Fi the iPad asks again for a missing fragment as soon as a later one shows the gap, and gives the repair an 8 to 25 ms window, which pauses for up to 100 ms while traffic stalls; a keyframe is held and repaired for up to about a second instead of being dropped at that deadline, because on Wi-Fi losing 4 to 22% of its packets each replacement arrived incomplete too; the bitrate follows the iPad's own reports between 4 and 50 Mbps; discovery is mDNS, with manual IP and a QR code as the reliable paths.\n\n" +
+      "Honest status: the Windows installer is on GitHub Releases and the iPad app is on TestFlight, not the App Store yet. The installer is not code-signed yet either, so Windows SmartScreen asks before it runs. Mirroring works on Windows 10, version 1809 or later, and on Windows 11. Extending is built for Windows 11 and only works on some Windows 10 PCs. Every tap, keystroke and Pencil stroke goes back to the PC. I have not instrumented true glass-to-glass latency, so I don't quote a number for it. MIT, and the repository lives under Sideband now.",
     tech: ["Rust", "SwiftUI", "DXGI", "FFmpeg", "H.264 / HEVC", "VideoToolbox", "Metal", "Opus", "tokio", "mDNS"],
     features: [
       "Extend the desktop onto the iPad, landscape or portrait, or mirror any screen",
@@ -263,7 +263,7 @@ export const featuredProjects = [
       "PC audio to the iPad as Opus",
       "mDNS discovery, with manual IP and QR pairing",
       "A resolution choice for each iPad's second screen",
-      "The iPad reconnects by itself when a paired PC comes back",
+      "The iPad connects by itself when a paired PC that didn't answer shows up again",
     ],
     github: monitor.url,
     live: "https://eternalmonitor.dev",
@@ -361,7 +361,7 @@ export const featuredProjects = [
       "JSON-LD BarberShop schema for local SEO",
       "Custom 'Quartz' palette + glassmorphism",
     ],
-    github: "https://github.com/whoisaldo/FadeEmpire",
+    github: "https://github.com/whoisaldo/SignatureCuts",
     live: "https://signaturecutschicopee.com",
     images: [kaSignatureCuts, sigCutsWeb, sigCutsPhone],
     imageLabels: ["Booking Flow", "Desktop", "Mobile"],
@@ -384,15 +384,15 @@ export const frontProjects = [
     description:
       "The skills and setup recipes I use to run Claude Code and Codex like a small dev team, published so anyone can take the parts that fit their own setup.",
     longDescription:
-      "Three public repositories. aldos-agentic-workflow is the main one: the 27 bundled skills, orchestration rules and command-line tools I run every day. A coordinator agent hands builds and reviews across Claude and Codex accounts, moves the builders to a second account when a usage window closes, and sends GPU and display tests to a Windows PC. One skill, /aldo-mode, is the front door. It reads the request and picks the workflow for it. The setup recipes around that cover T3 Code, Tailscale and Cloudflare preview tunnels, among others.\n\n" +
-      "It installs as a Claude Code plugin, or through the skills CLI for Codex, Cursor and other Agent Skills harnesses. To take only part of it, a small Python selector plans a selection from a preset such as minimal, personal-code or student and copies only those files into a new folder, with a manifest, checking each file's hash. The selector installs nothing and signs in to nothing. Credentials and sessions stay out of Git, and CI runs Gitleaks over the whole history.\n\n" +
+      "Three public repositories. aldos-agentic-workflow is the main one: the 27 bundled skills, orchestration rules and command-line tools I run every day. A coordinator agent hands builds and reviews across Claude and Codex accounts, moves the builders to a second account when a usage window closes, and sends GPU and display tests to a Windows PC. One skill, aldo-mode, is the front door. It reads the request and picks the workflow for it. The setup recipes around that cover T3 Code, Tailscale and Cloudflare preview tunnels, among others.\n\n" +
+      "Its own skills install as a Claude Code plugin, or through the skills CLI for Codex, Cursor and other Agent Skills harnesses. The vendored and optional skills, the fleet command-line tools and a small Python selector come with a clone of the repository. The selector plans a selection from a preset such as minimal, personal-code or student and copies only those files into a new folder, with a manifest, checking each file's hash. It installs nothing and signs in to nothing. Credentials and sessions stay out of Git, and CI runs Gitleaks over the whole history.\n\n" +
       "claude-codex-skills is three skills that let Claude Code hand off the jobs it is bad at. codex-image gets a real PNG out of the Codex CLI's image generator. codex-3d has Codex model a three.js module, a Blender GLB or an animatable SVG, renders it headlessly and lets Codex fix what it sees in its own render. codex-computer-use drives a running page in headless Chrome, screenshots every state and answers pass or fail with the evidence. Claude writes the code, Codex draws, models or inspects, and Claude looks at what came back before wiring it in.\n\n" +
       "codex-image-skill is where it started, the image skill on its own. It runs Codex read-only and takes only the images from its own thread, so parallel runs never mix. It uses the ChatGPT login Codex already has, with no API key.",
     tech: ["Python", "Claude Code", "Codex CLI", "Agent Skills", "headless Chrome", "Blender MCP", "three.js", "Gitleaks"],
     features: [
       "A selector that lists, plans and pulls a kit from presets",
-      "27 bundled skills behind one entry point, /aldo-mode",
-      "Installs as a Claude Code plugin or through the skills CLI",
+      "27 bundled skills, with aldo-mode as the entry point",
+      "Its own skills install as a Claude Code plugin or through the skills CLI",
       "Exports only inventoried files and checks their hashes",
       "Gitleaks over the whole history on every push",
       "codex-image: real raster images through Codex's image_gen",
