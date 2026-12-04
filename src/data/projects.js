@@ -121,19 +121,19 @@ export const featuredProjects = [
     title: "Sideband",
     tagline: "independent software studio · sideband.studio",
     why:
-      "I want somewhere younger engineers can get mentoring for free as I get better at this. Four of us now, in Boston, shipping our own products and taking no client work.",
+      "I want somewhere younger engineers can get mentoring for free as I get better at this. Five of us now, in Boston, shipping our own products.",
     accent: LIVE,
     status: "live",
     description:
-      "An independent software studio I co-founded in Boston, four founders now. Ships its own products instead of doing client work.",
+      "An independent software studio I co-founded in Boston, five founders now. Ships its own software and has also built client sites.",
     longDescription:
-      "What it is: an independent studio founded in Boston in 2025 as Eternal Reverse and renamed Sideband in 2026. It started as two of us and is four founders now. Its products span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video pipelines (DaVinci Resolve + OpenCV), and modern web (Next.js + a Chrome MV3 extension). The live ones include EternalMonitor, EternalRichPresence, Signature Cuts 413, Upflow2x and Eternal Summary. Exerly Fitness is still in development. Most products shipped before the rename kept their names.\n\n" +
-      "What I do here: co-founder and lead engineer. Wrote the Rust host + Swift client behind EternalMonitor (DXGI capture, hardware H.264, Metal render); the SwiftUI iOS app + Node API behind Exerly Fitness; and most of the studio site itself, which is Next.js 14 with a page per product, an engineer dossier per founder, and an interactive terminal on the hero.",
+      "What it is: an independent studio founded in Boston in 2025 as Eternal Reverse and renamed Sideband in 2026. It started as two of us and is five founders now. Its products span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video pipelines (DaVinci Resolve + OpenCV), and modern web (Next.js + a Chrome MV3 extension). The live ones include EternalMonitor, EternalRichPresence, Signature Cuts 413, Upflow2x and Eternal Summary. Exerly Fitness is still in development. Most products shipped before the rename kept their names.\n\n" +
+      "What I do here: co-founder and lead engineer. Wrote the Rust host + Swift client behind EternalMonitor (DXGI capture, hardware H.264, Metal render); the SwiftUI iOS app + Node API behind Exerly Fitness; and most of the studio site itself, which is Next.js 14 with a page per product, an engineer dossier per founder, and product previews on the homepage.",
     tech: ["Next.js 14", "TypeScript", "React", "Tailwind CSS", "Framer Motion", "Rust", "SwiftUI", "Node.js"],
     features: [
       "Studio site: Next.js 14, a page per product",
-      "An engineer dossier for each of the four founders",
-      "Interactive terminal on the hero",
+      "An engineer dossier for each of the five founders",
+      "Product previews on the homepage",
       "Systems, iOS, video-pipeline and web work under one roof",
       "Boston-based, founded 2025 as Eternal Reverse, Sideband since 2026",
     ],
@@ -141,7 +141,7 @@ export const featuredProjects = [
     live: "https://sideband.studio",
     images: [kaSideband, sbLanding, sbProducts, sbProductEM, sbProductExerly, sbAbout],
     imageLabels: ["Studio Index", "Landing", "Products", "Product: EternalMonitor", "Product: Exerly Fitness", "About"],
-    stats: { role: "Co-founder", since: "2025", founders: "4" },
+    stats: { role: "Co-founder", since: "2025", founders: "5" },
   },
   {
     slug: "exerly-fitness",

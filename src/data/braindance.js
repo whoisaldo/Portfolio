@@ -179,7 +179,7 @@ export const CLUES = [
     layer: "visual",
     kicker: "Gig · Live",
     title: "Sideband",
-    body: "The studio I co-founded in Boston. Four founders, six products, four of them live, and no client work. I started it so younger engineers can get mentoring for free while I keep getting better.",
+    body: "The studio I co-founded in Boston. Five founders, shipping our own software. I started it so younger engineers can get mentoring for free while I keep getting better.",
     links: [{ label: "sideband.studio", href: "https://sideband.studio" }, writeUp("sideband")],
   },
   {

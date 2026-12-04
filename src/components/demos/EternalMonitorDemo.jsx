@@ -115,7 +115,7 @@ export default function EternalMonitorDemo({ toolbar }) {
           </div>
           {dropped > 0 && (
             <p className="mt-3 prose-dark text-[0.9375rem]">
-              The iPad asks for that piece again, and the frames behind it wait briefly for the repair. If it is late, that frame is gone and the next one shows. With TCP they would have waited for as long as the retransmit took. That is the whole argument for UDP over TCP here.
+              The iPad asks for that piece again, and the frames behind it wait briefly for the repair. If the repair fails and the decoder loses a reference, the iPad keeps showing the last good picture until a new keyframe arrives. With TCP the frames behind would have waited for as long as the retransmit took. That is the whole argument for UDP over TCP here.
             </p>
           )}
         </div>

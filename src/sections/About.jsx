@@ -115,10 +115,10 @@ export default function About() {
                   had shipped it. Both of those open into a full write-up here.
                 </p>
                 <p className="prose-dark">
-                  I co-founded Sideband, a four-person studio in Boston that
-                  ships its own products and takes no client work. Six so far,
-                  four live. I started it because I want somewhere younger
-                  engineers can get mentoring for free as I get better at this.
+                  I co-founded Sideband, a five-person studio in Boston that
+                  ships its own products. I started it because I want somewhere
+                  younger engineers can get mentoring for free as I get better
+                  at this.
                 </p>
                 <p className="prose-dark">
                   Most of my work has been automating something tedious. For
