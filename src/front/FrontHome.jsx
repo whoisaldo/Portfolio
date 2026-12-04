@@ -508,33 +508,31 @@ export default function FrontHome() {
           {/* door: true puts the playground's door up whatever the sound
               preference says, so this is always the way in through the
               entrance (src/components/EntryGate.jsx). */}
-          <Link
-            to={PLAYGROUND}
-            state={{ door: true }}
-            className="chamfer group block overflow-hidden bg-ink-raised"
-          >
-            {/* The one hazard strip on this page, on the way into the place
-                that has the rest of them. */}
-            <div className="hazard h-1.5" aria-hidden="true" />
-            <img
-              src={neon}
-              alt=""
-              width="1120"
-              height="560"
-              loading="lazy"
-              decoding="async"
-              className="aspect-[2/1] w-full object-cover opacity-75 transition-opacity duration-200 group-hover:opacity-100"
-            />
-            <div className="p-5 sm:p-7">
-              <p className="text-sm font-medium text-volt">{playgroundCard.label}</p>
-              <h2 id="playground" className="mt-2 font-display text-2xl font-semibold leading-tight text-bone text-balance">
-                {playgroundCard.title}
-              </h2>
-              <p className="mt-2 text-dim">{playgroundCard.body}</p>
-              <span className="mt-6 inline-flex items-center gap-2 font-semibold text-volt">
-                {playgroundCard.cta}
-                <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-              </span>
+          <Link to={PLAYGROUND} state={{ door: true }} className="group block">
+            <div className="chamfer overflow-hidden bg-ink-raised">
+              {/* The one hazard strip on this page, on the way into the place
+                  that has the rest of them. */}
+              <div className="hazard h-1.5" aria-hidden="true" />
+              <img
+                src={neon}
+                alt=""
+                width="1120"
+                height="560"
+                loading="lazy"
+                decoding="async"
+                className="aspect-[2/1] w-full object-cover opacity-75 transition-opacity duration-200 group-hover:opacity-100"
+              />
+              <div className="p-5 sm:p-7">
+                <p className="text-sm font-medium text-volt">{playgroundCard.label}</p>
+                <h2 id="playground" className="mt-2 font-display text-2xl font-semibold leading-tight text-bone text-balance">
+                  {playgroundCard.title}
+                </h2>
+                <p className="mt-2 text-dim">{playgroundCard.body}</p>
+                <span className="mt-6 inline-flex items-center gap-2 font-semibold text-volt">
+                  {playgroundCard.cta}
+                  <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+              </div>
             </div>
           </Link>
         </section>

@@ -92,18 +92,17 @@ export function StudioLine({ className = "" }) {
   );
 }
 
-/** The way to X. Filled, because it is the one thing on the page to press. */
+/** The way to X. Filled, because it is the one thing on the page to press.
+ *  The cut is on the inner span: on the link it clipped away the link's own
+ *  focus ring, so a keyboard reader could not see it was focused. */
 export function FollowOnX({ label = "Follow" }) {
   return (
-    <a
-      href={links.x}
-      target="_blank"
-      rel="noreferrer"
-      className="chamfer chamfer-sm inline-flex items-center gap-2.5 bg-volt px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-bone"
-    >
-      <BrandIcon name="x" className="size-3.5" />
-      <span>
-        {label} <span className="font-medium text-ink/70">{handle}</span>
+    <a href={links.x} target="_blank" rel="noreferrer" className="group inline-flex">
+      <span className="chamfer chamfer-sm inline-flex items-center gap-2.5 bg-volt px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 group-hover:bg-bone">
+        <BrandIcon name="x" className="size-3.5" />
+        <span>
+          {label} <span className="font-medium text-ink/70">{handle}</span>
+        </span>
       </span>
     </a>
   );
@@ -118,21 +117,22 @@ export function PostList({ posts, base = "/blog" }) {
     <ul className="space-y-3">
       {posts.map((post) => (
         <li key={post.slug}>
-          <Link
-            to={`${base}/${post.slug}`}
-            className="chamfer group block bg-ink-raised p-5 transition-colors duration-150 hover:bg-ink-line/60 sm:p-6"
-          >
-            <h3 className="font-display text-xl font-semibold leading-snug text-bone text-balance transition-colors duration-150 group-hover:text-volt">
-              {post.title}
-            </h3>
-            <p className="mt-1.5 text-sm tabular-nums text-dim">
-              <time dateTime={post.date}>{formatDate(post.date)}</time> · {post.minutes} min read
-            </p>
-            <p className="mt-3 text-pretty text-muted">{post.summary}</p>
-            <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-volt">
-              Read
-              <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-            </span>
+          {/* The panel inside the link carries the cut, so the link's focus
+              ring is not clipped away. */}
+          <Link to={`${base}/${post.slug}`} className="group block">
+            <div className="chamfer bg-ink-raised p-5 transition-colors duration-150 group-hover:bg-ink-line/60 sm:p-6">
+              <h3 className="font-display text-xl font-semibold leading-snug text-bone text-balance transition-colors duration-150 group-hover:text-volt">
+                {post.title}
+              </h3>
+              <p className="mt-1.5 text-sm tabular-nums text-dim">
+                <time dateTime={post.date}>{formatDate(post.date)}</time> · {post.minutes} min read
+              </p>
+              <p className="mt-3 text-pretty text-muted">{post.summary}</p>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-volt">
+                Read
+                <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+              </span>
+            </div>
           </Link>
         </li>
       ))}
