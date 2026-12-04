@@ -14,13 +14,16 @@
 // the two generated modules are committed to the repo.
 //
 // Idempotent: an output is rewritten only when it is older than its source, so
-// re-running is close to free. Sources that have already been converted and
-// deleted are reported as such rather than failing the run; restore them with
-// `git checkout -- <path>` if you need to re-encode.
+// re-running is close to free. Sources are deleted once converted, so most of
+// the set is usually there only as its encoded files. Such an entry is read
+// back from those files (its sizes from the files themselves, its LQIP from
+// the current lqip.js), which lets a new image be added without restoring
+// every old source. An entry with neither a source nor its files fails the
+// run.
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -169,6 +172,17 @@ const PROFILES = {
   },
 };
 
+// The products' logos, shown in a tile of 40 to 64 CSS pixels. One width,
+// enough for twice that, and quality held high because a logo is flat colour
+// and hard edges, where a smeared pixel shows. Alpha is kept.
+PROFILES.logo = {
+  widths: [256],
+  avif: { quality: 80, effort: 6 },
+  webp: { quality: 90, effort: 6, alphaQuality: 100 },
+  jpegWidth: null,
+  jpeg: null,
+};
+
 const THUMB_WIDTH = 320;
 const THUMB = { quality: 75, effort: 6, smartSubsample: true };
 
@@ -248,6 +262,52 @@ async function assertNoStrayImports() {
     for (const s of stray) console.warn(`      ${s}`);
     console.warn("    Add them to SOURCES, or leave them if that is intentional.\n");
   }
+}
+
+/**
+ * An entry for an image whose source was pruned, read back from the files the
+ * profile writes: every width in each format (its real width from the file,
+ * so a 1536px plate stays 1536w), the fallback, the thumbnail and the LQIP.
+ * Null when any of them is missing.
+ */
+async function entryFromFiles(cls, key, lqipUri) {
+  const profile = PROFILES[cls];
+  const out = { avif: {}, webp: {} };
+  let width = 0;
+  let height = 0;
+  for (const w of profile.widths) {
+    for (const format of ["avif", "webp"]) {
+      const file = `${key}-${w}.${format}`;
+      if (!existsSync(path.join(ASSETS, file))) return null;
+      const meta = await sharp(path.join(ASSETS, file)).metadata();
+      out[format][meta.width] = file;
+      if (meta.width > width) {
+        width = meta.width;
+        height = meta.height;
+      }
+    }
+  }
+  const fallbackFile = profile.jpeg ? `${key}-${profile.jpegWidth}.jpg` : `${key}-${profile.widths[0]}.webp`;
+  const thumbFile = `${key}-${THUMB_WIDTH}.webp`;
+  if (!existsSync(path.join(ASSETS, fallbackFile)) || !existsSync(path.join(ASSETS, thumbFile))) return null;
+  let lqip = lqipUri;
+  if (!lqip) {
+    const largest = path.join(ASSETS, out.webp[width]);
+    const buf = await sharp(largest).resize({ width: LQIP_WIDTH }).webp(LQIP).toBuffer();
+    lqip = `data:image/webp;base64,${buf.toString("base64")}`;
+  }
+  return {
+    key,
+    cls,
+    width,
+    height,
+    avif: out.avif,
+    webp: out.webp,
+    fallbackFile,
+    fallbackSuffix: profile.jpeg ? "jpg" : `${profile.widths[0]}webpSrc`,
+    thumbFile,
+    lqip,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -368,8 +428,10 @@ async function main() {
   await assertNoStrayImports();
 
   const entries = [];
-  const missing = [];
+  const lost = [];
   const rows = [];
+  let reused = 0;
+  const { lqip: currentLqip } = await import(pathToFileURL(path.join(DATA, "lqip.js")).href).catch(() => ({ lqip: {} }));
   let beforeTotal = 0;
   let afterTotal = 0;
   let encoded = 0;
@@ -380,11 +442,12 @@ async function main() {
     const key = keyOf(rel);
 
     if (!existsSync(src)) {
-      // Already converted and pruned. Confirm the derived files are still
-      // there so a genuinely lost asset does not pass silently.
-      const profile = PROFILES[cls];
-      const probe = path.join(ASSETS, `${key}-${profile.widths[0]}.webp`);
-      missing.push({ key, ok: existsSync(probe) });
+      // Already converted and pruned: read the entry back from its files.
+      const entry = await entryFromFiles(cls, key, currentLqip[key]);
+      if (entry) {
+        entries.push(entry);
+        reused++;
+      } else lost.push(key);
       continue;
     }
 
@@ -445,23 +508,12 @@ async function main() {
     });
   }
 
-  // The generated modules describe the whole set, so they can only be rewritten
-  // when the whole set is present. After a normal run the sources are pruned
-  // and every later run lands here, verifies the derived files and stops.
-  if (missing.length) {
-    const lost = missing.filter((m) => !m.ok);
-    console.log("");
-    console.log(`  ${missing.length} source(s) already converted and pruned; ${entries.length} still present.`);
-    if (lost.length) {
-      console.error(`  ! derived files missing for: ${lost.map((m) => m.key).join(", ")}`);
-      process.exitCode = 1;
-    }
-    if (entries.length) {
-      console.log("  Encoded the present sources, but left src/data/{lqip,images}.js alone,");
-      console.log("  regenerating from a partial set would drop the pruned images.");
-      console.log("  Restore them all with `git checkout -- src/assets` to rebuild the modules.");
-    }
-    console.log("");
+  // The generated modules describe the whole set, so a lost entry stops the
+  // run before they are written: writing without it would drop the image.
+  if (lost.length) {
+    console.error(`\n  ! neither a source nor its encoded files for: ${lost.join(", ")}`);
+    console.error("    src/data/{lqip,images}.js left as they were.\n");
+    process.exitCode = 1;
     return;
   }
 
@@ -470,6 +522,12 @@ async function main() {
   await fs.writeFile(path.join(DATA, "images.js"), writeImagesModule(entries));
 
   // ---- summary --------------------------------------------------------
+  console.log("");
+  console.log(`  ${reused} already encoded and read back from their files.`);
+  if (!rows.length) {
+    console.log("  wrote src/data/lqip.js and src/data/images.js\n");
+    return;
+  }
   rows.sort((a, b) => b.before - a.before);
   const w = Math.max(...rows.map((r) => r.key.length));
   console.log("");
