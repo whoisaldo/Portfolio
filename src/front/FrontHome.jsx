@@ -508,15 +508,18 @@ export default function FrontHome() {
             back to when it goes. */}
         <main ref={stage} tabIndex={-1} className={`${COLUMN} pb-24 focus-visible:shadow-none`}>
           <section aria-labelledby="intro" className="relative pt-16 sm:pt-24">
-            <div className="flex items-center gap-5">
+            {/* The portrait beside the name and the two lines under it. On the
+                narrowest phones the cities take a row of their own under
+                both, so the line, and a failover's longer one, fit. */}
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5">
               <img
                 src={portrait}
                 alt={profile.name}
                 width="96"
                 height="96"
-                className="chamfer size-20 shrink-0 object-cover sm:size-24"
+                className="chamfer size-20 shrink-0 object-cover min-[360px]:row-span-2 sm:size-24"
               />
-              <div className="min-w-0">
+              <div className="min-w-0 min-[360px]:self-end">
                 <h1 id="intro" className="font-display text-4xl font-semibold leading-none text-bone text-balance sm:text-5xl">
                   {profile.name}
                 </h1>
@@ -529,8 +532,8 @@ export default function FrontHome() {
                     </React.Fragment>
                   ))}
                 </p>
-                <Cities className="mt-1.5" />
               </div>
+              <Cities className="col-span-2 mt-4 min-[360px]:col-span-1 min-[360px]:col-start-2 min-[360px]:mt-1.5 min-[360px]:self-start" />
             </div>
 
             <p className="prose-lede mt-10 text-pretty">{intro.lede}</p>

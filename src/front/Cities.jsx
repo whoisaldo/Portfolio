@@ -134,7 +134,7 @@ export default function Cities({ className = "" }) {
   return (
     <p className={`text-sm ${className}`}>
       <span className="sr-only">{said}</span>
-      <span aria-hidden="true" className="relative inline-flex items-baseline gap-3 whitespace-nowrap">
+      <span aria-hidden="true" className="relative inline-flex items-baseline gap-2 whitespace-nowrap sm:gap-3">
         {city(order[0])}
         <span className="route self-center">
           <span ref={packet} className="packet" />
