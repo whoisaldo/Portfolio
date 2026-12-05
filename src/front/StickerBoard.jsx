@@ -24,7 +24,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LidSticker } from "./LidStickers";
 import { Lid, Tray, lineClass } from "./StickerSection";
-import { FIRST_LINE, KINDS, NAMES, OFFLINE_LINE, afterPost, lidPoint, randomSpot, readBoard, tiltOf } from "./sticker-board";
+import { FIRST_LINE, KINDS, NAMES, OFFLINE_LINE, afterPost, drawnAt, lidPoint, randomSpot, readBoard, tiltOf } from "./sticker-board";
 
 // How far a pressed mouse moves before the press is a drag, and how long a
 // copy let go off the lid takes to fly back.
@@ -205,16 +205,19 @@ export default function StickerBoard({ api, onTotal }) {
         onClick={tapLid}
         className={selected && usable ? "cursor-pointer" : ""}
       >
-        {stickers.map((s) => (
-          <span
-            key={s.id}
-            className={`absolute w-[13%] sm:w-[11%] ${s.fresh ? "lid-slap" : ""}`}
-            style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, translate: "-50% -50%", rotate: `${s.r}deg` }}
-            data-lid-sticker={s.kind}
-          >
-            <LidSticker kind={s.kind} />
-          </span>
-        ))}
+        {stickers.map((s) => {
+          const at = drawnAt(s);
+          return (
+            <span
+              key={s.id}
+              className={`absolute w-[13%] sm:w-[11%] ${s.fresh ? "lid-slap" : ""}`}
+              style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%`, translate: "-50% -50%", rotate: `${s.r}deg` }}
+              data-lid-sticker={s.kind}
+            >
+              <LidSticker kind={s.kind} />
+            </span>
+          );
+        })}
       </Lid>
 
       <Tray role="radiogroup" aria-label="Stickers" aria-disabled={!usable || undefined} className={`select-none ${dim ? "opacity-40" : ""}`}>

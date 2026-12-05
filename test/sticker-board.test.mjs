@@ -2,7 +2,7 @@
 // a sticker" (src/front/sticker-board.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FIRST_LINE, KINDS, OFFLINE_LINE, afterPost, lidPoint, ordered, randomSpot, readBoard, tiltOf } from "../src/front/sticker-board.js";
+import { FIRST_LINE, KINDS, OFFLINE_LINE, ON_LID, afterPost, drawnAt, lidPoint, ordered, randomSpot, readBoard, tiltOf } from "../src/front/sticker-board.js";
 
 const lid = { left: 100, top: 2000, width: 640, height: 400 };
 
@@ -13,11 +13,30 @@ test("a point on the lid is its fraction of the lid's width and height", () => {
   assert.deepEqual(lidPoint(101 + 640 / 3, 2000 + 400 / 3, lid), { x: 0.3349, y: 0.3333 });
 });
 
-test("a point near or past an edge is kept within 0.05 to 0.95 on both axes", () => {
-  assert.deepEqual(lidPoint(100, 2000, lid), { x: 0.05, y: 0.05 });
-  assert.deepEqual(lidPoint(740, 2400, lid), { x: 0.95, y: 0.95 });
-  assert.deepEqual(lidPoint(-500, 9000, lid), { x: 0.05, y: 0.95 });
-  assert.deepEqual(lidPoint(110, 2390, lid), { x: 0.05, y: 0.95 });
+test("the page keeps a sticker within x 0.08 to 0.92 and y 0.12 to 0.88, inside the backend's 0.05 to 0.95", () => {
+  assert.deepEqual(ON_LID, { x: [0.08, 0.92], y: [0.12, 0.88] });
+});
+
+test("a point nearer an edge is moved in to x 0.08 to 0.92 and y 0.12 to 0.88", () => {
+  assert.deepEqual(lidPoint(100, 2000, lid), { x: 0.08, y: 0.12 });
+  assert.deepEqual(lidPoint(740, 2400, lid), { x: 0.92, y: 0.88 });
+  assert.deepEqual(lidPoint(-500, 9000, lid), { x: 0.08, y: 0.88 });
+  assert.deepEqual(lidPoint(110, 2390, lid), { x: 0.08, y: 0.88 });
+  // Only the axis that is past its limit moves.
+  assert.deepEqual(lidPoint(420, 2010, lid), { x: 0.5, y: 0.12 });
+  assert.deepEqual(lidPoint(730, 2200, lid), { x: 0.92, y: 0.5 });
+  // At the limits themselves, nothing moves.
+  assert.deepEqual(lidPoint(100 + 0.08 * 640, 2000 + 0.12 * 400, lid), { x: 0.08, y: 0.12 });
+  assert.deepEqual(lidPoint(100 + 0.92 * 640, 2000 + 0.88 * 400, lid), { x: 0.92, y: 0.88 });
+});
+
+test("a sticker from the backend nearer an edge is drawn at the nearest point in that range", () => {
+  assert.deepEqual(drawnAt({ x: 0.5, y: 0.5 }), { x: 0.5, y: 0.5 });
+  assert.deepEqual(drawnAt({ x: 0.05, y: 0.05 }), { x: 0.08, y: 0.12 });
+  assert.deepEqual(drawnAt({ x: 0.95, y: 0.95 }), { x: 0.92, y: 0.88 });
+  assert.deepEqual(drawnAt({ x: 0.06, y: 0.4 }), { x: 0.08, y: 0.4 });
+  assert.deepEqual(drawnAt({ x: 0.3, y: 0.9 }), { x: 0.3, y: 0.88 });
+  assert.deepEqual(drawnAt({ x: 0.08, y: 0.88 }), { x: 0.08, y: 0.88 });
 });
 
 test("a tilt is a whole number from -12 to 12, every one of them reachable", () => {
@@ -33,10 +52,12 @@ test("a tilt is a whole number from -12 to 12, every one of them reachable", () 
   assert.equal(seen.size, 25);
 });
 
-test("a random spot is inside the limits", () => {
-  for (const n of [0, 0.5, 0.9999999]) {
-    const { x, y } = randomSpot(() => n);
-    assert.ok(x >= 0.05 && x <= 0.95 && y >= 0.05 && y <= 0.95);
+test("a random spot is inside x 0.08 to 0.92 and y 0.12 to 0.88", () => {
+  assert.deepEqual(randomSpot(() => 0), { x: 0.08, y: 0.12 });
+  assert.deepEqual(randomSpot(() => 0.5), { x: 0.5, y: 0.5 });
+  for (let i = 0; i < 2000; i++) {
+    const { x, y } = randomSpot();
+    assert.ok(x >= 0.08 && x <= 0.92 && y >= 0.12 && y <= 0.88, `${x}, ${y}`);
   }
 });
 
