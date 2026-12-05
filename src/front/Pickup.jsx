@@ -14,6 +14,9 @@
 // anything has moved, a small "Put them back" button puts everything back; a
 // double click sends one item home.
 //
+// The Claude and OpenAI stickers left on top of each other get a caption for
+// a moment, once each time they meet.
+//
 // During a drag only `translate`, `rotate` and `scale` change, once a frame
 // at most, written straight to the element. The offset is `translate` and not
 // `transform`, because translate is applied last: the lean and the lift turn
@@ -24,7 +27,7 @@
 // The arithmetic is src/front/drag.js.
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { clampOffset, layoutOf, leanOf, readMoved, readTranslate, throwOf, velocityOf, writeMoved } from "./drag";
+import { clampOffset, layoutOf, leanOf, overlapShare, readMoved, readTranslate, throwOf, velocityOf, writeMoved } from "./drag";
 
 const KEY = "front:moved";
 // A touch must be held this long, and stay within TOUCH_SLOP px, to pick an
@@ -44,6 +47,11 @@ const REST = "translate 700ms cubic-bezier(0.22, 1, 0.36, 1), rotate 200ms ease-
 const HELD = "translate 0s, rotate 140ms ease-out, scale 160ms ease-out";
 const DROP = "translate 380ms cubic-bezier(0.16, 1, 0.3, 1), rotate 200ms ease-out, scale 200ms ease-out";
 const SETTLED = 400;
+// The pair that gets a caption, how much of the smaller one must be covered,
+// and for how long the caption shows.
+const PAIR = ["claude", "openai"];
+const COVERED = 1 / 3;
+const CAPTION = 2500;
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -119,8 +127,47 @@ export function PickupBoard({ children }) {
     };
   }, []);
 
+  // The caption beside the Claude and OpenAI stickers, where they are on the
+  // page, once each time they are put together.
+  const [caption, setCaption] = useState(null);
+  const together = useRef(false);
+  const captionEl = useRef(null);
+  const dropped = useCallback((id) => {
+    if (!PAIR.some((name) => id === `sticker:${name}`)) return;
+    const [a, b] = PAIR.map((name) => document.querySelector(`[data-sticker="${name}"]`)?.closest("[data-movable]"));
+    if (!a?.getClientRects().length || !b?.getClientRects().length) return;
+    const ra = a.getBoundingClientRect();
+    const rb = b.getBoundingClientRect();
+    const met = overlapShare(ra, rb) > COVERED;
+    if (!met) {
+      together.current = false;
+      return;
+    }
+    if (together.current) return;
+    together.current = true;
+    setCaption({
+      key: Date.now(),
+      left: Math.max(ra.right, rb.right) + window.scrollX + 12,
+      before: Math.min(ra.left, rb.left) + window.scrollX - 12,
+      top: (Math.min(ra.top, rb.top) + Math.max(ra.bottom, rb.bottom)) / 2 + window.scrollY,
+    });
+  }, []);
+  useEffect(() => {
+    if (!caption) return;
+    const t = setTimeout(() => setCaption(null), CAPTION);
+    return () => clearTimeout(t);
+  }, [caption]);
+  // Beside the pair on the right, or on the left where the right has no room.
+  useLayoutEffect(() => {
+    const el = captionEl.current;
+    if (!el || !caption) return;
+    const w = el.offsetWidth;
+    const room = document.documentElement.clientWidth - 8;
+    el.style.left = `${caption.left + w <= room ? caption.left : Math.max(8, caption.before - w)}px`;
+  }, [caption]);
+
   const ids = Object.keys(moved);
-  const board = useMemo(() => ({ moved, ids, place, home, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const board = useMemo(() => ({ moved, ids, place, home, dropped, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tidy = (e) => {
     setMoved({});
@@ -142,6 +189,17 @@ export function PickupBoard({ children }) {
         </button>
       )}
       {children}
+      {caption && (
+        <p
+          key={caption.key}
+          ref={captionEl}
+          aria-hidden="true"
+          className="pair-caption pointer-events-none absolute z-[65] -translate-y-1/2 whitespace-nowrap text-sm text-dim"
+          style={{ top: caption.top, left: caption.left }}
+        >
+          I make them review each other.
+        </p>
+      )}
     </Board.Provider>
   );
 }
@@ -315,6 +373,7 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       board.place(id, end.x, end.y);
       setTimeout(() => {
         if (el.current) el.current.style.transition = reduced() ? "none" : REST;
+        board.dropped(id);
       }, still ? 0 : SETTLED);
     };
 

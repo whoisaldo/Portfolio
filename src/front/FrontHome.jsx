@@ -34,6 +34,7 @@ import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
+import { hello } from "./hello";
 
 const LATEST = 5;
 const resume = `${import.meta.env.BASE_URL}resume.pdf`;
@@ -456,10 +457,19 @@ function OpenSource({ groups }) {
   );
 }
 
+// The console's greeting, once a page load.
+let greeted = false;
+
 export default function FrontHome() {
   useTitle(`${profile.name} · Software Engineer`);
   const [shown, setShown] = useState(null);
   const openPhoto = (photo) => setShown(gallery.indexOf(photo));
+
+  useEffect(() => {
+    if (greeted) return;
+    greeted = true;
+    console.log(...hello());
+  }, []);
 
   // The cursor's place in the window, -1 to 1 on each axis, as --px and
   // --py on <main>, for the margin's Floats. Once a frame at most, and only

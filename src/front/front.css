@@ -242,6 +242,14 @@ html.is-holding * { cursor: grabbing !important; }
   animation: put-back-in 150ms ease-out;
 }
 
+/* The caption beside the Claude and OpenAI stickers left on top of each
+   other: there for a moment, then it fades. */
+@keyframes pair-caption {
+  0%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.pair-caption { animation: pair-caption 2500ms ease-in forwards; }
+
 /* The line under the name (src/front/Cities.jsx): the route between the two
    cities, a hairline, and the packet on it, a 3px volt square that runs
    from the first city to the second in 1.2s once every 7s, fades where it
@@ -289,7 +297,8 @@ html.is-holding * { cursor: grabbing !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .put-back { animation: none; }
+  .put-back,
+  .pair-caption { animation: none; }
   .packet { animation: none; translate: calc(1.25rem - 1.5px) 0; }
   .failover-label { transition: none; }
 }
