@@ -1,0 +1,477 @@
+/* src/front/magazine.css: the page for a post with `layout: magazine`
+   (./MagazinePost.jsx), set the way WIRED sets a story: uppercase mono for
+   every label, a condensed headline, a bold sans deck, a serif body and
+   hard rules, on near-black by default or, switched, on white. The rest of
+   the site keeps its own rule against spaced-out mono; this page is the
+   exception.
+   The body comes out of Markdown, so it is styled by element. */
+
+.mag {
+  --paper: #fff;
+  --ink: #000;
+  --text: #1a1a1a;
+  --deck: #333;
+  --gray: #5e5e5e;
+  --rule: #e2e2e2;
+  --hover: #0a63b0;
+  --sans: Barlow, ui-sans-serif, system-ui, sans-serif;
+  --display: "Barlow Condensed", Barlow, ui-sans-serif, system-ui, sans-serif;
+  --serif: "Source Serif 4", Charter, Georgia, serif;
+  --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --nav: 3.5rem;
+}
+.mag[data-theme="dark"] {
+  --paper: #121212;
+  --ink: #f4f4f4;
+  --text: #e4e4e4;
+  --deck: #c8c8c8;
+  --gray: #a3a3a3;
+  --rule: #2f2f2f;
+  --hover: #7cc0ff;
+}
+.mag[data-theme="dark"] .mag-nav,
+.mag[data-theme="dark"] .mag-paper { color-scheme: dark; }
+
+.mag-wrap {
+  max-width: 82rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+@media (min-width: 768px) { .mag-wrap { padding-inline: 2.5rem; } }
+@media (min-width: 1180px) { .mag-wrap { padding-inline: 4rem; } }
+
+.mag-nav a:focus-visible,
+.mag-nav button:focus-visible,
+.mag-paper a:focus-visible {
+  outline: 2px solid var(--hover);
+  outline-offset: 2px;
+}
+.mag-paper ::selection { background: var(--ink); color: var(--paper); }
+
+/* Labels everywhere on the page: WIRED's uppercase mono. */
+.mag-nav-link,
+.mag-theme,
+.mag-meta,
+.mag-rail-title,
+.mag-rail-date {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The masthead. */
+.mag-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--paper);
+  color: var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.mag-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: var(--nav);
+}
+.mag-wordmark {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.625rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mag-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+@media (min-width: 640px) { .mag-nav-links { gap: 1.75rem; } }
+.mag-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+  transition: color 150ms;
+}
+.mag-nav-link:hover,
+.mag-nav-link.active { color: var(--hover); }
+.mag-theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  transition: background-color 150ms, color 150ms;
+}
+.mag-theme:hover { background: var(--ink); color: var(--paper); }
+.mag-theme-label { display: none; }
+@media (min-width: 640px) { .mag-theme-label { display: inline; } }
+
+/* The paper and the article header. */
+.mag-paper {
+  background: var(--paper);
+  color: var(--text);
+  padding: 2.25rem 0 4.5rem;
+  /* The wide figure reaches past the column; nothing may scroll the page sideways. */
+  overflow-x: clip;
+}
+@media (min-width: 768px) { .mag-paper { padding: 3rem 0 6rem; } }
+
+.mag-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  color: var(--ink);
+}
+.mag-meta > :nth-child(3) { color: var(--gray); }
+.mag-author {
+  padding: 0.45rem 0.55rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+.mag-author:hover { background: var(--hover); }
+
+.mag .mag-title {
+  margin-top: 1.5rem;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(2.375rem, 3.6vw + 1rem, 3.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.mag-deck {
+  max-width: 68rem;
+  margin-top: 1rem;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.4;
+  color: var(--deck);
+  text-wrap: pretty;
+}
+@media (min-width: 768px) { .mag-deck { font-size: 1.25rem; } }
+
+/* The lead: under the header on a phone, and to the right of the headline
+   on a wide screen, as WIRED runs its split headers. The rule keeps a white
+   picture from running into the white page. */
+.mag-lead-art { margin-top: 2rem; }
+.mag-lead-media {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+}
+@media (min-width: 1024px) {
+  .mag-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 3.5rem;
+    align-items: center;
+  }
+  .mag-split .mag-lead-art { margin-top: 0; }
+}
+
+/* Share button, body, more posts. Three columns on a wide screen, as
+   WIRED runs them; one below that. */
+.mag-grid {
+  margin-top: 2.25rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--rule);
+}
+.mag-tools { display: none; }
+.mag-body,
+.mag-rail {
+  max-width: 40rem;
+  margin-inline: auto;
+}
+@media (min-width: 1180px) {
+  .mag-grid {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 40rem) minmax(2rem, 1fr) 18.75rem;
+    align-items: start;
+  }
+  .mag-tools {
+    display: block;
+    position: sticky;
+    top: calc(var(--nav) + 1.5rem);
+  }
+  .mag-body { grid-column: 2; margin: 0; }
+  .mag-rail { grid-column: 4; margin: 0; }
+}
+.mag-share {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: var(--ink);
+  transition: border-color 150ms;
+}
+.mag-share:hover { border-color: var(--ink); }
+
+/* The body. */
+.mag-body {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+@media (min-width: 768px) {
+  .mag-body { font-size: 1.1875rem; line-height: 1.55; }
+}
+.mag-body > * + * { margin-top: 1.1em; }
+.mag-body p { text-wrap: pretty; }
+.mag-body strong { font-weight: 700; color: var(--ink); }
+.mag-lead {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 0.9em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.mag-body a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+  transition: color 150ms;
+}
+.mag-body a:hover { color: var(--hover); }
+
+.mag-body h2 {
+  margin-top: 2em;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 1.08;
+  color: var(--ink);
+  text-wrap: balance;
+}
+@media (min-width: 768px) { .mag-body h2 { font-size: 2rem; } }
+.mag-body h2 + * { margin-top: 0.7em; }
+
+.mag-body blockquote {
+  margin: 2em 0;
+  padding: 0.25rem 0 0.25rem 1.5rem;
+  border-left: 4px solid var(--ink);
+  font-size: 1.3rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+@media (min-width: 768px) { .mag-body blockquote { font-size: 1.625rem; } }
+.mag-body blockquote p + p { margin-top: 0.75em; }
+
+/* A figure runs wider than the text: out to the right over the empty
+   column on a wide screen, centred on the column below that. */
+.mag-body .mag-figure { margin: 2.5em 0; }
+.mag-body .mag-figure + * { margin-top: 2.5em; }
+@media (min-width: 768px) and (max-width: 1179px) {
+  .mag-body .mag-figure { margin-inline: calc(50% - min(30rem, 50vw - 2.5rem)); }
+}
+@media (min-width: 1180px) {
+  .mag-body .mag-figure { width: min(60rem, calc(100vw - 15rem)); }
+}
+.mag-figure-title {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+/* Figure 1, the flowchart, wears the rest of the site rather than the
+   magazine: carbon panels with the chamfered corners of the blog's post
+   cards (index.css, .chamfer), Chakra Petch for the steps, and two
+   branches signed in volt for the answer the essay argues for and in
+   blood for the one it warns against. It runs down the column on a phone
+   and across on a wide screen. Lines and arrowheads are drawn by the
+   wrappers, since a chamfered card clips anything outside its own box. */
+.mag-flow {
+  --line: rgb(236 234 228 / 0.34);
+  --spine: 1.5rem;
+  --tick: 4.5rem;
+  --step-gap: 2rem;
+  --end-gap: 1.25rem;
+  display: grid;
+  row-gap: var(--step-gap);
+  margin-top: 1rem;
+  padding: 1.25rem;
+  background: #0a0a0c;
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.45;
+  color: rgb(236 234 228 / 0.84);
+}
+.mag-flow-step,
+.mag-flow-end { position: relative; }
+.mag-flow-card {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  background: #131316;
+}
+.mag-flow-step .mag-flow-card {
+  font-family: "Chakra Petch", var(--sans);
+  font-weight: 600;
+  font-size: 1.125rem;
+  line-height: 1.25;
+  color: #eceae4;
+  text-wrap: balance;
+}
+.mag-flow-step::after,
+.mag-flow-end::before {
+  content: "";
+  position: absolute;
+  background: var(--line);
+}
+/* Down from each step to the next, at the spine. */
+.mag-flow-step::after {
+  left: var(--spine);
+  top: 100%;
+  width: 1px;
+  height: var(--step-gap);
+}
+.mag-flow-step:first-child::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--spine) - 4px);
+  top: calc(100% + var(--step-gap) - 7px);
+  border-top: 7px solid var(--line);
+  border-inline: 4px solid transparent;
+}
+/* The spine the two answers hang off: from the question down to "No",
+   and on to "Yes". */
+.mag-flow-ends {
+  display: grid;
+  row-gap: var(--end-gap);
+  margin-left: var(--spine);
+}
+.mag-flow-end { padding-left: var(--tick); }
+.mag-flow-no::before { left: 0; width: 1px; top: 0; bottom: calc(var(--end-gap) / -2); }
+.mag-flow-yes::before { left: 0; width: 1px; top: calc(var(--end-gap) / -2); bottom: 50%; }
+.mag-flow-no { color: #ff003c; }
+.mag-flow-yes { color: #fcee0a; }
+.mag-flow-end .mag-flow-card {
+  color: rgb(236 234 228 / 0.84);
+  text-wrap: pretty;
+}
+/* Each answer's tick off the spine, its label sitting on it. */
+.mag-flow-tag {
+  position: absolute;
+  left: 0;
+  bottom: 50%;
+  width: calc(var(--tick) - 0.375rem);
+  padding: 0 0 0.4rem 0.75rem;
+  border-bottom: 1px solid currentColor;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.mag-flow-tag::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -4.5px;
+  border-left: 7px solid currentColor;
+  border-block: 4px solid transparent;
+}
+
+/* Across: the steps side by side, the answers stacked at the right, and
+   the spine at the middle of the gap between the question and them. */
+@media (min-width: 1024px) {
+  .mag-flow {
+    --step-gap: 2.75rem;
+    --spine: 1.75rem;
+    grid-template-columns: minmax(0, 0.7fr) var(--step-gap) minmax(0, 1fr) var(--spine) minmax(0, 1.5fr);
+    align-items: center;
+    padding: 1.75rem;
+  }
+  .mag-flow-step:first-child { grid-column: 1; }
+  .mag-flow-ask { grid-column: 3; }
+  .mag-flow-ends { grid-column: 5; margin-left: 0; }
+  .mag-flow-step::after {
+    left: 100%;
+    top: 50%;
+    width: var(--step-gap);
+    height: 1px;
+  }
+  .mag-flow-ask::after { width: var(--spine); }
+  .mag-flow-step:first-child::before {
+    left: calc(100% + var(--step-gap) - 7px);
+    top: calc(50% - 3.5px);
+    border-top: 0;
+    border-left: 7px solid var(--line);
+    border-block: 4px solid transparent;
+    border-inline-end: 0;
+  }
+  .mag-flow-no::before { top: 50%; }
+}
+.mag-figure figcaption {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--gray);
+  text-wrap: pretty;
+}
+
+/* The rule before the author's note. */
+.mag-body hr {
+  margin-top: 2.5em;
+  border: 0;
+  height: 1px;
+  background: var(--rule);
+}
+/* The note itself: small gray mono, in the author's own case. */
+.mag-body hr + p {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--gray);
+}
+
+/* More posts, WIRED's "Most Popular" box. */
+.mag-rail { margin-top: 4rem; }
+@media (min-width: 1180px) { .mag-rail { margin-top: 0; } }
+.mag-rail-title {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ink);
+  font-weight: 700;
+  color: var(--ink);
+}
+.mag-rail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.125rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.mag-rail-date { font-size: 0.6875rem; color: var(--gray); }
+.mag-rail-head {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.mag-rail-item:hover .mag-rail-head {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}

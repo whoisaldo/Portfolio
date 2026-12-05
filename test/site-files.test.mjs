@@ -7,9 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
-import { runnerImport } from "vite";
 import { Window } from "happy-dom";
-import { RELOAD_PLACE, absoluteUrls, atomFeed, fontFiles, robots, sitemap, withStaticCopy } from "../scripts/site-files.mjs";
+import { RELOAD_PLACE, absoluteUrls, atomFeed, escapeXml, fontFiles, loadPrerender, robots, sitemap, withStaticCopy } from "../scripts/site-files.mjs";
 import { parsePost } from "../src/front/frontmatter.js";
 
 const SITE = "https://example.test";
@@ -209,32 +208,44 @@ test("absoluteUrls leaves what has no address, and an address it cannot read, as
 });
 
 // The published posts, as the build draws them: the page's text, without
-// any draft.
+// any draft, and without a post `unlisted: true` keeps off the blog.
 test("each published post's page carries its whole text, as the site renders it", async () => {
-  const { module: prerender } = await runnerImport(fileURLToPath(new URL("../scripts/prerender-blog.jsx", import.meta.url)), {
-    configFile: false,
-    logLevel: "silent",
-  });
+  const prerender = await loadPrerender();
   const { marked } = await import("marked");
   const dir = new URL("../src/blog/", import.meta.url);
   const files = readdirSync(dir).filter((f) => f.endsWith(".md"));
   assert.ok(files.length > 0);
   const index = prerender.renderIndex();
+  const listed = prerender.posts.map((p) => p.slug);
   for (const file of files) {
     const slug = file.replace(/\.md$/, "");
     const { meta, body } = parsePost(readFileSync(new URL(file, dir), "utf8"));
-    const page = prerender.renderPost(slug);
+    assert.equal(listed.includes(slug), meta.unlisted !== "true", `${slug}: listed unless it says unlisted`);
     const window = new Window();
-    window.document.body.innerHTML = page;
     const doc = window.document;
-    assert.equal(doc.querySelector("main article h1").textContent, meta.title);
-    assert.equal(doc.querySelector("main article time").getAttribute("datetime"), meta.date);
+    if (meta.unlisted === "true") {
+      doc.body.innerHTML = prerender.renderPost(slug);
+      assert.equal(doc.querySelector("h1").textContent, "No post at this address", `${slug}: no page, as on the site`);
+      assert.ok(!index.includes(`/blog/${slug}"`), `${slug}: not in the index`);
+      assert.ok(!index.includes(escapeXml(meta.title)), `${slug}: its title not in the index`);
+      continue;
+    }
+    doc.body.innerHTML = prerender.renderPost(slug);
     // Both through the same parser, so &#39; and ' compare equal.
     const expected = doc.createElement("div");
     expected.innerHTML = marked.parse(body);
-    assert.equal(doc.querySelector(".post-body").innerHTML, expected.innerHTML, `${slug}: the text marked makes`);
-    assert.ok(doc.querySelectorAll(".post-body h2").length > 0, `${slug}: its headings`);
-    assert.equal(doc.querySelector("main").nextElementSibling.tagName, "FOOTER");
+    if (meta.layout === "magazine") {
+      assert.equal(doc.querySelector("main article h1.mag-title").textContent, meta.title);
+      assert.equal(doc.querySelector("main article time").getAttribute("datetime"), meta.date);
+      assert.equal(doc.querySelector(".mag-body").textContent, expected.textContent, `${slug}: the text marked makes`);
+      assert.ok(doc.querySelectorAll(".mag-body h2").length > 0, `${slug}: its headings`);
+    } else {
+      assert.equal(doc.querySelector("main article h1").textContent, meta.title);
+      assert.equal(doc.querySelector("main article time").getAttribute("datetime"), meta.date);
+      assert.equal(doc.querySelector(".post-body").innerHTML, expected.innerHTML, `${slug}: the text marked makes`);
+      assert.ok(doc.querySelectorAll(".post-body h2").length > 0, `${slug}: its headings`);
+      assert.equal(doc.querySelector("main").nextElementSibling.tagName, "FOOTER");
+    }
 
     window.document.body.innerHTML = index;
     const link = doc.querySelector(`a[href="/blog/${slug}"]`);

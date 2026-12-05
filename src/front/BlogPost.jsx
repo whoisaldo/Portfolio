@@ -24,6 +24,7 @@ import { COLUMN, useStaticCopyGone, useTitle } from "./lib";
 import { keepStaticMedia } from "../lib/static-copy";
 import { FollowOnX, FrontFooter, FrontHeader } from "./parts";
 import { embeds } from "./embeds";
+import MagazinePost from "./MagazinePost";
 
 const backLink = "inline-flex items-center gap-1.5 text-sm font-medium text-dim transition-colors duration-150 hover:text-volt";
 
@@ -54,13 +55,11 @@ export default function BlogPost() {
   const url = `${links.site}blog/${post.slug}/`;
   const share = `https://x.com/intent/post?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(url)}`;
 
-  return (
-    <PostPage
-      post={post}
-      back={{ to: "/blog", label: "Writing" }}
-      share={share}
-    />
-  );
+  if (post.layout === "magazine") {
+    return <MagazinePost post={post} share={share} outro={<Outro share={share} />} />;
+  }
+
+  return <PostPage post={post} back={{ to: "/blog", label: "Writing" }} share={share} />;
 }
 
 /**
@@ -139,26 +138,33 @@ export function PostPage({ post, back, share, marker, rewrite, inside, editing }
         </article>
 
 
-        <aside className="mt-16 border-t border-ink-line pt-8">
-          <p className="text-pretty text-muted">
-            Thanks for reading. I post shorter notes, and every new write-up, on X.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <FollowOnX />
-            {share && (
-              <a
-                href={share}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm font-medium text-muted transition-colors duration-150 hover:text-volt"
-              >
-                <span className="ink-underline">Share this post</span>
-              </a>
-            )}
-          </div>
-        </aside>
+        <Outro share={share} />
       </main>
       <FrontFooter />
     </>
+  );
+}
+
+/** The note under every post, with the "Share this post" link when given one. */
+function Outro({ share }) {
+  return (
+    <aside className="mt-16 border-t border-ink-line pt-8">
+      <p className="text-pretty text-muted">
+        Thanks for reading. I post shorter notes, and every new write-up, on X.
+      </p>
+      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-4">
+        <FollowOnX />
+        {share && (
+          <a
+            href={share}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm font-medium text-muted transition-colors duration-150 hover:text-volt"
+          >
+            <span className="ink-underline">Share this post</span>
+          </a>
+        )}
+      </div>
+    </aside>
   );
 }

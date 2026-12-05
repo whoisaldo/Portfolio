@@ -14,15 +14,15 @@
 // link tool without JavaScript gets the post. The other pages do not.
 //
 // From the same pages and posts it writes /sitemap.xml, /robots.txt and
-// /feed.xml (site-files.mjs), so a new post is in all of them by being a file.
+// /feed.xml (site-files.mjs), so a new post is in all of them by being a file,
+// unless it says `unlisted: true` (src/front/posts.js).
 //
 // Run after `vite build`:  node scripts/static-pages.mjs dist
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
-import { parsePost } from "../src/front/frontmatter.js";
-import { atomFeed, fontFiles, robots, sitemap, withStaticCopy } from "./site-files.mjs";
+import { atomFeed, fontFiles, loadPrerender, robots, sitemap, withStaticCopy } from "./site-files.mjs";
 
 const dist = process.argv[2] ?? "dist";
 const SITE = "https://aliyounes.dev";
@@ -121,23 +121,28 @@ function writePage(route, { title, description, type = "website", noindex = fals
   console.log(`static-pages: ${route}/${body ? " (with its text)" : ""}`);
 }
 
-// The posts, newest first, as the blog lists them.
-const postsDir = new URL("../src/blog/", import.meta.url);
-const posts = readdirSync(postsDir)
-  .filter((f) => f.endsWith(".md"))
-  .map((file) => {
-    const { meta: post, body } = parsePost(readFileSync(new URL(file, postsDir), "utf8"));
-    if (!post.title || !post.summary) throw new Error(`static-pages: ${file} needs a title and a summary`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(post.date ?? "")) throw new Error(`static-pages: ${file} needs a date, as 2026-10-17`);
-    return { slug: file.replace(/\.md$/, ""), title: post.title, date: post.date, summary: post.summary, body };
-  })
-  .sort((a, b) => b.date.localeCompare(a.date));
-
 // The blog's components, through Vite, as the work pages' data is below.
-const { module: prerender } = await runnerImport(fileURLToPath(new URL("./prerender-blog.jsx", import.meta.url)), {
-  configFile: false,
-  logLevel: "silent",
-});
+const prerender = await loadPrerender();
+
+// Which posts there are, from src/front/posts.js, the module the pages
+// themselves are drawn from, and not from a second reading of the files
+// here. So one rule decides what is listed: a post kept off the blog by
+// `unlisted: true` has no page under /blog, no row in its index and nothing
+// in the sitemap or the feed, and is in all four the day the line comes out.
+//
+//   posts       the listed posts, newest first, as the blog lists them
+//   standalone  those, listed or not, also served bare at /read/<slug>
+//
+// The directory gives the names only; posts.js reads the same files.
+const slugs = readdirSync(new URL("../src/blog/", import.meta.url))
+  .filter((f) => f.endsWith(".md"))
+  .map((f) => f.replace(/\.md$/, ""));
+const posts = prerender.posts;
+const standalone = slugs.map((slug) => prerender.findStandalone(slug)).filter(Boolean);
+for (const post of new Set([...posts, ...standalone])) {
+  if (!post.title || !post.summary) throw new Error(`static-pages: ${post.slug}.md needs a title and a summary`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(post.date ?? "")) throw new Error(`static-pages: ${post.slug}.md needs a date, as 2026-10-17`);
+}
 
 // The playground keeps the portfolio's own description; only the name and
 // the address are its own.
@@ -193,6 +198,18 @@ for (const post of posts) {
     lastmod: post.date,
     body: prerender.renderPost(post.slug),
     head: { css: postCss, fonts },
+  });
+}
+
+// The copy with nothing of the site around it, for a link handed out by
+// hand, listed or not (ReadPost.jsx). Its title and summary only, not its
+// text, and kept out of search, the sitemap and the feed.
+for (const post of standalone) {
+  writePage(`/read/${post.slug}`, {
+    title: `${post.title} · ${NAME}`,
+    description: post.summary,
+    type: "article",
+    noindex: true,
   });
 }
 

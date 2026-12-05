@@ -7,7 +7,10 @@
 //   sitemap         /sitemap.xml, every page with a file and a canonical
 //   robots          /robots.txt
 //   atomFeed        /feed.xml, every post in full
+//   loadPrerender   scripts/prerender-blog.jsx, loaded as the built site runs
+import { fileURLToPath } from "node:url";
 import { marked } from "marked";
+import { runnerImport } from "vite";
 
 export const escapeXml = (s) =>
   String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -210,4 +213,37 @@ export function atomFeed({ site, name, title, subtitle, posts }) {
   </author>
 ${entries.join("")}</feed>
 `;
+}
+
+/**
+ * scripts/prerender-blog.jsx, through Vite, because the components are JSX
+ * and posts.js globs src/blog/, with the two differences a page drawn here
+ * needs from one in the dev server:
+ *
+ *  - It runs as the built site does: import.meta.env.DEV is false, so
+ *    posts.js's findPost finds a post `unlisted: true` keeps off the blog no
+ *    more than the site does. Vite's runner says DEV in any mode.
+ *  - A stylesheet a component imports (MagazinePost.jsx's faces and
+ *    magazine.css) is nothing. The runner cannot load one, and the page
+ *    links the build's own (static-pages.mjs, cssOf).
+ *
+ * `file` is prerender-blog.jsx's path, by default the one beside this file;
+ * a test points it at a copy.
+ */
+export async function loadPrerender(file = fileURLToPath(new URL("./prerender-blog.jsx", import.meta.url))) {
+  const NO_CSS = "\0prerender-no-css";
+  const { module } = await runnerImport(file, {
+    configFile: false,
+    logLevel: "silent",
+    define: { "import.meta.env.DEV": "false", "import.meta.env.PROD": "true" },
+    plugins: [
+      {
+        name: "prerender-no-css",
+        enforce: "pre",
+        resolveId: (source) => (/\.css$/.test(source) ? NO_CSS : undefined),
+        load: (id) => (id === NO_CSS ? "export default {};" : undefined),
+      },
+    ],
+  });
+  return module;
 }

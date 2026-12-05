@@ -16,6 +16,11 @@ import { Route, Routes, StaticRouter } from "react-router-dom";
 import BlogIndex from "../src/front/BlogIndex";
 import BlogPost from "../src/front/BlogPost";
 
+// Which posts there are, for static-pages.mjs, from the module these pages
+// read them from, so the build and the site cannot disagree on which are
+// listed (`unlisted`) and which are served bare at /read/ (`standalone`).
+export { posts, findStandalone } from "../src/front/posts";
+
 // renderToString rather than renderToStaticMarkup for the <!-- --> it puts
 // between two pieces of text, "5" and " min read": the browser parses them
 // into the separate text nodes React makes, and draws them the same. One run

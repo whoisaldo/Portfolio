@@ -18,6 +18,7 @@ import BlogIndex from "./BlogIndex";
 import "./front.css";
 
 const BlogPost = lazy(() => import("./BlogPost"));
+const ReadPost = lazy(() => import("./ReadPost"));
 const WorkPage = lazy(() => import("./WorkPage"));
 const PrivateBlog = lazy(() => import("./private/PrivateBlog"));
 
@@ -97,6 +98,14 @@ export default function Front() {
           element={
             <Late>
               <BlogPost />
+            </Late>
+          }
+        />
+        <Route
+          path="/read/:slug"
+          element={
+            <Late>
+              <ReadPost />
             </Late>
           }
         />

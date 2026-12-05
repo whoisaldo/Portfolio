@@ -30,7 +30,7 @@ function isFront(pathname) {
   return (
     path === "/" || path === "/blog" || path.startsWith("/blog/") ||
     path === "/privateblog" || path.startsWith("/privateblog/") ||
-    path.startsWith("/work/")
+    path.startsWith("/work/") || path.startsWith("/read/")
   );
 }
 
