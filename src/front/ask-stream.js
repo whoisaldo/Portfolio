@@ -25,6 +25,11 @@ export const asking = (question) => ({
   error: null,
 });
 
+// Only a page on this site, as the marker is a link to it: a plain path, one
+// "/" first, no "//", and none of the "\" a browser reads as "/" ("/\host"
+// is another site), nothing but letters, digits, "-", "_", ".", "~" and "/".
+const onSite = (url) => typeof url === "string" && /^\/[A-Za-z0-9\-_.~/]*$/.test(url) && !url.includes("//");
+
 const failed = (state, error) => (state.status === "streaming" ? { ...state, status: "error", error } : state);
 
 /**
@@ -45,8 +50,7 @@ export function fold(state, line) {
         : { ...state, passages: [...state.passages, { text: line.v, cites: [] }] };
     }
     case "cite": {
-      // Only a page on this site: the marker is a link to it.
-      if (!/^\/(?!\/)/.test(line.url ?? "")) return state;
+      if (!onSite(line.url)) return state;
       const sources = state.sources.some((s) => s.n === line.n)
         ? state.sources
         : [...state.sources, { n: line.n, url: line.url, title: line.title }].sort((a, b) => a.n - b.n);

@@ -83,6 +83,21 @@ test("a source that is not a page on this site is left out", () => {
   assert.deepEqual(s.sources, []);
 });
 
+// A browser reads "\" as "/" in an address, so "/\host" is "//host": another
+// site. Only a plain path is a page here: one "/" first, no "//", no "\",
+// and nothing but letters, digits, "-", "_", ".", "~" and "/".
+test("a source is used only if its address is a plain path on this site", () => {
+  const off = ["/\\example.test/x", "\\/example.test/", "\\\\example.test", "/work\\eternal-monitor/", "/work//eternal-monitor/", "/work/eternal-monitor//", "///example.test", "/work/eternal-monitor/?q=1", "/work/eternal-monitor/#x", "/work/%2F%2Fexample.test", " /work/eternal-monitor/", "/work/eternal monitor/", "/wörk/", "work/eternal-monitor/", "", undefined, null, 5];
+  for (const url of off) {
+    const s = run([text("One."), { t: "cite", n: 1, url, title: "T", quote: "q" }]);
+    assert.deepEqual([s.passages[0].cites, s.sources], [[], []], JSON.stringify(url));
+  }
+  for (const url of ["/", "/work/eternal-monitor/", "/blog/night-city-final/", "/a-b_c.d~e/1"]) {
+    const s = run([text("One."), { t: "cite", n: 1, url, title: "T", quote: "q" }]);
+    assert.equal(s.sources[0]?.url, url, url);
+  }
+});
+
 test("cached at zero is not lit; read's numbers have thousands separators", () => {
   const [read] = traceRows(run([{ t: "read", pages: 3, input: 1234567, cached: 0 }]));
   assert.deepEqual(read[1], ["3 pages", "1,234,567 tokens", { text: "0 from cache", lit: false }]);
