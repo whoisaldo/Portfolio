@@ -231,6 +231,9 @@ ${entries.join("")}</feed>
  *  - A stylesheet a component imports (MagazinePost.jsx's faces and
  *    magazine.css) is nothing. The runner cannot load one, and the page
  *    links the build's own (static-pages.mjs, cssOf).
+ *  - The homepage's question box is never drawn (VITE_SITE_API unset). It
+ *    is a lazy part, which a render to a string cannot draw, and it is a
+ *    control, which is not in a page's text.
  *
  * `file` is prerender-blog.jsx's path, by default the one beside this file;
  * a test points it at a copy.
@@ -240,7 +243,7 @@ export async function loadPrerender(file = fileURLToPath(new URL("./prerender-bl
   const { module } = await runnerImport(file, {
     configFile: false,
     logLevel: "silent",
-    define: { "import.meta.env.DEV": "false", "import.meta.env.PROD": "true" },
+    define: { "import.meta.env.DEV": "false", "import.meta.env.PROD": "true", "import.meta.env.VITE_SITE_API": "undefined" },
     plugins: [
       {
         name: "prerender-no-css",

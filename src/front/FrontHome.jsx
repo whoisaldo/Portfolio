@@ -12,12 +12,12 @@
 // floating marks do, and a photo straightens when it is pointed at. Any of
 // them can be picked up and put somewhere else (src/front/Pickup.jsx). The
 // words are src/data/home.js.
-import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { createContext, lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { featuredProjects, frontProjects } from "../data/projects";
-import { built, headline, intro, photos, playgroundCard, timeline } from "../data/home";
+import { ask, built, headline, intro, photos, playgroundCard, timeline } from "../data/home";
 import { PLAYGROUND } from "../data/site";
 import portrait from "../assets/Photos/portrait-seattle-640.webp";
 import neon from "../assets/front/playground-neon-1120.webp";
@@ -35,9 +35,15 @@ import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 import { hello } from "./hello";
+import AskForm from "./AskForm";
 
 const LATEST = 5;
 const resume = `${import.meta.env.BASE_URL}resume.pdf`;
+
+// The question box (Ask.jsx), in a chunk of its own, and only on a build
+// that names the stats service it asks.
+const SITE_API = (import.meta.env.VITE_SITE_API || "").replace(/\/+$/, "");
+const Ask = lazy(() => import("./Ask"));
 
 const projects = built
   .map((b) => ({ ...[...featuredProjects, ...frontProjects].find((p) => p.slug === b.slug), line: b.line }))
@@ -597,9 +603,20 @@ export default function FrontHome() {
             <Scatter items={SCATTER.intro} className="mt-12" />
           </section>
 
-          {/* Second, straight under the intro: writing is half of what this
-              page is for, and down between Experience and the projects it was
-              the easiest thing on it to miss. */}
+          {SITE_API && (
+            <section aria-labelledby="ask" className="relative mt-16 xl:mt-20">
+              <SectionLabel id="ask" action={<span className="text-right text-sm text-dim">{ask.note}</span>}>
+                Ask
+              </SectionLabel>
+              <Suspense fallback={<AskForm waiting />}>
+                <Ask api={SITE_API} />
+              </Suspense>
+            </section>
+          )}
+
+          {/* Straight under the intro and the question box: writing is half
+              of what this page is for, and down between Experience and the
+              projects it was the easiest thing on it to miss. */}
           <section aria-labelledby="writing" className="relative mt-16 xl:mt-20">
             <SectionLabel
               id="writing"
