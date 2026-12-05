@@ -1,9 +1,10 @@
 // src/front/ProductPreview.jsx: the homepage's products, seen running.
 //
 // Rest the pointer on one of the rows under "Things I've built", or reach its
-// link with the keyboard (whichever was used last wins), and a small pane in the right margin beside the
-// list shows that product: its loop where it has one (Clawtrate, Eternal
-// Monitor), its lead still where it has none. Moving from row to row keeps
+// link with the keyboard (whichever was used last wins; a row scrolled under
+// a pointer that did not move is not a use), and a small pane in the right
+// margin beside the list shows that product: its loop where it has one
+// (Clawtrate, Eternal Monitor), its lead still where it has none. Moving from row to row keeps
 // the pane open and glides it to the new row. It is only a picture of what
 // the row's link leads to, so it has no words, is hidden from assistive
 // technology and takes no pointer events; the rows stay plain links.
@@ -102,14 +103,73 @@ function Content({ project, live, px, reduced }) {
   );
 }
 
-function Pane({ list, projects }) {
+/**
+ * The row under the pointer, the row whose link has keyboard focus, and which
+ * of the two acted last, as { pointed, focused, last }, for the list in
+ * `list`. Followed for as long as the list is on the page, whether the pane
+ * is drawn or not, so a pane drawn again (the window widened, the pointer
+ * changed, Save-Data went off) shows what the reader used last before.
+ *
+ * Only a pointer that moved has acted. One that stays put while the page
+ * scrolls a row under it, or while the keyboard moves the focus, has not:
+ * the row under it is noted, but the focus still leads. Where the pointer is
+ * is followed over the whole window, so one parked outside the list is known
+ * to be still when a row comes under it.
+ */
+function useRowInput(list) {
+  const [input, setInput] = useState({ pointed: null, focused: null, last: "pointer" });
+  useEffect(() => {
+    const ul = list.current;
+    if (!ul) return undefined;
+    const slugOf = (el) => el?.closest?.("[data-preview]")?.dataset.preview ?? null;
+    const set = (change) => setInput((s) => (Object.entries(change).every(([k, v]) => s[k] === v) ? s : { ...s, ...change }));
+    // A row may be pointed at or focused already when the list is drawn.
+    const active = ul.contains(document.activeElement) && document.activeElement.matches(":focus-visible") ? slugOf(document.activeElement) : null;
+    set({ pointed: slugOf(ul.querySelector("[data-preview]:hover")), focused: active, last: active ? "focus" : "pointer" });
+    let at = null;
+    const move = (e) => {
+      if (e.pointerType === "touch") return;
+      const moved = !at || at.x !== e.clientX || at.y !== e.clientY;
+      at = { x: e.clientX, y: e.clientY };
+      const slug = ul.contains(e.target) ? slugOf(e.target) : null;
+      if (slug) set(moved ? { pointed: slug, last: "pointer" } : { pointed: slug });
+    };
+    // A row coming under the pointer, by a move or by a scroll: only noted.
+    const over = (e) => {
+      if (e.pointerType === "touch") return;
+      const slug = slugOf(e.target);
+      if (slug) set({ pointed: slug });
+    };
+    const leave = () => set({ pointed: null });
+    const focusIn = (e) => {
+      const slug = slugOf(e.target);
+      const visible = slug && e.target.matches(":focus-visible");
+      set(visible ? { focused: slug, last: "focus" } : { focused: null });
+    };
+    const focusOut = (e) => {
+      if (!ul.contains(e.relatedTarget)) set({ focused: null });
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    ul.addEventListener("pointerover", over);
+    ul.addEventListener("pointerleave", leave);
+    ul.addEventListener("focusin", focusIn);
+    ul.addEventListener("focusout", focusOut);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      ul.removeEventListener("pointerover", over);
+      ul.removeEventListener("pointerleave", leave);
+      ul.removeEventListener("focusin", focusIn);
+      ul.removeEventListener("focusout", focusOut);
+    };
+  }, [list]);
+  return input;
+}
+
+function Pane({ list, projects, input }) {
   const reduced = usePrefersReducedMotion();
   const pane = useRef(null);
-  // The row under the pointer, the row whose link has keyboard focus, and
-  // which of the two acted last: the pane follows that one.
-  const [pointed, setPointed] = useState(null);
-  const [focused, setFocused] = useState(null);
-  const [last, setLast] = useState("pointer");
+  // The pane follows the row of the input that acted last (useRowInput).
+  const { pointed, focused, last } = input;
   const target = followed({ last, pointed, focused });
   const [open, setOpen] = useState(false);
   // The row the pane shows; it stays while the pane leaves.
@@ -130,52 +190,6 @@ function Pane({ list, projects }) {
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [list]);
-
-  useEffect(() => {
-    const ul = list.current;
-    if (!ul) return undefined;
-    const slugOf = (el) => el?.closest?.("[data-preview]")?.dataset.preview ?? null;
-    // Drawn just now (the window widened, the pointer changed, Save-Data
-    // went off): a row may already be pointed at or focused.
-    const hovered = slugOf(ul.querySelector("[data-preview]:hover"));
-    const active = ul.contains(document.activeElement) && document.activeElement.matches(":focus-visible") ? slugOf(document.activeElement) : null;
-    setPointed(hovered);
-    setFocused(active);
-    setLast(active ? "focus" : "pointer");
-    // Only a pointer that moved has acted: one that stays put while the page
-    // moves under it, or while the keyboard moves the focus, has not.
-    let at = null;
-    const point = (e) => {
-      if (e.pointerType === "touch") return;
-      const slug = slugOf(e.target);
-      if (!slug) return;
-      setPointed(slug);
-      if (!at || at.x !== e.clientX || at.y !== e.clientY) setLast("pointer");
-      at = { x: e.clientX, y: e.clientY };
-    };
-    const leave = () => setPointed(null);
-    const focusIn = (e) => {
-      const slug = slugOf(e.target);
-      const visible = slug && e.target.matches(":focus-visible");
-      setFocused(visible ? slug : null);
-      if (visible) setLast("focus");
-    };
-    const focusOut = (e) => {
-      if (!ul.contains(e.relatedTarget)) setFocused(null);
-    };
-    ul.addEventListener("pointerover", point);
-    ul.addEventListener("pointermove", point);
-    ul.addEventListener("pointerleave", leave);
-    ul.addEventListener("focusin", focusIn);
-    ul.addEventListener("focusout", focusOut);
-    return () => {
-      ul.removeEventListener("pointerover", point);
-      ul.removeEventListener("pointermove", point);
-      ul.removeEventListener("pointerleave", leave);
-      ul.removeEventListener("focusin", focusIn);
-      ul.removeEventListener("focusout", focusOut);
-    };
   }, [list]);
 
   // Open on a keyboard focus at once and on a pointer after it rests; once
@@ -316,6 +330,7 @@ function Pane({ list, projects }) {
  * a hovering fine pointer, a window 1280px or wider, and no Save-Data.
  */
 export default function ProductPreview({ list, projects }) {
+  const input = useRowInput(list);
   const fits = useMediaQuery("(hover: hover) and (pointer: fine) and (min-width: 1280px)");
   const [saveData, setSaveData] = useState(() => typeof navigator !== "undefined" && navigator.connection?.saveData === true);
   // Save-Data can be turned on or off during a visit.
@@ -327,5 +342,5 @@ export default function ProductPreview({ list, projects }) {
     return () => connection.removeEventListener("change", on);
   }, []);
   if (!fits || saveData) return null;
-  return <Pane list={list} projects={projects} />;
+  return <Pane list={list} projects={projects} input={input} />;
 }
