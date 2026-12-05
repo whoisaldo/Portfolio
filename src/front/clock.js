@@ -17,11 +17,13 @@ export function clockIn(zone, date) {
   return `${get("hour")}:${get("minute")}`;
 }
 
-/** The sentence a screen reader hears for the line, in the order shown:
- *  "Boston and Seattle. 14:05 in Boston, 11:05 in Seattle." */
+/** The sentence a screen reader hears for the line, in the order shown. It
+ *  is set once, when the page loads, and is never announced again, so it
+ *  says the times are that moment's: "Boston and Seattle. When this page
+ *  loaded it was 14:05 in Boston and 11:05 in Seattle." */
 export function spoken(order, date) {
   const [a, b] = order.map((code) => CITIES[code]);
-  return `${a.name} and ${b.name}. ${clockIn(a.zone, date)} in ${a.name}, ${clockIn(b.zone, date)} in ${b.name}.`;
+  return `${a.name} and ${b.name}. When this page loaded it was ${clockIn(a.zone, date)} in ${a.name} and ${clockIn(b.zone, date)} in ${b.name}.`;
 }
 
 /** Milliseconds from `ms` (epoch time) to the start of the next minute. */
@@ -40,19 +42,40 @@ const NAMES = [
   ["sea", "SEA"],
 ];
 const KEEP = 12;
+// Keys that only change what the next key types: they neither add to what
+// has been typed nor clear it, so "US-WEST-2" can be typed with Shift.
+const MODIFIERS = new Set(["Shift", "CapsLock"]);
 
 /**
  * Adds a key to what has been typed: the last dozen characters, lower case,
  * with spaces and hyphens dropped. Answers the new buffer and the city a
  * name was just completed for, if one was; after a name the buffer starts
- * again, so "us-east-1" names Boston once.
+ * again, so "us-east-1" names Boston once. Any other key, an arrow, Enter,
+ * a full stop, clears what has been typed.
  */
 export function typed(buffer, key) {
-  if (typeof key !== "string" || key.length !== 1) return { buffer, city: null };
+  if (MODIFIERS.has(key)) return { buffer, city: null };
+  if (typeof key !== "string" || !/^[a-z0-9 -]$/i.test(key)) return { buffer: "", city: null };
   if (key === " " || key === "-") return { buffer, city: null };
   const next = (buffer + key.toLowerCase()).slice(-KEEP);
   const hit = NAMES.find(([word]) => next.endsWith(word) && !partOfLonger(next, word));
   return hit ? { buffer: "", city: hit[1] } : { buffer: next, city: null };
+}
+
+// How long what has been typed is kept without another key, in ms.
+export const FORGET = 2000;
+
+/**
+ * One key pressed anywhere on the page, at `time` (ms), as typed() takes it,
+ * but forgetting what was typed before a pause of more than FORGET, and
+ * taking nothing while `blocked`: while the key goes to a field, or a dialog
+ * is open. Answers the new state, { buffer, at }, and the city named, if any.
+ */
+export function keyed(state, { key, time, blocked = false }) {
+  if (blocked) return { state: { buffer: "", at: time }, city: null };
+  const buffer = state && time - state.at <= FORGET ? state.buffer : "";
+  const r = typed(buffer, key);
+  return { state: { buffer: r.buffer, at: time }, city: r.city };
 }
 
 /** True while what has been typed may still become a longer name than

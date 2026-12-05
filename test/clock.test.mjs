@@ -3,7 +3,7 @@
 // words that fail over from one to the other.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CITIES, clockIn, failover, readOrder, spoken, typed, untilNextMinute } from "../src/front/clock.js";
+import { CITIES, FORGET, clockIn, failover, keyed, readOrder, spoken, typed, untilNextMinute } from "../src/front/clock.js";
 
 test("Boston and Seattle, as airport codes, with their zones and regions", () => {
   assert.deepEqual(
@@ -35,10 +35,10 @@ test("every time is five characters, so nothing beside it moves when it changes"
   }
 });
 
-test("a screen reader hears both cities and their times in one sentence, in the order shown", () => {
+test("a screen reader hears both cities and their times at load in one sentence, in the order shown", () => {
   const at = new Date(Date.UTC(2026, 11, 5, 19, 5));
-  assert.equal(spoken(["BOS", "SEA"], at), "Boston and Seattle. 14:05 in Boston, 11:05 in Seattle.");
-  assert.equal(spoken(["SEA", "BOS"], at), "Seattle and Boston. 11:05 in Seattle, 14:05 in Boston.");
+  assert.equal(spoken(["BOS", "SEA"], at), "Boston and Seattle. When this page loaded it was 14:05 in Boston and 11:05 in Seattle.");
+  assert.equal(spoken(["SEA", "BOS"], at), "Seattle and Boston. When this page loaded it was 11:05 in Seattle and 14:05 in Boston.");
 });
 
 test("the clock waits for the start of the next minute", () => {
@@ -67,8 +67,9 @@ test("each region, its short form and its airport code name a city, once", () =>
   assert.deepEqual(names([..."US-WEST"]), ["SEA"]);
   assert.deepEqual(names([..."sea"]), ["SEA"]);
   assert.deepEqual(names([..."us-west-2 then bos"]), ["SEA", "BOS"]);
-  // Keys that are not characters, and other words, name nothing.
-  assert.deepEqual(names(["u", "s", "Shift", "-", "e", "a", "ArrowLeft", "s", "t"]), ["BOS"]);
+  // Shift only changes the next key; other words name nothing.
+  assert.deepEqual(names(["u", "s", "Shift", "-", "e", "a", "s", "t"]), ["BOS"]);
+  assert.deepEqual(names(["Shift", "U", "S", "-", "Shift", "W", "E", "S", "T"]), ["SEA"]);
   assert.deepEqual(names([..."us-north-1"]), []);
   assert.deepEqual(names([..."b o s"]), ["BOS"], "spaces are dropped");
   // "usea" ends in "sea" on its way to "useast": it waits to see which.
@@ -81,7 +82,48 @@ test("only the last dozen characters are kept", () => {
   let buffer = "";
   for (const key of "abcdefghijklmnopqrstuvwxyz") buffer = typed(buffer, key).buffer;
   assert.equal(buffer, "opqrstuvwxyz");
-  assert.deepEqual(typed("abc", "Enter"), { buffer: "abc", city: null });
+});
+
+test("any key that is not a letter, digit, space or hyphen clears what has been typed", () => {
+  assert.deepEqual(typed("abc", "Enter"), { buffer: "", city: null });
+  for (const key of ["ArrowLeft", "Escape", "Tab", "Backspace", ".", "/", "_", "é", "", undefined]) {
+    assert.deepEqual(names(["u", "s", "w", "e", key, "s", "t"]), [], String(key));
+  }
+  assert.deepEqual(names(["u", "s", "w", "e", "ArrowLeft", ..."uswest"]), ["SEA"]);
+});
+
+/** The cities named by `presses`, each { key, time, blocked }, through keyed(). */
+function keyedNames(presses) {
+  let state = null;
+  const out = [];
+  for (const press of presses) {
+    const r = keyed(state, press);
+    state = r.state;
+    if (r.city) out.push(r.city);
+  }
+  return out;
+}
+const at = (word, start, step = 100, extra = {}) => [...word].map((key, i) => ({ key, time: start + i * step, ...extra }));
+
+test("what has been typed is forgotten after two seconds without a key", () => {
+  assert.equal(FORGET, 2000);
+  assert.deepEqual(keyedNames(at("uswest", 0)), ["SEA"]);
+  // A pause of 2.5s between "us" and "west".
+  assert.deepEqual(keyedNames([...at("us", 0), ...at("west", 2600)]), []);
+  // Just under two seconds is not a pause.
+  assert.deepEqual(keyedNames([...at("us", 0), ...at("west", 2100)]), ["SEA"]);
+  // Slow typing is still typing: each key resets the wait.
+  assert.deepEqual(keyedNames(at("uswest", 0, 1900)), ["SEA"]);
+});
+
+test("nothing typed while a field has the key, or a dialog is open, counts or names a city", () => {
+  // The whole word behind a dialog.
+  assert.deepEqual(keyedNames(at("us-west-2", 0, 100, { blocked: true })), []);
+  // Begun outside, finished behind the dialog: nothing, and the start is gone.
+  assert.deepEqual(keyedNames([...at("us", 0), ...at("we", 200, 100, { blocked: true }), ...at("st", 400)]), []);
+  // Begun in a field, finished outside it: nothing.
+  assert.deepEqual(keyedNames([...at("uswe", 0, 100, { blocked: true }), ...at("st", 400)]), []);
+  assert.deepEqual(keyed(null, { key: "s", time: 5, blocked: true }), { state: { buffer: "", at: 5 }, city: null });
 });
 
 test("naming the second city fails over to it; naming the first is a ping", () => {

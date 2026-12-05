@@ -6,18 +6,24 @@
 // is what the page first drew, and they change on the minute in a slot of
 // five tabular figures, so a new minute moves nothing. A screen reader hears
 // one sentence, set when the page loads and never announced again; the line
-// itself is hidden from it.
+// itself is hidden from it, and the sentence says its times are the ones
+// from when the page loaded.
 //
 // Typing a city's region, the region's short form or its airport code
 // anywhere outside a field fails over to it: the two swap places, the packet
 // runs to it, the times give way to the region names for a moment and a
 // label says what happened. Naming the city already first is a ping. The
 // order holds for the visit. With reduced motion nothing slides or runs; the
-// rest still happens.
+// rest still happens. What has been typed is forgotten after two seconds
+// without a key, on any key that is not a letter, a digit, a space or a
+// hyphen, when the focus goes into a field, while a dialog is open, and on
+// navigation; and nothing happens while a dialog is open.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CITIES, clockIn, failover, readOrder, spoken, typed, untilNextMinute } from "./clock";
+import { CITIES, clockIn, failover, keyed, readOrder, spoken, untilNextMinute } from "./clock";
 
 const KEY = "front:first";
+const FIELD = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
+const isField = (t) => t instanceof Element && (t.closest(FIELD) !== null || (t instanceof HTMLElement && t.isContentEditable));
 const SHOWN = 2200;
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -75,14 +81,20 @@ export default function Cities({ className = "" }) {
   orderNow.current = order;
 
   useEffect(() => {
-    let buffer = "";
+    let typing = null;
     let timer = 0;
+    const forget = () => {
+      typing = null;
+    };
     const key = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-      const t = e.target;
-      if (t instanceof Element && t.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
-      const r = typed(buffer, e.key);
-      buffer = r.buffer;
+      if (e.isComposing) return;
+      const r = keyed(typing, {
+        // A shortcut is not typing: it clears what was typed, as any other key does.
+        key: e.ctrlKey || e.metaKey || e.altKey ? "" : e.key,
+        time: performance.now(),
+        blocked: isField(e.target) || document.querySelector("dialog[open], [aria-modal='true']") !== null,
+      });
+      typing = r.state;
       if (!r.city) return;
       const { order: next, kind } = failover(orderNow.current, r.city);
       // Where each city is now, for the slide to start from.
@@ -98,9 +110,16 @@ export default function Cities({ className = "" }) {
       clearTimeout(timer);
       timer = setTimeout(() => setMoment(null), SHOWN);
     };
+    const focused = (e) => isField(e.target) && forget();
     document.addEventListener("keydown", key);
+    document.addEventListener("focusin", focused);
+    window.addEventListener("popstate", forget);
+    window.addEventListener("hashchange", forget);
     return () => {
       document.removeEventListener("keydown", key);
+      document.removeEventListener("focusin", focused);
+      window.removeEventListener("popstate", forget);
+      window.removeEventListener("hashchange", forget);
       clearTimeout(timer);
     };
   }, []);
