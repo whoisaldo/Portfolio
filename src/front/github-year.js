@@ -132,12 +132,6 @@ export function describe(stats, to) {
   return `Contribution calendar for the twelve months to ${formatDay(to)}: ${formatCount(stats.total)} contributions on ${formatCount(stats.active)} ${day}.${busiest}`;
 }
 
-/** What the numbers cover, from the calendar's own last day, which can be
- *  before today when the saved calendar is an old one. */
-export function period(to) {
-  return `The twelve months to ${formatDay(to)}.`;
-}
-
 /** The days as weeks, Sunday first, the way GitHub draws them. The last week
  *  can be short: it ends today. */
 export function weeksOf(days) {

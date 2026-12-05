@@ -2,7 +2,7 @@
 // contribution calendar. Every count here is invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calendarLayout, calendarProblem, describe, formatDay, monthLabels, period, readCalendar, weeksOf, yearStats } from "../src/front/github-year.js";
+import { calendarLayout, calendarProblem, describe, formatDay, monthLabels, readCalendar, weeksOf, yearStats } from "../src/front/github-year.js";
 
 const DAY_MS = 86_400_000;
 
@@ -122,11 +122,10 @@ test("a screen reader hears the period to the calendar's last day, the total, th
   assert.equal(describe({ total: 0, active: 0, longest: 0, busiest: null }, "2026-11-28"), "Contribution calendar for the twelve months to Nov 28, 2026: 0 contributions on 0 days.");
 });
 
-test("the period is named by the calendar's own last day, in the site's date format", () => {
-  assert.equal(period("2026-12-05"), "The twelve months to Dec 5, 2026.");
-  // A saved calendar that ends on an earlier day says so.
-  assert.equal(period(calendar({ n: 364 + 2 }).to), "The twelve months to Nov 30, 2026.");
+test("a day is written in the site's date format", () => {
   assert.equal(formatDay("2027-01-01"), "Jan 1, 2027");
+  // A saved calendar that ends on an earlier day says so.
+  assert.equal(formatDay(calendar({ n: 364 + 2 }).to), "Nov 30, 2026");
 });
 
 test("weeks start on Sunday and the last one ends today", () => {
