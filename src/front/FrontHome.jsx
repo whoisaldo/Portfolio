@@ -13,7 +13,7 @@
 // words are src/data/home.js.
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
+import { ArrowRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { featuredProjects, frontProjects } from "../data/projects";
 import { built, intro, photos, playgroundCard, timeline } from "../data/home";
@@ -27,6 +27,8 @@ import { BrandIcon } from "./icons";
 import { FollowOnX, FrontFooter, FrontHeader, PostList, SectionLabel } from "./parts";
 import Picture from "../components/Picture";
 import Lightbox from "./Lightbox";
+import GithubYear from "./GithubYear";
+import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
 
 const LATEST = 5;
@@ -488,22 +490,17 @@ export default function FrontHome() {
 
         {github.contributions.length > 0 && (
           <section aria-labelledby="open-source" className="relative mt-16 xl:mt-20">
-            <SectionLabel
-              id="open-source"
-              action={
-                <a href={links.github} target="_blank" rel="noreferrer" className={textLink}>
-                  GitHub <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                </a>
-              }
-            >
-              Open source
-            </SectionLabel>
+            {/* The link to his profile is on "On GitHub" below, not here as
+                well: two links to one place a section apart. */}
+            <SectionLabel id="open-source">Open source</SectionLabel>
             <p className="mt-5 text-pretty text-dim">
               Pull requests of mine merged into other people’s projects. The list refreshes from GitHub each time the site deploys.
             </p>
             <OpenSource groups={github.contributions} />
           </section>
         )}
+
+        {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} profile={links.github} linkClass={textLink} />}
 
         <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">
           <Scatter items={SCATTER.playground} className="mb-12" />
