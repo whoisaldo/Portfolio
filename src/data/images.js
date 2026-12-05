@@ -934,7 +934,7 @@ export const images = {
   "Clawtrate/Budget": {
     src: Clawtrate_Budget_2880webp,
     width: 2880,
-    height: 2068,
+    height: 1634,
     avif: { 1280: Clawtrate_Budget_1280avif, 2880: Clawtrate_Budget_2880avif },
     webp: { 1280: Clawtrate_Budget_1280webp, 2880: Clawtrate_Budget_2880webp },
     thumb: Clawtrate_Budget_thumb,
