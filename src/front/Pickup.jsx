@@ -192,6 +192,61 @@ export function PickupBoard({ children }) {
     const t = setTimeout(() => setCaption(null), CAPTION);
     return () => clearTimeout(t);
   }, [caption]);
+
+  // The one drop still settling and the one moved photo's open still
+  // waiting for a second click, whichever item they belong to. A gesture
+  // the board lets begin calls both off (`calm`), so neither fires while
+  // something is in hand: the settling item is left at rest with its resting
+  // easing back, and the photo is not opened.
+  const later = useMemo(() => {
+    let settling = null;
+    let opening = null;
+    const rest = () => {
+      const s = settling;
+      settling = null;
+      clearTimeout(s?.timer);
+      s?.rest();
+    };
+    return {
+      // After `delay` ms, `restore()` and the pair's caption check; called
+      // off, `restore()` alone.
+      settle(id, delay, restore) {
+        rest();
+        settling = {
+          id,
+          rest: restore,
+          timer: setTimeout(() => {
+            settling = null;
+            restore();
+            dropped(id);
+          }, delay),
+        };
+      },
+      // `run()` once the wait for a second click is over.
+      open(id, run) {
+        clearTimeout(opening?.timer);
+        opening = { id, timer: setTimeout(() => ((opening = null), run()), DOUBLE) };
+      },
+      calm() {
+        rest();
+        clearTimeout(opening?.timer);
+        opening = null;
+      },
+      // An item that leaves the page takes its own with it.
+      forget(id) {
+        if (settling?.id === id) {
+          clearTimeout(settling.timer);
+          settling = null;
+        }
+        if (opening?.id === id) {
+          clearTimeout(opening.timer);
+          opening = null;
+        }
+      },
+    };
+  }, [dropped]);
+  useEffect(() => () => later.calm(), [later]);
+
   // Beside the pair on the right, or on the left where the right has no room.
   useLayoutEffect(() => {
     const el = captionEl.current;
@@ -202,7 +257,7 @@ export function PickupBoard({ children }) {
   }, [caption]);
 
   const ids = Object.keys(moved);
-  const board = useMemo(() => ({ moved, ids, place, home, dropped, gestures, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const board = useMemo(() => ({ moved, ids, place, home, later, gestures, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tidy = (e) => {
     setMoved({});
@@ -256,8 +311,6 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
   const el = useRef(null);
   const drag = useRef(null);
   const swallow = useRef(false);
-  const pending = useRef(0);
-  const settle = useRef(0);
   const at = board.moved[id];
   const z = at ? 20 + board.ids.indexOf(id) : null;
 
@@ -310,13 +363,13 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
     return () => node.removeEventListener("touchmove", hold);
   }, []);
 
+  const { later } = board;
   useEffect(
     () => () => {
-      clearTimeout(pending.current);
-      clearTimeout(settle.current);
+      later.forget(id);
       drag.current?.end("abort");
     },
-    [],
+    [later, id],
   );
 
   const down = (e) => {
@@ -326,10 +379,9 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
     const token = board.gestures.begin((why) => end(why));
     if (!token) return;
     // A moved photo's open, still waiting for a second click, is called off
-    // by a new gesture, and so is the last drop's settling, whose slow
-    // easing would drag behind the pointer.
-    clearTimeout(pending.current);
-    clearTimeout(settle.current);
+    // by a new gesture, on this item or any other, and so is the last
+    // drop's settling, whose slow easing would drag behind the pointer.
+    board.later.calm();
     const touch = e.pointerType === "touch";
     // A mouse press neither selects text nor starts the browser's own image
     // drag. The click it ends in still happens.
@@ -478,13 +530,9 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       node.style.transition = still ? "none" : DROP;
       node.style.translate = `${to.x}px ${to.y}px`;
       board.place(id, to.x, to.y);
-      settle.current = setTimeout(
-        () => {
-          if (el.current) el.current.style.transition = reduced() ? "none" : REST;
-          board.dropped(id);
-        },
-        still ? 0 : SETTLED,
-      );
+      board.later.settle(id, still ? 0 : SETTLED, () => {
+        if (el.current) el.current.style.transition = reduced() ? "none" : REST;
+      });
     }
 
     window.addEventListener("pointermove", move);
@@ -506,16 +554,17 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
     if (kind !== "photo" || !at || e.detail === 0) return;
     e.preventDefault();
     e.stopPropagation();
-    clearTimeout(pending.current);
-    if (e.detail >= 2) board.home(id);
-    else {
-      pending.current = setTimeout(() => {
+    if (e.detail >= 2) {
+      board.later.forget(id);
+      board.home(id);
+    } else {
+      board.later.open(id, () => {
         // The viewer hands the focus back, when it closes, to whatever had
         // it when it opened: the photo's own button, not a link a mouse
         // press left it on.
         el.current?.querySelector("button")?.focus({ preventScroll: true });
         onOpen?.();
-      }, DOUBLE);
+      });
     }
   };
 
