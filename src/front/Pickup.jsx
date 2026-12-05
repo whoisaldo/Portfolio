@@ -412,10 +412,8 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       d.origin = now ? { x: now[0], y: now[1] } : readTranslate(getComputedStyle(node).translate);
       d.x = d.origin.x;
       d.y = d.origin.y;
-      const r = node.getBoundingClientRect();
-      d.rect = { left: r.left + window.scrollX, right: r.right + window.scrollX, top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
-      d.page = { width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight };
-      d.pad = pad(r);
+      d.pad = pad(node.getBoundingClientRect());
+      measure();
       d.samples = [{ t: performance.now(), x: d.cx + d.scrollX, y: d.cy + d.scrollY }];
       try {
         node.setPointerCapture(d.id);
@@ -431,8 +429,22 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       node.dataset.lifted = "";
       document.documentElement.classList.add("is-holding");
       window.addEventListener("scroll", schedule, { passive: true });
+      window.addEventListener("resize", resized);
       schedule();
     };
+
+    // Where it may go: its box at its offset before the lift, and the page.
+    // Taken again when the window changes size, since the page and the
+    // item's own place on it change with it; the board's refit leaves an
+    // item in hand alone.
+    function measure() {
+      d.rect = boxAt(node, d.origin);
+      d.page = { width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight };
+    }
+    function resized() {
+      measure();
+      schedule();
+    }
 
     const apply = () => {
       d.frame = 0;
@@ -496,6 +508,7 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", resized);
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", hidden);
       node.removeEventListener("lostpointercapture", lost);
@@ -526,6 +539,9 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       // counts as a sample, so a pause leaves no speed to throw with.
       const release = { t: performance.now(), x: d.cx + window.scrollX, y: d.cy + window.scrollY };
       const flung = how === "drop" ? throwOf(velocityOf([...d.samples, release]), still) : { x: 0, y: 0 };
+      // Fitted to the page as it is now, which a resize in hand can have
+      // narrowed since the last frame.
+      measure();
       const to = clampOffset({ x: d.x + flung.x, y: d.y + flung.y }, d.origin, d.rect, d.page, d.pad);
       node.style.transition = still ? "none" : DROP;
       node.style.translate = `${to.x}px ${to.y}px`;
@@ -588,6 +604,20 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       {children}
     </div>
   );
+}
+
+/** The item's box on the page (document coordinates) at rest at offset
+ *  `at`: its own size, about its centre as drawn now less the offset it is
+ *  drawn at. Neither the lift nor the lean moves the centre, so this holds
+ *  while it is in hand. */
+function boxAt(node, at) {
+  const r = node.getBoundingClientRect();
+  const now = readTranslate(getComputedStyle(node).translate);
+  const x = (r.left + r.right) / 2 + window.scrollX - now.x + at.x;
+  const y = (r.top + r.bottom) / 2 + window.scrollY - now.y + at.y;
+  const w = node.offsetWidth / 2;
+  const h = node.offsetHeight / 2;
+  return { left: x - w, right: x + w, top: y - h, bottom: y + h };
 }
 
 /** Room kept free at the page's edges for an item of this size: enough for
