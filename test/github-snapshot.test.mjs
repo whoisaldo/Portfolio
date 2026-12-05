@@ -951,6 +951,30 @@ test("a failed star total does not loosen anything else: a failed product still 
   assert.equal(text, withStars);
 });
 
+test("an entry whose visibility is empty, unknown, or disagrees with its private flag keeps the saved sum and count together", async () => {
+  // The reviewer's case: 10 and 20 stars on two repositories, the second
+  // with an empty visibility, once came out as 10 stars on one.
+  const empty = [listed(1, 10), listed(2, 20, "whoisaldo", { visibility: "" })];
+  const { text } = await runMain(fakeGitHub({ [USER_REPOS]: empty, [ORG_REPOS]: [] }), withStars);
+  assert.deepEqual(JSON.parse(text).starTotal, savedStars);
+  const bad = (extra) => [listed(1, 10), listed(2, 20, "whoisaldo", extra)];
+  for (const extra of [
+    { visibility: "" },
+    { visibility: "secret" },
+    { visibility: "Public" },
+    { visibility: "public", private: true },
+    { visibility: "private", private: false },
+    { visibility: "internal", private: false },
+  ]) {
+    assert.throws(() => starTotalFrom({ whoisaldo: bad(extra) }), /star total: incomplete answer/, JSON.stringify(extra));
+    await keepsStarTotal({ [USER_REPOS]: bad(extra) }, "star total: incomplete answer");
+  }
+  // The values GitHub uses, each with the private flag that goes with it.
+  assert.deepEqual(starTotalFrom({ whoisaldo: bad({ visibility: "private", private: true }) }), { total: 10, repositories: 1 });
+  assert.deepEqual(starTotalFrom({ whoisaldo: bad({ visibility: "internal", private: true }) }), { total: 10, repositories: 1 });
+  assert.deepEqual(starTotalFrom({ whoisaldo: bad({}) }), { total: 30, repositories: 2 });
+});
+
 test("an entry that does not say whether it is public keeps the saved sum and count together, not a short total", async () => {
   // The reviewer's case: 10 and 20 stars on two repositories, one of them
   // missing its private field, once came out as 20 stars on one.

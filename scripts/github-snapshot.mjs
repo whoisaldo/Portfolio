@@ -450,16 +450,21 @@ export async function reposAll(first, page) {
   return repos;
 }
 
+// The visibilities GitHub gives a repository. Anything else, an empty one
+// included, is an answer with something missing.
+const VISIBILITIES = ["public", "private", "internal"];
+
 /**
  * The stars on his projects and the studio's, from each owner's list of
  * repositories ({ owner: [repository, ...] }), as { total, repositories }.
  * Forks, archived repositories and anything the API does not report public
  * are left out. Refused when an entry is not a whole answer (an id, an owner
  * that is the one asked about, yes-or-no answers for fork, archived and
- * private, a visibility, a star count of zero or more), when one repository
- * is listed twice, or when nothing at all is left to count. An entry that
- * does not say whether it is public is not skipped as private: it is an
- * answer with something missing, and a total without it would be short.
+ * private, a visibility GitHub uses that agrees with private, a star count
+ * of zero or more), when one repository is listed twice, or when nothing at
+ * all is left to count. An entry that does not say plainly whether it is
+ * public is not skipped as private: it is an answer with something missing,
+ * and a total without it would be short.
  */
 export function starTotalFrom(lists) {
   const refuse = (why) => new SnapshotError(`star total: ${why}`);
@@ -476,7 +481,8 @@ export function starTotalFrom(lists) {
         typeof r.fork !== "boolean" ||
         typeof r.archived !== "boolean" ||
         typeof r.private !== "boolean" ||
-        typeof r.visibility !== "string"
+        !VISIBILITIES.includes(r.visibility) ||
+        (r.visibility === "public") === r.private
       ) {
         throw refuse("incomplete answer");
       }
