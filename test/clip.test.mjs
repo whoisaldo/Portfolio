@@ -118,7 +118,7 @@ test("a still and its loop share a row, in the manifest's order, and an odd run'
   // No loops: the old rule, the first of an odd number.
   assert.deepEqual(names([still(1), still(2), still(3)]), [1]);
   assert.deepEqual(names([still(1), still(2)]), []);
-  // Clawtrate's shape: three stills, a still and its loop, three stills.
+  // Three stills, a still and its loop, three stills.
   assert.deepEqual(names([still(1), still(2), still(3), still(4), loop(5), still(6), still(7), still(8)]), [1, 6]);
   // A pair first, then an even run.
   assert.deepEqual(names([still(1), loop(2), still(3), still(4)]), []);

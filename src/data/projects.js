@@ -58,8 +58,6 @@ import emHeroWebm from "../assets/EternalMonitor/HeroLoop.webm";
 import emHeroMp4 from "../assets/EternalMonitor/HeroLoop.mp4";
 import ctHeroWebm from "../assets/Clawtrate/HeroLoop.webm";
 import ctHeroMp4 from "../assets/Clawtrate/HeroLoop.mp4";
-import ctChartWebm from "../assets/Clawtrate/ChartLoop.webm";
-import ctChartMp4 from "../assets/Clawtrate/ChartLoop.mp4";
 
 const LIVE = "#fcee0a";
 const BUILDING = "#ff2e88";
@@ -127,7 +125,7 @@ const sigCutsPhone = img("SignatureCuts/SignatureCutsPhoneView");
 // Clawtrate and Eternal Monitor lead with a short silent loop instead
 // (`film`), and their shots carry a `title` and a `caption`. A shot can be a
 // loop too (`video` in place of `image`). Titles, captions and alt texts are
-// the words of each set's manifest, made with the media on 2026-12-04. The
+// the words of each set's manifest, made with the media. The
 // videos are in src/assets/ beside their stills, imported as they are, and
 // their posters, the exact first frames, go through the image pipeline. The playground reads `images` only,
 // so it never shows a video.
@@ -152,9 +150,13 @@ const erpLogo = { src: erpLogoSvg, width: 512, height: 512 };
 const emPoster = img("EternalMonitor/HeroPoster");
 const emLogo = img("Products/EternalMonitorIcon");
 
-// Clawtrate at commit 749d9b8, made on 2026-12-04 in the app's own fixture
-// mode with its invented demo data, a 1280 by 800 window at 2x. The logo is
-// the repository's assets/brand/logo.png.
+// Clawtrate at commit 324f2c6, made on 2026-12-05: its web host, the renderer
+// the desktop app loads, against a throwaway OpenClaw gateway with an invented
+// workspace. The loop is one real run, replayed frame by frame; the screens
+// are a 1440 by 900 window at 2x, each a crop for the page that opens the
+// whole window in the viewer, as Eternal Monitor's do. Its film and screens
+// are written from the set's manifest by the set script. The logo is the
+// repository's assets/brand/logo.png.
 const ctPoster = img("Clawtrate/HeroPoster");
 const ctLogo = img("Products/ClawtrateLogo");
 
@@ -254,69 +256,84 @@ const ctFilm = {
   poster: ctPoster,
   width: 1920,
   height: 1200,
+  // On a phone, the centre 4:3, as Eternal Monitor's loop.
   crop: "4/3",
-  title: "Check what a bot changed",
-  caption: "Otto cleared space on the media box, and its Work pane shows the lines it changed in its notes file.",
-  alt: "Clawtrate's window with Otto's task Disk almost full on the media box, where Otto reports the disk went from 94% to 61% used. The pointer opens the Work pane, opens disk-2026-11-16.md from the changed files and picks Changes, which shows one line removed and six added. Then it hides the pane again.",
+  title: "Approve a tag push",
+  caption: "Pilot asks before it pushes the v2.14.0 tag, you allow it once, and its report arrives in the same task.",
+  // On the poster, the loop's first frame, so it describes that frame alone.
+  alt: "Pilot's release task shows a pending request to push v2.14.0 and an Allow once button, with Pilot's browser live in the Work pane beside it.",
 };
 
 const ctShots = [
   {
-    image: img("Clawtrate/Approval"),
-    title: "Approve a command first",
-    caption: "Otto waits for your answer before it runs a command that cannot be undone.",
-    alt: "Otto's task Tidy the transcode cache. A card titled Otto wants to run a command shows mv /srv/media/transcode-cache /srv/scratch/transcode-cache on media-box, a warning that this can't be undone, and the buttons Allow once, Always allow and Deny. A bar above the message box says Otto needs your approval to run a command.",
-  },
-  {
-    image: img("Clawtrate/Computer"),
+    image: img("Clawtrate/ComputerInline"),
     title: "Watch a bot's browser",
-    caption: "Juniper's own browser shows live in the Work pane, and Juniper asks you to take control to sign in.",
-    alt: "Juniper's task Library e-book apps compared. The conversation ends with Juniper's question Sign in to your library account, then hand the browser back, with the answers I'm done and Skip. The Work pane's Computer tab shows a live view of Juniper's browser on a library sign-in page, with a Take control button above it.",
-  },
-  {
-    image: img("Clawtrate/Messaged"),
-    title: "Bots message each other",
-    caption: "When Otto messages Marlow, Otto's conversation shows the message and Marlow's reply.",
-    alt: "Otto's task Tidy the transcode cache. An open Messaged Marlow card shows Otto asking Is the house log open for this week? and Marlow replying Yes. The week of Nov 16 is open. Below it a second message to Marlow is marked Replied, and Otto is thinking.",
-  },
-  {
-    image: img("Clawtrate/Chart"),
-    title: "Chart a table a bot sent",
-    caption: "Otto sent trail-log.csv as a table, and the Work pane draws its climb_m column as a bar chart by leg.",
-    alt: "Otto's task with the request Send the leg log as a table and Otto's reply Here it is with trail-log.csv. The Work pane shows trail-log.csv in Chart view, with bars of climb_m for legs L1 to L12 that rise to about 400 at L3 and drop below zero at L4, L6, L7 and L8.",
-  },
-  // The one loop among the screens, beside the still of the same chart.
-  {
-    video: {
-      webm: ctChartWebm,
-      mp4: ctChartMp4,
-      poster: img("Clawtrate/ChartPoster"),
-      width: 1280,
-      height: 800,
-      // On a phone, its centre 4:3, as the hero loops are.
-      crop: "4/3",
+    caption: "Pilot's own browser, live in the Work pane, on the CI page for #487.",
+    alt: "Pilot's Work pane on Computer: Pilot's name and avatar, the tabs Details, Files, Computer and Settings, the gateway's computer studio marked Not set up, and under Screen a live picture of Pilot's browser on Tidewell CI showing Changelog and release notes for 2.14.0, #487, 0206557 on main, All 4 checks passed, and its four checks, with buttons to enlarge it and stop watching, above the line Pilot's browser, used by all of its tasks, ci.tidewell.example.",
+    full: {
+      image: img("Clawtrate/Computer"),
+      alt: "Pilot's task Cut 2.14.0, ending with Pilot's answer v2.14.0 is tagged and pushed, a table of three changes, a link to the release notes and the line Worked, 4 actions. The Work pane is on Computer. Above, the gateway's own computer, studio, reads Not set up. Below, under Screen and marked Live, a picture of Pilot's browser on Tidewell CI, its header saying how long ago the checks finished: Changelog and release notes for 2.14.0, #487, 0206557 on main, All 4 checks passed, and the four checks api / test, api / lint, api / build and docs / links. Buttons to enlarge the picture and to stop watching sit on its corner, and a line reads Pilot's browser, used by all of its tasks, ci.tidewell.example.",
     },
-    title: "Switch a table to a chart",
-    caption: "Otto's trail-log.csv switches from table to chart, from km to climb_m, and back to the table.",
-    alt: "In the Work pane, trail-log.csv is a table sorted by km. The pointer clicks Chart, which draws km per leg as rising bars, turns on climb_m and turns off km, so the bars show climb per leg above and below zero, then clicks Table to return to the rows.",
   },
   {
-    image: img("Clawtrate/Routines"),
-    title: "Routines on a week calendar",
-    caption: "The week view shows when each of the 8 routines runs, for all bots.",
-    alt: "The Routines view in Week mode for Nov 16 to Nov 22, set to All bots with 8 routines. Each day has routines that run every 30 minutes and every 2 hours, Nightly backup at 4 AM, Morning digest at 8 AM on weekdays, and Plan the week at noon on Sunday.",
+    image: img("Clawtrate/FixInline"),
+    title: "See the fix as a diff",
+    caption: "The Work pane shows the two lines Tinker changed in slots.js.",
+    alt: "The Work pane showing slots.js, edited by Tinker, on Changes: Edited slots.js, plus 2 minus 2, and lines 7 to 18 of nextSlots, where the line building slots from midnight is replaced by the comment Each slot from the clinic's own wall clock, and the push line now calls zonedTime with the slot's minutes and the clinic's time zone.",
+    full: {
+      image: img("Clawtrate/Fix"),
+      alt: "Tinker's task Red api tests on main. Tinker says all 22 api tests pass, that nextSlots added opening minutes to the instant of local midnight, and that on Sunday, November 1 Chicago had a 25-hour day, so every urgent-care slot came out an hour early: the first slot 08:00 before and 09:00 after, the last 15:30 and 16:30. It says it added a test that urgent care opens at 09:00 on March 14, 2027, when clocks go forward, and that the fix changes two lines. The Work pane shows slots.js on Changes, plus 2 minus 2: the line building slots from midnight is replaced by a comment, and the push line now calls zonedTime with the slot's minutes and the clinic's time zone.",
+    },
   },
   {
-    image: img("Clawtrate/Usage"),
-    title: "Token use and budget",
-    caption: "Otto's Usage page counts this week's tokens and warns that Otto has used 82% of its weekly budget.",
-    alt: "Otto's Work pane on Settings, Usage. A budget bar reads 1,640,000 of 2,000,000 tokens this week, 82%, above a warning that Otto has used 82% of its weekly budget and a Raise budget button. Below, This week lists input, output, cache read and cache write tokens, a total of 1,640,000 tokens and a cost of about $3.29.",
+    image: img("Clawtrate/HandoffInline"),
+    title: "Hand work to another bot",
+    caption: "Pilot started this task for Quill with a brief, and Quill answered with its release notes.",
+    alt: "The top of Quill's task Release notes for 2.14.0: Pilot started this task from Pilot's Cut 2.14.0, Pilot's brief asking for release notes for clinic developers that lead with the new reschedule endpoint, and Quill's reply, docs/releases/2.14.0.md, 139 words, quoting its two lead items and saying it left out the internal changes.",
+    full: {
+      image: img("Clawtrate/Handoff"),
+      alt: "Quill's task Release notes for 2.14.0. Under its title a line says Pilot started this task from Pilot's Cut 2.14.0. Below is Pilot's brief, asking for release notes for clinic developers that lead with the reschedule endpoint, then Quill's reply: docs/releases/2.14.0.md, 139 words, quoting its two lead items. The Work pane previews 2.14.0.md: Tidewell 2.14.0, Released December 5, 2026, Reschedule in one call, and under Fixed, Sunday slots on November 1 and Webhook retries.",
+    },
   },
   {
-    image: img("Clawtrate/Search"),
-    title: "Search every task and message",
-    caption: "Search finds tasks and messages, here one task and two messages about the router.",
-    alt: "The search palette over Otto's conversation with the query router. Under Tasks is Router firmware by Otto from Saturday. Under Messages are two lines from that task, The router is two releases behind. Neither is urgent. and Is the router's firmware current?",
+    image: img("Clawtrate/MessagedInline"),
+    title: "Bots ask each other",
+    caption: "Ward messaged Ledger about a slow endpoint, and the card shows the question and Ledger's reply.",
+    alt: "An open card, Messaged Ledger, marked Replied: Ward sent, 11:55 AM, Did p95 on GET /v1/availability change this week, and Ledger replied, 11:55 AM, 412 to 655 ms week over week, that the weekly export can't place when it started, that #477's shorter clinic-hours cache is its first suspect, and that the hourly export would show whether the jump lines up with the deploy. Below it Ward's answer, ending I'd check the hourly export before changing the cache, and the line Worked, 1 action.",
+    full: {
+      image: img("Clawtrate/Messaged"),
+      alt: "Ward's task Availability 5xx. Your message asks Ward to check with Ledger. An open card, Messaged Ledger, marked Replied, shows Ward's message asking whether p95 on GET /v1/availability changed this week, and under it Ledger's reply: 412 to 655 ms week over week, the weekly export can't place when it started, #477's shorter clinic-hours cache is its first suspect, and the hourly export would show whether the jump lines up with the deploy. Ward's answer follows, ending I'd check the hourly export before changing the cache.",
+    },
+  },
+  {
+    image: img("Clawtrate/ChartInline"),
+    title: "Chart a table a bot made",
+    caption: "The latency table opens as a chart of p95 for both weeks, by endpoint.",
+    alt: "The file p95-w48-w49.csv in the Work pane, filtered to /v1/a, 4 of 8 rows, in Chart view as bars by endpoint, with the series p95_w48_ms and p95_w49_ms chosen and shown in the legend. GET /v1/availability has the highest week 49 bar, about 655, then POST /v1/appointments, about 300, DELETE /v1/appointments/{id} and GET /v1/appointments/{id}.",
+    full: {
+      image: img("Clawtrate/Chart"),
+      alt: "Ledger's task Endpoints that got slower, with the file p95-w48-w49.csv open in the Work pane, filtered to 4 of 8 rows and shown as a bar chart of p95_w48_ms and p95_w49_ms side by side for GET /v1/availability, POST /v1/appointments, DELETE /v1/appointments/{id} and GET /v1/appointments/{id}. GET /v1/availability has the highest week 49 bar, about 655, and POST /v1/appointments the next, about 300.",
+    },
+  },
+  {
+    image: img("Clawtrate/RoutinesInline"),
+    title: "Routines on a schedule",
+    caption: "Ward's morning digest runs every day at 9:00 AM Chicago time, and its one run so far was started by hand.",
+    alt: "Ward's routine Morning error digest: it runs every day at 9:00 AM, Chicago; its instruction; When to run with the schedule, the time zone Chicago and the next run today at 9:00 AM, 3:00 PM your time; and under Runs its one run, today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
+    full: {
+      image: img("Clawtrate/Routines"),
+      alt: "The page of Ward's routine Morning error digest, with Run now, Pause and Edit. It runs every day at 9:00 AM, Chicago. Its instruction asks for a summary of the last 24 hours of Tidewell API errors against the day before. Under When to run: Schedule, every day at 9:00 AM; Time zone, Chicago; Next run, today, Saturday December 5 at 9:00 AM, 3:00 PM your time; it runs in a new conversation each time and its results are announced to the gateway's channels. Under Runs, one run: today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
+    },
+  },
+  {
+    image: img("Clawtrate/BudgetInline"),
+    title: "Token use against a budget",
+    caption: "Usage shows Ledger at 93% of its weekly token budget.",
+    alt: "Ledger's Usage page in the Work pane: Budget, a bar at 232,959 of 250,000 tokens this week, 93%, the warning Ledger has used 93% of its weekly budget and a Raise budget button, then Usage for this week with input, output, cache read, cache write, the total of 232,959 tokens and a cost of about $0.72.",
+    full: {
+      image: img("Clawtrate/Budget"),
+      alt: "Ledger's task Compute cost per clinic, November: your question asks which five clinics cost the most in compute in November, and Ledger's answer gives $4,212 across 61 clinics with a table of the five highest. Beside it the Work pane is on Settings, Usage. A bar reads 232,959 of 250,000 tokens this week, 93%, with the warning Ledger has used 93% of its weekly budget and a Raise budget button. Below are this week's input and output tokens, the total and a cost of about $0.72, then By source with its first two rows. A line in the conversation repeats the 93%.",
+    },
   },
 ];
 

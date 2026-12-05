@@ -6,23 +6,13 @@
 import "./dom.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { loadModule, unload } from "./page.mjs";
 
 after(unload);
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
 
-const CLAWTRATE = [
-  "Approve a command first",
-  "Watch a bot's browser",
-  "Bots message each other",
-  "Chart a table a bot sent",
-  "Switch a table to a chart",
-  "Routines on a week calendar",
-  "Token use and budget",
-  "Search every task and message",
-];
 const MONITOR = [
   "The iPad as a second screen",
   "Resolution of the second screen",
@@ -33,11 +23,14 @@ const MONITOR = [
   "Drawing mode for Apple Pencil",
 ];
 
+// Clawtrate's words are its set's manifest's, written in by the set script,
+// so nothing here names them: a later set with other wording goes in as is.
 test("each page leads with its loop and shows the new screens in the manifest's order, each titled and captioned", async () => {
   const { featuredProjects, frontProjects } = await loadModule("/src/data/projects.js");
   const claw = frontProjects.find((p) => p.slug === "clawtrate");
   const monitor = featuredProjects.find((p) => p.slug === "eternal-monitor");
-  assert.deepEqual(claw.shots.map((s) => s.title), CLAWTRATE);
+  assert.equal(claw.shots.length, 7);
+  assert.equal(new Set(claw.shots.map((s) => s.title)).size, 7, "each screen has its own title");
   assert.deepEqual(monitor.shots.map((s) => s.title), MONITOR);
   for (const p of [claw, monitor]) {
     assert.equal(p.film.crop, "4/3");
@@ -60,14 +53,22 @@ test("each page leads with its loop and shows the new screens in the manifest's 
       assert.ok(video.poster.src, "the poster went through the image pipeline");
     }
   }
-  // Eternal Monitor's screens are crops for the page, each naming the whole
-  // picture the viewer opens: the Windows master, or the iPad screen framed.
-  // A crop is cut with no scaling, so it is never larger than its picture.
-  for (const s of monitor.shots) {
+  // Both pages' screens are crops for the page, each naming the whole
+  // picture the viewer opens: for Eternal Monitor the Windows master or the
+  // iPad screen framed, for Clawtrate the whole window. A crop is cut with no
+  // scaling, so it is never larger than its picture.
+  for (const s of [...monitor.shots, ...claw.shots]) {
     assert.ok(s.image?.src && s.full?.image?.src && s.full.alt, s.title);
     assert.notEqual(s.full.image.src, s.image.src, s.title);
     assert.notEqual(s.full.alt, s.alt, `${s.title}: the page's alt text describes the crop`);
     assert.ok(s.image.width <= s.full.image.width && s.image.height <= s.full.image.height, s.title);
+  }
+  // Clawtrate's crop and its window are the same capture: NameInline and Name.
+  // The window is a 1440 by 900 window at 2x, kept at its own pixels.
+  for (const s of claw.shots) {
+    assert.equal(s.image.lqipKey, `${s.full.image.lqipKey}Inline`, s.title);
+    assert.match(s.full.image.lqipKey, /^Clawtrate\//, s.title);
+    assert.deepEqual([s.full.image.width, s.full.image.height], [2880, 1800], s.title);
   }
   assert.deepEqual(monitor.shots.map((s) => /Framed/.test(s.full.image.lqipKey)), [false, false, false, false, true, true, true]);
   // The numbers and addresses on the Windows screens and the loop are demo
@@ -79,8 +80,18 @@ test("each page leads with its loop and shows the new screens in the manifest's 
   // Nothing about the loop's length: a later cut of the same size and format
   // replaces the files at the same paths.
   for (const words of [monitor.film.title, monitor.film.caption]) assert.doesNotMatch(words, /\d+(\.\d+)?\s*(s|sec|seconds)\b/, words);
-  // The one loop among Clawtrate's screens follows the chart still, its pair.
-  assert.deepEqual(claw.shots.map((s) => Boolean(s.video)), [false, false, false, false, true, false, false, false]);
+  for (const words of [claw.film.title, claw.film.caption]) assert.doesNotMatch(words, /\d+(\.\d+)?\s*(s|sec|seconds)\b/, words);
+  // Clawtrate's set has no loop among its screens.
+  assert.equal(claw.shots.some((s) => s.video), false);
+});
+
+test("Clawtrate's asset folder holds only what the page uses", () => {
+  // Every file there is imported by the image map or the project data, so a
+  // replaced set leaves nothing of the old one behind.
+  const used = readFileSync(`${ROOT}/src/data/images.js`, "utf8") + readFileSync(`${ROOT}/src/data/projects.js`, "utf8");
+  const files = readdirSync(`${ROOT}/src/assets/Clawtrate`);
+  assert.ok(files.length > 0);
+  for (const f of files) assert.ok(used.includes(`/assets/Clawtrate/${f}"`), `${f} is not used`);
 });
 
 test("the playground reads the new stills and never a video, and Eternal Rich Presence is as it was", async () => {

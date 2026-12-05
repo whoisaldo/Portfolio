@@ -82,18 +82,22 @@ test("only a list of stills that each name a whole picture is laid out as crops"
   assert.equal(cropsOnly([{ image: { src: "a" }, full: { alt: "nothing" } }]), false);
 });
 
-test("Eternal Monitor shows each screen's crop on the page and opens its whole picture in the viewer", async () => {
-  const monitor = await project("eternal-monitor");
-  const page = await mountPage("eternal-monitor");
+test("Eternal Monitor and Clawtrate show each screen's crop on the page and open its whole picture in the viewer", async () => {
+  for (const slug of ["eternal-monitor", "clawtrate"]) await cropPage(slug);
+});
+
+async function cropPage(slug) {
+  const p = await project(slug);
+  const page = await mountPage(slug);
   try {
     const items = page.items();
-    assert.equal(items.length, monitor.shots.length);
+    assert.equal(items.length, p.shots.length);
     // The rows: in the manifest's order, the first of the odd run takes the
     // whole row, and every one shares its row's mat and caption tracks.
-    const wide = wideShots(monitor.shots);
-    assert.deepEqual([...wide].map((s) => s.title), [monitor.shots[0].title]);
+    const wide = wideShots(p.shots);
+    assert.deepEqual([...wide].map((s) => s.title), [p.shots[0].title]);
     for (const [i, li] of items.entries()) {
-      const shot = monitor.shots[i];
+      const shot = p.shots[i];
       assert.match(li.className, /sm:grid-rows-subgrid/, shot.title);
       assert.equal(/sm:col-span-2/.test(li.className), wide.has(shot), shot.title);
       const img = li.querySelector("img");
@@ -113,7 +117,7 @@ test("Eternal Monitor shows each screen's crop on the page and opens its whole p
     // and the screen's title and caption under it, which name and describe
     // the dialog.
     for (const [i, li] of items.entries()) {
-      const shot = monitor.shots[i];
+      const shot = p.shots[i];
       await act(async () => li.querySelector("button").click());
       const d = page.host.querySelector("dialog");
       assert.ok(d.hasAttribute("open"), shot.title);
@@ -125,19 +129,21 @@ test("Eternal Monitor shows each screen's crop on the page and opens its whole p
     }
     // And the viewer steps through the whole pictures in page order.
     await act(async () => page.host.querySelector("button[aria-label='Next photo']").click());
-    assert.equal(page.viewer().getAttribute("src"), monitor.shots[0].full.image.src);
-    // The Performance capture says "Live measurements"; its caption, which
-    // says it is sample data, is in the viewer with it.
-    const perf = monitor.shots.findIndex((s) => s.title === "Encode time and encoder");
-    await act(async () => items[perf].querySelector("button").click());
-    assert.match(page.host.querySelector("dialog").textContent, /Demo data from a sample NVIDIA session, not a measurement/);
+    assert.equal(page.viewer().getAttribute("src"), p.shots[0].full.image.src);
+    if (slug === "eternal-monitor") {
+      // The Performance capture says "Live measurements"; its caption, which
+      // says it is sample data, is in the viewer with it.
+      const perf = p.shots.findIndex((s) => s.title === "Encode time and encoder");
+      await act(async () => items[perf].querySelector("button").click());
+      assert.match(page.host.querySelector("dialog").textContent, /Demo data from a sample NVIDIA session, not a measurement/);
+    }
   } finally {
     await page.done();
   }
-});
+}
 
 test("a screen with no whole picture of its own opens itself, and its page keeps its layout", async () => {
-  for (const slug of ["clawtrate", "exerly-fitness"]) {
+  for (const slug of ["exerly-fitness"]) {
     const p = await project(slug);
     const page = await mountPage(slug);
     try {

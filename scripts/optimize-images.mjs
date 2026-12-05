@@ -129,19 +129,27 @@ export const SOURCES = [
   ["full", "EternalMonitor/IpadSettingsPictureFramed.png"],
   ["full", "EternalMonitor/IpadDrawingModeFramed.png"],
 
-  // Clawtrate at commit 749d9b8, made on 2026-12-04 in the app's own fixture
-  // mode. The posters are the first frames of the page's two loops
-  // (src/assets/Clawtrate/*Loop.*); the chart loop is 1280 wide, so its poster
-  // stays at that width under the ui profile.
+  // Clawtrate at commit 324f2c6, made on 2026-12-05 with its web host
+  // against a throwaway OpenClaw gateway. The poster is the first frame of the
+  // page's hero loop (src/assets/Clawtrate/HeroLoop.*). Each screen is a tight
+  // crop for the page (*Inline, cut from the 2x master with no scaling) and
+  // the whole window the viewer opens, 2880 wide (fullwide). These lines are
+  // written by the set script from the set's manifest.
   ["poster", "Clawtrate/HeroPoster.png"],
-  ["ui", "Clawtrate/ChartPoster.png"],
-  ["ui", "Clawtrate/Approval.png"],
-  ["ui", "Clawtrate/Computer.png"],
-  ["ui", "Clawtrate/Messaged.png"],
-  ["ui", "Clawtrate/Chart.png"],
-  ["ui", "Clawtrate/Routines.png"],
-  ["ui", "Clawtrate/Usage.png"],
-  ["ui", "Clawtrate/Search.png"],
+  ["ui", "Clawtrate/ComputerInline.png"],
+  ["ui", "Clawtrate/FixInline.png"],
+  ["ui", "Clawtrate/HandoffInline.png"],
+  ["ui", "Clawtrate/MessagedInline.png"],
+  ["ui", "Clawtrate/ChartInline.png"],
+  ["ui", "Clawtrate/RoutinesInline.png"],
+  ["ui", "Clawtrate/BudgetInline.png"],
+  ["fullwide", "Clawtrate/Computer.png"],
+  ["fullwide", "Clawtrate/Fix.png"],
+  ["fullwide", "Clawtrate/Handoff.png"],
+  ["fullwide", "Clawtrate/Messaged.png"],
+  ["fullwide", "Clawtrate/Chart.png"],
+  ["fullwide", "Clawtrate/Routines.png"],
+  ["fullwide", "Clawtrate/Budget.png"],
 
   // The products' own logos, from their repositories.
   ["logo", "Products/ClawtrateLogo.png"],

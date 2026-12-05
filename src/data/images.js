@@ -210,30 +210,62 @@ import Clawtrate_HeroPoster_1920avif from "../assets/Clawtrate/HeroPoster-1920.a
 import Clawtrate_HeroPoster_1280webp from "../assets/Clawtrate/HeroPoster-1280.webp";
 import Clawtrate_HeroPoster_1920webp from "../assets/Clawtrate/HeroPoster-1920.webp";
 import Clawtrate_HeroPoster_thumb from "../assets/Clawtrate/HeroPoster-320.webp";
-import Clawtrate_ChartPoster_1280avif from "../assets/Clawtrate/ChartPoster-1600.avif";
-import Clawtrate_ChartPoster_1280webp from "../assets/Clawtrate/ChartPoster-1600.webp";
-import Clawtrate_ChartPoster_thumb from "../assets/Clawtrate/ChartPoster-320.webp";
-import Clawtrate_Approval_1600avif from "../assets/Clawtrate/Approval-1600.avif";
-import Clawtrate_Approval_1600webp from "../assets/Clawtrate/Approval-1600.webp";
-import Clawtrate_Approval_thumb from "../assets/Clawtrate/Approval-320.webp";
-import Clawtrate_Computer_1600avif from "../assets/Clawtrate/Computer-1600.avif";
-import Clawtrate_Computer_1600webp from "../assets/Clawtrate/Computer-1600.webp";
+import Clawtrate_ComputerInline_1228avif from "../assets/Clawtrate/ComputerInline-1600.avif";
+import Clawtrate_ComputerInline_1228webp from "../assets/Clawtrate/ComputerInline-1600.webp";
+import Clawtrate_ComputerInline_thumb from "../assets/Clawtrate/ComputerInline-320.webp";
+import Clawtrate_FixInline_1135avif from "../assets/Clawtrate/FixInline-1600.avif";
+import Clawtrate_FixInline_1135webp from "../assets/Clawtrate/FixInline-1600.webp";
+import Clawtrate_FixInline_thumb from "../assets/Clawtrate/FixInline-320.webp";
+import Clawtrate_HandoffInline_1130avif from "../assets/Clawtrate/HandoffInline-1600.avif";
+import Clawtrate_HandoffInline_1130webp from "../assets/Clawtrate/HandoffInline-1600.webp";
+import Clawtrate_HandoffInline_thumb from "../assets/Clawtrate/HandoffInline-320.webp";
+import Clawtrate_MessagedInline_1320avif from "../assets/Clawtrate/MessagedInline-1600.avif";
+import Clawtrate_MessagedInline_1320webp from "../assets/Clawtrate/MessagedInline-1600.webp";
+import Clawtrate_MessagedInline_thumb from "../assets/Clawtrate/MessagedInline-320.webp";
+import Clawtrate_ChartInline_1408avif from "../assets/Clawtrate/ChartInline-1600.avif";
+import Clawtrate_ChartInline_1408webp from "../assets/Clawtrate/ChartInline-1600.webp";
+import Clawtrate_ChartInline_thumb from "../assets/Clawtrate/ChartInline-320.webp";
+import Clawtrate_RoutinesInline_1460avif from "../assets/Clawtrate/RoutinesInline-1600.avif";
+import Clawtrate_RoutinesInline_1460webp from "../assets/Clawtrate/RoutinesInline-1600.webp";
+import Clawtrate_RoutinesInline_thumb from "../assets/Clawtrate/RoutinesInline-320.webp";
+import Clawtrate_BudgetInline_1094avif from "../assets/Clawtrate/BudgetInline-1600.avif";
+import Clawtrate_BudgetInline_1094webp from "../assets/Clawtrate/BudgetInline-1600.webp";
+import Clawtrate_BudgetInline_thumb from "../assets/Clawtrate/BudgetInline-320.webp";
+import Clawtrate_Computer_1280avif from "../assets/Clawtrate/Computer-1280.avif";
+import Clawtrate_Computer_2880avif from "../assets/Clawtrate/Computer-2880.avif";
+import Clawtrate_Computer_1280webp from "../assets/Clawtrate/Computer-1280.webp";
+import Clawtrate_Computer_2880webp from "../assets/Clawtrate/Computer-2880.webp";
 import Clawtrate_Computer_thumb from "../assets/Clawtrate/Computer-320.webp";
-import Clawtrate_Messaged_1600avif from "../assets/Clawtrate/Messaged-1600.avif";
-import Clawtrate_Messaged_1600webp from "../assets/Clawtrate/Messaged-1600.webp";
+import Clawtrate_Fix_1280avif from "../assets/Clawtrate/Fix-1280.avif";
+import Clawtrate_Fix_2880avif from "../assets/Clawtrate/Fix-2880.avif";
+import Clawtrate_Fix_1280webp from "../assets/Clawtrate/Fix-1280.webp";
+import Clawtrate_Fix_2880webp from "../assets/Clawtrate/Fix-2880.webp";
+import Clawtrate_Fix_thumb from "../assets/Clawtrate/Fix-320.webp";
+import Clawtrate_Handoff_1280avif from "../assets/Clawtrate/Handoff-1280.avif";
+import Clawtrate_Handoff_2880avif from "../assets/Clawtrate/Handoff-2880.avif";
+import Clawtrate_Handoff_1280webp from "../assets/Clawtrate/Handoff-1280.webp";
+import Clawtrate_Handoff_2880webp from "../assets/Clawtrate/Handoff-2880.webp";
+import Clawtrate_Handoff_thumb from "../assets/Clawtrate/Handoff-320.webp";
+import Clawtrate_Messaged_1280avif from "../assets/Clawtrate/Messaged-1280.avif";
+import Clawtrate_Messaged_2880avif from "../assets/Clawtrate/Messaged-2880.avif";
+import Clawtrate_Messaged_1280webp from "../assets/Clawtrate/Messaged-1280.webp";
+import Clawtrate_Messaged_2880webp from "../assets/Clawtrate/Messaged-2880.webp";
 import Clawtrate_Messaged_thumb from "../assets/Clawtrate/Messaged-320.webp";
-import Clawtrate_Chart_1600avif from "../assets/Clawtrate/Chart-1600.avif";
-import Clawtrate_Chart_1600webp from "../assets/Clawtrate/Chart-1600.webp";
+import Clawtrate_Chart_1280avif from "../assets/Clawtrate/Chart-1280.avif";
+import Clawtrate_Chart_2880avif from "../assets/Clawtrate/Chart-2880.avif";
+import Clawtrate_Chart_1280webp from "../assets/Clawtrate/Chart-1280.webp";
+import Clawtrate_Chart_2880webp from "../assets/Clawtrate/Chart-2880.webp";
 import Clawtrate_Chart_thumb from "../assets/Clawtrate/Chart-320.webp";
-import Clawtrate_Routines_1600avif from "../assets/Clawtrate/Routines-1600.avif";
-import Clawtrate_Routines_1600webp from "../assets/Clawtrate/Routines-1600.webp";
+import Clawtrate_Routines_1280avif from "../assets/Clawtrate/Routines-1280.avif";
+import Clawtrate_Routines_2880avif from "../assets/Clawtrate/Routines-2880.avif";
+import Clawtrate_Routines_1280webp from "../assets/Clawtrate/Routines-1280.webp";
+import Clawtrate_Routines_2880webp from "../assets/Clawtrate/Routines-2880.webp";
 import Clawtrate_Routines_thumb from "../assets/Clawtrate/Routines-320.webp";
-import Clawtrate_Usage_1600avif from "../assets/Clawtrate/Usage-1600.avif";
-import Clawtrate_Usage_1600webp from "../assets/Clawtrate/Usage-1600.webp";
-import Clawtrate_Usage_thumb from "../assets/Clawtrate/Usage-320.webp";
-import Clawtrate_Search_1600avif from "../assets/Clawtrate/Search-1600.avif";
-import Clawtrate_Search_1600webp from "../assets/Clawtrate/Search-1600.webp";
-import Clawtrate_Search_thumb from "../assets/Clawtrate/Search-320.webp";
+import Clawtrate_Budget_1280avif from "../assets/Clawtrate/Budget-1280.avif";
+import Clawtrate_Budget_2880avif from "../assets/Clawtrate/Budget-2880.avif";
+import Clawtrate_Budget_1280webp from "../assets/Clawtrate/Budget-1280.webp";
+import Clawtrate_Budget_2880webp from "../assets/Clawtrate/Budget-2880.webp";
+import Clawtrate_Budget_thumb from "../assets/Clawtrate/Budget-320.webp";
 import Products_ClawtrateLogo_256avif from "../assets/Products/ClawtrateLogo-256.avif";
 import Products_ClawtrateLogo_256webp from "../assets/Products/ClawtrateLogo-256.webp";
 import Products_ClawtrateLogo_thumb from "../assets/Products/ClawtrateLogo-320.webp";
@@ -769,85 +801,145 @@ export const images = {
     lqip: lqip["Clawtrate/HeroPoster"],
     lqipKey: "Clawtrate/HeroPoster",
   },
-  "Clawtrate/ChartPoster": {
-    src: Clawtrate_ChartPoster_1280webp,
-    width: 1280,
-    height: 800,
-    avif: { 1280: Clawtrate_ChartPoster_1280avif },
-    webp: { 1280: Clawtrate_ChartPoster_1280webp },
-    thumb: Clawtrate_ChartPoster_thumb,
-    lqip: lqip["Clawtrate/ChartPoster"],
-    lqipKey: "Clawtrate/ChartPoster",
+  "Clawtrate/ComputerInline": {
+    src: Clawtrate_ComputerInline_1228webp,
+    width: 1228,
+    height: 1346,
+    avif: { 1228: Clawtrate_ComputerInline_1228avif },
+    webp: { 1228: Clawtrate_ComputerInline_1228webp },
+    thumb: Clawtrate_ComputerInline_thumb,
+    lqip: lqip["Clawtrate/ComputerInline"],
+    lqipKey: "Clawtrate/ComputerInline",
   },
-  "Clawtrate/Approval": {
-    src: Clawtrate_Approval_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: Clawtrate_Approval_1600avif },
-    webp: { 1600: Clawtrate_Approval_1600webp },
-    thumb: Clawtrate_Approval_thumb,
-    lqip: lqip["Clawtrate/Approval"],
-    lqipKey: "Clawtrate/Approval",
+  "Clawtrate/FixInline": {
+    src: Clawtrate_FixInline_1135webp,
+    width: 1135,
+    height: 1150,
+    avif: { 1135: Clawtrate_FixInline_1135avif },
+    webp: { 1135: Clawtrate_FixInline_1135webp },
+    thumb: Clawtrate_FixInline_thumb,
+    lqip: lqip["Clawtrate/FixInline"],
+    lqipKey: "Clawtrate/FixInline",
+  },
+  "Clawtrate/HandoffInline": {
+    src: Clawtrate_HandoffInline_1130webp,
+    width: 1130,
+    height: 1090,
+    avif: { 1130: Clawtrate_HandoffInline_1130avif },
+    webp: { 1130: Clawtrate_HandoffInline_1130webp },
+    thumb: Clawtrate_HandoffInline_thumb,
+    lqip: lqip["Clawtrate/HandoffInline"],
+    lqipKey: "Clawtrate/HandoffInline",
+  },
+  "Clawtrate/MessagedInline": {
+    src: Clawtrate_MessagedInline_1320webp,
+    width: 1320,
+    height: 834,
+    avif: { 1320: Clawtrate_MessagedInline_1320avif },
+    webp: { 1320: Clawtrate_MessagedInline_1320webp },
+    thumb: Clawtrate_MessagedInline_thumb,
+    lqip: lqip["Clawtrate/MessagedInline"],
+    lqipKey: "Clawtrate/MessagedInline",
+  },
+  "Clawtrate/ChartInline": {
+    src: Clawtrate_ChartInline_1408webp,
+    width: 1408,
+    height: 1160,
+    avif: { 1408: Clawtrate_ChartInline_1408avif },
+    webp: { 1408: Clawtrate_ChartInline_1408webp },
+    thumb: Clawtrate_ChartInline_thumb,
+    lqip: lqip["Clawtrate/ChartInline"],
+    lqipKey: "Clawtrate/ChartInline",
+  },
+  "Clawtrate/RoutinesInline": {
+    src: Clawtrate_RoutinesInline_1460webp,
+    width: 1460,
+    height: 1210,
+    avif: { 1460: Clawtrate_RoutinesInline_1460avif },
+    webp: { 1460: Clawtrate_RoutinesInline_1460webp },
+    thumb: Clawtrate_RoutinesInline_thumb,
+    lqip: lqip["Clawtrate/RoutinesInline"],
+    lqipKey: "Clawtrate/RoutinesInline",
+  },
+  "Clawtrate/BudgetInline": {
+    src: Clawtrate_BudgetInline_1094webp,
+    width: 1094,
+    height: 1151,
+    avif: { 1094: Clawtrate_BudgetInline_1094avif },
+    webp: { 1094: Clawtrate_BudgetInline_1094webp },
+    thumb: Clawtrate_BudgetInline_thumb,
+    lqip: lqip["Clawtrate/BudgetInline"],
+    lqipKey: "Clawtrate/BudgetInline",
   },
   "Clawtrate/Computer": {
-    src: Clawtrate_Computer_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: Clawtrate_Computer_1600avif },
-    webp: { 1600: Clawtrate_Computer_1600webp },
+    src: Clawtrate_Computer_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Computer_1280avif, 2880: Clawtrate_Computer_2880avif },
+    webp: { 1280: Clawtrate_Computer_1280webp, 2880: Clawtrate_Computer_2880webp },
     thumb: Clawtrate_Computer_thumb,
     lqip: lqip["Clawtrate/Computer"],
     lqipKey: "Clawtrate/Computer",
   },
+  "Clawtrate/Fix": {
+    src: Clawtrate_Fix_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Fix_1280avif, 2880: Clawtrate_Fix_2880avif },
+    webp: { 1280: Clawtrate_Fix_1280webp, 2880: Clawtrate_Fix_2880webp },
+    thumb: Clawtrate_Fix_thumb,
+    lqip: lqip["Clawtrate/Fix"],
+    lqipKey: "Clawtrate/Fix",
+  },
+  "Clawtrate/Handoff": {
+    src: Clawtrate_Handoff_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Handoff_1280avif, 2880: Clawtrate_Handoff_2880avif },
+    webp: { 1280: Clawtrate_Handoff_1280webp, 2880: Clawtrate_Handoff_2880webp },
+    thumb: Clawtrate_Handoff_thumb,
+    lqip: lqip["Clawtrate/Handoff"],
+    lqipKey: "Clawtrate/Handoff",
+  },
   "Clawtrate/Messaged": {
-    src: Clawtrate_Messaged_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: Clawtrate_Messaged_1600avif },
-    webp: { 1600: Clawtrate_Messaged_1600webp },
+    src: Clawtrate_Messaged_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Messaged_1280avif, 2880: Clawtrate_Messaged_2880avif },
+    webp: { 1280: Clawtrate_Messaged_1280webp, 2880: Clawtrate_Messaged_2880webp },
     thumb: Clawtrate_Messaged_thumb,
     lqip: lqip["Clawtrate/Messaged"],
     lqipKey: "Clawtrate/Messaged",
   },
   "Clawtrate/Chart": {
-    src: Clawtrate_Chart_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: Clawtrate_Chart_1600avif },
-    webp: { 1600: Clawtrate_Chart_1600webp },
+    src: Clawtrate_Chart_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Chart_1280avif, 2880: Clawtrate_Chart_2880avif },
+    webp: { 1280: Clawtrate_Chart_1280webp, 2880: Clawtrate_Chart_2880webp },
     thumb: Clawtrate_Chart_thumb,
     lqip: lqip["Clawtrate/Chart"],
     lqipKey: "Clawtrate/Chart",
   },
   "Clawtrate/Routines": {
-    src: Clawtrate_Routines_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: Clawtrate_Routines_1600avif },
-    webp: { 1600: Clawtrate_Routines_1600webp },
+    src: Clawtrate_Routines_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Routines_1280avif, 2880: Clawtrate_Routines_2880avif },
+    webp: { 1280: Clawtrate_Routines_1280webp, 2880: Clawtrate_Routines_2880webp },
     thumb: Clawtrate_Routines_thumb,
     lqip: lqip["Clawtrate/Routines"],
     lqipKey: "Clawtrate/Routines",
   },
-  "Clawtrate/Usage": {
-    src: Clawtrate_Usage_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: Clawtrate_Usage_1600avif },
-    webp: { 1600: Clawtrate_Usage_1600webp },
-    thumb: Clawtrate_Usage_thumb,
-    lqip: lqip["Clawtrate/Usage"],
-    lqipKey: "Clawtrate/Usage",
-  },
-  "Clawtrate/Search": {
-    src: Clawtrate_Search_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: Clawtrate_Search_1600avif },
-    webp: { 1600: Clawtrate_Search_1600webp },
-    thumb: Clawtrate_Search_thumb,
-    lqip: lqip["Clawtrate/Search"],
-    lqipKey: "Clawtrate/Search",
+  "Clawtrate/Budget": {
+    src: Clawtrate_Budget_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Budget_1280avif, 2880: Clawtrate_Budget_2880avif },
+    webp: { 1280: Clawtrate_Budget_1280webp, 2880: Clawtrate_Budget_2880webp },
+    thumb: Clawtrate_Budget_thumb,
+    lqip: lqip["Clawtrate/Budget"],
+    lqipKey: "Clawtrate/Budget",
   },
   "Products/ClawtrateLogo": {
     src: Products_ClawtrateLogo_256webp,
