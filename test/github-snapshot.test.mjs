@@ -15,6 +15,9 @@ import { readCalendar } from "../src/front/github-year.js";
 // The day every run below takes for today, so no test depends on the real
 // date: the made-up calendars end on it.
 const NOW = new Date("2026-12-05T12:00:00Z");
+// The environment of a run inside GitHub Actions, the deploy's: the only one
+// in which a calendar is taken. Every run here is in it unless it says not.
+const DEPLOY = { GITHUB_ACTIONS: "true" };
 
 const pr = (repo, number, merged, title = `Change ${number}`) => ({
   repository_url: `https://api.github.com/repos/${repo}`,
@@ -493,7 +496,7 @@ function fakeGitHub(over = {}) {
   return { fetch, asked, queries };
 }
 
-async function runMain(gh, previous, now = NOW) {
+async function runMain(gh, previous, now = NOW, env = DEPLOY) {
   const dir = mkdtempSync(join(tmpdir(), "github-snapshot-"));
   const file = join(dir, "github.json");
   if (previous !== undefined) writeFileSync(file, previous);
@@ -505,7 +508,7 @@ async function runMain(gh, previous, now = NOW) {
   console.log = (line) => said.push(String(line));
   globalThis.fetch = gh.fetch;
   try {
-    await main(file, join(dir, "avatars"), now);
+    await main(file, join(dir, "avatars"), now, env);
     return { text: readFileSync(file, "utf8"), said };
   } finally {
     globalThis.fetch = realFetch;
@@ -641,7 +644,7 @@ test("a complete calendar is written as dates, a total, and each day's count and
 });
 
 test("a calendar of 54 weeks, which a year that starts on a Saturday spans, is whole", () => {
-  const cal = calendarFrom(calendarAnswer({ from: "2025-12-07", weeks: 54, last: 1 }), calendarRange(new Date("2026-12-13T12:00:00Z")));
+  const cal = calendarFrom(calendarAnswer({ from: "2025-12-07", weeks: 54, last: 1 }), calendarRange(new Date("2026-12-13T12:00:00Z")), DEPLOY);
   assert.equal(cal.counts.split(",").length, 372);
   assert.equal(cal.levels.length, 372);
 });
@@ -650,7 +653,7 @@ const CAL = "/graphql";
 
 // The calendar a saved file holds: a different year from the one the made-up
 // GitHub answers, so a test can tell which one was written.
-const savedCalendar = calendarFrom(calendarAnswer({ from: "2025-11-23", n: (i) => i % 4 }), calendarRange(new Date("2026-11-28T12:00:00Z")));
+const savedCalendar = calendarFrom(calendarAnswer({ from: "2025-11-23", n: (i) => i % 4 }), calendarRange(new Date("2026-11-28T12:00:00Z")), DEPLOY);
 const withCalendar = `${JSON.stringify({ kept: true, calendar: savedCalendar })}\n`;
 
 // Runs against a made-up GitHub whose calendar answer is wrong in one way,
@@ -658,8 +661,8 @@ const withCalendar = `${JSON.stringify({ kept: true, calendar: savedCalendar })}
 // written again (or none, from a file that has none), and the only lines
 // printed are the summary and the one fixed warning, so nothing from the
 // answer, `secret` included, is repeated.
-async function keepsCalendar(over, warning, secret) {
-  const { text, said } = await runMain(fakeGitHub(over), withCalendar);
+async function keepsCalendar(over, warning, secret, env = DEPLOY) {
+  const { text, said } = await runMain(fakeGitHub(over), withCalendar, NOW, env);
   const snap = JSON.parse(text);
   assert.deepEqual(snap.calendar, savedCalendar);
   assert.ok(!("kept" in snap), "the whole file is replaced");
@@ -672,7 +675,7 @@ async function keepsCalendar(over, warning, secret) {
   assert.ok(!text.includes(secret));
   assert.ok(said.every((line) => !line.includes(secret)));
 
-  const none = await runMain(fakeGitHub(over), previous);
+  const none = await runMain(fakeGitHub(over), previous, NOW, env);
   const bare = JSON.parse(none.text);
   assert.ok(!("calendar" in bare));
   assert.equal(bare.products.length, 3);
@@ -1004,6 +1007,29 @@ test("a calendar asked for with the deploy's token is written", async () => {
   assert.equal(calendar.counts, daysOf(answer).map((d) => d.contributionCount).join(","));
 });
 
+test("only a run inside GitHub Actions with a bot's token refreshes the calendar; every other run keeps the saved one", async () => {
+  const refused = "contribution calendar: refreshed only by the deploy's own token";
+  // Inside Actions, with a bot as the viewer: written.
+  const bot = calendarAnswer({ viewer: "github-actions[bot]", n: (i) => (i % 2) * 3 });
+  const { text, said } = await runMain(fakeGitHub({ [CAL]: bot }), withCalendar, NOW, { GITHUB_ACTIONS: "true" });
+  assert.equal(JSON.parse(text).calendar.counts, daysOf(bot).map((d) => d.contributionCount).join(","));
+  assert.equal(said.length, 1);
+  // Inside Actions, with a person's token: kept.
+  for (const viewer of ["quiet-harbour", "whoisaldo", "bot", "quiet[bot]-harbour"]) {
+    await keepsCalendar({ [CAL]: calendarAnswer({ viewer, n: () => 7 }) }, refused, "quiet", { GITHUB_ACTIONS: "true" });
+  }
+  // Outside Actions, with a bot's token or his own: kept.
+  for (const env of [{}, { GITHUB_ACTIONS: "false" }, { GITHUB_ACTIONS: "1" }, { GITHUB_ACTIONS: "TRUE" }]) {
+    await keepsCalendar({ [CAL]: calendarAnswer({ viewer: "github-actions[bot]", n: () => 7 }) }, refused, "quiet", env);
+  }
+  await keepsCalendar({ [CAL]: calendarAnswer({ viewer: "whoisaldo", n: () => 7 }) }, refused, "quiet", {});
+  // The rest of the snapshot is refreshed either way: keepsCalendar checks
+  // it, and the star total is the made-up GitHub's, not a saved one.
+  const outside = await runMain(fakeGitHub({ [CAL]: calendarAnswer({ n: () => 7 }) }), withCalendar, NOW, {});
+  assert.deepEqual(JSON.parse(outside.text).starTotal, { total: 37, repositories: 3 });
+  assert.deepEqual(JSON.parse(outside.text).calendar, savedCalendar);
+});
+
 test("a calendar cut short at either end, with its total made to match, is refused and the saved one kept", async () => {
   // The reviewer's case: the last five days taken off and the sum lowered.
   const short = calendarAnswer();
@@ -1032,14 +1058,14 @@ test("one check refuses a seven-day calendar of zero counts at the brightest lev
   // The script reading an answer.
   const week = calendarAnswer({ from: "2026-11-29", weeks: 1, n: () => 0 });
   for (const d of daysOf(week)) d.contributionLevel = "FOURTH_QUARTILE";
-  assert.throws(() => calendarFrom(week, calendarRange(NOW)), SnapshotError);
+  assert.throws(() => calendarFrom(week, calendarRange(NOW), DEPLOY), SnapshotError);
 });
 
 test("one check refuses a whole year in which a day with no contributions has a level, wherever it is read", () => {
   const answer = calendarAnswer();
   const day = daysOf(answer).find((d) => d.contributionCount === 0);
   day.contributionLevel = "FOURTH_QUARTILE";
-  assert.throws(() => calendarFrom(answer, calendarRange(NOW)), /a level that disagrees with its count/);
+  assert.throws(() => calendarFrom(answer, calendarRange(NOW), DEPLOY), /a level that disagrees with its count/);
   const lit = { ...savedCalendar, levels: savedCalendar.levels.replace("0", "4") };
   assert.equal(keptCalendar({ calendar: lit }), undefined);
   assert.equal(readCalendar(lit), null);

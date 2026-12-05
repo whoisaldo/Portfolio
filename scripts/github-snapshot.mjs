@@ -18,10 +18,12 @@
 // The calendar is counts and dates only: how many contributions each day,
 // and GitHub's own level for it. It names no repository. GitHub fills it in
 // for whoever asks, and asked with Ali's own token it can count his private
-// and internal contributions too. So the same query asks whose token it is,
-// and a calendar asked for as Ali is never used: run by hand with his token,
-// this keeps the saved calendar. Only the deploy's token, which is not his,
-// refreshes it, and that one sees the year as anyone else does.
+// and internal contributions too, and so can anyone's for their own. So the
+// same query asks whose token it is, and a calendar is used only when this
+// runs inside GitHub Actions (GITHUB_ACTIONS is "true") and the token is a
+// bot's (its login ends in "[bot]"): the deploy's own token, which sees the
+// year as anyone else does. Run by hand, with his token or anyone else's,
+// this keeps the saved calendar.
 //
 // The calendar asked for is the year ending today, with its dates given, and
 // it is taken only if it starts and ends where that year does.
@@ -336,20 +338,21 @@ export function calendarRange(now) {
  * Commas, not spaces: a run of counts must never read as a phone number to
  * scripts/check-sensitive.py.
  *
- * Refused when the token it was asked with is Ali's own (see the top), and
- * unless it is a whole year as GitHub draws one: weeks of seven days from a
+ * Refused unless it was asked for by the deploy: `env` (the environment)
+ * says this runs inside GitHub Actions and the token's login is a bot's (see
+ * the top). Then refused unless it is a whole year as GitHub draws one: weeks of seven days from a
  * Sunday, only the last allowed fewer, days that follow each other with no
  * gap or repeat, each count a whole number of zero or more and each level
  * one GitHub names; then the check every saved calendar passes too
  * (calendarProblem in src/front/github-year.js); and last, the first and
  * last day of `range`, the year that was asked for.
  */
-export function calendarFrom(answer, range) {
+export function calendarFrom(answer, range, env = {}) {
   const refuse = (why) => new SnapshotError(`contribution calendar: ${why}`);
   if (!answer || typeof answer !== "object" || answer.errors) throw refuse("incomplete answer");
   const viewer = answer.data?.viewer?.login;
   if (typeof viewer !== "string" || viewer === "") throw refuse("incomplete answer");
-  if (viewer.toLowerCase() === AUTHOR) throw refuse("refreshed only by the deploy's own token");
+  if (env.GITHUB_ACTIONS !== "true" || !viewer.endsWith("[bot]")) throw refuse("refreshed only by the deploy's own token");
   const cal = answer.data?.user?.contributionsCollection?.contributionCalendar;
   if (!cal || typeof cal !== "object") throw refuse("incomplete answer");
   const { weeks } = cal;
@@ -684,7 +687,7 @@ async function getPage(url, token, label) {
   return { body: json, next: nextLink(link) };
 }
 
-async function fetchSnapshot(token, previous, now) {
+async function fetchSnapshot(token, previous, now, env) {
   const q = encodeURIComponent(`author:${AUTHOR} type:pr is:merged is:public -user:${OWN_USER} -org:${OWN_ORG}`);
   const items = await searchAll((page) => get(`/search/issues?q=${q}&per_page=100&page=${page}`, token, "pull request search"));
 
@@ -723,7 +726,7 @@ async function fetchSnapshot(token, previous, now) {
   try {
     const range = calendarRange(now);
     const variables = { login: AUTHOR, from: range.from, to: range.to };
-    calendar = calendarFrom(await get("/graphql", token, "contribution calendar", { query: CALENDAR_QUERY, variables }), range);
+    calendar = calendarFrom(await get("/graphql", token, "contribution calendar", { query: CALENDAR_QUERY, variables }), range, env);
   } catch (err) {
     calendarWarning = err instanceof SnapshotError ? err.message : "contribution calendar: unexpected error";
     calendar = keptCalendar(previous);
@@ -759,11 +762,11 @@ async function fetchSnapshot(token, previous, now) {
   return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning, starWarning };
 }
 
-export async function main(file = OUT, avatars = AVATARS, now = new Date()) {
-  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
+export async function main(file = OUT, avatars = AVATARS, now = new Date(), env = process.env) {
+  const token = env.GH_TOKEN || env.GITHUB_TOKEN || "";
   try {
     const previous = readPrevious(file);
-    const { snapshot, owners, calendarWarning, starWarning } = await fetchSnapshot(token, previous, now);
+    const { snapshot, owners, calendarWarning, starWarning } = await fetchSnapshot(token, previous, now, env);
     refuseEmptied(snapshot, previous);
     writeSnapshot(file, snapshot);
     const pictures = await saveAvatars(avatars, owners, downloadAvatar);
