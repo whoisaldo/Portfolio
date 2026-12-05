@@ -167,8 +167,9 @@ const emFilm = {
   // The window fills the centre 4:3 edge to edge, so a phone shows that.
   crop: "4/3",
   title: "Switching between mirror and second screen",
-  caption: "EternalMonitor's Windows app while an iPad Pro streams over Wi-Fi. The pointer switches the iPad from Second screen to Mirror my screen and back, and the page shows each mode and its picture size. The numbers are demo data.",
-  alt: "EternalMonitor's Windows app on its Stream page, streaming to an iPad Pro over Wi-Fi as a second screen at 2420 × 1668. The pointer clicks Mirror my screen. The header changes to Mirroring, the note under the switch says the iPad shows the same picture as your main screen, and Arrange screens goes away. The frame rate reads 0 for a moment while the stream restarts, then the header shows 1920 × 1080. The pointer clicks Second screen. The note says the iPad becomes an extra screen as soon as it connects. After the stream restarts and the second screen turns on, the header says Second screen at 2420 × 1668 again and Arrange screens comes back. The pointer rests on Arrange screens, whose tooltip says it opens Windows Settings at Display, where you drag the screens into place, and leaves. All numbers and addresses are demo data.",
+  caption: "Demo of the Windows app switching an iPad between an extra display and mirroring the PC. Connection data and restart timing are simulated.",
+  // On the poster, the loop's first frame, so it describes that frame alone.
+  alt: "EternalMonitor's Windows app on its Stream page, streaming to an iPad Pro connected over Wi-Fi as a second screen, with demo data.",
 };
 
 // Each screen shows a tight crop of its capture on the page (`image`, with
