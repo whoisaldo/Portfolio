@@ -14,7 +14,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Window } from "happy-dom";
+import sharp from "sharp";
 import { parsePost } from "../src/front/frontmatter.js";
+import { THEME_KEY, loadPrerender } from "../scripts/site-files.mjs";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 const SITE = "https://aliyounes.dev";
@@ -57,7 +59,8 @@ const POST_CSS =
   "@font-face{font-family:Barlow;font-weight:700;src:url(/assets/barlow-700.woff2) format(\"woff2\")}" +
   "@font-face{font-family:'Source Serif 4';font-weight:400;src:url(/assets/serif-400.woff2) format(\"woff2\")}";
 
-// A plain post, and a magazine one kept off the blog and served bare.
+// A plain post, a magazine one kept off the blog and served bare, and a
+// listed magazine one whose lead is a picture.
 const PLAIN = `---
 title: Harbour Lights
 date: 2026-03-01
@@ -91,6 +94,27 @@ Gulls followed the ferry past the breakwater and out into open water.
 Nobody on board could say when it would come back.
 `;
 
+const PICTURE = `---
+title: Paper Boats on the Canal
+date: 2026-04-12
+summary: Folding a fleet from old timetables and watching which ones float.
+layout: magazine
+rubric: Workshop
+section: Small Craft
+lead: /blog/paper-boats/fleet.png
+leadAlt: Six paper boats in a row on dark water
+---
+
+Every boat began as a page torn from an old timetable.
+
+## The ones that sank
+
+Wet ink weighs more than you would think.
+`;
+// The made-up posts' leads, at sizes of their own, written into the build
+// as Vite would copy them from public/.
+const LEADS = { "blog/quiet-tide/ferry.jpg": [800, 450], "blog/paper-boats/fleet.png": [640, 400] };
+
 let tmp;
 let hidden; // dist with the posts as written
 let shown; // dist with every unlisted line taken out
@@ -103,10 +127,19 @@ const read = () =>
     .filter((f) => f.endsWith(".md"))
     .map((f) => ({ slug: f.replace(/\.md$/, ""), ...parsePost(readFileSync(join(blog, f), "utf8")) }));
 
-async function build(name) {
+async function build(name, prepare) {
   const dist = join(tmp, name);
   mkdirSync(join(dist, ".vite"), { recursive: true });
   mkdirSync(join(dist, "assets"));
+  // The published posts' files from public/, as the build copies them, and
+  // the made-up posts' pictures.
+  cpSync(join(repo, "public", "blog"), join(dist, "blog"), { recursive: true });
+  for (const [path, [width, height]] of Object.entries(LEADS)) {
+    mkdirSync(join(dist, path, ".."), { recursive: true });
+    const image = sharp({ create: { width, height, channels: 3, background: "#335577" } });
+    await (path.endsWith(".png") ? image.png() : image.jpeg()).toFile(join(dist, path));
+  }
+  await prepare?.(dist);
   writeFileSync(join(dist, "index.html"), TEMPLATE);
   writeFileSync(join(dist, ".vite", "manifest.json"), JSON.stringify(MANIFEST));
   writeFileSync(join(dist, "assets", "index-a.css"), ENTRY_CSS);
@@ -128,6 +161,7 @@ before(
     blog = join(tmp, "src", "blog");
     writeFileSync(join(blog, "harbour-lights.md"), PLAIN);
     writeFileSync(join(blog, "quiet-tide.md"), MAGAZINE);
+    writeFileSync(join(blog, "paper-boats.md"), PICTURE);
 
     unlisted = read().filter((p) => p.meta.unlisted === "true");
     hidden = await build("dist-hidden");
@@ -164,7 +198,8 @@ test("an unlisted post has no page, no row in the index, and is in neither the s
   const feed = file(hidden, "feed.xml");
   const index = file(hidden, "blog/index.html");
   for (const { slug, meta } of unlisted) {
-    assert.equal(existsSync(join(hidden, "blog", slug)), false, `${slug}: no /blog/${slug}/`);
+    // Its folder may hold its pictures (public/blog/<slug>/); there is no page in it.
+    assert.equal(existsSync(page(hidden, `blog/${slug}`)), false, `${slug}: no /blog/${slug}/`);
     assert.ok(!sitemap.includes(`/blog/${slug}/`), `${slug}: not in the sitemap`);
     assert.ok(!feed.includes(`/blog/${slug}/`), `${slug}: not in the feed`);
     assert.ok(!index.includes(`href="/blog/${slug}"`), `${slug}: no row in the index`);
@@ -252,8 +287,11 @@ test("a listed magazine post is drawn in its page as MagazinePost draws it, ever
       assert.equal(lead.getAttribute("src"), meta.lead);
       assert.equal(lead.getAttribute("poster"), meta.leadPoster);
       assert.equal(lead.getAttribute("aria-label"), meta.leadAlt);
-      // It waits for the page's script to start it, so React's starts it once.
+      // The copy's fetches nothing and has nothing to start; React's own
+      // element fetches the video and plays it, once.
+      assert.equal(lead.getAttribute("preload"), "none");
       assert.equal(lead.hasAttribute("autoplay"), false);
+      assert.equal(lead.hasAttribute("controls"), false);
     } else {
       assert.equal(lead.getAttribute("src"), meta.lead);
     }
@@ -279,4 +317,135 @@ test("a plain post's page and the homepage are as they were", () => {
   const preloads = [...doc.querySelectorAll('link[rel="preload"][as="font"]')].map((l) => l.getAttribute("href"));
   assert.deepEqual(preloads, ["/assets/chakra-600.woff2", "/assets/barlow-400.woff2"]);
   assert.equal(file(shown, "index.html"), TEMPLATE, "the homepage is the build's, untouched");
+});
+
+/** A JPEG's size from its frame header, read here without the build's tools. */
+function jpegSize(buf) {
+  for (let i = 2; i + 9 < buf.length; ) {
+    assert.equal(buf[i], 0xff, "a JPEG marker");
+    const marker = buf[i + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)];
+    }
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  throw new Error("no frame header");
+}
+const ratioRule = (doc) => [...doc.head.querySelectorAll("style")].map((s) => s.textContent).find((t) => t.includes("mag-lead-media"));
+const hasLead = (meta) => Boolean(meta.lead);
+
+test("a lead's shape is in its page's head, from the picture's own size, and in its /read/ page's", () => {
+  // The published essay's poster, read here on its own; the made-up ones as written.
+  const essay = parsePost(readFileSync(join(repo, "src", "blog", "ai-can-write-the-fix.md"), "utf8")).meta;
+  const expected = {
+    "quiet-tide": LEADS["blog/quiet-tide/ferry.jpg"],
+    "paper-boats": LEADS["blog/paper-boats/fleet.png"],
+    "ai-can-write-the-fix": jpegSize(readFileSync(join(repo, "public", essay.leadPoster))),
+  };
+  assert.deepEqual(expected["ai-can-write-the-fix"], [1440, 1080]);
+  const rule = ([w, h]) => `.mag .mag-lead-media{aspect-ratio:${w} / ${h};height:auto}`;
+  const pages = [
+    [hidden, "blog/paper-boats", "paper-boats"],
+    [hidden, "read/quiet-tide", "quiet-tide"],
+    [hidden, "read/ai-can-write-the-fix", "ai-can-write-the-fix"],
+    [shown, "blog/quiet-tide", "quiet-tide"],
+    [shown, "blog/ai-can-write-the-fix", "ai-can-write-the-fix"],
+    [shown, "read/ai-can-write-the-fix", "ai-can-write-the-fix"],
+  ];
+  for (const [dist, route, slug] of pages) {
+    const doc = html(file(dist, `${route}/index.html`));
+    assert.equal(ratioRule(doc), rule(expected[slug]), `${route}: the lead's shape`);
+    assert.equal(doc.querySelector("#static-copy style"), null, `${route}: in the head, not the copy`);
+  }
+  // A page without a lead has none.
+  for (const route of ["blog/harbour-lights", "blog", "playground"]) {
+    assert.equal(ratioRule(html(file(shown, `${route}/index.html`))), undefined, route);
+  }
+});
+
+test("a magazine page carries the theme script in its head; a plain page, the index and /read/ do not", () => {
+  for (const route of ["blog/quiet-tide", "blog/paper-boats", "blog/ai-can-write-the-fix"]) {
+    const doc = html(file(shown, `${route}/index.html`));
+    const scripts = [...doc.head.querySelectorAll("script")].filter((s) => s.textContent.includes(THEME_KEY));
+    assert.equal(scripts.length, 1, `${route}: the theme script`);
+  }
+  for (const route of ["blog/harbour-lights", "blog", "read/quiet-tide", "read/ai-can-write-the-fix"]) {
+    assert.ok(!file(shown, `${route}/index.html`).includes(THEME_KEY), `${route}: no theme script`);
+  }
+  // The key is MagazinePost's own.
+  const source = readFileSync(join(repo, "src", "front", "MagazinePost.jsx"), "utf8");
+  assert.match(source, new RegExp(`const THEME = "${THEME_KEY}";`));
+});
+
+test("the theme script draws the copy as MagazinePost draws the page for the reader's stored choice", async () => {
+  const prerender = await loadPrerender(join(tmp, "scripts", "prerender-blog.jsx"));
+  const nav = (markup) => html(markup).querySelector(".mag-nav").outerHTML;
+  const want = { light: nav(prerender.renderPost("quiet-tide", "light")), dark: nav(prerender.renderPost("quiet-tide")) };
+  assert.notEqual(want.light, want.dark);
+  // Its stylesheets and scripts by address are not loaded; its own run.
+  const page = file(shown, "blog/quiet-tide/index.html").replace(/<link rel="(?:stylesheet|preload)"[^>]*>/g, "");
+  for (const [stored, theme] of [["light", "light"], [null, "dark"], ["dark", "dark"], ["throws", "dark"]]) {
+    const window = new Window({
+      url: "https://example.test/blog/quiet-tide/",
+      settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
+    });
+    if (stored === "throws") Object.defineProperty(window, "localStorage", { get: () => { throw new Error("blocked"); } });
+    else if (stored) window.localStorage.setItem(THEME_KEY, stored);
+    window.document.write(page);
+    await new Promise((r) => setTimeout(r, 20));
+    const mag = window.document.querySelector("#static-copy .mag");
+    assert.equal(mag.getAttribute("data-theme"), theme, `stored ${stored}`);
+    // The same header, the switch in it, that React will draw.
+    const copyNav = html(mag.querySelector(".mag-nav").outerHTML).querySelector(".mag-nav").outerHTML;
+    assert.equal(copyNav, want[theme], `stored ${stored}: the switch MagazinePost draws`);
+    assert.equal(window.document.querySelectorAll(".mag-theme").length, 1);
+    await window.happyDOM.close();
+  }
+});
+
+test("only the copy's lead video is set to fetch nothing; React's own fetches and plays it", async () => {
+  const prerender = await loadPrerender(join(tmp, "scripts", "prerender-blog.jsx"));
+  for (const slug of ["quiet-tide", "ai-can-write-the-fix"]) {
+    const copy = html(file(shown, `blog/${slug}/index.html`)).querySelectorAll("#static-copy video");
+    assert.equal(copy.length, 1);
+    assert.equal(copy[0].getAttribute("preload"), "none");
+    assert.equal(copy[0].hasAttribute("autoplay") || copy[0].hasAttribute("controls"), false);
+    const own = html(prerender.renderPost(slug)).querySelector("video");
+    assert.equal(own.getAttribute("preload"), "auto", `${slug}: MagazinePost's as it draws it`);
+  }
+});
+
+test("a lead that cannot be read as a picture stops the build, naming the post", { timeout: 240_000 }, async () => {
+  const bad = (lead) => `---
+title: The Leaky Lighthouse
+date: 2026-02-02
+summary: A lamp that never quite turned on.
+layout: magazine
+rubric: Repairs
+${lead}
+leadAlt: A lighthouse in fog
+---
+
+The lamp flickered once and then stayed dark.
+`;
+  const post = join(blog, "leaky-lighthouse.md");
+  const cases = [
+    ["a poster that is not a picture", "lead: /blog/leaky/beam.mp4\nleadPoster: /blog/leaky/beam.jpg", (dist) => {
+      mkdirSync(join(dist, "blog", "leaky"), { recursive: true });
+      writeFileSync(join(dist, "blog", "leaky", "beam.jpg"), "not a picture at all");
+    }],
+    ["a picture that is not there", "lead: /blog/leaky/gone.png", undefined],
+    ["a video with no poster", "lead: /blog/leaky/beam.mp4", undefined],
+  ];
+  try {
+    for (const [name, lead, prepare] of cases) {
+      writeFileSync(post, bad(lead));
+      await assert.rejects(build(`dist-bad-${cases.findIndex((c) => c[0] === name)}`, prepare), (error) => {
+        assert.match(error.stderr, /static-pages: leaky-lighthouse\.md: .*cannot be read as a picture/, name);
+        return true;
+      });
+    }
+  } finally {
+    rmSync(post, { force: true });
+  }
 });

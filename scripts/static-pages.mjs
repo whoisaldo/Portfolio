@@ -22,7 +22,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
-import { atomFeed, fontFiles, loadPrerender, robots, sitemap, withStaticCopy } from "./site-files.mjs";
+import { atomFeed, fontFiles, leadRatio, loadPrerender, robots, sitemap, stillLead, themeScript, withStaticCopy } from "./site-files.mjs";
 
 const dist = process.argv[2] ?? "dist";
 const SITE = "https://aliyounes.dev";
@@ -103,7 +103,8 @@ function swap(html, pattern, replacement, what) {
 
 const meta = (attr, key) => new RegExp(`(<meta\\s+${attr}="${key}"\\s+content=")[^"]*(")`);
 
-function writePage(route, { title, description, type = "website", noindex = false, lastmod, body, head }) {
+// `extra` is markup for the end of the <head>, with or without a copy.
+function writePage(route, { title, description, type = "website", noindex = false, lastmod, body, head, extra }) {
   // GitHub Pages redirects /route to /route/, so that is the address.
   const url = `${SITE}${route}/`;
   const t = escape(title);
@@ -125,6 +126,7 @@ function writePage(route, { title, description, type = "website", noindex = fals
     html = swap(html, /<\/head>/, `  <meta name="robots" content="noindex,nofollow" />\n  </head>`, "</head>");
   }
   if (body) html = withStaticCopy(html, body, head);
+  if (extra) html = swap(html, /<\/head>/, () => `${extra}  </head>`, "</head>");
   mkdirSync(join(dist, route), { recursive: true });
   writeFileSync(join(dist, route, "index.html"), html);
   if (!noindex) listed.push({ url, lastmod });
@@ -200,26 +202,41 @@ writeFileSync(
 );
 console.log("static-pages: /recruiters/ -> /");
 
+// A magazine post (MagazinePost.jsx) gets three things in its page besides
+// its faces: its lead's shape held before the lead loads (leadRatio), the
+// copy drawn light for a reader who chose light (themeScript), and the
+// copy's lead video fetching nothing, as React's own plays it (stillLead).
 for (const post of posts) {
+  const magazine = post.layout === "magazine";
+  let body = prerender.renderPost(post.slug);
+  let extra = "";
+  if (magazine) {
+    if (post.lead) extra += await leadRatio(dist, post);
+    extra += themeScript(body, prerender.renderPost(post.slug, "light"));
+    body = stillLead(body);
+  }
   writePage(`/blog/${post.slug}`, {
     title: `${post.title} · ${NAME}`,
     description: post.summary,
     type: "article",
     lastmod: post.date,
-    body: prerender.renderPost(post.slug),
-    head: { css: postCss, fonts: post.layout === "magazine" ? magazineFonts() : fonts },
+    body,
+    head: { css: postCss, fonts: magazine ? magazineFonts() : fonts },
+    extra,
   });
 }
 
 // The copy with nothing of the site around it, for a link handed out by
 // hand, listed or not (ReadPost.jsx). Its title and summary only, not its
-// text, and kept out of search, the sitemap and the feed.
+// text, and kept out of search, the sitemap and the feed. ReadPost draws
+// every post as a magazine page, so a lead's shape is held here too.
 for (const post of standalone) {
   writePage(`/read/${post.slug}`, {
     title: `${post.title} · ${NAME}`,
     description: post.summary,
     type: "article",
     noindex: true,
+    extra: post.lead ? await leadRatio(dist, post) : "",
   });
 }
 

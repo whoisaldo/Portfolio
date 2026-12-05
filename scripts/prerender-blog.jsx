@@ -50,4 +50,17 @@ const page = (location) =>
   ));
 
 export const renderIndex = () => page("/blog/");
-export const renderPost = (slug) => page(`/blog/${slug}/`);
+// `theme` is the reader's stored light/dark choice, "light" or none, which
+// MagazinePost reads from localStorage as it draws. Node's own localStorage,
+// where it has one, is set aside for the render, so the page is the same
+// on every Node.
+export function renderPost(slug, theme = null) {
+  const own = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => theme } });
+  try {
+    return page(`/blog/${slug}/`);
+  } finally {
+    if (own) Object.defineProperty(globalThis, "localStorage", own);
+    else delete globalThis.localStorage;
+  }
+}

@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { Window } from "happy-dom";
-import { RELOAD_PLACE, absoluteUrls, atomFeed, escapeXml, fontFiles, loadPrerender, robots, sitemap, withStaticCopy } from "../scripts/site-files.mjs";
+import { RELOAD_PLACE, absoluteUrls, atomFeed, escapeXml, fontFiles, loadPrerender, robots, sitemap, stillLead, themeScript, withStaticCopy } from "../scripts/site-files.mjs";
 import { parsePost } from "../src/front/frontmatter.js";
 
 const SITE = "https://example.test";
@@ -205,6 +205,30 @@ test("absoluteUrls leaves what has no address, and an address it cannot read, as
   assert.equal(absoluteUrls('<a href="https://other.test/A%20b">x</a>', base), '<a href="https://other.test/A%20b">x</a>');
   assert.equal(absoluteUrls('<a href="//[broken">x</a>', base), '<a href="//[broken">x</a>', "no host to read");
   assert.equal(absoluteUrls('<a HREF="ftp://files.example.test/x">x</a>', base), '<a HREF="ftp://files.example.test/x">x</a>');
+});
+
+// A magazine page as MagazinePost draws it, for each stored choice, made up.
+const magPage = (theme, extra = "") =>
+  `<div class="mag" data-theme="${theme}"><header class="mag-nav"><button type="button" class="mag-theme" aria-label="${theme === "dark" ? "Light mode" : "Dark mode"}"><svg class="${theme === "dark" ? "sun" : "moon"}"></svg></button></header><main class="mag-paper"><p>Lanterns${extra}</p></main></div>`;
+
+test("the theme script carries the light page's own switch, and refuses pages that differ in more", () => {
+  const script = themeScript(magPage("dark"), magPage("light"));
+  assert.match(script, /^ {4}<script>\(function\(\)\{[^<]*<\/script>\n$/, "one inline script, no < in it");
+  assert.ok(script.includes(JSON.stringify("mag:theme-choice")));
+  assert.ok(script.includes('aria-label=\\"Dark mode\\"') && script.includes("moon"), "the light page's switch");
+  assert.throws(() => themeScript(magPage("dark"), magPage("light", " and a lamp")), /more than its theme and its switch/);
+  assert.throws(() => themeScript("<div>no page</div>", magPage("light")), /no \.mag/);
+});
+
+test("only a magazine copy's lead video is set to fetch nothing", () => {
+  const lead = '<figure class="mag-lead-art"><video src="/a.mp4" poster="/a.jpg" loop="" muted="" preload="auto" class="mag-lead-media"></video></figure>';
+  const body = '<div class="mag-body"><video src="/b.mp4" preload="auto"></video></div>';
+  assert.equal(
+    stillLead(lead + body),
+    '<figure class="mag-lead-art"><video src="/a.mp4" poster="/a.jpg" loop="" muted="" class="mag-lead-media" preload="none"></video></figure>' + body,
+  );
+  const picture = '<figure class="mag-lead-art"><img src="/a.png" class="mag-lead-media"></figure>';
+  assert.equal(stillLead(picture), picture);
 });
 
 // The published posts, as the build draws them: the page's text, without

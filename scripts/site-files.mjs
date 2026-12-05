@@ -8,8 +8,13 @@
 //   robots          /robots.txt
 //   atomFeed        /feed.xml, every post in full
 //   loadPrerender   scripts/prerender-blog.jsx, loaded as the built site runs
+//   leadRatio       a magazine lead's box, held at its size before it loads
+//   themeScript     a magazine copy in the theme its reader chose
+//   stillLead       a magazine copy's lead video, fetching nothing
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { marked } from "marked";
+import sharp from "sharp";
 import { runnerImport } from "vite";
 
 export const escapeXml = (s) =>
@@ -246,4 +251,102 @@ export async function loadPrerender(file = fileURLToPath(new URL("./prerender-bl
     ],
   });
   return module;
+}
+
+// The lead of a post that names one (MagazinePost.jsx): a picture, or a video
+// by the same test MagazinePost uses, shown first as its poster.
+const VIDEO_LEAD = /\.(mp4|webm)$/i;
+
+/**
+ * A <style> for a page's <head> that gives the lead its own shape before any
+ * of it has loaded, so the text under it is laid out where it will stay. The
+ * size is the poster's for a video and the picture's own otherwise, read from
+ * the built file in `dist`. In the head rather than on the copy's element, so
+ * it holds for React's element too, which takes the copy's place.
+ *
+ * A lead that cannot be read as a picture stops the build, naming the post:
+ * a guessed shape is worse than none.
+ */
+export async function leadRatio(dist, post) {
+  const video = VIDEO_LEAD.test(post.lead);
+  const src = video ? post.leadPoster : post.lead;
+  const what = video ? "the poster of its lead (leadPoster)" : "its lead";
+  let width, height;
+  try {
+    if (typeof src !== "string" || !src.startsWith("/") || src.startsWith("//")) throw new Error("not an address on this site");
+    const meta = await sharp(join(dist, decodeURIComponent(src.split(/[?#]/)[0]))).metadata();
+    // A photo turned by its EXIF orientation is drawn on its side.
+    [width, height] = meta.orientation >= 5 ? [meta.height, meta.width] : [meta.width, meta.height];
+    if (!(width > 0 && height > 0)) throw new Error("no size in it");
+  } catch (error) {
+    throw new Error(`static-pages: ${post.slug}.md: ${what}, ${src}, cannot be read as a picture (${error.message})`);
+  }
+  return `    <style>.mag .mag-lead-media{aspect-ratio:${width} / ${height};height:auto}</style>\n`;
+}
+
+// MagazinePost.jsx keeps a reader's light/dark choice under this key.
+export const THEME_KEY = "mag:theme-choice";
+const SWITCH = /<button\b[^>]*\bclass="mag-theme"[^>]*>[\s\S]*?<\/button>/;
+const DARK_PAGE = /(<div class="mag" data-theme=")dark(")/;
+
+/**
+ * A <script> for a magazine page's <head>: for a reader whose stored choice
+ * is light, the copy is drawn light from its first paint, as MagazinePost
+ * will draw it, and not dark until React takes over. No stored choice, or
+ * storage that throws, is dark, as in MagazinePost, and nothing is changed.
+ *
+ * `dark` and `light` are the page drawn for each choice. They must differ in
+ * the theme on .mag and the switch alone, which is all this changes; anything
+ * else stops the build. The switch is the light page's own markup.
+ *
+ * Why it cannot paint dark first: it watches the document from the head, so
+ * its callback runs after each piece the parser adds, at the microtask
+ * checkpoint that ends that parsing task, and the browser only paints after
+ * that checkpoint. However the HTML arrives, .mag is light, and the switch is
+ * the light one, before any frame that holds them.
+ *
+ * While the page is still arriving, the part not yet in shows Front's dark
+ * ground (the copy's outer <div>), which the finished page keeps only under
+ * the note and the footer. Until the copy's <main> is whole, that ground is
+ * the light paper, read from magazine.css (a script in the head runs once the
+ * stylesheets before it are in), so a slow page is light from the top down.
+ * Then the rule goes and the page is exactly React's. On a page that arrives
+ * at once, both happen before the first paint.
+ */
+export function themeScript(dark, light) {
+  const lightSwitch = light.match(SWITCH)?.[0];
+  if (!lightSwitch || !SWITCH.test(dark) || !DARK_PAGE.test(dark)) {
+    throw new Error("static-pages: a magazine page has no .mag in dark or no theme switch");
+  }
+  if (dark.replace(SWITCH, () => lightSwitch).replace(DARK_PAGE, "$1light$2") !== light) {
+    throw new Error("static-pages: a magazine page drawn light differs from dark in more than its theme and its switch");
+  }
+  const json = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
+  return (
+    `    <script>(function(){` +
+    `try{if(localStorage.getItem(${json(THEME_KEY)})!=="light")return}catch(e){return}` +
+    `var B=${json(lightSwitch)},done=null,d=document,` +
+    `p=d.createElement("div");p.className="mag";p.setAttribute("data-theme","light");p.hidden=true;` +
+    `d.documentElement.appendChild(p);var paper=getComputedStyle(p).getPropertyValue("--paper").trim();p.remove();` +
+    `var cover=d.createElement("style");if(paper){cover.textContent="#static-copy>div{background-color:"+paper+"}";d.head.appendChild(cover)}` +
+    `function apply(){var m=d.querySelector("#static-copy .mag");if(!m)return false;` +
+    `if(m.getAttribute("data-theme")!=="light")m.setAttribute("data-theme","light");` +
+    `var s=m.querySelector(".mag-theme");` +
+    `if(s&&s!==done){var t=d.createElement("template");t.innerHTML=B;done=t.content.firstChild;s.replaceWith(done)}` +
+    `var main=m.querySelector(".mag-paper");if(!main||!main.nextElementSibling)return false;cover.remove();return true}` +
+    `var o=new MutationObserver(function(){if(apply())o.disconnect()});` +
+    `o.observe(d.documentElement,{childList:true,subtree:true});` +
+    `d.addEventListener("DOMContentLoaded",function(){apply();cover.remove();o.disconnect()})` +
+    `})();</script>\n`
+  );
+}
+
+/**
+ * A magazine copy's lead video, set to fetch nothing: the copy shows its
+ * poster, and React's own element, which takes its place, fetches the video
+ * and plays it, once. The copy's has no autoplay and no controls, as
+ * MagazinePost draws it, so a reader has nothing to start in it.
+ */
+export function stillLead(markup) {
+  return markup.replace(/(<figure class="mag-lead-art"><video\b)([^>]*)>/, (tag, open, attrs) => `${open}${attrs.replace(/\s+preload="[^"]*"/, "")} preload="none">`);
 }
