@@ -662,7 +662,7 @@ export const images = {
   "EternalMonitor/IpadConnectInline": {
     src: EternalMonitor_IpadConnectInline_1200webp,
     width: 1200,
-    height: 1279,
+    height: 1503,
     avif: { 1200: EternalMonitor_IpadConnectInline_1200avif },
     webp: { 1200: EternalMonitor_IpadConnectInline_1200webp },
     thumb: EternalMonitor_IpadConnectInline_thumb,
@@ -672,7 +672,7 @@ export const images = {
   "EternalMonitor/IpadSettingsPictureInline": {
     src: EternalMonitor_IpadSettingsPictureInline_1224webp,
     width: 1224,
-    height: 1363,
+    height: 1304,
     avif: { 1224: EternalMonitor_IpadSettingsPictureInline_1224avif },
     webp: { 1224: EternalMonitor_IpadSettingsPictureInline_1224webp },
     thumb: EternalMonitor_IpadSettingsPictureInline_thumb,
@@ -682,7 +682,7 @@ export const images = {
   "EternalMonitor/IpadDrawingModeInline": {
     src: EternalMonitor_IpadDrawingModeInline_1224webp,
     width: 1224,
-    height: 1363,
+    height: 964,
     avif: { 1224: EternalMonitor_IpadDrawingModeInline_1224avif },
     webp: { 1224: EternalMonitor_IpadDrawingModeInline_1224webp },
     thumb: EternalMonitor_IpadDrawingModeInline_thumb,

@@ -220,7 +220,7 @@ const emShots = [
     image: img("EternalMonitor/IpadConnectInline"),
     title: "Connecting from the iPad",
     caption: "The iPad app finds PCs on the same network, scans a PC's QR code or takes its address, and can connect over a USB cable. The PC in the list is a demo entry.",
-    alt: "The EternalMonitor iPad app's connect screen: Use this iPad as a second screen for your Windows PC, a Connect to your PC card with PC address and Port fields, Connect, Scan QR code and Find PCs, then Found on this network with EternalMonitor STUDIO-PC at 192.0.2.10, and a USB cable card. The found PC is a demo entry.",
+    alt: "The EternalMonitor iPad app's connect screen: the app icon and name, Use this iPad as a second screen for your Windows PC, a Connect to your PC card with PC address and Port fields, Connect, Scan QR code and Find PCs, then Found on this network with EternalMonitor STUDIO-PC at 192.0.2.10, and a USB cable card. The found PC is a demo entry.",
     full: {
       image: img("EternalMonitor/IpadConnectFramed"),
       alt: "The EternalMonitor iPad app's whole connect screen in landscape, with the app's name, the Connect to your PC card, a found PC that is a demo entry, and the USB cable card.",
