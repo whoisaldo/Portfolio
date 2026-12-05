@@ -257,6 +257,12 @@ export async function loadPrerender(file = fileURLToPath(new URL("./prerender-bl
 // by the same test MagazinePost uses, shown first as its poster.
 const VIDEO_LEAD = /\.(mp4|webm)$/i;
 
+/** `value` as a quoted CSS string that is also safe inside <style> in HTML:
+ *  anything but plain address characters is written as a CSS escape, so no
+ *  quote, backslash, angle bracket or line break is left as itself. */
+const cssString = (value) =>
+  `"${String(value).replace(/[^A-Za-z0-9/._~:?#&=%+,;@!$()*-]/g, (c) => `\\${c.codePointAt(0).toString(16)} `)}"`;
+
 /**
  * A <style> for a page's <head> that gives the lead its own shape before any
  * of it has loaded, so the text under it is laid out where it will stay. The
@@ -264,13 +270,20 @@ const VIDEO_LEAD = /\.(mp4|webm)$/i;
  * the built file in `dist`. In the head rather than on the copy's element, so
  * it holds for React's element too, which takes the copy's place.
  *
+ * The rule names its own lead by its address (the element's `src`, which
+ * MagazinePost writes as the post gives it). The head outlives the page: a
+ * reader who follows a link to another post keeps this rule, and it must not
+ * give that post's lead this one's shape.
+ *
  * A lead that cannot be read as a picture stops the build, naming the post:
- * a guessed shape is worse than none.
+ * a guessed shape is worse than none. `site` is the site's own origin; an
+ * address written out in full under it is read from `dist` like any other.
  */
-export async function leadRatio(dist, post) {
+export async function leadRatio(dist, post, site) {
   const video = VIDEO_LEAD.test(post.lead);
-  const src = video ? post.leadPoster : post.lead;
+  const given = video ? post.leadPoster : post.lead;
   const what = video ? "the poster of its lead (leadPoster)" : "its lead";
+  const src = typeof given === "string" && site && given.startsWith(`${site}/`) ? given.slice(site.length) : given;
   let width, height;
   try {
     if (typeof src !== "string" || !src.startsWith("/") || src.startsWith("//")) throw new Error("not an address on this site");
@@ -279,9 +292,9 @@ export async function leadRatio(dist, post) {
     [width, height] = meta.orientation >= 5 ? [meta.height, meta.width] : [meta.width, meta.height];
     if (!(width > 0 && height > 0)) throw new Error("no size in it");
   } catch (error) {
-    throw new Error(`static-pages: ${post.slug}.md: ${what}, ${src}, cannot be read as a picture (${error.message})`);
+    throw new Error(`static-pages: ${post.slug}.md: ${what}, ${given}, cannot be read as a picture (${error.message})`);
   }
-  return `    <style>.mag .mag-lead-media{aspect-ratio:${width} / ${height};height:auto}</style>\n`;
+  return `    <style>.mag .mag-lead-media[src=${cssString(post.lead)}]{aspect-ratio:${width} / ${height};height:auto}</style>\n`;
 }
 
 // MagazinePost.jsx keeps a reader's light/dark choice under this key.

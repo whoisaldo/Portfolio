@@ -211,7 +211,7 @@ for (const post of posts) {
   let body = prerender.renderPost(post.slug);
   let extra = "";
   if (magazine) {
-    if (post.lead) extra += await leadRatio(dist, post);
+    if (post.lead) extra += await leadRatio(dist, post, SITE);
     extra += themeScript(body, prerender.renderPost(post.slug, "light"));
     body = stillLead(body);
   }
@@ -236,7 +236,7 @@ for (const post of standalone) {
     description: post.summary,
     type: "article",
     noindex: true,
-    extra: post.lead ? await leadRatio(dist, post) : "",
+    extra: post.lead ? await leadRatio(dist, post, SITE) : "",
   });
 }
 

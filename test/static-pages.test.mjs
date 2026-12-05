@@ -343,7 +343,14 @@ test("a lead's shape is in its page's head, from the picture's own size, and in 
     "ai-can-write-the-fix": jpegSize(readFileSync(join(repo, "public", essay.leadPoster))),
   };
   assert.deepEqual(expected["ai-can-write-the-fix"], [1440, 1080]);
-  const rule = ([w, h]) => `.mag .mag-lead-media{aspect-ratio:${w} / ${h};height:auto}`;
+  // Each rule names its own lead by its address, so a reader who goes from
+  // one post to another, keeping the first one's head, never gets the first
+  // lead's shape on the second.
+  const leads = { "quiet-tide": "/blog/quiet-tide/ferry.mp4", "paper-boats": "/blog/paper-boats/fleet.png", "ai-can-write-the-fix": essay.lead };
+  const rule = (slug) => {
+    const [w, h] = expected[slug];
+    return `.mag .mag-lead-media[src="${leads[slug]}"]{aspect-ratio:${w} / ${h};height:auto}`;
+  };
   const pages = [
     [hidden, "blog/paper-boats", "paper-boats"],
     [hidden, "read/quiet-tide", "quiet-tide"],
@@ -354,7 +361,16 @@ test("a lead's shape is in its page's head, from the picture's own size, and in 
   ];
   for (const [dist, route, slug] of pages) {
     const doc = html(file(dist, `${route}/index.html`));
-    assert.equal(ratioRule(doc), rule(expected[slug]), `${route}: the lead's shape`);
+    assert.equal(ratioRule(doc), rule(slug), `${route}: the lead's shape`);
+    // The rule reaches this page's own lead and no other post's.
+    const selector = ratioRule(doc).split("{")[0];
+    const own = doc.querySelector("#static-copy .mag-lead-media");
+    if (own) assert.ok(own.matches(selector), `${route}: its own lead`);
+    for (const other of Object.keys(leads).filter((s) => s !== slug)) {
+      const probe = doc.createElement("div");
+      probe.innerHTML = `<div class="mag"><img class="mag-lead-media" src="${leads[other]}"></div>`;
+      assert.equal(probe.querySelector(selector), null, `${route}: not ${other}'s lead`);
+    }
     assert.equal(doc.querySelector("#static-copy style"), null, `${route}: in the head, not the copy`);
   }
   // A page without a lead has none.

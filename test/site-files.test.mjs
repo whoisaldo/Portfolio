@@ -4,11 +4,14 @@
 // src/blog/ the way the build reads them. Nothing leaves the process.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { Window } from "happy-dom";
-import { RELOAD_PLACE, absoluteUrls, atomFeed, escapeXml, fontFiles, loadPrerender, robots, sitemap, stillLead, themeScript, withStaticCopy } from "../scripts/site-files.mjs";
+import sharp from "sharp";
+import { RELOAD_PLACE, absoluteUrls, atomFeed, escapeXml, fontFiles, leadRatio, loadPrerender, robots, sitemap, stillLead, themeScript, withStaticCopy } from "../scripts/site-files.mjs";
 import { parsePost } from "../src/front/frontmatter.js";
 
 const SITE = "https://example.test";
@@ -278,4 +281,50 @@ test("each published post's page carries its whole text, as the site renders it"
     assert.match(link.textContent, new RegExp(meta.summary.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
   assert.doesNotMatch(index, /privateblog/);
+});
+
+test("a lead's shape rule names its own lead by its address, and reads an address written out under the site's origin", async () => {
+  const dist = mkdtempSync(join(tmpdir(), "lead-ratio-"));
+  try {
+    mkdirSync(join(dist, "blog", "a"), { recursive: true });
+    await sharp({ create: { width: 300, height: 600, channels: 3, background: "#123456" } }).png().toFile(join(dist, "blog", "a", "tall.png"));
+    await sharp({ create: { width: 640, height: 480, channels: 3, background: "#654321" } }).jpeg().toFile(join(dist, "blog", "a", "frame.jpg"));
+    const rule = (html) => html.match(/<style>(.*)<\/style>/)[1];
+    // A picture: its own size. A video: its poster's size. Either way the
+    // rule is for the element whose src is the lead's address, so the rule
+    // left in the head by one post never shapes another post's lead (the
+    // review's case: a 1:2 picture drawn 4:3 after following a link).
+    const tall = rule(await leadRatio(dist, { slug: "a", lead: "/blog/a/tall.png" }));
+    const loop = rule(await leadRatio(dist, { slug: "a", lead: "/blog/a/loop.mp4", leadPoster: "/blog/a/frame.jpg" }));
+    assert.equal(tall, '.mag .mag-lead-media[src="/blog/a/tall.png"]{aspect-ratio:300 / 600;height:auto}');
+    assert.equal(loop, '.mag .mag-lead-media[src="/blog/a/loop.mp4"]{aspect-ratio:640 / 480;height:auto}');
+    const { document } = new Window();
+    document.body.innerHTML = '<div class="mag"><img class="mag-lead-media" src="/blog/a/tall.png"><video class="mag-lead-media" src="/blog/a/loop.mp4"></video></div>';
+    assert.equal(document.querySelector(tall.split("{")[0]).tagName, "IMG");
+    assert.equal(document.querySelector(loop.split("{")[0]).tagName, "VIDEO");
+    assert.equal(document.querySelectorAll(tall.split("{")[0]).length, 1);
+
+    // The review's case: the poster's address written out in full under the
+    // site's own origin is the same file in dist. Another origin is not.
+    const SITE = "https://example.test";
+    assert.match(await leadRatio(dist, { slug: "a", lead: "/blog/a/loop.mp4", leadPoster: `${SITE}/blog/a/frame.jpg` }, SITE), /aspect-ratio:640 \/ 480/);
+    assert.match(await leadRatio(dist, { slug: "a", lead: `${SITE}/blog/a/tall.png` }, SITE), /\[src="https:\/\/example\.test\/blog\/a\/tall\.png"\]\{aspect-ratio:300 \/ 600/);
+    await assert.rejects(
+      leadRatio(dist, { slug: "a", lead: "https://elsewhere.test/blog/a/tall.png" }, SITE),
+      /static-pages: a\.md: its lead, https:\/\/elsewhere\.test\/blog\/a\/tall\.png, cannot be read as a picture/,
+    );
+    await assert.rejects(leadRatio(dist, { slug: "a", lead: `${SITE}/blog/a/tall.png` }), /cannot be read as a picture/);
+
+    // An address cannot end the rule's string or the <style>: every
+    // character that could is written as a CSS escape, and reads back as
+    // the address.
+    const odd = '/blog/a/tall.png?x="</style><b>\\ y';
+    const html = await leadRatio(dist, { slug: "a", lead: odd });
+    const quoted = html.match(/\[src="(.*)"\]\{/)[1];
+    assert.doesNotMatch(quoted, /["<> ](?<!\\[0-9a-f]+ )|\\(?![0-9a-f]+ )/);
+    assert.equal(quoted.replace(/\\([0-9a-f]+) /g, (_, hex) => String.fromCodePoint(parseInt(hex, 16))), odd);
+    assert.equal(html.match(/<\/style>/g).length, 1);
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
 });
