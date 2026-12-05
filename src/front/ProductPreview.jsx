@@ -1,7 +1,7 @@
 // src/front/ProductPreview.jsx: the homepage's products, seen running.
 //
 // Rest the pointer on one of the rows under "Things I've built", or reach its
-// link with the keyboard, and a small pane in the right margin beside the
+// link with the keyboard (whichever was used last wins), and a small pane in the right margin beside the
 // list shows that product: its loop where it has one (Clawtrate, Eternal
 // Monitor), its lead still where it has none. Moving from row to row keeps
 // the pane open and glides it to the new row. It is only a picture of what
@@ -14,11 +14,13 @@
 // loop only once the row has held for 300ms. A reader who asks for less
 // motion gets the poster only, and a pane that jumps instead of moving. The
 // pane is laid over the margin, out of the flow, and moves by transform, so
-// nothing on the page shifts. preview-place.js has the numbers.
+// nothing on the page shifts; it keeps 24px from the window's edge, and the
+// photos and stickers in that margin fade while it shows. preview-place.js
+// has the numbers.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMediaQuery, usePrefersReducedMotion } from "../hooks";
 import { sourcesOf } from "./clip-state";
-import { coverVariant, GAP, paneSize, paneTop } from "./preview-place";
+import { coverVariant, followed, GAP, inRightMargin, paneSize, paneTop } from "./preview-place";
 
 // How long the pointer rests on a row before the pane shows, and how long
 // after the pointer or the focus leaves the list it goes.
@@ -102,13 +104,13 @@ function Content({ project, live, px, reduced }) {
 
 function Pane({ list, projects }) {
   const reduced = usePrefersReducedMotion();
-  const large = useMediaQuery("(min-width: 1440px)");
-  const { width, height } = paneSize(large ? 1440 : 1280);
   const pane = useRef(null);
-  // The row under the pointer, and the row whose link has keyboard focus.
+  // The row under the pointer, the row whose link has keyboard focus, and
+  // which of the two acted last: the pane follows that one.
   const [pointed, setPointed] = useState(null);
   const [focused, setFocused] = useState(null);
-  const target = pointed ?? focused;
+  const [last, setLast] = useState("pointer");
+  const target = followed({ last, pointed, focused });
   const [open, setOpen] = useState(false);
   // The row the pane shows; it stays while the pane leaves.
   const [shown, setShown] = useState(null);
@@ -116,31 +118,60 @@ function Pane({ list, projects }) {
   const [seen, setSeen] = useState([]);
   const [live, setLive] = useState(null);
   const [place, setPlace] = useState({ y: 0, glide: false });
+  const [size, setSize] = useState(null);
   if (target && !seen.includes(target)) setSeen([...seen, target]);
+
+  // Its size, from the margin beside the column, now and on every resize.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const ul = list.current;
+      if (ul) setSize(paneSize(document.documentElement.clientWidth - ul.getBoundingClientRect().right));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [list]);
 
   useEffect(() => {
     const ul = list.current;
     if (!ul) return undefined;
     const slugOf = (el) => el?.closest?.("[data-preview]")?.dataset.preview ?? null;
-    const over = (e) => {
+    // Drawn just now (the window widened, the pointer changed, Save-Data
+    // went off): a row may already be pointed at or focused.
+    const hovered = slugOf(ul.querySelector("[data-preview]:hover"));
+    const active = ul.contains(document.activeElement) && document.activeElement.matches(":focus-visible") ? slugOf(document.activeElement) : null;
+    setPointed(hovered);
+    setFocused(active);
+    setLast(active ? "focus" : "pointer");
+    // Only a pointer that moved has acted: one that stays put while the page
+    // moves under it, or while the keyboard moves the focus, has not.
+    let at = null;
+    const point = (e) => {
       if (e.pointerType === "touch") return;
       const slug = slugOf(e.target);
-      if (slug) setPointed(slug);
+      if (!slug) return;
+      setPointed(slug);
+      if (!at || at.x !== e.clientX || at.y !== e.clientY) setLast("pointer");
+      at = { x: e.clientX, y: e.clientY };
     };
     const leave = () => setPointed(null);
     const focusIn = (e) => {
       const slug = slugOf(e.target);
-      setFocused(slug && e.target.matches(":focus-visible") ? slug : null);
+      const visible = slug && e.target.matches(":focus-visible");
+      setFocused(visible ? slug : null);
+      if (visible) setLast("focus");
     };
     const focusOut = (e) => {
       if (!ul.contains(e.relatedTarget)) setFocused(null);
     };
-    ul.addEventListener("pointerover", over);
+    ul.addEventListener("pointerover", point);
+    ul.addEventListener("pointermove", point);
     ul.addEventListener("pointerleave", leave);
     ul.addEventListener("focusin", focusIn);
     ul.addEventListener("focusout", focusOut);
     return () => {
-      ul.removeEventListener("pointerover", over);
+      ul.removeEventListener("pointerover", point);
+      ul.removeEventListener("pointermove", point);
       ul.removeEventListener("pointerleave", leave);
       ul.removeEventListener("focusin", focusIn);
       ul.removeEventListener("focusout", focusOut);
@@ -149,12 +180,13 @@ function Pane({ list, projects }) {
 
   // Open on a keyboard focus at once and on a pointer after it rests; once
   // open, follow the row. Leave a moment after the list is left.
+  const now = last === "focus" && focused === target;
   useEffect(() => {
     if (!target) {
       const t = setTimeout(() => setOpen(false), LEAVE_MS);
       return () => clearTimeout(t);
     }
-    if (open || (focused && !pointed)) {
+    if (open || now) {
       setShown(target);
       setOpen(true);
       return undefined;
@@ -164,7 +196,7 @@ function Pane({ list, projects }) {
       setOpen(true);
     }, REST_MS);
     return () => clearTimeout(t);
-  }, [target, open, focused, pointed]);
+  }, [target, open, now]);
 
   useEffect(() => {
     setLive(null);
@@ -173,12 +205,38 @@ function Pane({ list, projects }) {
     return () => clearTimeout(t);
   }, [target]);
 
+  // While it shows, the photos and stickers in the margin beside the section
+  // fade out, and they come back when it goes; with less motion they switch.
+  // A fade is an animation of its own on each one, so nothing of theirs is
+  // touched and it can be dragged again the moment the pane goes.
+  useEffect(() => {
+    const section = pane.current?.offsetParent;
+    const ul = list.current;
+    if (!open || !section || !ul) return undefined;
+    const right = ul.getBoundingClientRect().right;
+    const box = section.getBoundingClientRect();
+    const items = [...document.querySelectorAll("[data-movable]")].filter((el) => inRightMargin(el.getBoundingClientRect(), right, box));
+    const duration = reduced ? 0 : 120;
+    const fades = items.map((el) => el.animate([{ opacity: 0 }], { duration, easing: "ease-out", fill: "forwards" }));
+    return () => {
+      for (const fade of fades) {
+        if (!duration) {
+          fade.cancel();
+          continue;
+        }
+        fade.reverse();
+        fade.finished.then(() => fade.cancel(), () => {});
+      }
+    };
+  }, [open, reduced, list]);
+
   // Centred on the row it shows, within the window. It glides from row to
   // row while open, and jumps into place when it opens.
+  const height = size?.height ?? 0;
   const wasOpen = useRef(false);
   const glideFrom = useRef(null);
   useLayoutEffect(() => {
-    if (!open || !shown) {
+    if (!open || !shown || !height) {
       wasOpen.current = false;
       return undefined;
     }
@@ -206,7 +264,8 @@ function Pane({ list, projects }) {
     };
   }, [open, shown, height, reduced, list]);
 
-  const px = 2 * width;
+  if (!size) return null;
+  const px = 2 * size.width;
   return (
     <div
       ref={pane}
@@ -215,8 +274,8 @@ function Pane({ list, projects }) {
       className="pointer-events-none absolute top-0 z-[58]"
       style={{
         left: `calc(100% + ${GAP}px)`,
-        width,
-        height,
+        width: size.width,
+        height: size.height,
         transform: `translateY(${place.y}px)`,
         transition: place.glide ? "transform 180ms ease-out" : "none",
       }}
@@ -258,7 +317,15 @@ function Pane({ list, projects }) {
  */
 export default function ProductPreview({ list, projects }) {
   const fits = useMediaQuery("(hover: hover) and (pointer: fine) and (min-width: 1280px)");
-  const [saveData] = useState(() => typeof navigator !== "undefined" && navigator.connection?.saveData === true);
+  const [saveData, setSaveData] = useState(() => typeof navigator !== "undefined" && navigator.connection?.saveData === true);
+  // Save-Data can be turned on or off during a visit.
+  useEffect(() => {
+    const connection = navigator.connection;
+    if (!connection?.addEventListener) return undefined;
+    const on = () => setSaveData(connection.saveData === true);
+    connection.addEventListener("change", on);
+    return () => connection.removeEventListener("change", on);
+  }, []);
   if (!fits || saveData) return null;
   return <Pane list={list} projects={projects} />;
 }
