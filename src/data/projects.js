@@ -166,9 +166,9 @@ const emFilm = {
   height: 1200,
   // The window fills the centre 4:3 edge to edge, so a phone shows that.
   crop: "4/3",
-  title: "An iPad as a second screen",
-  caption: "EternalMonitor's Windows app while an iPad Pro works as a second screen over Wi-Fi. The pointer shows what Arrange screens does and what the Delay figure measures. The numbers are demo data.",
-  alt: "EternalMonitor's Windows app on its Stream page, streaming to an iPad Pro over Wi-Fi with Use the iPad as set to Second screen. The pointer rests on Arrange screens, whose tooltip says it opens Windows Settings at Display, where you drag the screens into place. It then rests on the Delay figure, whose tooltip says it is the time from this PC's screen to the picture on the iPad, and leaves. The numbers in the Connected iPad card change every half second. All numbers and addresses are demo data.",
+  title: "Switching between mirror and second screen",
+  caption: "EternalMonitor's Windows app while an iPad Pro streams over Wi-Fi. The pointer switches the iPad from Second screen to Mirror my screen and back, and the page shows each mode and its picture size. The numbers are demo data.",
+  alt: "EternalMonitor's Windows app on its Stream page, streaming to an iPad Pro over Wi-Fi as a second screen at 2420 × 1668. The pointer clicks Mirror my screen. The header changes to Mirroring, the note under the switch says the iPad shows the same picture as your main screen, and Arrange screens goes away. The frame rate reads 0 for a moment while the stream restarts, then the header shows 1920 × 1080. The pointer clicks Second screen. The note says the iPad becomes an extra screen as soon as it connects. After the stream restarts and the second screen turns on, the header says Second screen at 2420 × 1668 again and Arrange screens comes back. The pointer rests on Arrange screens, whose tooltip says it opens Windows Settings at Display, where you drag the screens into place, and leaves. All numbers and addresses are demo data.",
 };
 
 // Each screen shows a tight crop of its capture on the page (`image`, with
