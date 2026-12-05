@@ -17,7 +17,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { featuredProjects, frontProjects } from "../data/projects";
-import { built, intro, photos, playgroundCard, timeline } from "../data/home";
+import { built, headline, intro, photos, playgroundCard, timeline } from "../data/home";
 import { PLAYGROUND } from "../data/site";
 import portrait from "../assets/Photos/portrait-seattle-640.webp";
 import neon from "../assets/front/playground-neon-1120.webp";
@@ -32,6 +32,7 @@ import GithubYear from "./GithubYear";
 import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
+import Cities from "./Cities";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 
 const LATEST = 5;
@@ -505,11 +506,20 @@ export default function FrontHome() {
                 height="96"
                 className="chamfer size-20 shrink-0 object-cover sm:size-24"
               />
-              <div>
+              <div className="min-w-0">
                 <h1 id="intro" className="font-display text-4xl font-semibold leading-none text-bone text-balance sm:text-5xl">
                   {profile.name}
                 </h1>
-                <p className="mt-2.5 text-dim">Software engineer · {profile.base}</p>
+                {/* The two halves wrap as wholes on a narrow screen. */}
+                <p className="mt-2.5 text-muted">
+                  {headline.map((part, i) => (
+                    <React.Fragment key={part}>
+                      {i > 0 && " "}
+                      <span className="inline-block">{part}</span>
+                    </React.Fragment>
+                  ))}
+                </p>
+                <Cities className="mt-1.5" />
               </div>
             </div>
 

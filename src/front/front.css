@@ -242,6 +242,54 @@ html.is-holding * { cursor: grabbing !important; }
   animation: put-back-in 150ms ease-out;
 }
 
+/* The line under the name (src/front/Cities.jsx): the route between the two
+   cities, a hairline, and the packet on it, a 3px volt square that runs
+   from the first city to the second in 1.2s once every 7s, fades where it
+   lands and is back at the start to wait. With reduced motion it sits still
+   at the middle. */
+.route {
+  position: relative;
+  display: block;
+  width: 2.5rem;
+  height: 1px;
+  background: #24242a;
+}
+.packet {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 3px;
+  height: 3px;
+  background: #fcee0a;
+  animation: packet 7s infinite;
+}
+@keyframes packet {
+  0% { translate: 0 0; opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  17% { translate: calc(2.5rem - 3px) 0; opacity: 1; }
+  20% { translate: calc(2.5rem - 3px) 0; opacity: 0; }
+  21% { translate: 0 0; opacity: 0; }
+  25%, 100% { translate: 0 0; opacity: 1; }
+}
+/* Held for the typed easter egg's own run. */
+.packet.packet-held { animation: none; }
+
+/* "failed over to us-west-2", after the line, or under it on a phone. Out of
+   the flow, so nothing moves when it comes and goes. */
+.failover-label {
+  position: absolute;
+  left: 100%;
+  margin-left: 0.75rem;
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+  pointer-events: none;
+}
+.failover-label.is-shown { opacity: 1; transition-duration: 150ms; }
+@media (max-width: 639px) {
+  .failover-label { left: 0; top: 100%; margin: 0.25rem 0 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .put-back { animation: none; }
+  .packet { animation: none; translate: calc(1.25rem - 1.5px) 0; }
+  .failover-label { transition: none; }
 }

@@ -55,6 +55,12 @@ export const intro = {
     "I like to work with deeply architected systems. Most of my work tends to revolve around automating, but I usually just kinda build a solution to anything really. My favorite areas are systems, infrastructure, AI tooling and backend.",
 };
 
+// The line under his name. Under it, Boston and Seattle with their local
+// times (src/front/clock.js). profile.base stays what the rest of the site
+// reads for where he is based.
+// In two halves, which a narrow screen wraps between and never inside.
+export const headline = ["Software Engineer,", "applied AI and systems"];
+
 // Fun ones, set down the page beside the sections they go with. Ali's five
 // run top to bottom in the order he gave them; the rest sit with the section
 // they belong to. Alt text for the playground's three is life.js's and
