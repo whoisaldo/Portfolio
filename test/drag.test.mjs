@@ -2,7 +2,7 @@
 // photos that can be picked up (src/front/drag.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampOffset, layoutOf, leanOf, overlapShare, readMoved, readTranslate, throwOf, velocityOf, writeMoved } from "../src/front/drag.js";
+import { clampOffset, gestureLock, layoutOf, leanOf, overlapShare, readMoved, readTranslate, refit, throwOf, velocityOf, writeMoved } from "../src/front/drag.js";
 
 test("the layout changes where the items change place, and only there", () => {
   assert.equal(layoutOf(320), "base");
@@ -102,4 +102,52 @@ test("a computed translate reads as two numbers", () => {
   assert.deepEqual(readTranslate(""), { x: 0, y: 0 });
   assert.deepEqual(readTranslate("4px"), { x: 4, y: 0 });
   assert.deepEqual(readTranslate("4.5px -2px"), { x: 4.5, y: -2 });
+});
+
+test("restored or resized, an item the layout does not show is forgotten and the rest are brought inside the page", () => {
+  // The reviewer's case: a photo dropped at the right edge at 1440 wide sits
+  // 63px past a 1280px page's edge once its column moves.
+  const page = { width: 1280, height: 4000 };
+  const boxes = {
+    "photo:aws": { left: 1180, right: 1343, top: 300, bottom: 520 },
+    "sticker:kiro": { left: 900, right: 980, top: 100, bottom: 180 },
+  };
+  const shown = new Set(["photo:aws", "sticker:kiro"]);
+  const fit = (id, at) => {
+    if (!shown.has(id)) return null;
+    const c = clampOffset({ x: at[0], y: at[1] }, { x: at[0], y: at[1] }, boxes[id], page, 0);
+    return [c.x, c.y];
+  };
+  const moved = { "photo:aws": [400, 20], "sticker:kiro": [-30, 12], "row:needle": [5, 5], "photo:gone": [1, 1] };
+  const next = refit(moved, fit);
+  assert.deepEqual(next, { "photo:aws": [337, 20], "sticker:kiro": [-30, 12] });
+  // The order, which is the stacking order, is kept.
+  assert.deepEqual(Object.keys(next), ["photo:aws", "sticker:kiro"]);
+  // Nothing to change: the same object, so nothing renders again.
+  assert.equal(refit(next, (id, at) => at), next);
+  assert.deepEqual(refit({}, fit), {});
+});
+
+test("one gesture at a time on the whole board, ended from outside by a layout change", () => {
+  const lock = gestureLock();
+  const ended = [];
+  const first = lock.begin((why) => ended.push(["first", why]));
+  assert.ok(first);
+  assert.equal(lock.busy, true);
+  // A second finger, or a press on another item, gets nothing.
+  assert.equal(lock.begin(() => ended.push(["second"])), null);
+  // Released, the board is free again.
+  lock.release(first);
+  assert.equal(lock.busy, false);
+  // A stale token frees nothing.
+  const third = lock.begin((why) => ended.push(["third", why]));
+  lock.release(first);
+  assert.equal(lock.busy, true);
+  // A layout change ends the gesture that is on, once.
+  lock.abort();
+  lock.abort();
+  assert.deepEqual(ended, [["third", "abort"]]);
+  assert.equal(lock.busy, false);
+  lock.release(third);
+  assert.ok(lock.begin(() => {}));
 });

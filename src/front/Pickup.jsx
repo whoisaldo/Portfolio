@@ -10,12 +10,22 @@
 //
 // Where each one was put is kept for the rest of the visit (sessionStorage,
 // so a reload keeps it and a new visit starts tidy) and forgotten when the
-// window crosses a layout change, where the items change place anyway. Once
-// anything has moved, a small "Put them back" button puts everything back; a
-// double click sends one item home.
+// window crosses a layout change, where the items change place anyway. What
+// is restored, and what is kept as the window changes size, is fitted to the
+// page first: an item the layout does not show is forgotten, and the rest
+// are brought inside the page's edges. Once anything has moved, a small "Put
+// them back" button puts everything back; a double click sends one item
+// home.
+//
+// One item is in hand at a time on the whole page, and a gesture ends in one
+// place, whatever ends it: let go, cancelled by the browser, the pointer
+// taken away, the window losing focus or being hidden, a layout change or
+// the item leaving the page. A drag that is cut short is put down where it
+// is, or, across a layout change or on the way out, put back as it was.
 //
 // The Claude and OpenAI stickers left on top of each other get a caption for
-// a moment, once each time they meet.
+// a moment, once each time they meet; one of them sent home has left the
+// other, so the next meeting gets it again.
 //
 // During a drag only `translate`, `rotate` and `scale` change, once a frame
 // at most, written straight to the element. The offset is `translate` and not
@@ -27,7 +37,7 @@
 // The arithmetic is src/front/drag.js.
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { clampOffset, layoutOf, leanOf, overlapShare, readMoved, readTranslate, throwOf, velocityOf, writeMoved } from "./drag";
+import { clampOffset, gestureLock, layoutOf, leanOf, overlapShare, readMoved, readTranslate, refit, throwOf, velocityOf, writeMoved } from "./drag";
 
 const KEY = "front:moved";
 // A touch must be held this long, and stay within TOUCH_SLOP px, to pick an
@@ -79,9 +89,24 @@ export function PickupBoard({ children }) {
   const [layout, setLayout] = useState(() => layoutOf(window.innerWidth));
   // { id: [x, y] }, in the order they were last moved, so the last is on top.
   const [moved, setMoved] = useState(() => load(layoutOf(window.innerWidth)));
+  const movedNow = useRef(moved);
+  movedNow.current = moved;
+  // Each item's way of fitting its offset to the page; see Movable.
   const fits = useRef(new Map());
+  const [gestures] = useState(gestureLock);
 
   useEffect(() => save(moved, layout), [moved, layout]);
+
+  // The caption beside the Claude and OpenAI stickers, where they are on the
+  // page, once each time they are put together.
+  const [caption, setCaption] = useState(null);
+  const together = useRef(false);
+  const captionEl = useRef(null);
+  const parted = useCallback(() => {
+    together.current = false;
+    setCaption(null);
+  }, []);
+  const paired = (id) => PAIR.some((name) => id === `sticker:${name}`);
 
   const place = useCallback((id, x, y, raise = true) => {
     setMoved((m) => {
@@ -92,17 +117,30 @@ export function PickupBoard({ children }) {
       return next;
     });
   }, []);
-  const home = useCallback((id) => {
-    setMoved((m) => {
-      if (!m[id]) return m;
-      const next = { ...m };
-      delete next[id];
-      return next;
-    });
-  }, []);
+  const home = useCallback(
+    (id) => {
+      if (paired(id)) parted();
+      setMoved((m) => {
+        if (!m[id]) return m;
+        const next = { ...m };
+        delete next[id];
+        return next;
+      });
+    },
+    [parted],
+  );
 
-  // Across a layout change everything goes back; within one, a moved item
-  // the narrower window would cut off is brought back inside it.
+  // Every moved item fitted to the page as it is: dropped if the layout
+  // does not show it, brought inside the edges if it is outside them.
+  const fitAll = useCallback(() => {
+    const next = refit(movedNow.current, (id, at) => fits.current.get(id)?.(at) ?? null);
+    if (next !== movedNow.current) setMoved(next);
+  }, []);
+  // What was restored, before it is first seen.
+  useLayoutEffect(fitAll, [fitAll]);
+
+  // Across a layout change everything goes back, and an item in hand is put
+  // back first; within one, the moved items are fitted to the new size.
   const layoutNow = useRef(layout);
   useEffect(() => {
     let frame = 0;
@@ -110,12 +148,14 @@ export function PickupBoard({ children }) {
       frame = 0;
       const next = layoutOf(window.innerWidth);
       if (next !== layoutNow.current) {
+        gestures.abort();
         layoutNow.current = next;
         setLayout(next);
         setMoved({});
+        parted();
         return;
       }
-      for (const fit of fits.current.values()) fit();
+      fitAll();
     };
     const resized = () => {
       if (!frame) frame = requestAnimationFrame(check);
@@ -125,15 +165,10 @@ export function PickupBoard({ children }) {
       window.removeEventListener("resize", resized);
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [gestures, fitAll, parted]);
 
-  // The caption beside the Claude and OpenAI stickers, where they are on the
-  // page, once each time they are put together.
-  const [caption, setCaption] = useState(null);
-  const together = useRef(false);
-  const captionEl = useRef(null);
   const dropped = useCallback((id) => {
-    if (!PAIR.some((name) => id === `sticker:${name}`)) return;
+    if (!paired(id)) return;
     const [a, b] = PAIR.map((name) => document.querySelector(`[data-sticker="${name}"]`)?.closest("[data-movable]"));
     if (!a?.getClientRects().length || !b?.getClientRects().length) return;
     const ra = a.getBoundingClientRect();
@@ -167,10 +202,11 @@ export function PickupBoard({ children }) {
   }, [caption]);
 
   const ids = Object.keys(moved);
-  const board = useMemo(() => ({ moved, ids, place, home, dropped, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const board = useMemo(() => ({ moved, ids, place, home, dropped, gestures, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tidy = (e) => {
     setMoved({});
+    parted();
     // The button goes once it has done its work; the page keeps the focus
     // rather than dropping it on the body.
     if (e.currentTarget.contains(document.activeElement)) document.querySelector("main")?.focus({ preventScroll: true });
@@ -215,11 +251,15 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
   const drag = useRef(null);
   const swallow = useRef(false);
   const pending = useRef(0);
+  const settle = useRef(0);
   const at = board.moved[id];
   const z = at ? 20 + board.ids.indexOf(id) : null;
 
   const drift = depth ? `calc(var(--px, 0) * ${depth}px) calc(var(--py, 0) * ${depth}px)` : undefined;
   const translate = at ? `${at[0]}px ${at[1]}px` : drift;
+  // What it looks like at rest, for a gesture cut short to put back.
+  const rest = useRef({ translate, z });
+  rest.current = { translate, z };
 
   useLayoutEffect(() => {
     el.current.style.transition = reduced() ? "none" : REST;
@@ -229,23 +269,29 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
     if (!drag.current?.live) el.current.style.zIndex = z === null ? "" : String(z);
   });
 
-  // Brought back inside a window that has narrowed.
   const latest = useRef(at);
   latest.current = at;
-  useEffect(() => {
-    const fit = () => {
-      const now = latest.current;
-      if (!now || drag.current?.live) return;
-      const r = el.current.getBoundingClientRect();
-      if (!r.width) return;
-      const rect = { left: r.left + window.scrollX, right: r.right + window.scrollX, top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+  // Its offset `at` fitted to the page as it is now (see the board's
+  // fitAll), or null when the layout does not show it. Measured where it is
+  // drawn, less the offset it is drawn at (mid-transition, that is not yet
+  // `at`), plus `at`.
+  useLayoutEffect(() => {
+    const fit = (want) => {
+      const node = el.current;
+      if (drag.current?.live) return want;
+      if (!node?.getClientRects().length) return null;
+      const r = node.getBoundingClientRect();
+      const now = readTranslate(getComputedStyle(node).translate);
+      const dx = want[0] - now.x + window.scrollX;
+      const dy = want[1] - now.y + window.scrollY;
+      const rect = { left: r.left + dx, right: r.right + dx, top: r.top + dy, bottom: r.bottom + dy };
       const page = { width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight };
-      const c = clampOffset({ x: now[0], y: now[1] }, { x: now[0], y: now[1] }, rect, page, pad(r));
-      if (c.x !== now[0] || c.y !== now[1]) board.place(id, c.x, c.y, false);
+      const c = clampOffset({ x: want[0], y: want[1] }, { x: want[0], y: want[1] }, rect, page, pad(r));
+      return [c.x, c.y];
     };
     board.fits.set(id, fit);
     return () => board.fits.delete(id);
-  }, [board, id]);
+  }, [board.fits, id]);
 
   // A held item stops the page from scrolling under the finger. It has to
   // be a listener of its own: React's touch listeners are passive.
@@ -258,13 +304,26 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
     return () => node.removeEventListener("touchmove", hold);
   }, []);
 
-  useEffect(() => () => {
-    clearTimeout(pending.current);
-    drag.current?.stop();
-  }, []);
+  useEffect(
+    () => () => {
+      clearTimeout(pending.current);
+      clearTimeout(settle.current);
+      drag.current?.end("abort");
+    },
+    [],
+  );
 
   const down = (e) => {
     if (e.button !== 0 || drag.current) return;
+    // One gesture at a time on the whole page: a second finger, or a press
+    // while another item is in hand, picks nothing up.
+    const token = board.gestures.begin((why) => end(why));
+    if (!token) return;
+    // A moved photo's open, still waiting for a second click, is called off
+    // by a new gesture, and so is the last drop's settling, whose slow
+    // easing would drag behind the pointer.
+    clearTimeout(pending.current);
+    clearTimeout(settle.current);
     const touch = e.pointerType === "touch";
     // A mouse press neither selects text nor starts the browser's own image
     // drag. The click it ends in still happens.
@@ -274,6 +333,7 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       id: e.pointerId,
       touch,
       live: false,
+      ended: false,
       sx: e.clientX,
       sy: e.clientY,
       cx: e.clientX,
@@ -283,10 +343,12 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       samples: [],
       frame: 0,
       timer: 0,
+      end,
     };
     drag.current = d;
 
     const lift = () => {
+      if (d.ended) return;
       d.live = true;
       const now = latest.current;
       d.origin = now ? { x: now[0], y: now[1] } : readTranslate(getComputedStyle(node).translate);
@@ -300,8 +362,10 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       try {
         node.setPointerCapture(d.id);
       } catch {
-        // The pointer is already gone; pointerup ends it.
+        // The pointer is already gone: nothing will end the gesture, so end it here.
+        return end("put");
       }
+      node.addEventListener("lostpointercapture", lost);
       node.style.transition = reduced() ? "none" : HELD;
       node.style.translate = `${d.x}px ${d.y}px`;
       node.style.scale = String(LIFT);
@@ -339,7 +403,7 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       d.cy = ev.clientY;
       if (!d.live) {
         const far = Math.hypot(d.cx - d.sx, d.cy - d.sy);
-        if (d.touch && far > TOUCH_SLOP) stop();
+        if (d.touch && far > TOUCH_SLOP) end("abort");
         else if (!d.touch && far > SLOP) lift();
         return;
       }
@@ -349,53 +413,79 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       schedule();
     };
 
-    const up = (ev) => {
-      if (ev.pointerId !== d.id) return;
-      if (!d.live) return stop();
+    const up = (ev) => ev.pointerId === d.id && end("drop");
+    const cancel = (ev) => ev.pointerId === d.id && end("put");
+    function lost(ev) {
+      if (ev.pointerId === d.id) end("put");
+    }
+    const blur = () => end("put");
+    const hidden = () => document.visibilityState === "hidden" && end("put");
+
+    /**
+     * The one way a gesture ends. "drop": let go, and a flick carries it on;
+     * "put": cut short, so it is put down where it is; "abort": put back as
+     * it was, for a layout change or the item leaving the page. Each frees
+     * the pointer and the board, clears every listener and timer, and sets
+     * the item down from its lift.
+     */
+    function end(how) {
+      if (d.ended) return;
+      d.ended = true;
+      clearTimeout(d.timer);
+      cancelAnimationFrame(d.frame);
+      d.frame = 0;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("blur", blur);
+      document.removeEventListener("visibilitychange", hidden);
+      node.removeEventListener("lostpointercapture", lost);
+      try {
+        if (node.hasPointerCapture(d.id)) node.releasePointerCapture(d.id);
+      } catch {
+        // Already released.
+      }
+      document.documentElement.classList.remove("is-holding");
+      board.gestures.release(token);
+      if (drag.current === d) drag.current = null;
+      if (!d.live) return;
+      d.live = false;
+      delete node.dataset.lifted;
+      node.style.rotate = "0deg";
+      node.style.scale = "1";
+      if (how === "abort") {
+        node.style.transition = reduced() ? "none" : REST;
+        node.style.translate = rest.current.translate ?? "";
+        node.style.zIndex = rest.current.z === null ? "" : String(rest.current.z);
+        return;
+      }
       // A drag never ends in a click: not on a photo, not anywhere.
       swallow.current = true;
       setTimeout(() => (swallow.current = false), 0);
-      cancelAnimationFrame(d.frame);
-      d.frame = 0;
       const still = reduced();
       // Held still before letting go is a put-down: the moment of release
       // counts as a sample, so a pause leaves no speed to throw with.
       const release = { t: performance.now(), x: d.cx + window.scrollX, y: d.cy + window.scrollY };
-      const flung = ev.type === "pointerup" ? throwOf(velocityOf([...d.samples, release]), still) : { x: 0, y: 0 };
-      const end = clampOffset({ x: d.x + flung.x, y: d.y + flung.y }, d.origin, d.rect, d.page, d.pad);
+      const flung = how === "drop" ? throwOf(velocityOf([...d.samples, release]), still) : { x: 0, y: 0 };
+      const to = clampOffset({ x: d.x + flung.x, y: d.y + flung.y }, d.origin, d.rect, d.page, d.pad);
       node.style.transition = still ? "none" : DROP;
-      node.style.translate = `${end.x}px ${end.y}px`;
-      node.style.rotate = "0deg";
-      node.style.scale = "1";
-      delete node.dataset.lifted;
-      d.live = false;
-      stop();
-      board.place(id, end.x, end.y);
-      setTimeout(() => {
-        if (el.current) el.current.style.transition = reduced() ? "none" : REST;
-        board.dropped(id);
-      }, still ? 0 : SETTLED);
-    };
-
-    function stop() {
-      clearTimeout(d.timer);
-      cancelAnimationFrame(d.frame);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-      window.removeEventListener("scroll", schedule);
-      document.documentElement.classList.remove("is-holding");
-      if (d.live) {
-        // Unmounted mid-drag: leave it where it was.
-        delete node.dataset.lifted;
-      }
-      if (drag.current === d) drag.current = null;
+      node.style.translate = `${to.x}px ${to.y}px`;
+      board.place(id, to.x, to.y);
+      settle.current = setTimeout(
+        () => {
+          if (el.current) el.current.style.transition = reduced() ? "none" : REST;
+          board.dropped(id);
+        },
+        still ? 0 : SETTLED,
+      );
     }
-    d.stop = stop;
 
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", blur);
+    document.addEventListener("visibilitychange", hidden);
     if (touch) d.timer = setTimeout(lift, HOLD);
   };
 

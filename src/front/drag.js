@@ -2,7 +2,8 @@
 // photos that can be picked up and put down (src/front/Pickup.jsx). Pure, so
 // it is tested on its own: which layout a width is, where a dragged item may
 // go, how far a throw carries it, how far it leans, what the visit
-// remembers, and how much of one item lies on another.
+// remembers and how it is fitted to the page, how much of one item lies on
+// another, and the rule of one gesture at a time.
 
 // The widths at which the scattered items change place: below sm the photos
 // sit in a row in the column, from sm they are larger, and from xl they hang
@@ -108,4 +109,54 @@ export function readTranslate(value) {
   if (!value || value === "none") return { x: 0, y: 0 };
   const [x = 0, y = 0] = value.split(/\s+/).map((v) => parseFloat(v) || 0);
   return { x, y };
+}
+
+/**
+ * The moved items fitted to the page as it is now. `fit(id, at)` answers an
+ * item's offset brought inside the page, or null for an item the layout
+ * does not show (or that is not on the page at all), which is dropped.
+ * Answers `moved` itself when nothing changes, so nothing renders again.
+ */
+export function refit(moved, fit) {
+  let changed = false;
+  const next = {};
+  for (const [id, at] of Object.entries(moved)) {
+    const to = fit(id, at);
+    if (!to) {
+      changed = true;
+      continue;
+    }
+    if (to[0] !== at[0] || to[1] !== at[1]) changed = true;
+    next[id] = to;
+  }
+  return changed ? next : moved;
+}
+
+/**
+ * One gesture at a time for the whole board. `begin(end)` answers a token
+ * for a new gesture, or null while another is on; `end(why)` is how that
+ * gesture is ended from outside. `release(token)` frees the board once the
+ * gesture is over; `abort()` ends the gesture that is on, if any, as
+ * "abort", for a change the gesture cannot outlive.
+ */
+export function gestureLock() {
+  let current = null;
+  return {
+    begin(end) {
+      if (current) return null;
+      current = { end };
+      return current;
+    },
+    release(token) {
+      if (current === token) current = null;
+    },
+    abort() {
+      const gesture = current;
+      current = null;
+      gesture?.end("abort");
+    },
+    get busy() {
+      return current !== null;
+    },
+  };
 }
