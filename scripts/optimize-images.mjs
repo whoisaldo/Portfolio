@@ -104,7 +104,7 @@ export const SOURCES = [
 
   // Eternal Monitor v0.3.6, made on 2026-12-04: the Windows app through its
   // own GUI test harness and the iPad app in the iOS Simulator. The poster
-  // is the first frame of the page's hero loop (public/media/eternal-monitor).
+  // is the first frame of the page's hero loop (src/assets/EternalMonitor/HeroLoop.*).
   ["poster", "EternalMonitor/HeroPoster.png"],
   ["ui", "EternalMonitor/StreamSecondScreen.png"],
   ["ui", "EternalMonitor/SettingsResolution.png"],
@@ -116,7 +116,7 @@ export const SOURCES = [
 
   // Clawtrate at commit 749d9b8, made on 2026-12-04 in the app's own fixture
   // mode. The posters are the first frames of the page's two loops
-  // (public/media/clawtrate); the chart loop is 1280 wide, so its poster
+  // (src/assets/Clawtrate/*Loop.*); the chart loop is 1280 wide, so its poster
   // stays at that width under the ui profile.
   ["poster", "Clawtrate/HeroPoster.png"],
   ["ui", "Clawtrate/ChartPoster.png"],

@@ -11,7 +11,7 @@ import { loadModule, unload } from "./page.mjs";
 
 after(unload);
 
-const PUBLIC = new URL("../public", import.meta.url).pathname;
+const ROOT = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
 
 const CLAWTRATE = [
   "Approve a command first",
@@ -50,9 +50,11 @@ test("each page leads with its loop and shows the new screens in the manifest's 
       for (const words of [item.title, item.caption]) assert.doesNotMatch(words, /[—()!]/, words);
     }
     for (const video of [p.film, ...p.shots.filter((s) => s.video).map((s) => s.video)]) {
+      // Imported through Vite, so the build names each file by its contents.
+      // A missing file fails the import above, and this says which.
       for (const key of ["webm", "mp4"]) {
-        assert.match(video[key], /^\/media\//);
-        assert.ok(existsSync(PUBLIC + video[key]), `${video[key]} is in public/`);
+        assert.match(video[key], new RegExp(`^/src/assets/.+\\.${key}$`));
+        assert.ok(existsSync(ROOT + video[key]), `${video[key]} is in the repository`);
       }
       assert.ok(video.poster.src, "the poster went through the image pipeline");
     }

@@ -17,8 +17,9 @@ export default defineConfig({
     // by default all 29 of them were base64'd into the entry chunk, about 107 KB
     // of images every visitor downloads before first paint, for a rail that
     // only exists inside a modal. Emit the encoded variants as real files;
-    // everything else keeps Vite's default behaviour.
+    // everything else keeps Vite's default behaviour. A product loop is never
+    // inlined either: it is fetched only when its page plays it.
     assetsInlineLimit: (filePath) =>
-      /-(?:320|1024|1280|1600|1920)\.(?:avif|webp|jpg)$/.test(filePath) ? false : undefined,
+      /-(?:320|1024|1280|1600|1920)\.(?:avif|webp|jpg)$|\.(?:webm|mp4)$/.test(filePath) ? false : undefined,
   },
 })

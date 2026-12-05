@@ -50,6 +50,16 @@ import github from "./github.json";
 // Eternal Rich Presence's logo is a vector, eternalrichpresence.dev's own
 // icon, so it skips the raster pipeline.
 import erpLogoSvg from "../assets/Products/eternal-rich-presence.svg";
+// The product loops, imported so each file is emitted under a name that
+// carries a hash of its contents, and a replaced clip is never served stale
+// beside a new poster. Importing one only gives its address; nothing fetches
+// it until a page puts it on a <video>.
+import emHeroWebm from "../assets/EternalMonitor/HeroLoop.webm";
+import emHeroMp4 from "../assets/EternalMonitor/HeroLoop.mp4";
+import ctHeroWebm from "../assets/Clawtrate/HeroLoop.webm";
+import ctHeroMp4 from "../assets/Clawtrate/HeroLoop.mp4";
+import ctChartWebm from "../assets/Clawtrate/ChartLoop.webm";
+import ctChartMp4 from "../assets/Clawtrate/ChartLoop.mp4";
 
 const LIVE = "#fcee0a";
 const BUILDING = "#ff2e88";
@@ -118,8 +128,8 @@ const sigCutsPhone = img("SignatureCuts/SignatureCutsPhoneView");
 // (`film`), and their shots carry a `title` and a `caption`. A shot can be a
 // loop too (`video` in place of `image`). Titles, captions and alt texts are
 // the words of each set's manifest, made with the media on 2026-12-04. The
-// videos are in public/media/, outside the image pipeline; their posters,
-// the exact first frames, go through it. The playground reads `images` only,
+// videos are in src/assets/ beside their stills, imported as they are, and
+// their posters, the exact first frames, go through the image pipeline. The playground reads `images` only,
 // so it never shows a video.
 
 // Eternal Rich Presence: the Discord card and the console are the app's own
@@ -146,11 +156,9 @@ const emLogo = img("Products/EternalMonitorIcon");
 const ctPoster = img("Clawtrate/HeroPoster");
 const ctLogo = img("Products/ClawtrateLogo");
 
-const media = (path) => `${import.meta.env.BASE_URL}media/${path}`;
-
 const emFilm = {
-  webm: media("eternal-monitor/hero.webm"),
-  mp4: media("eternal-monitor/hero.mp4"),
+  webm: emHeroWebm,
+  mp4: emHeroMp4,
   poster: emPoster,
   width: 1920,
   height: 1200,
@@ -207,8 +215,8 @@ const emShots = [
 ];
 
 const ctFilm = {
-  webm: media("clawtrate/hero.webm"),
-  mp4: media("clawtrate/hero.mp4"),
+  webm: ctHeroWebm,
+  mp4: ctHeroMp4,
   poster: ctPoster,
   width: 1920,
   height: 1200,
@@ -246,8 +254,8 @@ const ctShots = [
   // The one loop among the screens, beside the still of the same chart.
   {
     video: {
-      webm: media("clawtrate/chart.webm"),
-      mp4: media("clawtrate/chart.mp4"),
+      webm: ctChartWebm,
+      mp4: ctChartMp4,
       poster: img("Clawtrate/ChartPoster"),
       width: 1280,
       height: 800,
