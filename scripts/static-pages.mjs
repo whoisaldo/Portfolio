@@ -73,6 +73,16 @@ const fonts = fontFiles(readFileSync(join(dist, entryCss), "utf8"), [
   ["Chakra Petch", 600],
   ["Barlow", 400],
 ]);
+// A magazine post (MagazinePost.jsx) is set in faces of its own, from its
+// chunk's stylesheet: Barlow Condensed 600 for the name and the headline,
+// Barlow 700 for the deck and Source Serif 4 for the text. The same reason,
+// so its page asks for those instead. Read only if a post needs them.
+const magazineFonts = () =>
+  fontFiles(postCss.map((href) => readFileSync(join(dist, href), "utf8")).join("\n"), [
+    ["Barlow Condensed", 600],
+    ["Barlow", 700],
+    ["Source Serif 4", 400],
+  ]);
 
 // Every page with a file of its own and an address to be found at, for the
 // sitemap. The homepage is index.html itself, at its own canonical.
@@ -197,7 +207,7 @@ for (const post of posts) {
     type: "article",
     lastmod: post.date,
     body: prerender.renderPost(post.slug),
-    head: { css: postCss, fonts },
+    head: { css: postCss, fonts: post.layout === "magazine" ? magazineFonts() : fonts },
   });
 }
 

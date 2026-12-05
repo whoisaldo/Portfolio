@@ -51,6 +51,12 @@ const ENTRY_CSS =
   "@font-face{font-family:'Chakra Petch';font-weight:600;src:url(/assets/chakra-600.woff2) format(\"woff2\")}" +
   "@font-face{font-family:Barlow;font-weight:400;src:url(/assets/barlow-400.woff2) format(\"woff2\")}";
 
+// The post chunk's, with the magazine page's faces.
+const POST_CSS =
+  "@font-face{font-family:'Barlow Condensed';font-weight:600;src:url(/assets/condensed-600.woff2) format(\"woff2\")}" +
+  "@font-face{font-family:Barlow;font-weight:700;src:url(/assets/barlow-700.woff2) format(\"woff2\")}" +
+  "@font-face{font-family:'Source Serif 4';font-weight:400;src:url(/assets/serif-400.woff2) format(\"woff2\")}";
+
 // A plain post, and a magazine one kept off the blog and served bare.
 const PLAIN = `---
 title: Harbour Lights
@@ -104,6 +110,8 @@ async function build(name) {
   writeFileSync(join(dist, "index.html"), TEMPLATE);
   writeFileSync(join(dist, ".vite", "manifest.json"), JSON.stringify(MANIFEST));
   writeFileSync(join(dist, "assets", "index-a.css"), ENTRY_CSS);
+  writeFileSync(join(dist, "assets", "Front-b.css"), "");
+  writeFileSync(join(dist, "assets", "BlogPost-c.css"), POST_CSS);
   await run(process.execPath, ["scripts/static-pages.mjs", name], { cwd: tmp, maxBuffer: 1 << 24 });
   return dist;
 }
@@ -256,8 +264,11 @@ test("a listed magazine post is drawn in its page as MagazinePost draws it, ever
     // The rest of the site around it, the other posts on the rail.
     assert.ok(mag.querySelectorAll('.mag-rail a[href^="/blog/"]').length > 0, `${slug}: the other posts`);
     assert.ok(copy.querySelector("footer"));
-    // Its stylesheets linked in the head, the post chunk's among them.
+    // Its stylesheets linked in the head, the post chunk's among them, and
+    // the faces its top is set in asked for at once.
     assert.ok(doc.querySelector('link[rel="stylesheet"][href="/assets/BlogPost-c.css"]'));
+    const preloads = [...doc.querySelectorAll('link[rel="preload"][as="font"]')].map((l) => l.getAttribute("href"));
+    assert.deepEqual(preloads, ["/assets/condensed-600.woff2", "/assets/barlow-700.woff2", "/assets/serif-400.woff2"]);
   }
 });
 
@@ -265,5 +276,7 @@ test("a plain post's page and the homepage are as they were", () => {
   const doc = html(file(shown, "blog/harbour-lights/index.html"));
   assert.equal(doc.querySelector("#static-copy main article h1").textContent, "Harbour Lights");
   assert.match(doc.querySelector("#static-copy .post-body").innerHTML, /<h2[^>]*>The second lamp<\/h2>/);
+  const preloads = [...doc.querySelectorAll('link[rel="preload"][as="font"]')].map((l) => l.getAttribute("href"));
+  assert.deepEqual(preloads, ["/assets/chakra-600.woff2", "/assets/barlow-400.woff2"]);
   assert.equal(file(shown, "index.html"), TEMPLATE, "the homepage is the build's, untouched");
 });
