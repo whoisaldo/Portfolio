@@ -48,6 +48,20 @@
 // are read to the end. Only the sum and how many repositories it covers go
 // into the file; no name from those lists is kept or printed.
 //
+// Clawtrate's and Eternal Monitor's release notes are a third exception, one
+// for each product. Each product in the file carries its latest release
+// (`latest`) and up to eight changes from the notes (`changes`), for the
+// "Latest changes" part of its page. A product whose releases cannot be read
+// whole keeps the `latest` and `changes` the saved file has, or none, with a
+// warning, and the rest is written as usual. Eternal Monitor's come from its
+// latest stable release, the one its numbers already read: the items under
+// "## What's new in <version>", up to "### Known issues". Clawtrate ships
+// only betas, several a day, so its come from the newest of its first page
+// of releases, newest first: the items under a line reading "What's new:",
+// without their pull request number, each text once. Only an item that reads
+// as plain text goes in (plainItem): no address, no email address, nothing
+// over 260 characters.
+//
 // Only public repositories go in. The search asks for `is:public`, and every
 // repository it names is looked up again and dropped unless the API says it
 // is public. The file, this script's output and its warnings never name a
@@ -69,6 +83,7 @@ export const OWN_USER = "whoisaldo";
 export const OWN_ORG = "sidebandstudio";
 export const OWN_OWNERS = [OWN_USER, OWN_ORG];
 export const MONITOR_REPO = "sidebandstudio/EternalMonitor";
+export const CLAWTRATE_REPO = "sidebandstudio/clawtrate";
 // Merged pull requests that are not contributions to someone else's project.
 export const SKIP_REPOS = [
   // Adds his own site to a list of portfolios.
@@ -78,7 +93,7 @@ export const SKIP_REPOS = [
   "Alitleis123/neu-academic-calendar-ics",
 ];
 // The products on the homepage, whose stars it shows, in its order.
-export const PRODUCT_REPOS = ["sidebandstudio/clawtrate", MONITOR_REPO, "sidebandstudio/Eternal-Rich-Presence"];
+export const PRODUCT_REPOS = [CLAWTRATE_REPO, MONITOR_REPO, "sidebandstudio/Eternal-Rich-Presence"];
 
 const OUT = fileURLToPath(new URL("../src/data/github.json", import.meta.url));
 const AVATARS = fileURLToPath(new URL("../src/assets/front/avatars/", import.meta.url));
@@ -520,6 +535,188 @@ export function keptStarTotal(previous) {
   return { total: t.total, repositories: t.repositories };
 }
 
+// How many changes a product keeps, and how long one may be.
+export const MAX_CHANGES = 8;
+const MAX_ITEM = 260;
+const ADDRESS = /\b(?:https?|ftp):\/\/|\bwww\.\S/i;
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+// Any control character but the spaces a note is written with.
+const CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/;
+
+/**
+ * One list item of a note as plain text, or null when it does not read as
+ * plain text. A link becomes its words; backticks and the marks of emphasis
+ * go (an underscore inside a word, as in h264_nvenc, stays); runs of space
+ * become one. An item is left out, not cut short, when it is over 260
+ * characters, or has an address, an email address or a control character in
+ * it, or no letter or digit at all.
+ */
+export function plainItem(raw) {
+  if (typeof raw !== "string" || CONTROL.test(raw)) return null;
+  const text = raw
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/`+/g, "")
+    .replace(/(^|[^\w*])(\*{1,3}|_{1,3})(?=\S)/g, "$1")
+    .replace(/(?<=\S)(\*{1,3}|_{1,3})(?=$|[^\w*])/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!/[\p{L}\p{N}]/u.test(text) || text.length > MAX_ITEM || ADDRESS.test(text) || EMAIL.test(text)) return null;
+  return text;
+}
+
+const ITEM = /^\s*(?:[-*+]|\d{1,3}[.)])\s+(\S.*)$/;
+
+/** A note's lines, with every line of a fenced code block, its fences
+ *  included, replaced by one that is neither an item nor a continuation. */
+function linesOf(body) {
+  let fenced = false;
+  return String(body ?? "")
+    .split(/\r?\n/)
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) {
+        fenced = !fenced;
+        return "```";
+      }
+      return fenced ? "```" : line;
+    });
+}
+
+/** The list items among `lines`, each with the indented lines that continue
+ *  it. Any other line ends an item. */
+function listItems(lines) {
+  const items = [];
+  let open = false;
+  for (const line of lines) {
+    const m = ITEM.exec(line);
+    if (m) {
+      items.push(m[1]);
+      open = true;
+    } else if (open && /^\s+\S/.test(line)) {
+      items[items.length - 1] += ` ${line.trim()}`;
+    } else {
+      open = false;
+    }
+  }
+  return items;
+}
+
+/** Eternal Monitor's notes: the items under "## What's new in <version>", in
+ *  order, up to a "### Known issues" heading, the next heading of that level
+ *  or above, or the end. None without that heading. */
+export function monitorItems(body) {
+  const lines = linesOf(body);
+  const start = lines.findIndex((l) => /^##\s+What['’]s new in\s/i.test(l.trimStart()));
+  if (start < 0) return [];
+  const section = [];
+  for (const line of lines.slice(start + 1)) {
+    const l = line.trimStart();
+    if (/^#{1,2}\s/.test(l) || /^###\s+Known issues\s*#*\s*$/i.test(l)) break;
+    section.push(line);
+  }
+  return listItems(section);
+}
+
+/** Clawtrate's notes: the list after a line reading exactly "What's new:",
+ *  each item without the pull request number at its end. None without it. */
+export function clawtrateItems(body) {
+  const lines = linesOf(body);
+  const start = lines.findIndex((l) => l.trim() === "What's new:");
+  if (start < 0) return [];
+  const list = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() !== "" && !ITEM.test(line) && !(list.length && /^\s+\S/.test(line))) break;
+    list.push(line);
+  }
+  return listItems(list).map((item) => item.replace(/\s*\(#\d+\)\s*$/, ""));
+}
+
+const isDay = (iso) => typeof iso === "string" && !Number.isNaN(dayTime(day(iso)));
+const releasePage = (repo, url) => typeof url === "string" && url.toLowerCase().startsWith(`https://github.com/${repo.toLowerCase()}/releases/`);
+
+/** True only for a release with everything its notes are read from: a tag,
+ *  yes-or-no answers for draft and prerelease, a date when it is published,
+ *  its page on GitHub under `repo`, and notes, or null for none. */
+const wholeNoteRelease = (r, repo) =>
+  Boolean(r) &&
+  typeof r === "object" &&
+  typeof r.tag_name === "string" &&
+  r.tag_name !== "" &&
+  typeof r.draft === "boolean" &&
+  typeof r.prerelease === "boolean" &&
+  (r.draft || isDay(r.published_at)) &&
+  releasePage(repo, r.html_url) &&
+  (typeof r.body === "string" || r.body === null);
+
+const latestOf = (r, label) => ({ tag: r.tag_name, label, date: day(r.published_at), url: r.html_url, prerelease: r.prerelease });
+
+/** Changes from [release, its items] pairs, newest release first: each item
+ *  that reads as plain text, each text once, at most MAX_CHANGES. */
+function changesOf(pairs) {
+  const changes = [];
+  const seen = new Set();
+  for (const [r, items] of pairs) {
+    for (const text of items.map(plainItem)) {
+      if (!text || seen.has(text)) continue;
+      seen.add(text);
+      changes.push({ text, date: day(r.published_at), tag: r.tag_name, url: r.html_url });
+      if (changes.length === MAX_CHANGES) return changes;
+    }
+  }
+  return changes;
+}
+
+/** Eternal Monitor's latest stable release and its changes, from the answer
+ *  monitorStats has already checked is in its list. */
+export function monitorNotes(latest) {
+  if (!wholeNoteRelease(latest, MONITOR_REPO) || latest.draft || latest.prerelease) {
+    throw new SnapshotError("Eternal Monitor release notes: incomplete answer");
+  }
+  return { latest: latestOf(latest, latest.tag_name), changes: changesOf([[latest, monitorItems(latest.body)]]) };
+}
+
+/** Clawtrate's newest release and the changes in its newest releases, from
+ *  the first page of its releases. Refused unless every release on it is
+ *  whole and one is published. Ordered by the day each was published, not
+ *  by the list's own order, which is not that. Its label is the tag without
+ *  a leading "v". */
+export function clawtrateNotes(releases) {
+  if (!Array.isArray(releases) || !releases.every((r) => wholeNoteRelease(r, CLAWTRATE_REPO))) {
+    throw new SnapshotError("Clawtrate releases: incomplete answer");
+  }
+  const published = releases.filter((r) => !r.draft).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  if (published.length === 0) throw new SnapshotError("Clawtrate releases: no published release");
+  return {
+    latest: latestOf(published[0], published[0].tag_name.replace(/^v/, "")),
+    changes: changesOf(published.map((r) => [r, clawtrateItems(r.body)])),
+  };
+}
+
+/** The latest release and changes a saved snapshot holds for `repo`, to
+ *  write again when new ones cannot be had, or undefined when it holds none
+ *  in the snapshot's form. Only their own fields are kept. */
+export function keptNotes(previous, repo) {
+  const saved = Array.isArray(previous?.products) ? previous.products.find((p) => typeof p?.repo === "string" && p.repo.toLowerCase() === repo.toLowerCase()) : null;
+  const l = saved?.latest;
+  const c = saved?.changes;
+  const whole =
+    l &&
+    typeof l === "object" &&
+    typeof l.tag === "string" &&
+    l.tag !== "" &&
+    typeof l.label === "string" &&
+    isDay(l.date) &&
+    releasePage(repo, l.url) &&
+    typeof l.prerelease === "boolean" &&
+    Array.isArray(c) &&
+    c.length <= MAX_CHANGES &&
+    c.every((x) => x && typeof x === "object" && plainItem(x.text) === x.text && isDay(x.date) && typeof x.tag === "string" && releasePage(repo, x.url));
+  if (!whole) return undefined;
+  return {
+    latest: { tag: l.tag, label: l.label, date: l.date, url: l.url, prerelease: l.prerelease },
+    changes: c.map(({ text, date, tag, url }) => ({ text, date, tag, url })),
+  };
+}
+
 /** Writes the file whole or not at all: to a neighbour first, then renamed
  *  over the old one, so a write that fails partway leaves the old file. */
 export function writeSnapshot(file, snapshot) {
@@ -735,7 +932,22 @@ async function fetchSnapshot(token, previous, now, env) {
   for (const name of PRODUCT_REPOS) {
     answers.push(name === MONITOR_REPO ? monitor : await get(`/repos/${name}`, token, "product repository"));
   }
-  const products = allProducts(answers);
+  // Each product's release notes, each on its own: see the top.
+  const notes = {};
+  const notesWarnings = [];
+  for (const [name, read] of [
+    [CLAWTRATE_REPO, async () => clawtrateNotes(await get(`/repos/${CLAWTRATE_REPO}/releases?per_page=100`, token, "Clawtrate releases"))],
+    [MONITOR_REPO, async () => monitorNotes(latest)],
+  ]) {
+    try {
+      notes[name] = await read();
+    } catch (err) {
+      notesWarnings.push({ name, why: err instanceof SnapshotError ? err.message : "release notes: unexpected error" });
+      notes[name] = keptNotes(previous, name);
+    }
+  }
+  // allProducts answers in PRODUCT_REPOS's order.
+  const products = allProducts(answers).map((p, i) => ({ ...p, ...notes[PRODUCT_REPOS[i]] }));
 
   // Last, and on its own: see the top.
   let calendar;
@@ -776,14 +988,14 @@ async function fetchSnapshot(token, previous, now, env) {
     ...(calendar ? { calendar } : {}),
     ...(starTotal ? { starTotal } : {}),
   });
-  return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning, starWarning };
+  return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning, starWarning, notesWarnings };
 }
 
 export async function main(file = OUT, avatars = AVATARS, now = new Date(), env = process.env) {
   const token = env.GH_TOKEN || env.GITHUB_TOKEN || "";
   try {
     const previous = readPrevious(file);
-    const { snapshot, owners, calendarWarning, starWarning } = await fetchSnapshot(token, previous, now, env);
+    const { snapshot, owners, calendarWarning, starWarning, notesWarnings } = await fetchSnapshot(token, previous, now, env);
     refuseEmptied(snapshot, previous);
     writeSnapshot(file, snapshot);
     const pictures = await saveAvatars(avatars, owners, downloadAvatar);
@@ -795,8 +1007,15 @@ export async function main(file = OUT, avatars = AVATARS, now = new Date(), env 
         `${snapshot.products.length} products; ` +
         `${snapshot.calendar ? `${snapshot.calendar.total} contributions in the last year` : "no calendar"}; ` +
         `${snapshot.starTotal ? `${snapshot.starTotal.total} stars on ${snapshot.starTotal.repositories} repositories` : "no star total"}; ` +
+        `${snapshot.products.reduce((s, p) => s + (p.changes?.length ?? 0), 0)} changes from release notes; ` +
         `${pictures} of ${owners.length} avatars saved`,
     );
+    for (const { name, why } of notesWarnings) {
+      const kept = snapshot.products.find((p) => p.repo.toLowerCase() === name.toLowerCase())?.latest
+        ? "kept the last release notes in src/data/github.json"
+        : "wrote no release notes, since the last snapshot had none";
+      console.warn(`github-snapshot: warning: ${why}; ${kept}`);
+    }
     if (calendarWarning) {
       const kept = snapshot.calendar ? "kept the last calendar in src/data/github.json" : "wrote no calendar, since the last snapshot had none";
       console.warn(`github-snapshot: warning: ${calendarWarning}; ${kept}`);

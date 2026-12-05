@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
-  CALENDAR_QUERY, LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, calendarRange, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar, keptStarTotal, nextLink, reposAll, starTotalFrom,
+  CALENDAR_QUERY, CLAWTRATE_REPO, LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, calendarRange, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar, keptStarTotal, nextLink, reposAll, starTotalFrom,
   main, monitorStats, productStats, refuseEmptied, saveAvatars, searchAll, summarize, validate, writeSnapshot,
 } from "../scripts/github-snapshot.mjs";
 import { readCalendar } from "../src/front/github-year.js";
@@ -466,6 +466,28 @@ const ORG_REPOS = "/orgs/sidebandstudio/repos";
 const daysOf = (answer) => answer.data.user.contributionsCollection.contributionCalendar.weeks.flatMap((w) => w.contributionDays);
 const calendarOf = (answer) => answer.data.user.contributionsCollection.contributionCalendar;
 
+// Release notes for the made-up GitHub: Eternal Monitor's latest release
+// and a page of Clawtrate's betas.
+const monitorLatest = (extra = {}) => ({
+  id: 9,
+  tag_name: "v0.3.6",
+  draft: false,
+  prerelease: false,
+  published_at: "2026-11-25T00:00:00Z",
+  html_url: `https://github.com/${MONITOR_REPO}/releases/tag/v0.3.6`,
+  body: "## What's new in v0.3.6\n\n- The tablet screen turns upright.\n\n### Known issues\n\n- Not this one.\n",
+  ...extra,
+});
+const clawRelease = (n, items) => ({
+  tag_name: `v0.1.1-beta.${n}`,
+  draft: false,
+  prerelease: true,
+  published_at: `2026-12-05T0${n}:00:00Z`,
+  html_url: `https://github.com/${CLAWTRATE_REPO}/releases/tag/v0.1.1-beta.${n}`,
+  body: `A beta.\n\nWhat's new:\n\n${items.map((i) => `- ${i}`).join("\n")}\n`,
+});
+const clawReleases = () => [clawRelease(1, ["Older change (#1)"]), clawRelease(2, ["Newer change (#2)"])];
+
 // The whole run against a made-up GitHub. `over` replaces the answer for a
 // path, or gives a function that answers by the query, such as the page;
 // every repository, owner and number is made up.
@@ -477,7 +499,8 @@ function fakeGitHub(over = {}) {
     "/repos/example-org/open-widget": repo("example-org/open-widget", 5, { owner: { avatar_url: avatar(1) } }),
     [`/repos/${MONITOR_REPO}`]: repo(MONITOR_REPO, 12, { forks_count: 2 }),
     [`/repos/${MONITOR_REPO}/releases`]: [{ id: 9, tag_name: "v0.3.6", draft: false, assets: [{ download_count: 40 }] }],
-    [`/repos/${MONITOR_REPO}/releases/latest`]: { id: 9, tag_name: "v0.3.6", published_at: "2026-11-25T00:00:00Z", html_url: "https://github.com/x/y/releases/tag/v0.3.6" },
+    [`/repos/${MONITOR_REPO}/releases/latest`]: monitorLatest(),
+    [`/repos/${CLAWTRATE_REPO}/releases`]: clawReleases(),
     ...Object.fromEntries(PRODUCT_REPOS.filter((n) => n !== MONITOR_REPO).map((n, i) => [`/repos/${n}`, repo(n, 20 + i)])),
     "/graphql": calendarAnswer(),
     [USER_REPOS]: ownList(),
@@ -1127,4 +1150,90 @@ test("the committed snapshot's calendar passes the check", () => {
   const committed = JSON.parse(readFileSync(new URL("../src/data/github.json", import.meta.url), "utf8"));
   assert.ok(readCalendar(committed.calendar));
   assert.deepEqual(keptCalendar(committed), committed.calendar);
+});
+
+const CLAW_RELEASES = `/repos/${CLAWTRATE_REPO}/releases`;
+const LATEST = `/repos/${MONITOR_REPO}/releases/latest`;
+const notesOf = (snap, repo) => snap.products.find((p) => p.repo === repo);
+
+test("a complete answer writes each product's latest release and changes, and none for the third", async () => {
+  const gh = fakeGitHub();
+  const { text, said } = await runMain(gh, previous);
+  const snap = JSON.parse(text);
+  const claw = notesOf(snap, CLAWTRATE_REPO);
+  assert.deepEqual(claw.latest, { tag: "v0.1.1-beta.2", label: "0.1.1-beta.2", date: "2026-12-05", url: `https://github.com/${CLAWTRATE_REPO}/releases/tag/v0.1.1-beta.2`, prerelease: true });
+  assert.deepEqual(claw.changes.map((c) => [c.text, c.tag]), [["Newer change", "v0.1.1-beta.2"], ["Older change", "v0.1.1-beta.1"]]);
+  const monitor = notesOf(snap, MONITOR_REPO);
+  assert.deepEqual(monitor.latest, { tag: "v0.3.6", label: "v0.3.6", date: "2026-11-25", url: `https://github.com/${MONITOR_REPO}/releases/tag/v0.3.6`, prerelease: false });
+  assert.deepEqual(monitor.changes.map((c) => c.text), ["The tablet screen turns upright."]);
+  assert.ok(!("latest" in snap.products[2]) && !("changes" in snap.products[2]));
+  // One page of Clawtrate's releases, and nothing more of Eternal Monitor's.
+  assert.equal(gh.asked.filter((p) => p === CLAW_RELEASES).length, 1);
+  assert.equal(said.length, 1);
+  assert.match(said[0], /; 3 changes from release notes; /);
+});
+
+test("notes with no items write an empty list of changes", async () => {
+  const { text } = await runMain(fakeGitHub({ [LATEST]: monitorLatest({ body: "Nothing listed." }), [CLAW_RELEASES]: [clawRelease(1, [])] }), previous);
+  const snap = JSON.parse(text);
+  assert.deepEqual(notesOf(snap, MONITOR_REPO).changes, []);
+  assert.deepEqual(notesOf(snap, CLAWTRATE_REPO).changes, []);
+  assert.equal(notesOf(snap, CLAWTRATE_REPO).latest.tag, "v0.1.1-beta.1");
+});
+
+// A saved file whose notes differ from the made-up GitHub's, so a test can
+// tell which were written.
+const savedNotes = {
+  [CLAWTRATE_REPO]: {
+    latest: { tag: "v0.0.9", label: "0.0.9", date: "2026-11-01", url: `https://github.com/${CLAWTRATE_REPO}/releases/tag/v0.0.9`, prerelease: true },
+    changes: [{ text: "A saved change", date: "2026-11-01", tag: "v0.0.9", url: `https://github.com/${CLAWTRATE_REPO}/releases/tag/v0.0.9` }],
+  },
+  [MONITOR_REPO]: {
+    latest: { tag: "v0.3.5", label: "v0.3.5", date: "2026-11-20", url: `https://github.com/${MONITOR_REPO}/releases/tag/v0.3.5`, prerelease: false },
+    changes: [{ text: "A saved monitor change", date: "2026-11-20", tag: "v0.3.5", url: `https://github.com/${MONITOR_REPO}/releases/tag/v0.3.5` }],
+  },
+};
+const withNotes = `${JSON.stringify({ kept: true, products: PRODUCT_REPOS.map((repo) => ({ repo, stars: 1, ...savedNotes[repo] })) })}\n`;
+
+// Runs against a made-up GitHub whose answer for one product's notes is wrong
+// in one way, and checks the rest is written as usual, that product's saved
+// notes are written again (or none, from a file that has none), the other's
+// are new, and the only lines printed are the summary and the one fixed
+// warning, so nothing from the answer, `secret` included, is repeated.
+async function keepsNotes(over, repo, warning, secret) {
+  const other = repo === MONITOR_REPO ? CLAWTRATE_REPO : MONITOR_REPO;
+  const { text, said } = await runMain(fakeGitHub(over), withNotes);
+  const snap = JSON.parse(text);
+  assert.ok(!("kept" in snap), "the whole file is replaced");
+  assert.equal(snap.eternalMonitor.downloads, 40);
+  const { latest, changes } = notesOf(snap, repo);
+  assert.deepEqual({ latest, changes }, savedNotes[repo]);
+  assert.notDeepEqual(notesOf(snap, other).latest, savedNotes[other].latest);
+  assert.equal(said.length, 2);
+  assert.equal(said[1], `github-snapshot: warning: ${warning}; kept the last release notes in src/data/github.json`);
+  assert.ok(!text.includes(secret));
+  assert.ok(said.every((line) => !line.includes(secret)));
+
+  const none = await runMain(fakeGitHub(over), previous);
+  const bare = notesOf(JSON.parse(none.text), repo);
+  assert.ok(!("latest" in bare) && !("changes" in bare));
+  assert.equal(none.said[1], `github-snapshot: warning: ${warning}; wrote no release notes, since the last snapshot had none`);
+}
+
+test("Clawtrate releases that cannot be read whole keep its saved notes and write the rest", async () => {
+  const whole = clawReleases();
+  await keepsNotes({ [CLAW_RELEASES]: () => new Response('{"message":"harbour-gull broke"}', { status: 502 }) }, CLAWTRATE_REPO, "Clawtrate releases: HTTP 502", "harbour-gull");
+  await keepsNotes({ [CLAW_RELEASES]: { message: "harbour-gull" } }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
+  await keepsNotes({ [CLAW_RELEASES]: [whole[0], { ...whole[1], body: undefined, name: "harbour-gull" }] }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
+  await keepsNotes({ [CLAW_RELEASES]: [{ ...whole[0], html_url: "https://example.com/harbour-gull" }] }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
+  await keepsNotes({ [CLAW_RELEASES]: [] }, CLAWTRATE_REPO, "Clawtrate releases: no published release", "harbour-gull");
+});
+
+test("Eternal Monitor's latest release without its notes keeps its saved notes and writes the rest", async () => {
+  await keepsNotes({ [LATEST]: monitorLatest({ body: undefined, name: "harbour-gull" }) }, MONITOR_REPO, "Eternal Monitor release notes: incomplete answer", "harbour-gull");
+  await keepsNotes({ [LATEST]: monitorLatest({ prerelease: "harbour-gull" }) }, MONITOR_REPO, "Eternal Monitor release notes: incomplete answer", "harbour-gull");
+});
+
+test("failed notes do not loosen anything else: a failed product still keeps the old file", async () => {
+  await keepsOld({ [CLAW_RELEASES]: { message: "not a list" }, [`/repos/${PRODUCT_REPOS[2]}`]: {} }, "product repository: not a complete public answer", "not a list");
 });

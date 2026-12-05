@@ -82,6 +82,52 @@ function Part({ title, children }) {
   );
 }
 
+// The site's date, as Nov 25, 2026, for a YYYY-MM-DD day.
+const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const formatDay = (iso) => dayFormat.format(new Date(`${iso}T00:00:00Z`));
+
+/**
+ * The newest changes from a product's release notes (`releaseNotes` in
+ * projects.js, from the snapshot the deploy takes): the release they start
+ * from, up to five changes, and the way to every release. A change ends with
+ * its date only when the five come from more than one release.
+ */
+function LatestChanges({ notes }) {
+  const { latest, changes, all } = notes;
+  const shown = changes.slice(0, 5);
+  const dated = new Set(shown.map((c) => c.tag)).size > 1;
+  const when = formatDay(latest.date);
+  return (
+    <Part title="Latest changes">
+      <p className="text-sm">
+        <a href={latest.url} target="_blank" rel="noreferrer" className="text-dim transition-colors duration-150 hover:text-volt active:text-bone">
+          {latest.prerelease ? `Build ${latest.label}, ${when}` : `${latest.label}, released ${when}`}
+        </a>
+      </p>
+      <ul className="prose-dark list-[square] space-y-[0.45em] pl-5 marker:text-bone/40">
+        {shown.map((c) => (
+          <li key={c.text} className="text-pretty">
+            {c.text}
+            {/* The date wraps as a whole, with its dot. */}
+            {dated && (
+              <>
+                {" "}
+                <span className="whitespace-nowrap text-dim">· {formatDay(c.date)}</span>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div>
+        <a href={all} target="_blank" rel="noreferrer" className={quietLink}>
+          All releases <ArrowUpRight className="size-3.5" aria-hidden="true" />
+        </a>
+        <p className="mt-2 text-xs text-dim">From the release notes on GitHub, refreshed when the site deploys.</p>
+      </div>
+    </Part>
+  );
+}
+
 /** A list that scans: one line each, a rule between, a volt tick in front. */
 function Ticks({ items }) {
   return (
@@ -648,6 +694,7 @@ export default function WorkPage() {
                   <Chips items={entry.coursework} />
                 </Part>
               )}
+              {!role && entry.releaseNotes && <LatestChanges notes={entry.releaseNotes} />}
             </div>
 
             {(links || stack) && (

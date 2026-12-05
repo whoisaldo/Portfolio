@@ -30,7 +30,9 @@
 
 // `logo`, `stars`, `badge`, `pitch`, `sections` and `metrics` are what the
 // front site's page and homepage row read for the three products on the
-// homepage; a page without any of them is drawn without that part.
+// homepage; a page without any of them is drawn without that part. So is
+// `releaseNotes`, the newest changes from a product's release notes on
+// GitHub, which only Clawtrate and Eternal Monitor have.
 
 // `sideband: true` marks a project that ships under Sideband, the studio Ali
 // co-founded, and that he built: he is the main contributor in each one's
@@ -71,6 +73,13 @@ const shortDate = (iso) =>
 const monitor = github.eternalMonitor;
 /** A product's stars from the snapshot, or null when it has none for it. */
 const starsOf = (repo) => github.products?.find((p) => p.repo.toLowerCase() === repo.toLowerCase())?.stars ?? null;
+/** A product's latest release and the newest changes in its release notes,
+ *  from the snapshot, for "Latest changes" on its page, with the address of
+ *  all its releases; or null when it has no change to list. */
+const releaseNotesOf = (repo) => {
+  const p = github.products?.find((x) => x.repo.toLowerCase() === repo.toLowerCase());
+  return p?.latest && p.changes?.length ? { latest: p.latest, changes: p.changes, all: `${p.url}/releases` } : null;
+};
 /** The stars metric, or nothing, so a page without them leaves no gap. */
 const starsMetric = (repo) => {
   const stars = starsOf(repo);
@@ -561,6 +570,7 @@ export const featuredProjects = [
     ],
     github: monitor.url,
     live: "https://eternalmonitor.dev",
+    releaseNotes: releaseNotesOf(monitor.repo),
     film: emFilm,
     shots: emShots,
     // The Work deck gets each screen's whole picture, not the page's crop,
@@ -783,6 +793,7 @@ export const frontProjects = [
     ],
     github: "https://github.com/sidebandstudio/clawtrate",
     live: "https://clawtrate.dev",
+    releaseNotes: releaseNotesOf("sidebandstudio/clawtrate"),
     film: ctFilm,
     shots: ctShots,
     metrics: [
