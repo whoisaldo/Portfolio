@@ -285,7 +285,10 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
       </div>
       {/* The control sits beside the words while they have room, and on a
           row of its own under them when they would be squeezed. Its hit area
-          is 44px tall; the negative margins keep that from moving the text. */}
+          is 44px tall; the negative margins keep that from moving the text.
+          It is as wide as its longest label, so the label changing (Play,
+          Loading, Pause) never moves it to the other row and re-wraps the
+          words. */}
       <figcaption className="mt-3 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <div className="min-w-0 flex-[1_1_15rem]">{children}</div>
         {control && (
@@ -293,7 +296,7 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
             type="button"
             onClick={press}
             aria-label={title ? `${NAME[control]}: ${title}` : NAME[control]}
-            className="-mx-2 -my-3 inline-flex min-h-11 min-w-11 shrink-0 items-center gap-1.5 px-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt active:text-bone"
+            className="-mx-2 -my-3 inline-flex min-h-11 min-w-[5.75rem] shrink-0 items-center gap-1.5 px-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt active:text-bone"
           >
             <Icon className={`size-3.5 ${control === "loading" ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
             {LABEL[control]}
