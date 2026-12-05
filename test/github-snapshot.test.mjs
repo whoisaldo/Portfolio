@@ -415,7 +415,8 @@ test("avatars are saved from GitHub's avatar host only; a failed download keeps 
 });
 
 // The whole run against a made-up GitHub. `over` replaces the answer for a
-// path; every repository, owner and number is made up.
+// path, or gives a function that answers by the query, such as the page;
+// every repository, owner and number is made up.
 function fakeGitHub(over = {}) {
   const asked = [];
   const answers = {
@@ -432,7 +433,9 @@ function fakeGitHub(over = {}) {
     asked.push(u.pathname);
     if (u.hostname === "avatars.githubusercontent.com") return new Response(PNG, { status: 200 });
     if (!(u.pathname in answers)) return new Response("{}", { status: 404 });
-    const body = answers[u.pathname];
+    const answer = answers[u.pathname];
+    const body = typeof answer === "function" ? answer(u.searchParams) : answer;
+    if (body instanceof Response) return body;
     return new Response(typeof body === "string" ? body : JSON.stringify(body), { status: 200 });
   };
   return { fetch, asked };
@@ -496,4 +499,76 @@ test("a release list without the latest release keeps the old file", async () =>
   assert.equal(text, previous);
   const { text: other } = await runMain(fakeGitHub({ [`/repos/${MONITOR_REPO}/releases`]: { message: "not a list" } }), previous);
   assert.equal(other, previous);
+});
+
+// Runs against a made-up GitHub whose answer is wrong in one way, and checks
+// the old file stays byte for byte and the only line printed is the one fixed
+// warning, so nothing from the answer, `secret` included, is repeated.
+async function keepsOld(over, warning, secret) {
+  const { text, said } = await runMain(fakeGitHub(over), previous);
+  assert.equal(text, previous);
+  assert.deepEqual(said, [`github-snapshot: warning: ${warning}; kept the last snapshot in src/data/github.json`]);
+  assert.ok(!said[0].includes(secret));
+}
+
+const RELEASES = `/repos/${MONITOR_REPO}/releases`;
+const latestRelease = { id: 9, tag_name: "v0.3.6", draft: false, name: "Quiet harbour build" };
+
+test("a release list without assets keeps the old file", async () => {
+  await keepsOld({ [RELEASES]: [latestRelease] }, "Eternal Monitor releases: incomplete answer", "Quiet harbour");
+});
+
+test("an asset without a download count keeps the old file", async () => {
+  const releases = [{ ...latestRelease, assets: [{ name: "quiet-harbour.zip" }] }];
+  await keepsOld({ [RELEASES]: releases }, "Eternal Monitor releases: incomplete answer", "quiet-harbour");
+});
+
+test("a download count that is not a whole number of zero or more keeps the old file", async () => {
+  for (const download_count of [2.5, -3, "40", null]) {
+    const releases = [{ ...latestRelease, assets: [{ name: "quiet-harbour.zip", download_count }] }];
+    await keepsOld({ [RELEASES]: releases }, "Eternal Monitor releases: incomplete answer", "quiet-harbour");
+  }
+});
+
+test("a release listed twice keeps the old file", async () => {
+  const once = { ...latestRelease, assets: [{ name: "quiet-harbour.zip", download_count: 40 }] };
+  await keepsOld({ [RELEASES]: [once, once] }, "Eternal Monitor releases: the same release listed twice", "quiet-harbour");
+});
+
+test("a release listing that did not finish keeps the old file", async () => {
+  // Full pages with no end: page n holds releases 100(n-1)+1 to 100n.
+  const fullPage = (q) => {
+    const n = Number(q.get("page"));
+    return Array.from({ length: 100 }, (_, i) => ({ id: (n - 1) * 100 + i + 1, tag_name: n === 1 && i === 8 ? "v0.3.6" : `v-quiet-${n}-${i}`, draft: false, assets: [{ download_count: 1 }] }));
+  };
+  await keepsOld({ [RELEASES]: fullPage }, "Eternal Monitor releases: more pages than it reads", "v-quiet");
+  // A full first page, then a page that fails.
+  const failsAfterOne = (q) => (q.get("page") === "1" ? fullPage(q) : new Response('{"message":"v-quiet broke"}', { status: 502 }));
+  await keepsOld({ [RELEASES]: failsAfterOne }, "Eternal Monitor releases: HTTP 502", "v-quiet");
+});
+
+test("three product answers for the same repository keep the old file", async () => {
+  const same = repo(PRODUCT_REPOS[0], 31337, { forks_count: 1, description: "Quiet harbour twin" });
+  const over = Object.fromEntries(PRODUCT_REPOS.map((n) => [`/repos/${n}`, same]));
+  await keepsOld(over, "product repository: not the repository asked for", "Quiet harbour");
+});
+
+test("a product answer for another repository than the one asked for keeps the old file", async () => {
+  const name = PRODUCT_REPOS[2];
+  await keepsOld({ [`/repos/${name}`]: repo("example-org/quiet-harbour", 7) }, "product repository: not the repository asked for", "quiet-harbour");
+});
+
+test("a complete answer over two release pages, with product names in another case, still writes", async () => {
+  const page = (q) =>
+    q.get("page") === "1"
+      ? Array.from({ length: 100 }, (_, i) => ({ id: 100 + i, tag_name: `v0.1.${i}`, draft: false, assets: [{ download_count: 2 }, { download_count: 0 }] }))
+      : [{ id: 9, tag_name: "v0.3.6", draft: false, assets: [{ download_count: 40 }] }, { id: 8, tag_name: "v0.3.5", draft: true, assets: [{ download_count: 5 }] }];
+  const upper = PRODUCT_REPOS[0].toUpperCase();
+  const { text, said } = await runMain(fakeGitHub({ [RELEASES]: page, [`/repos/${PRODUCT_REPOS[0]}`]: repo(upper, 4) }), previous);
+  const snap = JSON.parse(text);
+  assert.equal(snap.eternalMonitor.releases, 101);
+  assert.equal(snap.eternalMonitor.downloads, 240);
+  assert.deepEqual(snap.products.map((p) => p.repo), [upper, ...PRODUCT_REPOS.slice(1)]);
+  assert.equal(said.length, 1);
+  assert.match(said[0], /101 releases, 240 downloads; 3 products/);
 });

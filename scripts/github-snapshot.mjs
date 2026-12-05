@@ -119,15 +119,32 @@ export function summarize(items, repos, skip = SKIP_REPOS) {
     .map(({ repo, url, stars, merged, pulls }) => ({ repo, url, stars, merged, pulls }));
 }
 
+const count = (v) => Number.isInteger(v) && v >= 0;
+
+/** True only for a release with everything the totals read: an id or a tag,
+ *  and a list of assets that each say how often they were downloaded. A
+ *  missing number is not a zero. */
+const wholeRelease = (r) =>
+  Boolean(r) &&
+  typeof r === "object" &&
+  (Number.isInteger(r.id) || (typeof r.tag_name === "string" && r.tag_name !== "")) &&
+  Array.isArray(r.assets) &&
+  r.assets.every((a) => Boolean(a) && typeof a === "object" && count(a.download_count));
+
 /** Eternal Monitor's numbers, from its repository, every release and the
- *  latest release. Refused unless the repository is public and the release
- *  GitHub reports as latest is in the list: a list without it was cut short
- *  or answered for something else, and its totals would be wrong. */
+ *  latest release. Refused unless the repository is public, every release is
+ *  whole and listed once, and the release GitHub reports as latest is in the
+ *  list: a list without it was cut short or answered for something else, and
+ *  its totals would be wrong. */
 export function monitorStats(repo, releases, latest) {
   if (!isPublic(repo)) throw new SnapshotError("Eternal Monitor repository: not a public answer");
-  if (!Array.isArray(releases) || !releases.every((r) => r && typeof r === "object")) {
+  if (!Array.isArray(releases) || !releases.every(wholeRelease)) {
     throw new SnapshotError("Eternal Monitor releases: incomplete answer");
   }
+  // Pages that shift while they are read can repeat a release, and a repeat
+  // counts its downloads twice.
+  const keys = new Set(releases.map((r) => (Number.isInteger(r.id) ? `id ${r.id}` : `tag ${r.tag_name}`)));
+  if (keys.size !== releases.length) throw new SnapshotError("Eternal Monitor releases: the same release listed twice");
   if (!latest || typeof latest.tag_name !== "string" || !latest.tag_name) {
     throw new SnapshotError("Eternal Monitor latest release: incomplete answer");
   }
@@ -140,7 +157,7 @@ export function monitorStats(repo, releases, latest) {
     stars: repo.stargazers_count,
     forks: repo.forks_count,
     releases: published.length,
-    downloads: published.reduce((sum, r) => sum + (r.assets ?? []).reduce((s, a) => s + (a.download_count ?? 0), 0), 0),
+    downloads: published.reduce((sum, r) => sum + r.assets.reduce((s, a) => s + a.download_count, 0), 0),
     latest: { tag: latest.tag_name, date: day(latest.published_at), url: latest.html_url },
   };
 }
@@ -154,17 +171,23 @@ export function productStats(repo) {
 
 /** Every product's stars, one for each of PRODUCT_REPOS and in its order,
  *  from `answers` (each repository's lookup, in the same order). One answer
- *  that is missing, not public or short of a number refuses them all, so a
- *  run never writes a file with a product dropped, and nothing from a
- *  private answer is kept. */
+ *  that is missing, not public, short of a number or for another repository
+ *  than the one asked for refuses them all, so a run never writes a file with
+ *  a product dropped or listed twice, and nothing from a private answer is
+ *  kept. */
 export function allProducts(answers) {
   if (!Array.isArray(answers) || answers.length !== PRODUCT_REPOS.length) {
     throw new SnapshotError("product repositories: incomplete answers");
   }
-  return answers.map((answer) => {
+  return answers.map((answer, i) => {
     const stats = productStats(answer);
     if (!stats || typeof stats.repo !== "string" || typeof stats.url !== "string" || !Number.isInteger(stats.stars) || stats.stars < 0) {
       throw new SnapshotError("product repository: not a complete public answer");
+    }
+    // Each answer must name the repository asked for, in any case. The names
+    // asked for differ, so this also takes three different products.
+    if (stats.repo.toLowerCase() !== PRODUCT_REPOS[i].toLowerCase()) {
+      throw new SnapshotError("product repository: not the repository asked for");
     }
     return stats;
   });
@@ -212,6 +235,23 @@ export async function searchAll(page) {
     if (res.items.length === 0) break;
   }
   throw new SnapshotError("pull request search: fewer results than it reported");
+}
+
+/**
+ * Every release Eternal Monitor lists, or an error. `page(n)` answers page n
+ * of its releases at 100 a page. The listing is whole only once a page comes
+ * back short of 100. A page that fails, or a full tenth page with more
+ * unread, leaves releases out, and totals without them would be wrong.
+ */
+export async function releasesAll(page) {
+  const releases = [];
+  for (let n = 1; n <= 10; n++) {
+    const batch = await page(n);
+    if (!Array.isArray(batch)) throw new SnapshotError("Eternal Monitor releases: incomplete answer");
+    releases.push(...batch);
+    if (batch.length < 100) return releases;
+  }
+  throw new SnapshotError("Eternal Monitor releases: more pages than it reads");
 }
 
 /** Refuses a snapshot that lists no contributions when the file it would
@@ -413,13 +453,9 @@ async function fetchSnapshot(token) {
   // public, and nothing from it is kept.
   const monitor = await get(`/repos/${MONITOR_REPO}`, token, "Eternal Monitor repository");
   if (!isPublic(monitor)) throw new SnapshotError("Eternal Monitor repository: not a public answer");
-  const releases = [];
-  for (let page = 1; page <= 10; page++) {
-    const batch = await get(`/repos/${MONITOR_REPO}/releases?per_page=100&page=${page}`, token, "Eternal Monitor releases");
-    if (!Array.isArray(batch)) throw new SnapshotError("Eternal Monitor releases: incomplete answer");
-    releases.push(...batch);
-    if (batch.length < 100) break;
-  }
+  const releases = await releasesAll((page) =>
+    get(`/repos/${MONITOR_REPO}/releases?per_page=100&page=${page}`, token, "Eternal Monitor releases"),
+  );
   const latest = await get(`/repos/${MONITOR_REPO}/releases/latest`, token, "Eternal Monitor latest release");
   const eternalMonitor = monitorStats(monitor, releases, latest);
 
