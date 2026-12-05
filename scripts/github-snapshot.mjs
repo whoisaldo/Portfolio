@@ -56,11 +56,12 @@
 // warning, and the rest is written as usual. Eternal Monitor's come from its
 // latest stable release, the one its numbers already read: the items under
 // "## What's new in <version>", up to "### Known issues". Clawtrate ships
-// only betas, several a day, so its come from the newest of its first page
-// of releases, newest first: the items under a line reading "What's new:",
-// without their pull request number, each text once. Only an item that reads
-// as plain text goes in (plainItem): no address, no email address, nothing
-// over 260 characters.
+// only betas, several a day, so its come from every page of its releases,
+// newest first: the items under a line reading "What's new:", without their
+// pull request number, each text once. Only an item that reads as plain text
+// goes in (plainItem): no address, no email address, no control character,
+// nothing over 260 characters. Every address the page links is built here
+// from the repository's name and a plain tag, never taken from an answer.
 //
 // Only public repositories go in. The search asks for `is:public`, and every
 // repository it names is looked up again and dropped unless the API says it
@@ -462,18 +463,24 @@ const MAX_PAGES = 1000;
  * or never ends, and a total without them would be wrong.
  */
 export async function reposAll(first, page) {
-  const repos = [];
+  return listAll(first, page, "star total");
+}
+
+/** Every entry of a list read by its Link header, as reposAll reads one,
+ *  with `label` naming the list in an error. */
+export async function listAll(first, page, label) {
+  const entries = [];
   const seen = new Set();
   for (let url = first; url; ) {
-    if (!url.startsWith(`${API}/`)) throw new SnapshotError("star total: a next page somewhere else");
-    if (seen.has(url) || seen.size >= MAX_PAGES) throw new SnapshotError("star total: a list that does not end");
+    if (!url.startsWith(`${API}/`)) throw new SnapshotError(`${label}: a next page somewhere else`);
+    if (seen.has(url) || seen.size >= MAX_PAGES) throw new SnapshotError(`${label}: a list that does not end`);
     seen.add(url);
     const { body, next } = await page(url);
-    if (!Array.isArray(body)) throw new SnapshotError("star total: incomplete answer");
-    repos.push(...body);
+    if (!Array.isArray(body)) throw new SnapshotError(`${label}: incomplete answer`);
+    entries.push(...body);
     url = next;
   }
-  return repos;
+  return entries;
 }
 
 // The visibilities GitHub gives a repository. Anything else, an empty one
@@ -538,30 +545,46 @@ export function keptStarTotal(previous) {
 // How many changes a product keeps, and how long one may be.
 export const MAX_CHANGES = 8;
 const MAX_ITEM = 260;
-const ADDRESS = /\b(?:https?|ftp):\/\/|\bwww\.\S/i;
-const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
-// Any control character but the spaces a note is written with.
-const CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/;
+// What leaves an item out, wherever it is in the item as the notes give it:
+// an address with any scheme, one that starts with // or www., an email
+// address, or any control character, a tab included.
+const UNSAFE = /[a-z][a-z0-9+.-]*:\/\/|(?:^|[\s(<[])\/\/[\w-]+\.[\w-]|\bwww\.\S|[^\s@]+@[^\s@]+\.[^\s@]+|[\0-\x1f\x7f-\x9f]/i;
+// A pull request number at the end of a Clawtrate item, " (#1848)".
+const PULL_REF = /\s*\(#\d+\)\s*$/;
 
-/**
- * One list item of a note as plain text, or null when it does not read as
- * plain text. A link becomes its words; backticks and the marks of emphasis
- * go (an underscore inside a word, as in h264_nvenc, stays); runs of space
- * become one. An item is left out, not cut short, when it is over 260
- * characters, or has an address, an email address or a control character in
- * it, or no letter or digit at all.
- */
-export function plainItem(raw) {
-  if (typeof raw !== "string" || CONTROL.test(raw)) return null;
-  const text = raw
+/** One pass of the clean-up: a link becomes its words, backticks and the
+ *  marks of emphasis go, runs of space become one. */
+const cleanOnce = (text) =>
+  text
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/`+/g, "")
     .replace(/(^|[^\w*])(\*{1,3}|_{1,3})(?=\S)/g, "$1")
     .replace(/(?<=\S)(\*{1,3}|_{1,3})(?=$|[^\w*])/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (!/[\p{L}\p{N}]/u.test(text) || text.length > MAX_ITEM || ADDRESS.test(text) || EMAIL.test(text)) return null;
-  return text;
+
+/** True for text in a saved change's shape: what plainItem gives. */
+const savedText = (text) =>
+  typeof text === "string" && text.length <= MAX_ITEM && /[\p{L}\p{N}]/u.test(text) && !UNSAFE.test(text);
+
+/**
+ * One list item of a note as plain text, or null when it does not read as
+ * plain text. The item is judged first, as the notes give it, before anything
+ * is taken out of it: one with an address, an email address or a control
+ * character anywhere in it is left out (UNSAFE). Then, with `pullRef`, the
+ * pull request number at its end goes, and it is cleaned (cleanOnce) until
+ * cleaning changes nothing, so cleaning its own result gives it back. Last,
+ * one over 260 characters, or with no letter or digit, is left out, not cut
+ * short. An underscore inside a word, as in h264_nvenc, stays.
+ */
+export function plainItem(raw, { pullRef = false } = {}) {
+  if (typeof raw !== "string" || UNSAFE.test(raw)) return null;
+  let text = pullRef ? raw.replace(PULL_REF, "") : raw;
+  for (let before = null; before !== text; ) {
+    before = text;
+    text = cleanOnce(text);
+  }
+  return savedText(text) ? text : null;
 }
 
 const ITEM = /^\s*(?:[-*+]|\d{1,3}[.)])\s+(\S.*)$/;
@@ -617,7 +640,8 @@ export function monitorItems(body) {
 }
 
 /** Clawtrate's notes: the list after a line reading exactly "What's new:",
- *  each item without the pull request number at its end. None without it. */
+ *  each item as the notes give it, its pull request number still on (see
+ *  plainItem). None without that line. */
 export function clawtrateItems(body) {
   const lines = linesOf(body);
   const start = lines.findIndex((l) => l.trim() === "What's new:");
@@ -627,38 +651,46 @@ export function clawtrateItems(body) {
     if (line.trim() !== "" && !ITEM.test(line) && !(list.length && /^\s+\S/.test(line))) break;
     list.push(line);
   }
-  return listItems(list).map((item) => item.replace(/\s*\(#\d+\)\s*$/, ""));
+  return listItems(list);
 }
 
 const isDay = (iso) => typeof iso === "string" && !Number.isNaN(dayTime(day(iso)));
-const releasePage = (repo, url) => typeof url === "string" && url.toLowerCase().startsWith(`https://github.com/${repo.toLowerCase()}/releases/`);
+// A tag the page may name and link: letters, digits, dot, underscore, hyphen
+// and plus, and not a bare "." or "..".
+const PLAIN_TAG = /^(?!\.{1,2}$)[A-Za-z0-9._+-]+$/;
 
-/** True only for a release with everything its notes are read from: a tag,
- *  yes-or-no answers for draft and prerelease, a date when it is published,
- *  its page on GitHub under `repo`, and notes, or null for none. */
-const wholeNoteRelease = (r, repo) =>
+/** Every release of `repo` on GitHub. Built from the name this file holds,
+ *  never from an address in an answer. */
+export const releasesUrl = (repo) => `https://github.com/${repo}/releases`;
+/** One release of `repo`, by a tag that passed PLAIN_TAG. */
+export const releaseUrl = (repo, tag) => `${releasesUrl(repo)}/tag/${encodeURIComponent(tag)}`;
+
+/** True only for a release with everything its notes are read from: a plain
+ *  tag, yes-or-no answers for draft and prerelease, a date when it is
+ *  published, and notes, or null for none. */
+const wholeNoteRelease = (r) =>
   Boolean(r) &&
   typeof r === "object" &&
   typeof r.tag_name === "string" &&
-  r.tag_name !== "" &&
+  PLAIN_TAG.test(r.tag_name) &&
   typeof r.draft === "boolean" &&
   typeof r.prerelease === "boolean" &&
   (r.draft || isDay(r.published_at)) &&
-  releasePage(repo, r.html_url) &&
   (typeof r.body === "string" || r.body === null);
 
-const latestOf = (r, label) => ({ tag: r.tag_name, label, date: day(r.published_at), url: r.html_url, prerelease: r.prerelease });
+const latestOf = (repo, r, label) => ({ tag: r.tag_name, label, date: day(r.published_at), url: releaseUrl(repo, r.tag_name), prerelease: r.prerelease });
 
 /** Changes from [release, its items] pairs, newest release first: each item
  *  that reads as plain text, each text once, at most MAX_CHANGES. */
-function changesOf(pairs) {
+function changesOf(repo, pairs, options) {
   const changes = [];
   const seen = new Set();
   for (const [r, items] of pairs) {
-    for (const text of items.map(plainItem)) {
+    for (const item of items) {
+      const text = plainItem(item, options);
       if (!text || seen.has(text)) continue;
       seen.add(text);
-      changes.push({ text, date: day(r.published_at), tag: r.tag_name, url: r.html_url });
+      changes.push({ text, date: day(r.published_at), tag: r.tag_name, url: releaseUrl(repo, r.tag_name) });
       if (changes.length === MAX_CHANGES) return changes;
     }
   }
@@ -668,48 +700,52 @@ function changesOf(pairs) {
 /** Eternal Monitor's latest stable release and its changes, from the answer
  *  monitorStats has already checked is in its list. */
 export function monitorNotes(latest) {
-  if (!wholeNoteRelease(latest, MONITOR_REPO) || latest.draft || latest.prerelease) {
+  if (!wholeNoteRelease(latest) || latest.draft || latest.prerelease) {
     throw new SnapshotError("Eternal Monitor release notes: incomplete answer");
   }
-  return { latest: latestOf(latest, latest.tag_name), changes: changesOf([[latest, monitorItems(latest.body)]]) };
+  return { latest: latestOf(MONITOR_REPO, latest, latest.tag_name), changes: changesOf(MONITOR_REPO, [[latest, monitorItems(latest.body)]]) };
 }
 
 /** Clawtrate's newest release and the changes in its newest releases, from
- *  the first page of its releases. Refused unless every release on it is
- *  whole and one is published. Ordered by the day each was published, not
- *  by the list's own order, which is not that. Its label is the tag without
- *  a leading "v". */
+ *  every page of its releases. Refused unless every release is whole and
+ *  listed once, and one is published. Ordered by the day each was
+ *  published, not by the list's own order, which is not that. Its label is
+ *  the tag without a leading "v". */
 export function clawtrateNotes(releases) {
-  if (!Array.isArray(releases) || !releases.every((r) => wholeNoteRelease(r, CLAWTRATE_REPO))) {
+  if (!Array.isArray(releases) || !releases.every(wholeNoteRelease)) {
     throw new SnapshotError("Clawtrate releases: incomplete answer");
+  }
+  // Pages that shift while they are read can repeat a release.
+  if (new Set(releases.map((r) => r.tag_name)).size !== releases.length) {
+    throw new SnapshotError("Clawtrate releases: the same release listed twice");
   }
   const published = releases.filter((r) => !r.draft).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
   if (published.length === 0) throw new SnapshotError("Clawtrate releases: no published release");
   return {
-    latest: latestOf(published[0], published[0].tag_name.replace(/^v/, "")),
-    changes: changesOf(published.map((r) => [r, clawtrateItems(r.body)])),
+    latest: latestOf(CLAWTRATE_REPO, published[0], published[0].tag_name.replace(/^v/, "")),
+    changes: changesOf(CLAWTRATE_REPO, published.map((r) => [r, clawtrateItems(r.body)]), { pullRef: true }),
   };
 }
 
 /** The latest release and changes a saved snapshot holds for `repo`, to
  *  write again when new ones cannot be had, or undefined when it holds none
- *  in the snapshot's form. Only their own fields are kept. */
+ *  in the snapshot's form. They are checked for that form only and kept as
+ *  they were saved, never cleaned again; only their own fields are kept. */
 export function keptNotes(previous, repo) {
   const saved = Array.isArray(previous?.products) ? previous.products.find((p) => typeof p?.repo === "string" && p.repo.toLowerCase() === repo.toLowerCase()) : null;
   const l = saved?.latest;
   const c = saved?.changes;
+  const tagged = (x, tag) => typeof tag === "string" && PLAIN_TAG.test(tag) && x.url === releaseUrl(repo, tag);
   const whole =
     l &&
     typeof l === "object" &&
-    typeof l.tag === "string" &&
-    l.tag !== "" &&
+    tagged(l, l.tag) &&
     typeof l.label === "string" &&
     isDay(l.date) &&
-    releasePage(repo, l.url) &&
     typeof l.prerelease === "boolean" &&
     Array.isArray(c) &&
     c.length <= MAX_CHANGES &&
-    c.every((x) => x && typeof x === "object" && plainItem(x.text) === x.text && isDay(x.date) && typeof x.tag === "string" && releasePage(repo, x.url));
+    c.every((x) => x && typeof x === "object" && savedText(x.text) && isDay(x.date) && tagged(x, x.tag));
   if (!whole) return undefined;
   return {
     latest: { tag: l.tag, label: l.label, date: l.date, url: l.url, prerelease: l.prerelease },
@@ -936,7 +972,11 @@ async function fetchSnapshot(token, previous, now, env) {
   const notes = {};
   const notesWarnings = [];
   for (const [name, read] of [
-    [CLAWTRATE_REPO, async () => clawtrateNotes(await get(`/repos/${CLAWTRATE_REPO}/releases?per_page=100`, token, "Clawtrate releases"))],
+    [
+      CLAWTRATE_REPO,
+      async () =>
+        clawtrateNotes(await listAll(`${API}/repos/${CLAWTRATE_REPO}/releases?per_page=100`, (url) => getPage(url, token, "Clawtrate releases"), "Clawtrate releases")),
+    ],
     [MONITOR_REPO, async () => monitorNotes(latest)],
   ]) {
     try {

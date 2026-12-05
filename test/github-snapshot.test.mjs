@@ -1225,7 +1225,6 @@ test("Clawtrate releases that cannot be read whole keep its saved notes and writ
   await keepsNotes({ [CLAW_RELEASES]: () => new Response('{"message":"harbour-gull broke"}', { status: 502 }) }, CLAWTRATE_REPO, "Clawtrate releases: HTTP 502", "harbour-gull");
   await keepsNotes({ [CLAW_RELEASES]: { message: "harbour-gull" } }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
   await keepsNotes({ [CLAW_RELEASES]: [whole[0], { ...whole[1], body: undefined, name: "harbour-gull" }] }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
-  await keepsNotes({ [CLAW_RELEASES]: [{ ...whole[0], html_url: "https://example.com/harbour-gull" }] }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
   await keepsNotes({ [CLAW_RELEASES]: [] }, CLAWTRATE_REPO, "Clawtrate releases: no published release", "harbour-gull");
 });
 
@@ -1236,4 +1235,48 @@ test("Eternal Monitor's latest release without its notes keeps its saved notes a
 
 test("failed notes do not loosen anything else: a failed product still keeps the old file", async () => {
   await keepsOld({ [CLAW_RELEASES]: { message: "not a list" }, [`/repos/${PRODUCT_REPOS[2]}`]: {} }, "product repository: not a complete public answer", "not a list");
+});
+
+test("notes saved by one run survive a failed fetch in the next, as they were saved", async () => {
+  // The review's case: nested emphasis, saved, then a failed fetch.
+  const fresh = await runMain(fakeGitHub({ [CLAW_RELEASES]: [clawRelease(1, ["***_Window recovery_***"])] }), previous);
+  const saved = notesOf(JSON.parse(fresh.text), CLAWTRATE_REPO);
+  assert.deepEqual(saved.changes.map((c) => c.text), ["Window recovery"]);
+  const failed = await runMain(fakeGitHub({ [CLAW_RELEASES]: () => new Response("{}", { status: 502 }) }), fresh.text);
+  const kept = notesOf(JSON.parse(failed.text), CLAWTRATE_REPO);
+  assert.deepEqual({ latest: kept.latest, changes: kept.changes }, { latest: saved.latest, changes: saved.changes });
+  assert.equal(failed.said[1], "github-snapshot: warning: Clawtrate releases: HTTP 502; kept the last release notes in src/data/github.json");
+});
+
+// A first page of 100 Clawtrate betas that names a second, and the second.
+const firstPage = Array.from({ length: 100 }, (_, i) => ({ ...clawRelease(1, i === 0 ? ["Same usable change"] : []), tag_name: `v0.2.0-beta.${100 - i}`, published_at: "2026-12-05T12:00:00Z" }));
+const secondPage = [{ ...clawRelease(1, ["Older change one", "Older change two"]), tag_name: "v0.1.9", published_at: "2026-12-04T12:00:00Z" }];
+const NEXT = `<https://api.github.com${CLAW_RELEASES}?per_page=100&page=2>; rel="next", <https://api.github.com${CLAW_RELEASES}?per_page=100&page=2>; rel="last"`;
+const paged = (second) => (q) =>
+  q.get("page") === "2" ? second() : new Response(JSON.stringify(firstPage), { status: 200, headers: { link: NEXT } });
+
+test("every page of Clawtrate's releases is read", async () => {
+  const gh = fakeGitHub({ [CLAW_RELEASES]: paged(() => secondPage) });
+  const { text, said } = await runMain(gh, previous);
+  const claw = notesOf(JSON.parse(text), CLAWTRATE_REPO);
+  assert.equal(gh.asked.filter((p) => p === CLAW_RELEASES).length, 2);
+  assert.deepEqual(claw.changes.map((c) => c.text), ["Same usable change", "Older change one", "Older change two"]);
+  assert.equal(said.length, 1);
+});
+
+test("a Clawtrate page that fails, or a listing that repeats a release, keeps its saved notes and writes the rest", async () => {
+  await keepsNotes({ [CLAW_RELEASES]: paged(() => new Response('{"message":"harbour-gull"}', { status: 502 })) }, CLAWTRATE_REPO, "Clawtrate releases: HTTP 502", "harbour-gull");
+  await keepsNotes({ [CLAW_RELEASES]: paged(() => ({ message: "harbour-gull" })) }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
+  await keepsNotes({ [CLAW_RELEASES]: paged(() => [firstPage[5]]) }, CLAWTRATE_REPO, "Clawtrate releases: the same release listed twice", "harbour-gull");
+});
+
+test("the release addresses written are GitHub's, built from the repository and the tag, whatever the answer says", async () => {
+  // The review's case: dot segments under the right prefix, and a repository
+  // whose own address is elsewhere.
+  const away = { ...clawRelease(1, ["One"]), tag_name: "v1", html_url: `https://github.com/${CLAWTRATE_REPO}/releases/../../EternalMonitor/releases/tag/v1` };
+  const { text } = await runMain(fakeGitHub({ [CLAW_RELEASES]: [away], [`/repos/${CLAWTRATE_REPO}`]: repo(CLAWTRATE_REPO, 3, { html_url: "https://example.invalid/clawtrate" }) }), previous);
+  const claw = notesOf(JSON.parse(text), CLAWTRATE_REPO);
+  assert.equal(claw.latest.url, `https://github.com/${CLAWTRATE_REPO}/releases/tag/v1`);
+  assert.ok(claw.changes.every((c) => c.url === claw.latest.url));
+  await keepsNotes({ [CLAW_RELEASES]: [{ ...away, tag_name: "v1/../../harbour-gull" }] }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
 });
