@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
-  LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage,
+  LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar,
   main, monitorStats, productStats, refuseEmptied, saveAvatars, searchAll, summarize, validate, writeSnapshot,
 } from "../scripts/github-snapshot.mjs";
 
@@ -618,73 +618,106 @@ test("a calendar of 54 weeks, which a year that starts on a Saturday spans, is w
 
 const CAL = "/graphql";
 
-test("a calendar that failed, or did not answer, keeps the old file", async () => {
-  await keepsOld({ [CAL]: () => new Response('{"message":"quiet-harbour broke"}', { status: 502 }) }, "contribution calendar: HTTP 502", "quiet-harbour");
-  await keepsOld({ [CAL]: '{"data":{"user":{"contributionsCollection":{"contributionCalendar":{"quiet-harbour"' }, "contribution calendar: unreadable answer", "quiet-harbour");
+// The calendar a saved file holds: a different year from the one the made-up
+// GitHub answers, so a test can tell which one was written.
+const savedCalendar = calendarFrom(calendarAnswer({ from: "2025-11-23", n: (i) => i % 4 }));
+const withCalendar = `${JSON.stringify({ kept: true, calendar: savedCalendar })}\n`;
+
+// Runs against a made-up GitHub whose calendar answer is wrong in one way,
+// and checks that everything else is written as usual, the saved calendar is
+// written again (or none, from a file that has none), and the only lines
+// printed are the summary and the one fixed warning, so nothing from the
+// answer, `secret` included, is repeated.
+async function keepsCalendar(over, warning, secret) {
+  const { text, said } = await runMain(fakeGitHub(over), withCalendar);
+  const snap = JSON.parse(text);
+  assert.deepEqual(snap.calendar, savedCalendar);
+  assert.ok(!("kept" in snap), "the whole file is replaced");
+  assert.deepEqual(snap.contributions.map((g) => g.repo), ["example-org/open-widget"]);
+  assert.deepEqual(snap.products.map((p) => p.repo), PRODUCT_REPOS);
+  assert.equal(snap.eternalMonitor.downloads, 40);
+  assert.equal(said.length, 2);
+  assert.match(said[0], new RegExp(`^github-snapshot: 1 merged pull requests .*; ${savedCalendar.total} contributions in the last year;`));
+  assert.equal(said[1], `github-snapshot: warning: ${warning}; kept the last calendar in src/data/github.json`);
+  assert.ok(!text.includes(secret));
+  assert.ok(said.every((line) => !line.includes(secret)));
+
+  const none = await runMain(fakeGitHub(over), previous);
+  const bare = JSON.parse(none.text);
+  assert.ok(!("calendar" in bare));
+  assert.equal(bare.products.length, 3);
+  assert.match(none.said[0], /; no calendar; /);
+  assert.equal(none.said[1], `github-snapshot: warning: ${warning}; wrote no calendar, since the last snapshot had none`);
+  assert.ok(none.said.every((line) => !line.includes(secret)));
+}
+
+test("a calendar that failed, or did not answer, writes the rest and keeps the saved calendar", async () => {
+  await keepsCalendar({ [CAL]: () => new Response('{"message":"quiet-harbour broke"}', { status: 502 }) }, "contribution calendar: HTTP 502", "quiet-harbour");
+  await keepsCalendar({ [CAL]: '{"data":{"user":{"contributionsCollection":{"contributionCalendar":{"quiet-harbour"' }, "contribution calendar: unreadable answer", "quiet-harbour");
   const errors = { data: null, errors: [{ message: "Could not resolve to a User with the login of quiet-harbour" }] };
-  await keepsOld({ [CAL]: errors }, "contribution calendar: incomplete answer", "quiet-harbour");
-  await keepsOld({ [CAL]: { ...calendarAnswer(), errors: [{ message: "quiet-harbour timed out" }] } }, "contribution calendar: incomplete answer", "quiet-harbour");
-  await keepsOld({ [CAL]: {} }, "contribution calendar: incomplete answer", "quiet-harbour");
+  await keepsCalendar({ [CAL]: errors }, "contribution calendar: incomplete answer", "quiet-harbour");
+  await keepsCalendar({ [CAL]: { ...calendarAnswer(), errors: [{ message: "quiet-harbour timed out" }] } }, "contribution calendar: incomplete answer", "quiet-harbour");
+  await keepsCalendar({ [CAL]: {} }, "contribution calendar: incomplete answer", "quiet-harbour");
 });
 
-test("a calendar short of a year, or with a week cut short, keeps the old file", async () => {
-  await keepsOld({ [CAL]: calendarAnswer({ weeks: 52 }) }, "contribution calendar: not a year of weeks", "quiet");
-  await keepsOld({ [CAL]: calendarAnswer({ weeks: 55, last: 1 }) }, "contribution calendar: not a year of weeks", "quiet");
+test("a calendar short of a year, or with a week cut short, writes the rest and keeps the saved calendar", async () => {
+  await keepsCalendar({ [CAL]: calendarAnswer({ weeks: 52 }) }, "contribution calendar: not a year of weeks", "quiet");
+  await keepsCalendar({ [CAL]: calendarAnswer({ weeks: 55, last: 1 }) }, "contribution calendar: not a year of weeks", "quiet");
   const cut = calendarAnswer();
   calendarOf(cut).weeks[20].contributionDays.pop();
-  await keepsOld({ [CAL]: cut }, "contribution calendar: not a year of weeks", "quiet");
+  await keepsCalendar({ [CAL]: cut }, "contribution calendar: not a year of weeks", "quiet");
   const empty = calendarAnswer();
   calendarOf(empty).weeks[52].contributionDays = [];
-  await keepsOld({ [CAL]: empty }, "contribution calendar: not a year of weeks", "quiet");
+  await keepsCalendar({ [CAL]: empty }, "contribution calendar: not a year of weeks", "quiet");
   // 53 weeks from a Sunday with one day in the last: 365 days, a day short.
-  await keepsOld({ [CAL]: calendarAnswer({ last: 1 }) }, "contribution calendar: not a year of days", "quiet");
+  await keepsCalendar({ [CAL]: calendarAnswer({ last: 1 }) }, "contribution calendar: not a year of days", "quiet");
 });
 
-test("dates with a gap, a repeat, out of order, not from a Sunday or not real days keep the old file", async () => {
+test("dates with a gap, a repeat, out of order, not from a Sunday or not real days write the rest and keep the saved calendar", async () => {
   const change = (edit) => {
     const answer = calendarAnswer();
     edit(daysOf(answer));
     return answer;
   };
   const order = "contribution calendar: dates out of order";
-  await keepsOld({ [CAL]: change((d) => (d[100].date = d[101].date)) }, order, "quiet");
-  await keepsOld({ [CAL]: change((d) => (d[200].date = "2026-06-29")) }, order, "quiet");
-  await keepsOld({ [CAL]: change((d) => ([d[40].date, d[41].date] = [d[41].date, d[40].date])) }, order, "quiet");
-  await keepsOld({ [CAL]: calendarAnswer({ from: "2025-12-01" }) }, order, "quiet");
+  await keepsCalendar({ [CAL]: change((d) => (d[100].date = d[101].date)) }, order, "quiet");
+  await keepsCalendar({ [CAL]: change((d) => (d[200].date = "2026-06-29")) }, order, "quiet");
+  await keepsCalendar({ [CAL]: change((d) => ([d[40].date, d[41].date] = [d[41].date, d[40].date])) }, order, "quiet");
+  await keepsCalendar({ [CAL]: calendarAnswer({ from: "2025-12-01" }) }, order, "quiet");
   const notDay = "contribution calendar: a date that is not a day";
-  await keepsOld({ [CAL]: change((d) => (d[90].date = "2026-02-30")) }, notDay, "quiet");
-  await keepsOld({ [CAL]: change((d) => (d[90].date = "quiet-harbour")) }, notDay, "quiet-harbour");
-  await keepsOld({ [CAL]: change((d) => (d[90].date = 20260228)) }, notDay, "quiet");
+  await keepsCalendar({ [CAL]: change((d) => (d[90].date = "2026-02-30")) }, notDay, "quiet");
+  await keepsCalendar({ [CAL]: change((d) => (d[90].date = "quiet-harbour")) }, notDay, "quiet-harbour");
+  await keepsCalendar({ [CAL]: change((d) => (d[90].date = 20260228)) }, notDay, "quiet");
   const missing = calendarAnswer();
   calendarOf(missing).weeks[12].contributionDays[6] = null;
-  await keepsOld({ [CAL]: missing }, notDay, "quiet");
+  await keepsCalendar({ [CAL]: missing }, notDay, "quiet");
 });
 
-test("a count that is not a whole number of zero or more keeps the old file", async () => {
+test("a calendar count that is not a whole number of zero or more writes the rest and keeps the saved calendar", async () => {
   for (const bad of [2.5, -1, "4", null, undefined]) {
     const answer = calendarAnswer();
     const d = daysOf(answer)[77];
     d.contributionCount = bad;
     d.contributionLevel = "FIRST_QUARTILE";
-    await keepsOld({ [CAL]: answer }, "contribution calendar: a count that is not a whole number", "quiet");
+    await keepsCalendar({ [CAL]: answer }, "contribution calendar: a count that is not a whole number", "quiet");
   }
 });
 
-test("a level GitHub does not name, or one that disagrees with its count, keeps the old file", async () => {
+test("a level GitHub does not name, or one that disagrees with its count, writes the rest and keeps the saved calendar", async () => {
   for (const [count, level] of [[3, "FIFTH_QUARTILE"], [3, "quiet-harbour"], [3, null], [3, "NONE"], [0, "FIRST_QUARTILE"]]) {
     const answer = calendarAnswer({ n: () => 1 });
     Object.assign(daysOf(answer)[150], { contributionCount: count, contributionLevel: level });
     // Keep the total right, so only the level is wrong.
     calendarOf(answer).totalContributions = daysOf(answer).reduce((s, d) => s + d.contributionCount, 0);
-    await keepsOld({ [CAL]: answer }, "contribution calendar: an unknown level", "quiet-harbour");
+    await keepsCalendar({ [CAL]: answer }, "contribution calendar: an unknown level", "quiet-harbour");
   }
 });
 
-test("a total that is not the sum of the days keeps the old file", async () => {
+test("a total that is not the sum of the days writes the rest and keeps the saved calendar", async () => {
   for (const total of [calendarOf(calendarAnswer()).totalContributions + 1, -1, 1.5, "1", null]) {
     const answer = calendarAnswer();
     calendarOf(answer).totalContributions = total;
-    await keepsOld({ [CAL]: answer }, "contribution calendar: a total that is not the sum of its days", "quiet");
+    await keepsCalendar({ [CAL]: answer }, "contribution calendar: a total that is not the sum of its days", "quiet");
   }
 });
 
@@ -700,4 +733,43 @@ test("a calendar of busy days written to the file never reads as a phone number"
   // The pattern does catch the same digits with spaces, so the test can
   // fail. Joined here so this file has no such run in it either.
   assert.ok(PHONE.test(busy.slice(0, 3).join(" ")));
+});
+
+test("a saved calendar is kept only in the snapshot's form, and only its own fields", () => {
+  assert.deepEqual(keptCalendar({ calendar: { ...savedCalendar, note: "quiet-harbour" } }), savedCalendar);
+  assert.equal(keptCalendar(null), undefined);
+  assert.equal(keptCalendar({}), undefined);
+  assert.equal(keptCalendar({ calendar: "quiet-harbour" }), undefined);
+  for (const bad of [
+    { from: "2026-02-30" },
+    { to: undefined },
+    { total: -1 },
+    { total: 1.5 },
+    { counts: "1, 2" },
+    { counts: "617 555 1234" },
+    { levels: "5" },
+    { levels: savedCalendar.levels.slice(1) },
+  ]) {
+    assert.equal(keptCalendar({ calendar: { ...savedCalendar, ...bad } }), undefined, JSON.stringify(bad));
+  }
+});
+
+test("a saved calendar that is not in the snapshot's form is not written again", async () => {
+  const broken = `${JSON.stringify({ calendar: { ...savedCalendar, levels: "9" } })}\n`;
+  const { text, said } = await runMain(fakeGitHub({ [CAL]: {} }), broken);
+  assert.ok(!("calendar" in JSON.parse(text)));
+  assert.equal(said[1], "github-snapshot: warning: contribution calendar: incomplete answer; wrote no calendar, since the last snapshot had none");
+});
+
+test("a failed calendar does not loosen anything else: a failed product still keeps the old file", async () => {
+  const { text } = await runMain(fakeGitHub({ [CAL]: {}, [`/repos/${PRODUCT_REPOS[2]}`]: {} }), withCalendar);
+  assert.equal(text, withCalendar);
+});
+
+test("a calendar that throws something unexpected is named only as that", async () => {
+  const gh = fakeGitHub();
+  const fetch = async (url) => (new URL(String(url)).pathname === CAL ? { ok: true, json: async () => { throw new TypeError("quiet-harbour"); } } : gh.fetch(url));
+  const { text, said } = await runMain({ fetch }, withCalendar);
+  assert.deepEqual(JSON.parse(text).calendar, savedCalendar);
+  assert.equal(said[1], "github-snapshot: warning: contribution calendar: unreadable answer; kept the last calendar in src/data/github.json");
 });

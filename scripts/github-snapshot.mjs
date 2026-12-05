@@ -21,10 +21,15 @@
 //
 // It never fails a build. On any error it leaves the file as it is, prints a
 // warning and exits 0. An answer that leaves out one of the products, or
-// Eternal Monitor's latest release, or a calendar that is not a whole year of
-// well-formed days, is an error like any other: the file is
-// replaced only by a snapshot with everything in it. deploy.yml runs it before `npm run build`, on every
-// push and once a day.
+// Eternal Monitor's latest release, is an error like any other: the file is
+// replaced only by a snapshot with everything in it. deploy.yml runs it
+// before `npm run build`, on every push and once a day.
+//
+// The calendar is the one exception. It is asked for separately and only
+// feeds "On GitHub", so a calendar that cannot be read, or is not a whole
+// year of well-formed days, does not hold back the stars and pull requests:
+// everything else is written as usual, with the calendar the saved file
+// already has, or none if it has none, and a warning written in this file.
 //
 // Only public repositories go in. The search asks for `is:public`, and every
 // repository it names is looked up again and dropped unless the API says it
@@ -344,6 +349,20 @@ export function calendarFrom(answer) {
   };
 }
 
+/** The calendar a saved snapshot holds, to write again when a new one
+ *  cannot be had, or undefined when it holds none in the snapshot's form.
+ *  Only the calendar's own five fields are kept, so nothing else from an
+ *  old file rides along. */
+export function keptCalendar(previous) {
+  const cal = previous?.calendar;
+  if (!cal || typeof cal !== "object") return undefined;
+  const { from, to, total, counts, levels } = cal;
+  if (Number.isNaN(dayTime(from)) || Number.isNaN(dayTime(to)) || !count(total)) return undefined;
+  if (typeof counts !== "string" || !/^\d+(,\d+)*$/.test(counts)) return undefined;
+  if (typeof levels !== "string" || !/^[0-4]+$/.test(levels) || levels.length !== counts.split(",").length) return undefined;
+  return { from, to, total, counts, levels };
+}
+
 /** Writes the file whole or not at all: to a neighbour first, then renamed
  *  over the old one, so a write that fails partway leaves the old file. */
 export function writeSnapshot(file, snapshot) {
@@ -515,7 +534,7 @@ async function get(path, token, label, body) {
   }
 }
 
-async function fetchSnapshot(token) {
+async function fetchSnapshot(token, previous) {
   const q = encodeURIComponent(`author:${AUTHOR} type:pr is:merged is:public -user:${OWN_USER} -org:${OWN_ORG}`);
   const items = await searchAll((page) => get(`/search/issues?q=${q}&per_page=100&page=${page}`, token, "pull request search"));
 
@@ -548,9 +567,17 @@ async function fetchSnapshot(token) {
   }
   const products = allProducts(answers);
 
-  const calendar = calendarFrom(
-    await get("/graphql", token, "contribution calendar", { query: CALENDAR_QUERY, variables: { login: AUTHOR } }),
-  );
+  // Last, and on its own: see the top.
+  let calendar;
+  let calendarWarning = null;
+  try {
+    calendar = calendarFrom(
+      await get("/graphql", token, "contribution calendar", { query: CALENDAR_QUERY, variables: { login: AUTHOR } }),
+    );
+  } catch (err) {
+    calendarWarning = err instanceof SnapshotError ? err.message : "contribution calendar: unexpected error";
+    calendar = keptCalendar(previous);
+  }
 
   const contributions = summarize(items, repos);
   const snapshot = validate({
@@ -559,16 +586,17 @@ async function fetchSnapshot(token) {
     contributions,
     eternalMonitor,
     products,
-    calendar,
+    ...(calendar ? { calendar } : {}),
   });
-  return { snapshot, owners: avatarOwners(contributions, repos) };
+  return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning };
 }
 
 export async function main(file = OUT, avatars = AVATARS) {
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
   try {
-    const { snapshot, owners } = await fetchSnapshot(token);
-    refuseEmptied(snapshot, readPrevious(file));
+    const previous = readPrevious(file);
+    const { snapshot, owners, calendarWarning } = await fetchSnapshot(token, previous);
+    refuseEmptied(snapshot, previous);
     writeSnapshot(file, snapshot);
     const pictures = await saveAvatars(avatars, owners, downloadAvatar);
     const prs = snapshot.contributions.reduce((s, g) => s + g.merged, 0);
@@ -576,9 +604,14 @@ export async function main(file = OUT, avatars = AVATARS) {
     console.log(
       `github-snapshot: ${prs} merged pull requests in ${snapshot.contributions.length} repositories; ` +
         `Eternal Monitor ${m.stars} stars, ${m.releases} releases, ${m.downloads} downloads; ` +
-        `${snapshot.products.length} products; ${snapshot.calendar.total} contributions in the last year; ` +
+        `${snapshot.products.length} products; ` +
+        `${snapshot.calendar ? `${snapshot.calendar.total} contributions in the last year` : "no calendar"}; ` +
         `${pictures} of ${owners.length} avatars saved`,
     );
+    if (calendarWarning) {
+      const kept = snapshot.calendar ? "kept the last calendar in src/data/github.json" : "wrote no calendar, since the last snapshot had none";
+      console.warn(`github-snapshot: warning: ${calendarWarning}; ${kept}`);
+    }
   } catch (err) {
     const why = err instanceof SnapshotError ? err.message : "unexpected error";
     console.warn(`github-snapshot: warning: ${why}; kept the last snapshot in src/data/github.json`);
