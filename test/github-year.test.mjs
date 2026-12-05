@@ -2,7 +2,7 @@
 // contribution calendar. Every count here is invented.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calendarLayout, describe, monthLabels, readCalendar, weeksOf, yearStats } from "../src/front/github-year.js";
+import { calendarLayout, calendarProblem, describe, monthLabels, readCalendar, weeksOf, yearStats } from "../src/front/github-year.js";
 
 const DAY_MS = 86_400_000;
 
@@ -38,6 +38,30 @@ test("a calendar that is missing or does not hang together reads as nothing, so 
   assert.equal(readCalendar({ ...good, levels: `5${good.levels.slice(1)}` }), null);
   assert.equal(readCalendar({ ...good, counts: `-1,${good.counts.slice(2)}` }), null);
   assert.equal(readCalendar(calendar({ from: "2025-12-01" })), null);
+});
+
+test("a calendar must span a whole year from a Sunday, add up, and give each day the level its count calls for", () => {
+  assert.equal(calendarProblem(calendar()), null);
+  assert.equal(calendarProblem(calendar({ n: 366 })), null);
+  assert.equal(calendarProblem(calendar({ n: 373 })), null);
+  assert.equal(calendarProblem(calendar({ n: 365 })), "not a year of days");
+  assert.equal(calendarProblem(calendar({ n: 374 })), "not a year of days");
+  // Seven days of nothing, each at the brightest level.
+  const bright = { from: "2026-11-29", to: "2026-12-05", total: 0, counts: Array(7).fill(0).join(","), levels: "4444444" };
+  assert.notEqual(calendarProblem(bright), null);
+  assert.equal(readCalendar(bright), null);
+  // A whole year with that one fault.
+  const good = calendar();
+  const zero = good.counts.split(",").indexOf("0");
+  const lit = { ...good, levels: good.levels.slice(0, zero) + "4" + good.levels.slice(zero + 1) };
+  assert.equal(calendarProblem(lit), "a level that disagrees with its count");
+  const some = good.counts.split(",").findIndex((c) => c !== "0");
+  const dark = { ...good, levels: good.levels.slice(0, some) + "0" + good.levels.slice(some + 1) };
+  assert.equal(calendarProblem(dark), "a level that disagrees with its count");
+  assert.equal(calendarProblem({ ...good, total: good.total - 1 }), "a total that is not the sum of its days");
+  assert.equal(calendarProblem({ ...good, total: String(good.total) }), "a total that is not the sum of its days");
+  assert.equal(calendarProblem({ ...good, from: "2025-02-30" }), "not in the snapshot's form");
+  assert.equal(calendarProblem(null), "not in the snapshot's form");
 });
 
 test("the three numbers: every contribution, the days with one, and the longest run of days in a row", () => {
@@ -132,7 +156,7 @@ test("month names sit over the first week of their month and never run into each
 
 test("a month that starts in the last week shown is set flush with the right edge", () => {
   // From 2025-12-07 the 53rd week starts on 2026-12-06, the first Sunday of December.
-  const weeks = weeksOf(readCalendar(calendar({ from: "2025-12-07", n: 365 })));
+  const weeks = weeksOf(readCalendar(calendar({ from: "2025-12-07", n: 366 })));
   const l = calendarLayout(624, weeks.length);
   const marks = monthLabels(weeks, l.x, l.width);
   assert.deepEqual(marks.at(-1), { label: "Dec", x: l.x.at(-1), end: true });

@@ -17,8 +17,14 @@
 //
 // The calendar is counts and dates only: how many contributions each day,
 // and GitHub's own level for it. It names no repository. GitHub fills it in
-// for whoever asks, so the deploy's token, which is not Ali, can get other
-// numbers than his own token would: run by hand, this writes his view.
+// for whoever asks, and asked with Ali's own token it can count his private
+// and internal contributions too. So the same query asks whose token it is,
+// and a calendar asked for as Ali is never used: run by hand with his token,
+// this keeps the saved calendar. Only the deploy's token, which is not his,
+// refreshes it, and that one sees the year as anyone else does.
+//
+// The calendar asked for is the year ending today, with its dates given, and
+// it is taken only if it starts and ends where that year does.
 //
 // It never fails a build. On any error it leaves the file as it is, prints a
 // warning and exits 0. An answer that leaves out one of the products, or
@@ -49,6 +55,7 @@
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { calendarProblem } from "../src/front/github-year.js";
 
 export const AUTHOR = "whoisaldo";
 // Owners whose repositories are his own or his studio's, so not "other
@@ -286,17 +293,40 @@ export function refuseEmptied(snapshot, previous) {
 // the digit the snapshot keeps for it.
 export const LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"];
 
+// `viewer` is whoever the token belongs to: see the top.
 export const CALENDAR_QUERY =
-  "query($login: String!) { user(login: $login) { contributionsCollection { contributionCalendar { " +
+  "query($login: String!, $from: DateTime!, $to: DateTime!) { viewer { login } user(login: $login) { " +
+  "contributionsCollection(from: $from, to: $to) { contributionCalendar { " +
   "totalContributions weeks { contributionDays { date contributionCount contributionLevel } } } } } }";
 
 const DAY_MS = 86_400_000;
+const dateOf = (t) => new Date(t).toISOString().slice(0, 10);
 /** Midnight UTC of a YYYY-MM-DD date, or NaN for anything that is not a real
  *  day written that way (2026-02-30 included). */
 function dayTime(date) {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
   const t = Date.parse(`${date}T00:00:00Z`);
-  return Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== date ? NaN : t;
+  return Number.isNaN(t) || dateOf(t) !== date ? NaN : t;
+}
+
+/**
+ * The year to ask for, ending at `now`: `from` and `to` as GitHub's API
+ * takes them (a year apart to the second, as its own default is), and the
+ * first and last day of the calendar it answers with. The last is today;
+ * the first is the Sunday of the week `from` falls in, since GitHub fills
+ * in that week from its Sunday.
+ */
+export function calendarRange(now) {
+  const to = new Date(now);
+  const from = new Date(to);
+  from.setUTCFullYear(from.getUTCFullYear() - 1);
+  const fromDay = dayTime(dateOf(from.getTime()));
+  return {
+    from: from.toISOString(),
+    to: to.toISOString(),
+    first: dateOf(fromDay - new Date(fromDay).getUTCDay() * DAY_MS),
+    last: dateOf(to.getTime()),
+  };
 }
 
 /**
@@ -306,16 +336,22 @@ function dayTime(date) {
  * Commas, not spaces: a run of counts must never read as a phone number to
  * scripts/check-sensitive.py.
  *
- * Refused unless it is a whole year as GitHub draws one: 53 or 54 weeks
- * from a Sunday, every week but the last seven days, 366 to 373 days that
- * follow each other with no gap or repeat, each count a whole number of
- * zero or more, each level one GitHub names (and "none" exactly when the
- * count is zero), and a total that is the sum of the days.
+ * Refused when the token it was asked with is Ali's own (see the top), and
+ * unless it is a whole year as GitHub draws one: weeks of seven days from a
+ * Sunday, only the last allowed fewer, days that follow each other with no
+ * gap or repeat, each count a whole number of zero or more and each level
+ * one GitHub names; then the check every saved calendar passes too
+ * (calendarProblem in src/front/github-year.js); and last, the first and
+ * last day of `range`, the year that was asked for.
  */
-export function calendarFrom(answer) {
+export function calendarFrom(answer, range) {
   const refuse = (why) => new SnapshotError(`contribution calendar: ${why}`);
-  const cal = answer?.data?.user?.contributionsCollection?.contributionCalendar;
-  if (!cal || typeof cal !== "object" || answer.errors) throw refuse("incomplete answer");
+  if (!answer || typeof answer !== "object" || answer.errors) throw refuse("incomplete answer");
+  const viewer = answer.data?.viewer?.login;
+  if (typeof viewer !== "string" || viewer === "") throw refuse("incomplete answer");
+  if (viewer.toLowerCase() === AUTHOR) throw refuse("refreshed only by the deploy's own token");
+  const cal = answer.data?.user?.contributionsCollection?.contributionCalendar;
+  if (!cal || typeof cal !== "object") throw refuse("incomplete answer");
   const { weeks } = cal;
   if (!Array.isArray(weeks) || weeks.length < 53 || weeks.length > 54) throw refuse("not a year of weeks");
   const days = [];
@@ -327,7 +363,6 @@ export function calendarFrom(answer) {
     }
     days.push(...list);
   });
-  if (days.length < 366 || days.length > 373) throw refuse("not a year of days");
   const counts = [];
   const levels = [];
   let previous = NaN;
@@ -340,50 +375,76 @@ export function calendarFrom(answer) {
     previous = t;
     if (!count(day.contributionCount)) throw refuse("a count that is not a whole number");
     const level = LEVELS.indexOf(day.contributionLevel);
-    if (level < 0 || (level === 0) !== (day.contributionCount === 0)) throw refuse("an unknown level");
+    if (level < 0) throw refuse("an unknown level");
     counts.push(day.contributionCount);
     levels.push(level);
   }
-  const sum = counts.reduce((s, n) => s + n, 0);
-  if (!count(cal.totalContributions) || cal.totalContributions !== sum) throw refuse("a total that is not the sum of its days");
-  return {
+  const calendar = {
     from: days[0].date,
     to: days.at(-1).date,
-    total: sum,
+    total: cal.totalContributions,
     counts: counts.join(","),
     levels: levels.join(""),
   };
+  const problem = calendarProblem(calendar);
+  if (problem) throw refuse(problem);
+  if (calendar.from !== range?.first || calendar.to !== range?.last) throw refuse("not the year asked for");
+  return calendar;
 }
 
 /** The calendar a saved snapshot holds, to write again when a new one
- *  cannot be had, or undefined when it holds none in the snapshot's form.
- *  Only the calendar's own five fields are kept, so nothing else from an
- *  old file rides along. */
+ *  cannot be had, or undefined when it holds none that passes the same
+ *  check a new one does (calendarProblem). It may end before today: it is
+ *  the year to the day it was taken. Only the calendar's own five fields
+ *  are kept, so nothing else from an old file rides along. */
 export function keptCalendar(previous) {
   const cal = previous?.calendar;
-  if (!cal || typeof cal !== "object") return undefined;
+  if (calendarProblem(cal) !== null) return undefined;
   const { from, to, total, counts, levels } = cal;
-  if (Number.isNaN(dayTime(from)) || Number.isNaN(dayTime(to)) || !count(total)) return undefined;
-  if (typeof counts !== "string" || !/^\d+(,\d+)*$/.test(counts)) return undefined;
-  if (typeof levels !== "string" || !/^[0-4]+$/.test(levels) || levels.length !== counts.split(",").length) return undefined;
   return { from, to, total, counts, levels };
 }
 
 /**
- * Every repository an owner lists, or an error. `page(n)` answers page n of
- * the owner's repositories at 100 a page; the list is whole only once a page
- * comes back short of 100. A page that fails, or a full tenth page with more
- * unread, leaves repositories out, and a total without them would be wrong.
+ * The next page's address from a response's Link header, or null when it
+ * names none: GitHub lists the pages of a list there, and the last page is
+ * the one without rel="next".
  */
-export async function reposAll(page) {
-  const repos = [];
-  for (let n = 1; n <= 10; n++) {
-    const batch = await page(n);
-    if (!Array.isArray(batch)) throw new SnapshotError("star total: incomplete answer");
-    repos.push(...batch);
-    if (batch.length < 100) return repos;
+export function nextLink(header) {
+  if (typeof header !== "string") return null;
+  for (const part of header.split(",")) {
+    const m = /^\s*<([^>]+)>(.*)$/.exec(part);
+    const rel = m && /;\s*rel="([^"]*)"/.exec(m[2]);
+    if (rel && rel[1].split(/\s+/).includes("next")) return m[1];
   }
-  throw new SnapshotError("star total: more pages than it reads");
+  return null;
+}
+
+// More pages than any real list of repositories has: a list still going
+// after this many is answering in a loop.
+const MAX_PAGES = 1000;
+
+/**
+ * Every repository an owner lists, or an error. `page(url)` answers one page
+ * as { body, next }: the page's JSON and the address of the next page from
+ * its Link header, or null. Every page is read until one names no next, so
+ * a short page is not taken for the end, nor a full one for more. A page
+ * that fails or is not a list, a next page on another host than the API's,
+ * or a list that comes back to a page already read leaves repositories out
+ * or never ends, and a total without them would be wrong.
+ */
+export async function reposAll(first, page) {
+  const repos = [];
+  const seen = new Set();
+  for (let url = first; url; ) {
+    if (!url.startsWith(`${API}/`)) throw new SnapshotError("star total: a next page somewhere else");
+    if (seen.has(url) || seen.size >= MAX_PAGES) throw new SnapshotError("star total: a list that does not end");
+    seen.add(url);
+    const { body, next } = await page(url);
+    if (!Array.isArray(body)) throw new SnapshotError("star total: incomplete answer");
+    repos.push(...body);
+    url = next;
+  }
+  return repos;
 }
 
 /**
@@ -391,9 +452,11 @@ export async function reposAll(page) {
  * repositories ({ owner: [repository, ...] }), as { total, repositories }.
  * Forks, archived repositories and anything the API does not report public
  * are left out. Refused when an entry is not a whole answer (an id, an owner
- * that is the one asked about, yes-or-no answers for fork and archived, a
- * star count of zero or more), when one repository is listed twice, or when
- * nothing at all is left to count.
+ * that is the one asked about, yes-or-no answers for fork, archived and
+ * private, a visibility, a star count of zero or more), when one repository
+ * is listed twice, or when nothing at all is left to count. An entry that
+ * does not say whether it is public is not skipped as private: it is an
+ * answer with something missing, and a total without it would be short.
  */
 export function starTotalFrom(lists) {
   const refuse = (why) => new SnapshotError(`star total: ${why}`);
@@ -403,7 +466,15 @@ export function starTotalFrom(lists) {
   for (const [owner, repos] of Object.entries(lists)) {
     if (!Array.isArray(repos)) throw refuse("incomplete answer");
     for (const r of repos) {
-      if (!r || typeof r !== "object" || !Number.isInteger(r.id) || typeof r.fork !== "boolean" || typeof r.archived !== "boolean") {
+      if (
+        !r ||
+        typeof r !== "object" ||
+        !Number.isInteger(r.id) ||
+        typeof r.fork !== "boolean" ||
+        typeof r.archived !== "boolean" ||
+        typeof r.private !== "boolean" ||
+        typeof r.visibility !== "string"
+      ) {
         throw refuse("incomplete answer");
       }
       if (typeof r.owner?.login !== "string" || r.owner.login.toLowerCase() !== owner.toLowerCase()) throw refuse("a repository of another owner");
@@ -420,7 +491,9 @@ export function starTotalFrom(lists) {
 }
 
 /** The star total a saved snapshot holds, to write again when a new one
- *  cannot be had, or undefined when it holds none in the snapshot's form. */
+ *  cannot be had, or undefined when it holds none in the snapshot's form.
+ *  The sum and the count are kept together or not at all, so a file never
+ *  pairs a new number with an old one. */
 export function keptStarTotal(previous) {
   const t = previous?.starTotal;
   if (!t || typeof t !== "object" || !count(t.total) || !Number.isInteger(t.repositories) || t.repositories < 1) return undefined;
@@ -572,11 +645,12 @@ function readPrevious(file) {
 
 // `label` never carries a contributed repository's name, and neither a
 // network error's text nor a parser's is passed on; see the top. With
-// `body`, a POST of it as JSON, which is how GraphQL is asked.
-async function get(path, token, label, body) {
+// `body`, a POST of it as JSON, which is how GraphQL is asked. `path` is a
+// path on the API, or a whole address on it (a Link header's next page).
+async function request(path, token, label, body) {
   let res;
   try {
-    res = await fetch(`${API}${path}`, {
+    res = await fetch(path.startsWith(`${API}/`) ? path : `${API}${path}`, {
       ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
       headers: {
         Accept: "application/vnd.github+json",
@@ -591,14 +665,26 @@ async function get(path, token, label, body) {
     throw new SnapshotError(`${label}: no answer`);
   }
   if (!res.ok) throw Object.assign(new SnapshotError(`${label}: HTTP ${res.status}`), { status: res.status });
+  let json;
   try {
-    return await res.json();
+    json = await res.json();
   } catch {
     throw new SnapshotError(`${label}: unreadable answer`);
   }
+  return { json, link: res.headers?.get?.("link") ?? null };
 }
 
-async function fetchSnapshot(token, previous) {
+async function get(path, token, label, body) {
+  return (await request(path, token, label, body)).json;
+}
+
+/** One page of a list, and the address of the next from its Link header. */
+async function getPage(url, token, label) {
+  const { json, link } = await request(url, token, label);
+  return { body: json, next: nextLink(link) };
+}
+
+async function fetchSnapshot(token, previous, now) {
   const q = encodeURIComponent(`author:${AUTHOR} type:pr is:merged is:public -user:${OWN_USER} -org:${OWN_ORG}`);
   const items = await searchAll((page) => get(`/search/issues?q=${q}&per_page=100&page=${page}`, token, "pull request search"));
 
@@ -635,9 +721,9 @@ async function fetchSnapshot(token, previous) {
   let calendar;
   let calendarWarning = null;
   try {
-    calendar = calendarFrom(
-      await get("/graphql", token, "contribution calendar", { query: CALENDAR_QUERY, variables: { login: AUTHOR } }),
-    );
+    const range = calendarRange(now);
+    const variables = { login: AUTHOR, from: range.from, to: range.to };
+    calendar = calendarFrom(await get("/graphql", token, "contribution calendar", { query: CALENDAR_QUERY, variables }), range);
   } catch (err) {
     calendarWarning = err instanceof SnapshotError ? err.message : "contribution calendar: unexpected error";
     calendar = keptCalendar(previous);
@@ -652,7 +738,7 @@ async function fetchSnapshot(token, previous) {
       [OWN_USER, `/users/${OWN_USER}/repos?type=owner`],
       [OWN_ORG, `/orgs/${OWN_ORG}/repos?type=public`],
     ]) {
-      lists[owner] = await reposAll((page) => get(`${path}&per_page=100&page=${page}`, token, "star total"));
+      lists[owner] = await reposAll(`${API}${path}&per_page=100`, (url) => getPage(url, token, "star total"));
     }
     starTotal = starTotalFrom(lists);
   } catch (err) {
@@ -662,7 +748,7 @@ async function fetchSnapshot(token, previous) {
 
   const contributions = summarize(items, repos);
   const snapshot = validate({
-    updated: new Date().toISOString().slice(0, 10),
+    updated: now.toISOString().slice(0, 10),
     author: AUTHOR,
     contributions,
     eternalMonitor,
@@ -673,11 +759,11 @@ async function fetchSnapshot(token, previous) {
   return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning, starWarning };
 }
 
-export async function main(file = OUT, avatars = AVATARS) {
+export async function main(file = OUT, avatars = AVATARS, now = new Date()) {
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
   try {
     const previous = readPrevious(file);
-    const { snapshot, owners, calendarWarning, starWarning } = await fetchSnapshot(token, previous);
+    const { snapshot, owners, calendarWarning, starWarning } = await fetchSnapshot(token, previous, now);
     refuseEmptied(snapshot, previous);
     writeSnapshot(file, snapshot);
     const pictures = await saveAvatars(avatars, owners, downloadAvatar);

@@ -11,27 +11,63 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const dayTime = (date) => Date.parse(`${date}T00:00:00Z`);
 const dateOf = (t) => new Date(t).toISOString().slice(0, 10);
+/** Midnight UTC of a YYYY-MM-DD date, or NaN for anything that is not a real
+ *  day written that way (2026-02-30 included). */
+const dayTime = (date) => {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  const t = Date.parse(`${date}T00:00:00Z`);
+  return Number.isNaN(t) || dateOf(t) !== date ? NaN : t;
+};
+
+// A year as GitHub draws it: from the Sunday of the week a year before its
+// last day, so 366 days (a year and the day it ends on) plus the up to six
+// days of that first week that come before the year.
+export const MIN_DAYS = 366;
+export const MAX_DAYS = 373;
+
+/**
+ * What is wrong with a calendar in the snapshot's form, in a few words, or
+ * null when nothing is. The one check for a calendar wherever it is read:
+ * scripts/github-snapshot.mjs runs it on a calendar it has just been sent
+ * and on the one a saved file holds before writing that again, and the page
+ * runs it on the snapshot it was built with.
+ *
+ * A calendar is whole when it covers a year with no day missing (a Sunday
+ * first, 366 to 373 days, and `to` the last of them), its total is the sum
+ * of its days, and each day's level agrees with its count: the empty level
+ * for a day with none, one of the four others for a day with some.
+ */
+export function calendarProblem(calendar) {
+  if (!calendar || typeof calendar !== "object") return "not in the snapshot's form";
+  const { from, to, total, counts, levels } = calendar;
+  if (typeof counts !== "string" || !/^\d+(,\d+)*$/.test(counts)) return "not in the snapshot's form";
+  if (typeof levels !== "string" || !/^[0-4]+$/.test(levels)) return "not in the snapshot's form";
+  const start = dayTime(from);
+  if (Number.isNaN(start) || Number.isNaN(dayTime(to))) return "not in the snapshot's form";
+  const n = counts.split(",").length;
+  if (levels.length !== n) return "not in the snapshot's form";
+  if (new Date(start).getUTCDay() !== 0 || n < MIN_DAYS || n > MAX_DAYS || dateOf(start + (n - 1) * DAY_MS) !== to) {
+    return "not a year of days";
+  }
+  const days = counts.split(",").map(Number);
+  if (!days.every(Number.isSafeInteger)) return "not in the snapshot's form";
+  if (!Number.isInteger(total) || total !== days.reduce((s, c) => s + c, 0)) return "a total that is not the sum of its days";
+  if (days.some((c, i) => (c === 0) !== (levels[i] === "0"))) return "a level that disagrees with its count";
+  return null;
+}
 
 /**
  * Each day of the calendar, first to last, as { date, count, level }, or
- * null when the calendar is missing or does not hang together, so the page
- * leaves the section out rather than draw something wrong.
+ * null when the calendar is missing or does not hang together (see
+ * calendarProblem), so the page leaves the section out rather than draw
+ * something wrong.
  */
 export function readCalendar(calendar) {
-  if (!calendar || typeof calendar.counts !== "string" || typeof calendar.levels !== "string") return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(calendar.from ?? "") || Number.isNaN(dayTime(calendar.from))) return null;
-  const counts = calendar.counts.split(",").map(Number);
-  const levels = [...calendar.levels].map(Number);
-  if (counts.length !== levels.length || counts.length < 7) return null;
-  if (!counts.every((n) => Number.isInteger(n) && n >= 0) || !levels.every((l) => Number.isInteger(l) && l >= 0 && l <= 4)) return null;
+  if (calendarProblem(calendar) !== null) return null;
   const start = dayTime(calendar.from);
-  if (new Date(start).getUTCDay() !== 0) return null;
-  const days = counts.map((count, i) => ({ date: dateOf(start + i * DAY_MS), count, level: levels[i] }));
-  if (days.at(-1).date !== calendar.to) return null;
-  if (counts.reduce((s, n) => s + n, 0) !== calendar.total) return null;
-  return days;
+  const levels = [...calendar.levels].map(Number);
+  return calendar.counts.split(",").map((c, i) => ({ date: dateOf(start + i * DAY_MS), count: Number(c), level: levels[i] }));
 }
 
 /**

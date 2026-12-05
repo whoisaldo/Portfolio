@@ -7,9 +7,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
-  LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar, keptStarTotal, reposAll, starTotalFrom,
+  CALENDAR_QUERY, LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, calendarRange, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar, keptStarTotal, nextLink, reposAll, starTotalFrom,
   main, monitorStats, productStats, refuseEmptied, saveAvatars, searchAll, summarize, validate, writeSnapshot,
 } from "../scripts/github-snapshot.mjs";
+import { readCalendar } from "../src/front/github-year.js";
+
+// The day every run below takes for today, so no test depends on the real
+// date: the made-up calendars end on it.
+const NOW = new Date("2026-12-05T12:00:00Z");
 
 const pr = (repo, number, merged, title = `Change ${number}`) => ({
   repository_url: `https://api.github.com/repos/${repo}`,
@@ -416,8 +421,9 @@ test("avatars are saved from GitHub's avatar host only; a failed download keeps 
 
 // A made-up GraphQL answer for the contribution calendar: `weeks` weeks from
 // `from` (a Sunday), the last one `last` days long, each day's count from
-// `n(i)` for the i-th day. Levels follow the count the way GitHub's do.
-function calendarAnswer({ from = "2025-11-30", weeks = 53, last = 7, n = (i) => (i % 3 === 0 ? 0 : i % 7) } = {}) {
+// `n(i)` for the i-th day. Levels follow the count the way GitHub's do. The
+// token it was asked with is `viewer`'s, by default a deploy's, not his.
+function calendarAnswer({ from = "2025-11-30", weeks = 53, last = 7, n = (i) => (i % 3 === 0 ? 0 : i % 7), viewer = "github-actions[bot]" } = {}) {
   const start = Date.parse(`${from}T00:00:00Z`);
   let i = 0;
   const level = (c) => LEVELS[c === 0 ? 0 : Math.min(4, Math.ceil(c / 2))];
@@ -429,7 +435,7 @@ function calendarAnswer({ from = "2025-11-30", weeks = 53, last = 7, n = (i) => 
     }),
   }));
   const total = out.flatMap((w) => w.contributionDays).reduce((s, d) => s + d.contributionCount, 0);
-  return { data: { user: { contributionsCollection: { contributionCalendar: { totalContributions: total, weeks: out } } } } };
+  return { data: { viewer: { login: viewer }, user: { contributionsCollection: { contributionCalendar: { totalContributions: total, weeks: out } } } } };
 }
 
 // One repository in an owner's list, as the API lists it. Names are made up.
@@ -460,6 +466,7 @@ const calendarOf = (answer) => answer.data.user.contributionsCollection.contribu
 // every repository, owner and number is made up.
 function fakeGitHub(over = {}) {
   const asked = [];
+  const queries = [];
   const answers = {
     "/search/issues": { total_count: 1, incomplete_results: false, items: [pr("example-org/open-widget", 4, "2026-02-01T00:00:00Z")] },
     "/repos/example-org/open-widget": repo("example-org/open-widget", 5, { owner: { avatar_url: avatar(1) } }),
@@ -472,9 +479,10 @@ function fakeGitHub(over = {}) {
     [ORG_REPOS]: studioList(),
     ...over,
   };
-  const fetch = async (url) => {
+  const fetch = async (url, init) => {
     const u = new URL(String(url));
     asked.push(u.pathname);
+    if (u.pathname === "/graphql" && init?.body) queries.push(JSON.parse(init.body));
     if (u.hostname === "avatars.githubusercontent.com") return new Response(PNG, { status: 200 });
     if (!(u.pathname in answers)) return new Response("{}", { status: 404 });
     const answer = answers[u.pathname];
@@ -482,10 +490,10 @@ function fakeGitHub(over = {}) {
     if (body instanceof Response) return body;
     return new Response(typeof body === "string" ? body : JSON.stringify(body), { status: 200 });
   };
-  return { fetch, asked };
+  return { fetch, asked, queries };
 }
 
-async function runMain(gh, previous) {
+async function runMain(gh, previous, now = NOW) {
   const dir = mkdtempSync(join(tmpdir(), "github-snapshot-"));
   const file = join(dir, "github.json");
   if (previous !== undefined) writeFileSync(file, previous);
@@ -497,7 +505,7 @@ async function runMain(gh, previous) {
   console.log = (line) => said.push(String(line));
   globalThis.fetch = gh.fetch;
   try {
-    await main(file, join(dir, "avatars"));
+    await main(file, join(dir, "avatars"), now);
     return { text: readFileSync(file, "utf8"), said };
   } finally {
     globalThis.fetch = realFetch;
@@ -619,7 +627,8 @@ test("a complete answer over two release pages, with product names in another ca
 
 test("a complete calendar is written as dates, a total, and each day's count and level", async () => {
   const answer = calendarAnswer({ last: 6, n: (i) => (i === 3 ? 12 : i % 5) });
-  const { text, said } = await runMain(fakeGitHub({ "/graphql": answer }), previous);
+  // A Friday: the year ends a day before the made-up calendars usually do.
+  const { text, said } = await runMain(fakeGitHub({ "/graphql": answer }), previous, new Date("2026-12-04T09:30:00Z"));
   const { calendar } = JSON.parse(text);
   const days = daysOf(answer);
   assert.equal(days.length, 370);
@@ -632,7 +641,7 @@ test("a complete calendar is written as dates, a total, and each day's count and
 });
 
 test("a calendar of 54 weeks, which a year that starts on a Saturday spans, is whole", () => {
-  const cal = calendarFrom(calendarAnswer({ from: "2025-12-07", weeks: 54, last: 1 }));
+  const cal = calendarFrom(calendarAnswer({ from: "2025-12-07", weeks: 54, last: 1 }), calendarRange(new Date("2026-12-13T12:00:00Z")));
   assert.equal(cal.counts.split(",").length, 372);
   assert.equal(cal.levels.length, 372);
 });
@@ -641,7 +650,7 @@ const CAL = "/graphql";
 
 // The calendar a saved file holds: a different year from the one the made-up
 // GitHub answers, so a test can tell which one was written.
-const savedCalendar = calendarFrom(calendarAnswer({ from: "2025-11-23", n: (i) => i % 4 }));
+const savedCalendar = calendarFrom(calendarAnswer({ from: "2025-11-23", n: (i) => i % 4 }), calendarRange(new Date("2026-11-28T12:00:00Z")));
 const withCalendar = `${JSON.stringify({ kept: true, calendar: savedCalendar })}\n`;
 
 // Runs against a made-up GitHub whose calendar answer is wrong in one way,
@@ -725,12 +734,19 @@ test("a calendar count that is not a whole number of zero or more writes the res
 });
 
 test("a level GitHub does not name, or one that disagrees with its count, writes the rest and keeps the saved calendar", async () => {
-  for (const [count, level] of [[3, "FIFTH_QUARTILE"], [3, "quiet-harbour"], [3, null], [3, "NONE"], [0, "FIRST_QUARTILE"]]) {
+  for (const [count, level, why] of [
+    [3, "FIFTH_QUARTILE", "an unknown level"],
+    [3, "quiet-harbour", "an unknown level"],
+    [3, null, "an unknown level"],
+    [3, "NONE", "a level that disagrees with its count"],
+    [0, "FIRST_QUARTILE", "a level that disagrees with its count"],
+    [0, "FOURTH_QUARTILE", "a level that disagrees with its count"],
+  ]) {
     const answer = calendarAnswer({ n: () => 1 });
     Object.assign(daysOf(answer)[150], { contributionCount: count, contributionLevel: level });
     // Keep the total right, so only the level is wrong.
     calendarOf(answer).totalContributions = daysOf(answer).reduce((s, d) => s + d.contributionCount, 0);
-    await keepsCalendar({ [CAL]: answer }, "contribution calendar: an unknown level", "quiet-harbour");
+    await keepsCalendar({ [CAL]: answer }, `contribution calendar: ${why}`, "quiet-harbour");
   }
 });
 
@@ -809,10 +825,44 @@ test("the star total counts his public repositories and the studio's, not forks,
   assert.ok(gh.asked.includes(USER_REPOS) && gh.asked.includes(ORG_REPOS));
 });
 
+// An owner's list over several pages, each but the last naming the next in
+// its Link header the way GitHub does; `next(n)` can give page n another
+// next address.
+const linked = (path, pages, next = (n) => `https://api.github.com${path}?type=owner&per_page=100&page=${n + 1}`) => (q) => {
+  const n = Number(q.get("page") ?? 1);
+  const last = `<https://api.github.com${path}?type=owner&per_page=100&page=${pages.length}>; rel="last"`;
+  const link = n < pages.length ? `<${next(n)}>; rel="next", ${last}` : `<https://api.github.com${path}?page=1>; rel="first"`;
+  return new Response(JSON.stringify(pages[n - 1] ?? []), { status: 200, headers: { link } });
+};
+
 test("each list is read to its end, a page at a time", async () => {
-  const pages = (q) => (q.get("page") === "1" ? Array.from({ length: 100 }, (_, i) => listed(1000 + i, 1)) : [listed(2000, 7)]);
-  const { text } = await runMain(fakeGitHub({ [USER_REPOS]: pages }), previous);
+  const full = Array.from({ length: 100 }, (_, i) => listed(1000 + i, 1));
+  const { text } = await runMain(fakeGitHub({ [USER_REPOS]: linked(USER_REPOS, [full, [listed(2000, 7)]]) }), previous);
   assert.deepEqual(JSON.parse(text).starTotal, { total: 100 + 7 + 32, repositories: 103 });
+});
+
+test("a list is read by its Link header: past a short page that names a next one, and past ten pages, and no further than the last", async () => {
+  // Twelve pages, the fourth short, the twelfth full and naming no next.
+  const pages = Array.from({ length: 12 }, (_, p) => Array.from({ length: p === 3 ? 30 : 100 }, (_, i) => listed(10_000 + p * 100 + i, 1)));
+  const gh = fakeGitHub({ [USER_REPOS]: linked(USER_REPOS, pages) });
+  const { text, said } = await runMain(gh, previous);
+  assert.deepEqual(JSON.parse(text).starTotal, { total: 1130 + 32, repositories: 1132 });
+  assert.equal(said.length, 1);
+  assert.equal(gh.asked.filter((p) => p === USER_REPOS).length, 12);
+  // The studio's list is paged the same way.
+  const studio = [[listed(20, 10, "sidebandstudio")], [listed(21, 20, "sidebandstudio")]];
+  const both = await runMain(fakeGitHub({ [ORG_REPOS]: linked(ORG_REPOS, studio) }), previous);
+  assert.deepEqual(JSON.parse(both.text).starTotal, { total: 5 + 30, repositories: 3 });
+});
+
+test("a Link header's next page is read only from rel=next", () => {
+  const api = "https://api.github.com/user/1/repos";
+  assert.equal(nextLink(`<${api}?page=2>; rel="next", <${api}?page=5>; rel="last"`), `${api}?page=2`);
+  assert.equal(nextLink(`<${api}?page=1>; rel="prev", <${api}?page=1>; rel="first"`), null);
+  assert.equal(nextLink(`<${api}?page=3>; rel="prev next"`), `${api}?page=3`);
+  assert.equal(nextLink(`<${api}?page=3>; rel="nextish"`), null);
+  assert.equal(nextLink(null), null);
+  assert.equal(nextLink(""), null);
 });
 
 test("one repository listed twice, or in both lists, is refused rather than counted twice", () => {
@@ -822,9 +872,12 @@ test("one repository listed twice, or in both lists, is refused rather than coun
   assert.deepEqual(starTotalFrom({ whoisaldo: [listed(1, 5)], sidebandstudio: [listed(2, 6, "sidebandstudio")] }), { total: 11, repositories: 2 });
 });
 
-test("a list that does not end within ten pages is refused", async () => {
-  await assert.rejects(reposAll(async () => Array.from({ length: 100 }, (_, i) => listed(i, 1))), /star total: more pages than it reads/);
-  await assert.rejects(reposAll(async () => ({ message: "quiet-harbour" })), /star total: incomplete answer/);
+test("a list that comes back to a page it has read, or sends the next page elsewhere, is refused", async () => {
+  const first = "https://api.github.com/users/whoisaldo/repos?type=owner&per_page=100";
+  await assert.rejects(reposAll(first, async () => ({ body: [listed(1, 1)], next: first })), /star total: a list that does not end/);
+  await assert.rejects(reposAll(first, async () => ({ body: [listed(1, 1)], next: "https://example.com/quiet-harbour" })), /star total: a next page somewhere else/);
+  await assert.rejects(reposAll(first, async () => ({ body: { message: "quiet-harbour" }, next: null })), /star total: incomplete answer/);
+  assert.equal((await reposAll(first, async () => ({ body: Array.from({ length: 100 }, (_, i) => listed(i, 1)), next: null }))).length, 100);
 });
 
 const savedStars = { total: 4321, repositories: 9 };
@@ -856,7 +909,10 @@ test("a list that failed, or is not a list, writes the rest and keeps the saved 
   await keepsStarTotal({ [USER_REPOS]: () => new Response('{"message":"quiet-harbour broke"}', { status: 502 }) }, "star total: HTTP 502");
   await keepsStarTotal({ [ORG_REPOS]: { message: "quiet-harbour" } }, "star total: incomplete answer");
   await keepsStarTotal({ [ORG_REPOS]: "[{\"id\":1,\"name\":\"quiet-harbour\"" }, "star total: unreadable answer");
-  await keepsStarTotal({ [USER_REPOS]: () => Array.from({ length: 100 }, (_, i) => listed(i + 100, 1)) }, "star total: more pages than it reads");
+  await keepsStarTotal({ [USER_REPOS]: linked(USER_REPOS, [ownList(), ownList()], () => `https://api.github.com${USER_REPOS}?type=owner&per_page=100`) }, "star total: a list that does not end");
+  // A full first page that names a second, and a second that fails.
+  const fails = (q) => (q.get("page") === "2" ? new Response('{"message":"quiet-harbour broke"}', { status: 502 }) : linked(USER_REPOS, [ownList(), []])(q));
+  await keepsStarTotal({ [USER_REPOS]: fails }, "star total: HTTP 502");
 });
 
 test("an entry that is not a whole answer writes the rest and keeps the saved total", async () => {
@@ -868,6 +924,9 @@ test("an entry that is not a whole answer writes the rest and keeps the saved to
   await keepsStarTotal({ [USER_REPOS]: bad((r) => delete r.fork) }, "star total: incomplete answer");
   await keepsStarTotal({ [USER_REPOS]: bad((r) => (r.archived = "no")) }, "star total: incomplete answer");
   await keepsStarTotal({ [USER_REPOS]: bad((r) => delete r.id) }, "star total: incomplete answer");
+  await keepsStarTotal({ [USER_REPOS]: bad((r) => delete r.private) }, "star total: incomplete answer");
+  await keepsStarTotal({ [USER_REPOS]: bad((r) => delete r.visibility) }, "star total: incomplete answer");
+  await keepsStarTotal({ [USER_REPOS]: bad((r) => (r.private = "false")) }, "star total: incomplete answer");
   await keepsStarTotal({ [USER_REPOS]: [...ownList(), null] }, "star total: incomplete answer");
   for (const stars of [-1, 2.5, "5", null]) {
     await keepsStarTotal({ [USER_REPOS]: bad((r) => (r.stargazers_count = stars)) }, "star total: a count that is not a whole number");
@@ -887,4 +946,112 @@ test("a saved star total is kept only in the snapshot's form", () => {
 test("a failed star total does not loosen anything else: a failed product still keeps the old file", async () => {
   const { text } = await runMain(fakeGitHub({ [USER_REPOS]: {}, [`/repos/${PRODUCT_REPOS[1]}`]: {} }), withStars);
   assert.equal(text, withStars);
+});
+
+test("an entry that does not say whether it is public keeps the saved sum and count together, not a short total", async () => {
+  // The reviewer's case: 10 and 20 stars on two repositories, one of them
+  // missing its private field, once came out as 20 stars on one.
+  const two = [listed(1, 10), listed(2, 20)];
+  delete two[0].private;
+  const { text } = await runMain(fakeGitHub({ [USER_REPOS]: two, [ORG_REPOS]: [] }), withStars);
+  assert.deepEqual(JSON.parse(text).starTotal, savedStars);
+  // Whole, the same lists count both.
+  const whole = await runMain(fakeGitHub({ [USER_REPOS]: [listed(1, 10), listed(2, 20)], [ORG_REPOS]: [] }), withStars);
+  assert.deepEqual(JSON.parse(whole.text).starTotal, { total: 30, repositories: 2 });
+  // A saved total whose count is broken is not written at all, rather than
+  // a new count beside an old sum or the other way round.
+  const broken = `${JSON.stringify({ starTotal: { total: 4321, repositories: 0 } })}\n`;
+  const none = await runMain(fakeGitHub({ [USER_REPOS]: two, [ORG_REPOS]: [] }), broken);
+  assert.ok(!("starTotal" in JSON.parse(none.text)));
+});
+
+test("the calendar is asked for the year ending today, with whose token it is in the same query", async () => {
+  const gh = fakeGitHub();
+  await runMain(gh, previous);
+  assert.equal(gh.queries.length, 1);
+  const [{ query, variables }] = gh.queries;
+  assert.equal(query, CALENDAR_QUERY);
+  assert.match(query, /viewer \{ login \}/);
+  assert.match(query, /contributionsCollection\(from: \$from, to: \$to\)/);
+  assert.deepEqual(variables, { login: "whoisaldo", from: "2025-12-05T12:00:00.000Z", to: "2026-12-05T12:00:00.000Z" });
+});
+
+test("the year asked for runs a year to the second, and its calendar from the Sunday of its first week to today", () => {
+  assert.deepEqual(calendarRange(NOW), { from: "2025-12-05T12:00:00.000Z", to: "2026-12-05T12:00:00.000Z", first: "2025-11-30", last: "2026-12-05" });
+  // A Sunday starts its own week.
+  assert.equal(calendarRange(new Date("2026-12-07T01:00:00Z")).first, "2025-12-07");
+  // A leap day a year on is the first of March.
+  assert.deepEqual(calendarRange(new Date("2028-02-29T00:00:00Z")), { from: "2027-03-01T00:00:00.000Z", to: "2028-02-29T00:00:00.000Z", first: "2027-02-28", last: "2028-02-29" });
+});
+
+test("a calendar asked for with his own token is not used: the saved one is kept, with a fixed warning", async () => {
+  for (const viewer of ["whoisaldo", "WhoIsAldo"]) {
+    await keepsCalendar({ [CAL]: calendarAnswer({ viewer, n: () => 7 }) }, "contribution calendar: refreshed only by the deploy's own token", "quiet");
+  }
+  // Without knowing whose token it was, it is not used either.
+  const unknown = calendarAnswer();
+  delete unknown.data.viewer;
+  await keepsCalendar({ [CAL]: unknown }, "contribution calendar: incomplete answer", "quiet");
+  const nameless = calendarAnswer({ viewer: "" });
+  await keepsCalendar({ [CAL]: nameless }, "contribution calendar: incomplete answer", "quiet");
+});
+
+test("a calendar asked for with the deploy's token is written", async () => {
+  const answer = calendarAnswer({ n: (i) => (i % 2) * 3 });
+  const { text } = await runMain(fakeGitHub({ [CAL]: answer }), withCalendar);
+  const { calendar } = JSON.parse(text);
+  assert.notDeepEqual(calendar, savedCalendar);
+  assert.equal(calendar.counts, daysOf(answer).map((d) => d.contributionCount).join(","));
+});
+
+test("a calendar cut short at either end, with its total made to match, is refused and the saved one kept", async () => {
+  // The reviewer's case: the last five days taken off and the sum lowered.
+  const short = calendarAnswer();
+  calendarOf(short).weeks.at(-1).contributionDays.splice(2, 5);
+  calendarOf(short).totalContributions = daysOf(short).reduce((s, d) => s + d.contributionCount, 0);
+  assert.equal(daysOf(short).length, 366);
+  await keepsCalendar({ [CAL]: short }, "contribution calendar: not the year asked for", "quiet");
+  // A week late at the start, and so a week past today at the end.
+  await keepsCalendar({ [CAL]: calendarAnswer({ from: "2025-12-07" }) }, "contribution calendar: not the year asked for", "quiet");
+  // A week early at the start and ending today: more than a year.
+  await keepsCalendar({ [CAL]: calendarAnswer({ from: "2025-11-23", weeks: 54 }) }, "contribution calendar: not a year of days", "quiet");
+});
+
+// Seven days of nothing, each drawn at the brightest level.
+const BRIGHT_WEEK = { from: "2026-11-29", to: "2026-12-05", total: 0, counts: Array(7).fill(0).join(","), levels: "4444444" };
+
+test("one check refuses a seven-day calendar of zero counts at the brightest level, wherever it is read", async () => {
+  // The page.
+  assert.equal(readCalendar(BRIGHT_WEEK), null);
+  // The script's fallback to the saved calendar.
+  assert.equal(keptCalendar({ calendar: BRIGHT_WEEK }), undefined);
+  const saved = `${JSON.stringify({ calendar: BRIGHT_WEEK })}\n`;
+  const { text, said } = await runMain(fakeGitHub({ [CAL]: {} }), saved);
+  assert.ok(!("calendar" in JSON.parse(text)));
+  assert.equal(said[1], "github-snapshot: warning: contribution calendar: incomplete answer; wrote no calendar, since the last snapshot had none");
+  // The script reading an answer.
+  const week = calendarAnswer({ from: "2026-11-29", weeks: 1, n: () => 0 });
+  for (const d of daysOf(week)) d.contributionLevel = "FOURTH_QUARTILE";
+  assert.throws(() => calendarFrom(week, calendarRange(NOW)), SnapshotError);
+});
+
+test("one check refuses a whole year in which a day with no contributions has a level, wherever it is read", () => {
+  const answer = calendarAnswer();
+  const day = daysOf(answer).find((d) => d.contributionCount === 0);
+  day.contributionLevel = "FOURTH_QUARTILE";
+  assert.throws(() => calendarFrom(answer, calendarRange(NOW)), /a level that disagrees with its count/);
+  const lit = { ...savedCalendar, levels: savedCalendar.levels.replace("0", "4") };
+  assert.equal(keptCalendar({ calendar: lit }), undefined);
+  assert.equal(readCalendar(lit), null);
+  // A day with some and the empty level, the other way round.
+  const dark = { ...savedCalendar, levels: savedCalendar.levels.replace(/[1-4]/, "0") };
+  assert.equal(keptCalendar({ calendar: dark }), undefined);
+  assert.equal(readCalendar(dark), null);
+  assert.ok(readCalendar(savedCalendar));
+});
+
+test("the committed snapshot's calendar passes the check", () => {
+  const committed = JSON.parse(readFileSync(new URL("../src/data/github.json", import.meta.url), "utf8"));
+  assert.ok(readCalendar(committed.calendar));
+  assert.deepEqual(keptCalendar(committed), committed.calendar);
 });
