@@ -97,8 +97,10 @@ export function PickupBoard({ children }) {
   const [moved, setMoved] = useState(() => load(layoutOf(window.innerWidth)));
   const movedNow = useRef(moved);
   movedNow.current = moved;
-  // Each item's way of fitting its offset to the page; see Movable.
+  // Each item's way of fitting its offset to the page, and of saying where
+  // it will rest; see Movable.
   const fits = useRef(new Map());
+  const rests = useRef(new Map());
   const [gestures] = useState(gestureLock);
 
   useEffect(() => save(moved, layout), [moved, layout]);
@@ -174,19 +176,17 @@ export function PickupBoard({ children }) {
   }, [gestures, fitAll, parted]);
 
   // One of the pair put down at offset `to` ({ x, y }): have they met? Asked
-  // at the drop itself and answered from where each will rest, its own size
-  // about its centre at the offset it is going to, not from where it is
-  // drawn on the way there. So the answer never waits on a timer that the
-  // next gesture could call off, and `together` always says how the last
-  // drop left them.
+  // at the drop itself and answered from where each will rest (see a
+  // Movable's `rests` entry), not from where it is drawn on the way there:
+  // the one just dropped at `to`, the other where it was put, or at home if
+  // it has been sent there, even while it is still on its way. So the
+  // answer never waits on a timer that the next gesture could call off, and
+  // `together` always says how the last drop left them.
   const dropped = useCallback((id, to) => {
     if (!paired(id)) return;
     const [ra, rb] = PAIR.map((name) => {
-      const node = document.querySelector(`[data-sticker="${name}"]`)?.closest("[data-movable]");
-      if (!node?.getClientRects().length) return null;
       const key = `sticker:${name}`;
-      const put = key === id ? [to.x, to.y] : movedNow.current[key];
-      return boxAt(node, put ? { x: put[0], y: put[1] } : readTranslate(getComputedStyle(node).translate));
+      return rests.current.get(key)?.(key === id ? [to.x, to.y] : undefined) ?? null;
     });
     if (!ra || !rb) return;
     const met = overlapShare(ra, rb) > COVERED;
@@ -280,7 +280,7 @@ export function PickupBoard({ children }) {
   }, [caption]);
 
   const ids = Object.keys(moved);
-  const board = useMemo(() => ({ moved, ids, place, home, dropped, later, gestures, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const board = useMemo(() => ({ moved, ids, place, home, dropped, later, gestures, fits: fits.current, rests: rests.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tidy = (e) => {
     setMoved({});
@@ -374,6 +374,25 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
     board.fits.set(id, fit);
     return () => board.fits.delete(id);
   }, [board.fits, id]);
+
+  // Its box on the page where it will rest, or null when the layout does
+  // not show it: at `put` ([x, y]) for a drop just made, else at the offset
+  // it has been put, else at home, where its only offset is the drift
+  // toward the cursor. Home is worked out, not read from how it is drawn,
+  // so one still easing its way back is already counted there.
+  useLayoutEffect(() => {
+    const rest = (put) => {
+      const node = el.current;
+      if (!node?.getClientRects().length) return null;
+      const at = put ?? latest.current;
+      if (at) return boxAt(node, { x: at[0], y: at[1] });
+      const vars = getComputedStyle(node);
+      const lean = (name) => (parseFloat(vars.getPropertyValue(name)) || 0) * depth;
+      return boxAt(node, { x: lean("--px"), y: lean("--py") });
+    };
+    board.rests.set(id, rest);
+    return () => board.rests.delete(id);
+  }, [board.rests, id, depth]);
 
   // A held item stops the page from scrolling under the finger. It has to
   // be a listener of its own: React's touch listeners are passive.
