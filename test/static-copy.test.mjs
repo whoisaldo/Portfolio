@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import React, { act, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { loadModule, unload } from "./page.mjs";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -119,7 +119,9 @@ test("a part that does not load: the error page shows alone", async () => {
 // The whole way, through the site's own Root and Front and the post's own
 // chunk, as a reader opening the post's address gets it.
 test("a published post opened at its address: the page replaces the copy, once", async () => {
-  const slug = readdirSync(new URL("../src/blog/", import.meta.url)).find((f) => f.endsWith(".md")).replace(/\.md$/, "");
+  // One the blog lists, in the plain layout this looks for (posts.js).
+  const { posts } = await loadModule("/src/front/posts.js");
+  const slug = posts.find((p) => p.layout !== "magazine").slug;
   served();
   await act(async () => root.render(h(MemoryRouter, { initialEntries: [`/blog/${slug}/`] }, h(Root))));
   await settle(() => !copy() || /Render fault/.test(document.body.textContent));
