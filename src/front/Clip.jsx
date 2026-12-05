@@ -14,10 +14,11 @@
 // A reader who asks for less motion gets the poster as a still and a Play
 // button, and the file is fetched only if they press it; turning that setting
 // on mid-visit stops and lets go of the video and asks for Play again. A
-// browser that cannot say what is on screen gets the same. The button
-// follows what the video element reports, so it says Pause only while frames
-// move. clip-state.js decides all of this; this file only wires it to the
-// browser.
+// browser that cannot say what is on screen gets the same, and once played
+// the box is measured on scroll and resize so it still pauses off screen. The
+// button follows what the video element reports, so it says Pause only while
+// frames move. clip-state.js decides all of this; this file only wires it to
+// the browser.
 //
 // The text alternative is on the poster, the picture a reader is given; the
 // video repeats it, so it is hidden from assistive technology and inert.
@@ -105,6 +106,30 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
     io.observe(el);
     return () => io.disconnect();
   }, [watch]);
+
+  // Nothing says when it is on screen, so once the reader has played it the
+  // box is measured on scroll and resize, at most once a frame, and it pauses
+  // when less than a quarter shows. It never starts from this alone: it only
+  // follows a press.
+  useEffect(() => {
+    if (watch || choice !== "play") return undefined;
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      if (box.current) setInView(ratioOf(box.current) >= IN_VIEW - 0.001);
+    };
+    const queue = () => {
+      if (!raf) raf = requestAnimationFrame(measure);
+    };
+    // Captured, so a scroll inside any container that holds it is heard too.
+    document.addEventListener("scroll", queue, { passive: true, capture: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      document.removeEventListener("scroll", queue, { capture: true });
+      window.removeEventListener("resize", queue);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [watch, choice]);
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.visibilityState === "hidden");
@@ -233,7 +258,7 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
     // start a video lets this one.
     const el = box.current;
     let seen = true;
-    if (watch && el) {
+    if (el) {
       if (ratioOf(el) < IN_VIEW) el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       seen = ratioOf(el) >= IN_VIEW - 0.001;
     }

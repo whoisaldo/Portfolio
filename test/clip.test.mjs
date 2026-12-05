@@ -372,6 +372,32 @@ test("a poster that loads just as the reader scrolls away fetches nothing, whate
   }
 });
 
+test("with no IntersectionObserver a loop the reader played pauses when scrolled away, and nothing starts it but a press", async () => {
+  const { where, played } = stage({ observer: false });
+  const scroll = async () =>
+    act(async () => {
+      document.dispatchEvent(new window.Event("scroll"));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+  const c = await mountClip();
+  await c.load();
+  where.top = -5000;
+  await scroll();
+  where.top = 0;
+  await scroll();
+  assert.equal(c.video(), null, "scrolling alone fetches and plays nothing");
+  await c.press();
+  const v = c.video();
+  assert.ok(played.includes(v));
+  await c.send("playing");
+  assert.equal(v.paused, false);
+  where.top = -5000; // scrolled away
+  await scroll();
+  assert.equal(v.paused, true, "paused off screen");
+  await c.done();
+  stage();
+});
+
 test("Play pressed with the frame nearly off screen brings it into view first", async () => {
   const { enter, where, played } = stage({ reduced: true });
   const c = await mountClip();
