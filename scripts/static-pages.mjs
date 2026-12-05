@@ -17,12 +17,19 @@
 // /feed.xml (site-files.mjs), so a new post is in all of them by being a file,
 // unless it says `unlisted: true` (src/front/posts.js).
 //
+// And from the pages in the sitemap and nothing else, for AI assistants and
+// the homepage's question box, /site.json, /llms.txt, /llms-full.txt and
+// /resume.json (site-data.mjs): each page's text as its component draws it,
+// the homepage's and the work pages' drawn here for that alone.
+//
 // Run after `vite build`:  node scripts/static-pages.mjs dist
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
 import { atomFeed, fontFiles, leadRatio, loadPrerender, robots, sitemap, stillLead, themeScript, withStaticCopy } from "./site-files.mjs";
+import { llmsFullTxt, llmsTxt, pageText, resumeJson, siteJson } from "./site-data.mjs";
+import { links, profile } from "../src/data/profile.js";
 
 const dist = process.argv[2] ?? "dist";
 const SITE = "https://aliyounes.dev";
@@ -89,6 +96,15 @@ const magazineFonts = () =>
 const homepage = template.match(/<link\s+rel="canonical"\s+href="([^"]*)"/)?.[1];
 if (!homepage) throw new Error(`static-pages: no canonical link in ${dist}/index.html`);
 const listed = [{ url: homepage }];
+// The same pages, for site.json and the rest: [{url, kind, slug?, title,
+// date?, summary, text}], `url` the path. The homepage's text is drawn
+// once the components are loaded, below.
+const pages = [];
+const unescape = (s) =>
+  s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const homeTitle = unescape(template.match(/<title>([^<]*)<\/title>/)?.[1] ?? "");
+const homeDescription = unescape(template.match(/<meta\s+name="description"\s+content="([^"]*)"/)?.[1] ?? "");
+if (!homeTitle || !homeDescription) throw new Error(`static-pages: no title or description in ${dist}/index.html`);
 
 const escape = (s) =>
   s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -104,7 +120,9 @@ function swap(html, pattern, replacement, what) {
 const meta = (attr, key) => new RegExp(`(<meta\\s+${attr}="${key}"\\s+content=")[^"]*(")`);
 
 // `extra` is markup for the end of the <head>, with or without a copy.
-function writePage(route, { title, description, type = "website", noindex = false, lastmod, body, head, extra }) {
+// `page` is the page for site.json: its kind, slug and date where it has
+// them, its name and its text. Its summary is its description.
+function writePage(route, { title, description, type = "website", noindex = false, lastmod, body, head, extra, page }) {
   // GitHub Pages redirects /route to /route/, so that is the address.
   const url = `${SITE}${route}/`;
   const t = escape(title);
@@ -129,12 +147,17 @@ function writePage(route, { title, description, type = "website", noindex = fals
   if (extra) html = swap(html, /<\/head>/, () => `${extra}  </head>`, "</head>");
   mkdirSync(join(dist, route), { recursive: true });
   writeFileSync(join(dist, route, "index.html"), html);
-  if (!noindex) listed.push({ url, lastmod });
+  if (!noindex) {
+    listed.push({ url, lastmod });
+    const { name, ...rest } = page;
+    pages.push({ url: `${route}/`, ...rest, title: name, summary: description ?? homeDescription });
+  }
   console.log(`static-pages: ${route}/${body ? " (with its text)" : ""}`);
 }
 
 // The blog's components, through Vite, as the work pages' data is below.
 const prerender = await loadPrerender();
+pages.push({ url: "/", kind: "home", title: homeTitle, summary: homeDescription, text: pageText(prerender.renderHome()) });
 
 // Which posts there are, from src/front/posts.js, the module the pages
 // themselves are drawn from, and not from a second reading of the files
@@ -158,7 +181,16 @@ for (const post of new Set([...posts, ...standalone])) {
 
 // The playground keeps the portfolio's own description; only the name and
 // the address are its own.
-writePage("/playground", { title: `${NAME} · Playground` });
+// Its text is what the homepage's card for it says: the playground is drawn
+// by WebGL, and has none of its own.
+const { module: home } = await runnerImport(fileURLToPath(new URL("../src/data/home.js", import.meta.url)), {
+  configFile: false,
+  logLevel: "silent",
+});
+writePage("/playground", {
+  title: `${NAME} · Playground`,
+  page: { kind: "page", name: "Playground", text: `${home.playgroundCard.title}\n${home.playgroundCard.body}` },
+});
 
 const BLOG = "Long write-ups of things I built, mostly the parts that went wrong first.";
 writePage("/blog", {
@@ -167,6 +199,7 @@ writePage("/blog", {
   lastmod: posts[0]?.date,
   body: prerender.renderIndex(),
   head: { css: frontCss, fonts },
+  page: { kind: "page", name: "Writing", text: pageText(prerender.renderIndex()) },
 });
 
 // The private blog: drafts shown to a few people before they are published.
@@ -209,6 +242,7 @@ console.log("static-pages: /recruiters/ -> /");
 for (const post of posts) {
   const magazine = post.layout === "magazine";
   let body = prerender.renderPost(post.slug);
+  const text = pageText(body, "article");
   let extra = "";
   if (magazine) {
     if (post.lead) extra += await leadRatio(dist, post, SITE);
@@ -223,6 +257,7 @@ for (const post of posts) {
     body,
     head: { css: postCss, fonts: magazine ? magazineFonts() : fonts },
     extra,
+    page: { kind: "post", slug: post.slug, date: post.date, name: post.title, text },
   });
 }
 
@@ -256,6 +291,11 @@ for (const slug of work.workSlugs) {
   writePage(`/work/${slug}`, {
     title: `${work.nameOf(kind, entry)} · ${NAME}`,
     description: kind === "project" ? entry.description : firstSentence(entry.description),
+    page: {
+      ...(kind === "project" ? { kind: "project", slug } : { kind: "page" }),
+      name: work.nameOf(kind, entry),
+      text: pageText(prerender.renderWork(slug)),
+    },
   });
 }
 
@@ -268,3 +308,42 @@ writeFileSync(
   atomFeed({ site: SITE, name: NAME, title: `Writing · ${NAME}`, subtitle: BLOG, posts }),
 );
 console.log(`static-pages: /sitemap.xml (${listed.length} pages), /robots.txt, /feed.xml (${posts.length} posts)`);
+
+// The files for assistants, from exactly the pages in the sitemap.
+if (pages.map((p) => `${SITE}${p.url}`).join("\n") !== listed.map((p) => p.url).join("\n")) {
+  throw new Error("static-pages: site.json's pages are not the sitemap's");
+}
+const site = {
+  name: NAME,
+  role: home.headline.join(" "),
+  url: SITE,
+  links: { github: links.github, x: links.x, linkedin: links.linkedin, resume: `${SITE}/resume.pdf` },
+};
+const siteFile = siteJson({ built: new Date().toISOString(), site, pages });
+writeFileSync(join(dist, "site.json"), siteFile);
+const about = { ...site, about: "His own site: where he has worked, what he has built and what he has written." };
+writeFileSync(join(dist, "llms.txt"), llmsTxt({ site: about, pages }));
+writeFileSync(join(dist, "llms-full.txt"), llmsFullTxt({ site: about, pages }));
+writeFileSync(
+  join(dist, "resume.json"),
+  resumeJson({
+    name: profile.name,
+    label: site.role,
+    url: SITE,
+    // The address the homepage's Email link writes to.
+    email: links.email.replace(/^mailto:/, ""),
+    profiles: [
+      { network: "X", url: links.x },
+      { network: "GitHub", url: links.github },
+      { network: "LinkedIn", url: links.linkedin },
+    ],
+    timeline: home.timeline,
+    school: profile.school,
+    projects: work.workSlugs
+      .map((slug) => ({ slug, ...work.findWork(slug) }))
+      .filter((w) => w.kind === "project")
+      .map(({ slug, entry }) => ({ name: entry.title, description: entry.pitch ?? entry.description, url: `${SITE}/work/${slug}/` })),
+    pageUrl: (slug) => `${SITE}/work/${slug}/`,
+  }),
+);
+console.log(`static-pages: /site.json (${pages.length} pages, ${Math.ceil(Buffer.byteLength(siteFile) / 1024)} KB), /llms.txt, /llms-full.txt, /resume.json`);

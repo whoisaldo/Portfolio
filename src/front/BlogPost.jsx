@@ -104,7 +104,7 @@ export function PostPage({ post, back, share, marker, rewrite, inside, editing }
       <FrontHeader />
       <main className={`${COLUMN} pb-24 pt-14 sm:pt-20`}>
         <article className={inside ? "relative" : undefined}>
-          <Link to={back.to} className={backLink}>
+          <Link to={back.to} className={backLink} data-nosnippet="">
             <ArrowLeft className="size-3.5" aria-hidden="true" /> {back.label}
           </Link>
           {marker}
