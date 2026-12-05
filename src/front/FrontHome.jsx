@@ -33,6 +33,7 @@ import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
+import Garage from "./Garage";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 import { hello } from "./hello";
 
@@ -649,6 +650,18 @@ export default function FrontHome() {
           )}
 
           {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} starTotal={github.starTotal} profile={links.github} linkClass={textLink} />}
+
+          {/* The two cars, live, on the page itself (src/front/Garage.jsx).
+              No link to the playground's garage: through the door the city
+              plays its intro and ends at its own top, not at the garage. */}
+          <section aria-labelledby="garage" className="relative mt-16 xl:mt-20">
+            <SectionLabel id="garage">Garage</SectionLabel>
+            <Garage />
+            <p className="mt-4 text-sm text-dim">
+              My two Audis, a 2013 S4 and a 2013 S6. <span className="[@media(pointer:coarse)]:hidden">Drag to turn them.</span>
+              <span className="hidden [@media(pointer:coarse)]:inline">Swipe to turn them.</span>
+            </p>
+          </section>
 
           <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">
             <Scatter items={SCATTER.playground} className="mb-12" />
