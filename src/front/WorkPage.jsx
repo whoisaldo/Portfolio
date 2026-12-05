@@ -90,12 +90,13 @@ const formatDay = (iso) => dayFormat.format(new Date(`${iso}T00:00:00Z`));
  * The newest changes from a product's release notes (`releaseNotes` in
  * projects.js, from the snapshot the deploy takes): the release they start
  * from, up to five changes, and the way to every release. A change ends with
- * its date only when the five come from more than one release.
+ * its date only when the ones shown span more than one day: the first line
+ * already gives the day.
  */
 function LatestChanges({ notes }) {
   const { latest, changes, all } = notes;
   const shown = changes.slice(0, 5);
-  const dated = new Set(shown.map((c) => c.tag)).size > 1;
+  const dated = new Set(shown.map((c) => c.date)).size > 1;
   const when = formatDay(latest.date);
   return (
     <Part title="Latest changes">
