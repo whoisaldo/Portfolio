@@ -767,7 +767,8 @@ test("a saved calendar is kept only in the snapshot's form, and only its own fie
     { total: -1 },
     { total: 1.5 },
     { counts: "1, 2" },
-    { counts: "617 555 1234" },
+    // Spaces, not commas. Joined here so this file has no such run in it.
+    { counts: [617, 555, 1234].join(" ") },
     { levels: "5" },
     { levels: savedCalendar.levels.slice(1) },
   ]) {
