@@ -74,6 +74,46 @@ test("only a list of stills that each name a whole picture is laid out as crops"
   assert.equal(cropsOnly([{ image: { src: "a" }, full: { alt: "nothing" } }]), false);
 });
 
+test("Eternal Monitor shows each screen's crop on the page and opens its whole picture in the viewer", async () => {
+  const monitor = await project("eternal-monitor");
+  const page = await mountPage("eternal-monitor");
+  try {
+    const items = page.items();
+    assert.equal(items.length, monitor.shots.length);
+    // The rows: in the manifest's order, the first of the odd run takes the
+    // whole row, and every one shares its row's mat and caption tracks.
+    const wide = wideShots(monitor.shots);
+    assert.deepEqual([...wide].map((s) => s.title), [monitor.shots[0].title]);
+    for (const [i, li] of items.entries()) {
+      const shot = monitor.shots[i];
+      assert.match(li.className, /sm:grid-rows-subgrid/, shot.title);
+      assert.equal(/sm:col-span-2/.test(li.className), wide.has(shot), shot.title);
+      const img = li.querySelector("img");
+      // The crop, with the alt text for the crop, never drawn wider than
+      // half its pixels.
+      assert.equal(img.getAttribute("src"), shot.image.src, shot.title);
+      assert.equal(img.getAttribute("alt"), shot.alt);
+      assert.equal(img.getAttribute("width"), String(shot.image.width));
+      assert.equal(img.style.maxWidth, `min(100%, ${shot.image.width / 2}px)`);
+      assert.equal(li.querySelector("figcaption p").textContent, shot.title);
+    }
+    // Each screen opens its whole picture, with that picture's alt text.
+    for (const [i, li] of items.entries()) {
+      const shot = monitor.shots[i];
+      await act(async () => li.querySelector("button").click());
+      assert.ok(page.host.querySelector("dialog").hasAttribute("open"), shot.title);
+      assert.equal(page.viewer().getAttribute("src"), shot.full.image.src, shot.title);
+      assert.notEqual(shot.full.image.src, shot.image.src);
+      assert.equal(page.viewer().getAttribute("alt"), shot.full.alt);
+    }
+    // And the viewer steps through the whole pictures in page order.
+    await act(async () => page.host.querySelector("button[aria-label='Next photo']").click());
+    assert.equal(page.viewer().getAttribute("src"), monitor.shots[0].full.image.src);
+  } finally {
+    await page.done();
+  }
+});
+
 test("a screen with no whole picture of its own opens itself, and its page keeps its layout", async () => {
   for (const slug of ["clawtrate", "exerly-fitness"]) {
     const p = await project(slug);

@@ -149,27 +149,62 @@ import EternalMonitor_HeroPoster_1920avif from "../assets/EternalMonitor/HeroPos
 import EternalMonitor_HeroPoster_1280webp from "../assets/EternalMonitor/HeroPoster-1280.webp";
 import EternalMonitor_HeroPoster_1920webp from "../assets/EternalMonitor/HeroPoster-1920.webp";
 import EternalMonitor_HeroPoster_thumb from "../assets/EternalMonitor/HeroPoster-320.webp";
-import EternalMonitor_StreamSecondScreen_1600avif from "../assets/EternalMonitor/StreamSecondScreen-1600.avif";
-import EternalMonitor_StreamSecondScreen_1600webp from "../assets/EternalMonitor/StreamSecondScreen-1600.webp";
+import EternalMonitor_StreamSecondScreenInline_1288avif from "../assets/EternalMonitor/StreamSecondScreenInline-1600.avif";
+import EternalMonitor_StreamSecondScreenInline_1288webp from "../assets/EternalMonitor/StreamSecondScreenInline-1600.webp";
+import EternalMonitor_StreamSecondScreenInline_thumb from "../assets/EternalMonitor/StreamSecondScreenInline-320.webp";
+import EternalMonitor_SettingsResolutionInline_1288avif from "../assets/EternalMonitor/SettingsResolutionInline-1600.avif";
+import EternalMonitor_SettingsResolutionInline_1288webp from "../assets/EternalMonitor/SettingsResolutionInline-1600.webp";
+import EternalMonitor_SettingsResolutionInline_thumb from "../assets/EternalMonitor/SettingsResolutionInline-320.webp";
+import EternalMonitor_PerformanceInline_1288avif from "../assets/EternalMonitor/PerformanceInline-1600.avif";
+import EternalMonitor_PerformanceInline_1288webp from "../assets/EternalMonitor/PerformanceInline-1600.webp";
+import EternalMonitor_PerformanceInline_thumb from "../assets/EternalMonitor/PerformanceInline-320.webp";
+import EternalMonitor_PairingQrInline_756avif from "../assets/EternalMonitor/PairingQrInline-1600.avif";
+import EternalMonitor_PairingQrInline_756webp from "../assets/EternalMonitor/PairingQrInline-1600.webp";
+import EternalMonitor_PairingQrInline_thumb from "../assets/EternalMonitor/PairingQrInline-320.webp";
+import EternalMonitor_IpadConnectInline_1200avif from "../assets/EternalMonitor/IpadConnectInline-1600.avif";
+import EternalMonitor_IpadConnectInline_1200webp from "../assets/EternalMonitor/IpadConnectInline-1600.webp";
+import EternalMonitor_IpadConnectInline_thumb from "../assets/EternalMonitor/IpadConnectInline-320.webp";
+import EternalMonitor_IpadSettingsPictureInline_1224avif from "../assets/EternalMonitor/IpadSettingsPictureInline-1600.avif";
+import EternalMonitor_IpadSettingsPictureInline_1224webp from "../assets/EternalMonitor/IpadSettingsPictureInline-1600.webp";
+import EternalMonitor_IpadSettingsPictureInline_thumb from "../assets/EternalMonitor/IpadSettingsPictureInline-320.webp";
+import EternalMonitor_IpadDrawingModeInline_1224avif from "../assets/EternalMonitor/IpadDrawingModeInline-1600.avif";
+import EternalMonitor_IpadDrawingModeInline_1224webp from "../assets/EternalMonitor/IpadDrawingModeInline-1600.webp";
+import EternalMonitor_IpadDrawingModeInline_thumb from "../assets/EternalMonitor/IpadDrawingModeInline-320.webp";
+import EternalMonitor_StreamSecondScreen_1280avif from "../assets/EternalMonitor/StreamSecondScreen-1280.avif";
+import EternalMonitor_StreamSecondScreen_1800avif from "../assets/EternalMonitor/StreamSecondScreen-2560.avif";
+import EternalMonitor_StreamSecondScreen_1280webp from "../assets/EternalMonitor/StreamSecondScreen-1280.webp";
+import EternalMonitor_StreamSecondScreen_1800webp from "../assets/EternalMonitor/StreamSecondScreen-2560.webp";
 import EternalMonitor_StreamSecondScreen_thumb from "../assets/EternalMonitor/StreamSecondScreen-320.webp";
-import EternalMonitor_SettingsResolution_1600avif from "../assets/EternalMonitor/SettingsResolution-1600.avif";
-import EternalMonitor_SettingsResolution_1600webp from "../assets/EternalMonitor/SettingsResolution-1600.webp";
+import EternalMonitor_SettingsResolution_1280avif from "../assets/EternalMonitor/SettingsResolution-1280.avif";
+import EternalMonitor_SettingsResolution_1800avif from "../assets/EternalMonitor/SettingsResolution-2560.avif";
+import EternalMonitor_SettingsResolution_1280webp from "../assets/EternalMonitor/SettingsResolution-1280.webp";
+import EternalMonitor_SettingsResolution_1800webp from "../assets/EternalMonitor/SettingsResolution-2560.webp";
 import EternalMonitor_SettingsResolution_thumb from "../assets/EternalMonitor/SettingsResolution-320.webp";
-import EternalMonitor_Performance_1600avif from "../assets/EternalMonitor/Performance-1600.avif";
-import EternalMonitor_Performance_1600webp from "../assets/EternalMonitor/Performance-1600.webp";
+import EternalMonitor_Performance_1280avif from "../assets/EternalMonitor/Performance-1280.avif";
+import EternalMonitor_Performance_1800avif from "../assets/EternalMonitor/Performance-2560.avif";
+import EternalMonitor_Performance_1280webp from "../assets/EternalMonitor/Performance-1280.webp";
+import EternalMonitor_Performance_1800webp from "../assets/EternalMonitor/Performance-2560.webp";
 import EternalMonitor_Performance_thumb from "../assets/EternalMonitor/Performance-320.webp";
-import EternalMonitor_PairingQr_1600avif from "../assets/EternalMonitor/PairingQr-1600.avif";
-import EternalMonitor_PairingQr_1600webp from "../assets/EternalMonitor/PairingQr-1600.webp";
+import EternalMonitor_PairingQr_1280avif from "../assets/EternalMonitor/PairingQr-1280.avif";
+import EternalMonitor_PairingQr_2080avif from "../assets/EternalMonitor/PairingQr-2560.avif";
+import EternalMonitor_PairingQr_1280webp from "../assets/EternalMonitor/PairingQr-1280.webp";
+import EternalMonitor_PairingQr_2080webp from "../assets/EternalMonitor/PairingQr-2560.webp";
 import EternalMonitor_PairingQr_thumb from "../assets/EternalMonitor/PairingQr-320.webp";
-import EternalMonitor_IpadConnect_1600avif from "../assets/EternalMonitor/IpadConnect-1600.avif";
-import EternalMonitor_IpadConnect_1600webp from "../assets/EternalMonitor/IpadConnect-1600.webp";
-import EternalMonitor_IpadConnect_thumb from "../assets/EternalMonitor/IpadConnect-320.webp";
-import EternalMonitor_IpadSettingsPicture_1600avif from "../assets/EternalMonitor/IpadSettingsPicture-1600.avif";
-import EternalMonitor_IpadSettingsPicture_1600webp from "../assets/EternalMonitor/IpadSettingsPicture-1600.webp";
-import EternalMonitor_IpadSettingsPicture_thumb from "../assets/EternalMonitor/IpadSettingsPicture-320.webp";
-import EternalMonitor_IpadDrawingMode_1600avif from "../assets/EternalMonitor/IpadDrawingMode-1600.avif";
-import EternalMonitor_IpadDrawingMode_1600webp from "../assets/EternalMonitor/IpadDrawingMode-1600.webp";
-import EternalMonitor_IpadDrawingMode_thumb from "../assets/EternalMonitor/IpadDrawingMode-320.webp";
+import EternalMonitor_IpadConnectFramed_1280avif from "../assets/EternalMonitor/IpadConnectFramed-1280.avif";
+import EternalMonitor_IpadConnectFramed_2516avif from "../assets/EternalMonitor/IpadConnectFramed-2560.avif";
+import EternalMonitor_IpadConnectFramed_1280webp from "../assets/EternalMonitor/IpadConnectFramed-1280.webp";
+import EternalMonitor_IpadConnectFramed_2516webp from "../assets/EternalMonitor/IpadConnectFramed-2560.webp";
+import EternalMonitor_IpadConnectFramed_thumb from "../assets/EternalMonitor/IpadConnectFramed-320.webp";
+import EternalMonitor_IpadSettingsPictureFramed_1280avif from "../assets/EternalMonitor/IpadSettingsPictureFramed-1280.avif";
+import EternalMonitor_IpadSettingsPictureFramed_2516avif from "../assets/EternalMonitor/IpadSettingsPictureFramed-2560.avif";
+import EternalMonitor_IpadSettingsPictureFramed_1280webp from "../assets/EternalMonitor/IpadSettingsPictureFramed-1280.webp";
+import EternalMonitor_IpadSettingsPictureFramed_2516webp from "../assets/EternalMonitor/IpadSettingsPictureFramed-2560.webp";
+import EternalMonitor_IpadSettingsPictureFramed_thumb from "../assets/EternalMonitor/IpadSettingsPictureFramed-320.webp";
+import EternalMonitor_IpadDrawingModeFramed_1280avif from "../assets/EternalMonitor/IpadDrawingModeFramed-1280.avif";
+import EternalMonitor_IpadDrawingModeFramed_2516avif from "../assets/EternalMonitor/IpadDrawingModeFramed-2560.avif";
+import EternalMonitor_IpadDrawingModeFramed_1280webp from "../assets/EternalMonitor/IpadDrawingModeFramed-1280.webp";
+import EternalMonitor_IpadDrawingModeFramed_2516webp from "../assets/EternalMonitor/IpadDrawingModeFramed-2560.webp";
+import EternalMonitor_IpadDrawingModeFramed_thumb from "../assets/EternalMonitor/IpadDrawingModeFramed-320.webp";
 import Clawtrate_HeroPoster_1280avif from "../assets/Clawtrate/HeroPoster-1280.avif";
 import Clawtrate_HeroPoster_1920avif from "../assets/Clawtrate/HeroPoster-1920.avif";
 import Clawtrate_HeroPoster_1280webp from "../assets/Clawtrate/HeroPoster-1280.webp";
@@ -584,75 +619,145 @@ export const images = {
     lqip: lqip["EternalMonitor/HeroPoster"],
     lqipKey: "EternalMonitor/HeroPoster",
   },
+  "EternalMonitor/StreamSecondScreenInline": {
+    src: EternalMonitor_StreamSecondScreenInline_1288webp,
+    width: 1288,
+    height: 684,
+    avif: { 1288: EternalMonitor_StreamSecondScreenInline_1288avif },
+    webp: { 1288: EternalMonitor_StreamSecondScreenInline_1288webp },
+    thumb: EternalMonitor_StreamSecondScreenInline_thumb,
+    lqip: lqip["EternalMonitor/StreamSecondScreenInline"],
+    lqipKey: "EternalMonitor/StreamSecondScreenInline",
+  },
+  "EternalMonitor/SettingsResolutionInline": {
+    src: EternalMonitor_SettingsResolutionInline_1288webp,
+    width: 1288,
+    height: 990,
+    avif: { 1288: EternalMonitor_SettingsResolutionInline_1288avif },
+    webp: { 1288: EternalMonitor_SettingsResolutionInline_1288webp },
+    thumb: EternalMonitor_SettingsResolutionInline_thumb,
+    lqip: lqip["EternalMonitor/SettingsResolutionInline"],
+    lqipKey: "EternalMonitor/SettingsResolutionInline",
+  },
+  "EternalMonitor/PerformanceInline": {
+    src: EternalMonitor_PerformanceInline_1288webp,
+    width: 1288,
+    height: 1184,
+    avif: { 1288: EternalMonitor_PerformanceInline_1288avif },
+    webp: { 1288: EternalMonitor_PerformanceInline_1288webp },
+    thumb: EternalMonitor_PerformanceInline_thumb,
+    lqip: lqip["EternalMonitor/PerformanceInline"],
+    lqipKey: "EternalMonitor/PerformanceInline",
+  },
+  "EternalMonitor/PairingQrInline": {
+    src: EternalMonitor_PairingQrInline_756webp,
+    width: 756,
+    height: 1061,
+    avif: { 756: EternalMonitor_PairingQrInline_756avif },
+    webp: { 756: EternalMonitor_PairingQrInline_756webp },
+    thumb: EternalMonitor_PairingQrInline_thumb,
+    lqip: lqip["EternalMonitor/PairingQrInline"],
+    lqipKey: "EternalMonitor/PairingQrInline",
+  },
+  "EternalMonitor/IpadConnectInline": {
+    src: EternalMonitor_IpadConnectInline_1200webp,
+    width: 1200,
+    height: 1279,
+    avif: { 1200: EternalMonitor_IpadConnectInline_1200avif },
+    webp: { 1200: EternalMonitor_IpadConnectInline_1200webp },
+    thumb: EternalMonitor_IpadConnectInline_thumb,
+    lqip: lqip["EternalMonitor/IpadConnectInline"],
+    lqipKey: "EternalMonitor/IpadConnectInline",
+  },
+  "EternalMonitor/IpadSettingsPictureInline": {
+    src: EternalMonitor_IpadSettingsPictureInline_1224webp,
+    width: 1224,
+    height: 1363,
+    avif: { 1224: EternalMonitor_IpadSettingsPictureInline_1224avif },
+    webp: { 1224: EternalMonitor_IpadSettingsPictureInline_1224webp },
+    thumb: EternalMonitor_IpadSettingsPictureInline_thumb,
+    lqip: lqip["EternalMonitor/IpadSettingsPictureInline"],
+    lqipKey: "EternalMonitor/IpadSettingsPictureInline",
+  },
+  "EternalMonitor/IpadDrawingModeInline": {
+    src: EternalMonitor_IpadDrawingModeInline_1224webp,
+    width: 1224,
+    height: 1363,
+    avif: { 1224: EternalMonitor_IpadDrawingModeInline_1224avif },
+    webp: { 1224: EternalMonitor_IpadDrawingModeInline_1224webp },
+    thumb: EternalMonitor_IpadDrawingModeInline_thumb,
+    lqip: lqip["EternalMonitor/IpadDrawingModeInline"],
+    lqipKey: "EternalMonitor/IpadDrawingModeInline",
+  },
   "EternalMonitor/StreamSecondScreen": {
-    src: EternalMonitor_StreamSecondScreen_1600webp,
-    width: 1600,
-    height: 1446,
-    avif: { 1600: EternalMonitor_StreamSecondScreen_1600avif },
-    webp: { 1600: EternalMonitor_StreamSecondScreen_1600webp },
+    src: EternalMonitor_StreamSecondScreen_1800webp,
+    width: 1800,
+    height: 1796,
+    avif: { 1280: EternalMonitor_StreamSecondScreen_1280avif, 1800: EternalMonitor_StreamSecondScreen_1800avif },
+    webp: { 1280: EternalMonitor_StreamSecondScreen_1280webp, 1800: EternalMonitor_StreamSecondScreen_1800webp },
     thumb: EternalMonitor_StreamSecondScreen_thumb,
     lqip: lqip["EternalMonitor/StreamSecondScreen"],
     lqipKey: "EternalMonitor/StreamSecondScreen",
   },
   "EternalMonitor/SettingsResolution": {
-    src: EternalMonitor_SettingsResolution_1600webp,
-    width: 1600,
-    height: 1446,
-    avif: { 1600: EternalMonitor_SettingsResolution_1600avif },
-    webp: { 1600: EternalMonitor_SettingsResolution_1600webp },
+    src: EternalMonitor_SettingsResolution_1800webp,
+    width: 1800,
+    height: 1970,
+    avif: { 1280: EternalMonitor_SettingsResolution_1280avif, 1800: EternalMonitor_SettingsResolution_1800avif },
+    webp: { 1280: EternalMonitor_SettingsResolution_1280webp, 1800: EternalMonitor_SettingsResolution_1800webp },
     thumb: EternalMonitor_SettingsResolution_thumb,
     lqip: lqip["EternalMonitor/SettingsResolution"],
     lqipKey: "EternalMonitor/SettingsResolution",
   },
   "EternalMonitor/Performance": {
-    src: EternalMonitor_Performance_1600webp,
-    width: 1600,
-    height: 1446,
-    avif: { 1600: EternalMonitor_Performance_1600avif },
-    webp: { 1600: EternalMonitor_Performance_1600webp },
+    src: EternalMonitor_Performance_1800webp,
+    width: 1800,
+    height: 1962,
+    avif: { 1280: EternalMonitor_Performance_1280avif, 1800: EternalMonitor_Performance_1800avif },
+    webp: { 1280: EternalMonitor_Performance_1280webp, 1800: EternalMonitor_Performance_1800webp },
     thumb: EternalMonitor_Performance_thumb,
     lqip: lqip["EternalMonitor/Performance"],
     lqipKey: "EternalMonitor/Performance",
   },
   "EternalMonitor/PairingQr": {
-    src: EternalMonitor_PairingQr_1600webp,
-    width: 1600,
-    height: 1446,
-    avif: { 1600: EternalMonitor_PairingQr_1600avif },
-    webp: { 1600: EternalMonitor_PairingQr_1600webp },
+    src: EternalMonitor_PairingQr_2080webp,
+    width: 2080,
+    height: 1880,
+    avif: { 1280: EternalMonitor_PairingQr_1280avif, 2080: EternalMonitor_PairingQr_2080avif },
+    webp: { 1280: EternalMonitor_PairingQr_1280webp, 2080: EternalMonitor_PairingQr_2080webp },
     thumb: EternalMonitor_PairingQr_thumb,
     lqip: lqip["EternalMonitor/PairingQr"],
     lqipKey: "EternalMonitor/PairingQr",
   },
-  "EternalMonitor/IpadConnect": {
-    src: EternalMonitor_IpadConnect_1600webp,
-    width: 1600,
-    height: 1103,
-    avif: { 1600: EternalMonitor_IpadConnect_1600avif },
-    webp: { 1600: EternalMonitor_IpadConnect_1600webp },
-    thumb: EternalMonitor_IpadConnect_thumb,
-    lqip: lqip["EternalMonitor/IpadConnect"],
-    lqipKey: "EternalMonitor/IpadConnect",
+  "EternalMonitor/IpadConnectFramed": {
+    src: EternalMonitor_IpadConnectFramed_2516webp,
+    width: 2516,
+    height: 1764,
+    avif: { 1280: EternalMonitor_IpadConnectFramed_1280avif, 2516: EternalMonitor_IpadConnectFramed_2516avif },
+    webp: { 1280: EternalMonitor_IpadConnectFramed_1280webp, 2516: EternalMonitor_IpadConnectFramed_2516webp },
+    thumb: EternalMonitor_IpadConnectFramed_thumb,
+    lqip: lqip["EternalMonitor/IpadConnectFramed"],
+    lqipKey: "EternalMonitor/IpadConnectFramed",
   },
-  "EternalMonitor/IpadSettingsPicture": {
-    src: EternalMonitor_IpadSettingsPicture_1600webp,
-    width: 1600,
-    height: 1103,
-    avif: { 1600: EternalMonitor_IpadSettingsPicture_1600avif },
-    webp: { 1600: EternalMonitor_IpadSettingsPicture_1600webp },
-    thumb: EternalMonitor_IpadSettingsPicture_thumb,
-    lqip: lqip["EternalMonitor/IpadSettingsPicture"],
-    lqipKey: "EternalMonitor/IpadSettingsPicture",
+  "EternalMonitor/IpadSettingsPictureFramed": {
+    src: EternalMonitor_IpadSettingsPictureFramed_2516webp,
+    width: 2516,
+    height: 1764,
+    avif: { 1280: EternalMonitor_IpadSettingsPictureFramed_1280avif, 2516: EternalMonitor_IpadSettingsPictureFramed_2516avif },
+    webp: { 1280: EternalMonitor_IpadSettingsPictureFramed_1280webp, 2516: EternalMonitor_IpadSettingsPictureFramed_2516webp },
+    thumb: EternalMonitor_IpadSettingsPictureFramed_thumb,
+    lqip: lqip["EternalMonitor/IpadSettingsPictureFramed"],
+    lqipKey: "EternalMonitor/IpadSettingsPictureFramed",
   },
-  "EternalMonitor/IpadDrawingMode": {
-    src: EternalMonitor_IpadDrawingMode_1600webp,
-    width: 1600,
-    height: 1103,
-    avif: { 1600: EternalMonitor_IpadDrawingMode_1600avif },
-    webp: { 1600: EternalMonitor_IpadDrawingMode_1600webp },
-    thumb: EternalMonitor_IpadDrawingMode_thumb,
-    lqip: lqip["EternalMonitor/IpadDrawingMode"],
-    lqipKey: "EternalMonitor/IpadDrawingMode",
+  "EternalMonitor/IpadDrawingModeFramed": {
+    src: EternalMonitor_IpadDrawingModeFramed_2516webp,
+    width: 2516,
+    height: 1764,
+    avif: { 1280: EternalMonitor_IpadDrawingModeFramed_1280avif, 2516: EternalMonitor_IpadDrawingModeFramed_2516avif },
+    webp: { 1280: EternalMonitor_IpadDrawingModeFramed_1280webp, 2516: EternalMonitor_IpadDrawingModeFramed_2516webp },
+    thumb: EternalMonitor_IpadDrawingModeFramed_thumb,
+    lqip: lqip["EternalMonitor/IpadDrawingModeFramed"],
+    lqipKey: "EternalMonitor/IpadDrawingModeFramed",
   },
   "Clawtrate/HeroPoster": {
     src: Clawtrate_HeroPoster_1920webp,

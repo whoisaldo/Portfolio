@@ -54,6 +54,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 //            fallback because these are the hero images.
 //   ui     : product screenshots, text-heavy, up to 3200x2000. Capped at 1600.
 //   poster : the first frame of a hero loop, at the video's 1920 and 1280.
+//   full   : a screenshot the viewer opens whole while the page shows a crop
+//            of it: at its own pixels, up to 2560, and at 1280.
 // ---------------------------------------------------------------------------
 export const SOURCES = [
   ["keyart", "KeyArt/KeyArt_Sideband.png"],
@@ -105,14 +107,25 @@ export const SOURCES = [
   // Eternal Monitor v0.3.6, made on 2026-12-04: the Windows app through its
   // own GUI test harness and the iPad app in the iOS Simulator. The poster
   // is the first frame of the page's hero loop (src/assets/EternalMonitor/HeroLoop.*).
+  // Each screen is a tight crop for the page (*Inline, cut from the 2x
+  // master with no scaling) and the whole picture the viewer opens: the
+  // Windows master, or the iPad screen in its display's corner shape
+  // (*Framed).
   ["poster", "EternalMonitor/HeroPoster.png"],
-  ["ui", "EternalMonitor/StreamSecondScreen.png"],
-  ["ui", "EternalMonitor/SettingsResolution.png"],
-  ["ui", "EternalMonitor/Performance.png"],
-  ["ui", "EternalMonitor/PairingQr.png"],
-  ["ui", "EternalMonitor/IpadConnect.png"],
-  ["ui", "EternalMonitor/IpadSettingsPicture.png"],
-  ["ui", "EternalMonitor/IpadDrawingMode.png"],
+  ["ui", "EternalMonitor/StreamSecondScreenInline.png"],
+  ["ui", "EternalMonitor/SettingsResolutionInline.png"],
+  ["ui", "EternalMonitor/PerformanceInline.png"],
+  ["ui", "EternalMonitor/PairingQrInline.png"],
+  ["ui", "EternalMonitor/IpadConnectInline.png"],
+  ["ui", "EternalMonitor/IpadSettingsPictureInline.png"],
+  ["ui", "EternalMonitor/IpadDrawingModeInline.png"],
+  ["full", "EternalMonitor/StreamSecondScreen.png"],
+  ["full", "EternalMonitor/SettingsResolution.png"],
+  ["full", "EternalMonitor/Performance.png"],
+  ["full", "EternalMonitor/PairingQr.png"],
+  ["full", "EternalMonitor/IpadConnectFramed.png"],
+  ["full", "EternalMonitor/IpadSettingsPictureFramed.png"],
+  ["full", "EternalMonitor/IpadDrawingModeFramed.png"],
 
   // Clawtrate at commit 749d9b8, made on 2026-12-04 in the app's own fixture
   // mode. The posters are the first frames of the page's two loops
@@ -226,6 +239,19 @@ PROFILES.logo = {
 // a laptop at 1x and for phones. The ui encoder, since it is a screenshot.
 PROFILES.poster = {
   widths: [1920, 1280],
+  avif: PROFILES.ui.avif,
+  webp: PROFILES.ui.webp,
+  jpegWidth: null,
+  jpeg: null,
+};
+
+// A screen's whole picture when the page shows only a crop of it
+// (`full` on a shot in src/data/projects.js). The viewer opens the first
+// width, which keeps the picture at its own pixels, so real size is the
+// capture's real size; 1280 is for the playground's Work deck and its
+// thumbnails. The ui encoder, since it is a screenshot.
+PROFILES.full = {
+  widths: [2560, 1280],
   avif: PROFILES.ui.avif,
   webp: PROFILES.ui.webp,
   jpegWidth: null,

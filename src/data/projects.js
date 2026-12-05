@@ -145,8 +145,10 @@ const erpLogo = { src: erpLogoSvg, width: 512, height: 512 };
 
 // Eternal Monitor v0.3.6, made on 2026-12-04 from the tag: the Windows app
 // drawn by its own GUI test harness, the iPad app in the iOS Simulator, with
-// the harness's fixture data. The Windows stills are a 1040 by 940 point
-// window, so they are nearly square; the iPad ones are its landscape screen.
+// the harness's fixture data, which every caption calls demo data. The
+// Windows stills are a window 900 points wide at 2x, the pairing dialog one
+// 1040 wide; the iPad ones are its landscape screen, which the viewer shows
+// in the display's own corner shape.
 const emPoster = img("EternalMonitor/HeroPoster");
 const emLogo = img("Products/EternalMonitorIcon");
 
@@ -162,55 +164,86 @@ const emFilm = {
   poster: emPoster,
   width: 1920,
   height: 1200,
-  // Everything that matters sits in the centre 4:3, so a phone shows that.
+  // The window fills the centre 4:3 edge to edge, so a phone shows that.
   crop: "4/3",
-  title: "An iPad becomes a second screen",
-  caption: "The Windows app waits for an iPad, one joins over Wi-Fi, and switching Use the iPad as to Second screen makes it an extra screen.",
-  alt: "EternalMonitor's Windows app on its Stream page. The pointer opens the QR code dialog, an iPad Pro joins over Wi-Fi, the dialog closes, and Use the iPad as switches from Mirror my screen to Second screen. Arrange screens appears, its tooltip says it opens Windows Settings at Display, and the numbers in the Connected iPad card update. The iPad then leaves and the page waits again.",
+  title: "An iPad as a second screen",
+  caption: "EternalMonitor's Windows app while an iPad Pro works as a second screen over Wi-Fi. The pointer shows what Arrange screens does and what the Delay figure measures. The numbers are demo data.",
+  alt: "EternalMonitor's Windows app on its Stream page, streaming to an iPad Pro over Wi-Fi with Use the iPad as set to Second screen. The pointer rests on Arrange screens, whose tooltip says it opens Windows Settings at Display, where you drag the screens into place. It then rests on the Delay figure, whose tooltip says it is the time from this PC's screen to the picture on the iPad, and leaves. The numbers in the Connected iPad card change every half second. All numbers and addresses are demo data.",
 };
 
+// Each screen shows a tight crop of its capture on the page (`image`, with
+// the alt text for that crop) and opens the whole picture in the viewer
+// (`full`, with its own alt text).
 const emShots = [
   {
-    image: img("EternalMonitor/StreamSecondScreen"),
+    image: img("EternalMonitor/StreamSecondScreenInline"),
     title: "The iPad as a second screen",
-    caption: "The Stream page shows an iPad Pro connected over Wi-Fi and used as an extra screen next to the main one.",
-    alt: "EternalMonitor's Windows app on its Stream page. The header reads Streaming to iPad Pro, Wi-Fi, Second screen, 1920 × 1080, 60 fps. Use the iPad as is set to Second screen, next to an Arrange screens button. Below are frame rate, delay and connection, the PC's address and pairing code, a Connected iPad card for an iPad Pro, and rows for Pairing, USB connection and PC audio.",
+    caption: "The Stream page while an iPad Pro is connected over Wi-Fi and used as a second screen, with Arrange screens next to the switch. Demo data.",
+    alt: "The status card of EternalMonitor's Stream page on Windows: Streaming to iPad Pro, Wi-Fi, Second screen, 1920 × 1080, 60 fps. Use the iPad as is set to Second screen, next to an Arrange screens button, and a note says the iPad is an extra screen you drag windows onto. Below are Frame rate 60 fps, Delay 18 ms and Connection Excellent. Demo data.",
+    full: {
+      image: img("EternalMonitor/StreamSecondScreen"),
+      alt: "EternalMonitor's Windows app on its Stream page. The status card reads Streaming to iPad Pro, Wi-Fi, Second screen, 1920 × 1080, 60 fps, with Use the iPad as set to Second screen and an Arrange screens button. Below are a Connect an iPad card with the PC's address and pairing code, and a Connected iPad card for an iPad Pro with round-trip time, latency, decode rate, loss and audio buffer. Demo data.",
+    },
   },
   {
-    image: img("EternalMonitor/SettingsResolution"),
-    title: "Display settings for the iPad",
-    caption: "Settings can match the iPad's resolution, turn the second screen to portrait and pick one of nine sizes for it.",
-    alt: "The Settings page of EternalMonitor's Windows app, Display section. How the iPad shows your PC is set to Second screen, Match the iPad's resolution is on, Orientation is Landscape, and the Resolution list is open with nine sizes, from 2420 × 1668 native down to 870 × 600, then 1920 × 1080, 1920 × 1200 and 2048 × 1536.",
+    image: img("EternalMonitor/SettingsResolutionInline"),
+    title: "Resolution of the second screen",
+    caption: "In Settings, Resolution sets the size of the second screen: the iPad's native size, smaller sizes or common PC sizes. The sizes come from a demo iPad Pro.",
+    alt: "The Resolution row of EternalMonitor's Settings on Windows with its list open: 2420 × 1668 native, 1814 × 1250, 1614 × 1112, 1210 × 834, 970 × 668, 870 × 600, 1920 × 1080, 1920 × 1200 and 2048 × 1536. Below the Resolution row, beside the open list, are the Frame rate, Video quality limit and Stream PC audio rows. Demo data.",
+    full: {
+      image: img("EternalMonitor/SettingsResolution"),
+      alt: "The Settings page of EternalMonitor's Windows app, Display section. How the iPad shows your PC is set to Second screen, Match the iPad's resolution is on, Orientation is Landscape, and the Resolution list is open with nine sizes, from 2420 × 1668 native down to 870 × 600, then 1920 × 1080, 1920 × 1200 and 2048 × 1536. Demo data.",
+    },
   },
   {
-    image: img("EternalMonitor/Performance"),
-    title: "Encoder and session details",
-    caption: "The Performance page charts how long each frame takes to encode and lists the encoder and the session.",
-    alt: "The Performance page of EternalMonitor's Windows app. Tiles show capture, encode and send at 60 fps and bandwidth at 14.8 Mbps. An Encode time chart shows a steady line near 1 ms with three spikes. The Encoder card names an NVIDIA GeForce RTX 4070 using H.264 NVENC, and the Session card lists uptime, frames, data and packets sent.",
+    image: img("EternalMonitor/PerformanceInline"),
+    title: "Encode time and encoder",
+    caption: "The Performance page charts how long each frame takes to encode and names the GPU and encoder. Demo data from a sample NVIDIA session, not a measurement.",
+    alt: "The Encode time chart of EternalMonitor's Performance page on Windows, average 1.1 ms and peak 3.5 ms, with a line near 1 ms and three spikes. Below it the Encoder card lists GPU NVIDIA GeForce RTX 4070, encoder H.264 NVENC, codec name h264_nvenc, resolution 1920 × 1080, capture display Extended display, target bitrate 15.0 Mbps and last frame size 32.8 KB. Demo data.",
+    full: {
+      image: img("EternalMonitor/Performance"),
+      alt: "The Performance page of EternalMonitor's Windows app. Tiles show capture, encode and send at 60 fps and bandwidth at 14.8 Mbps, an Encode time chart shows a line near 1 ms with three spikes, and the Encoder card names an NVIDIA GeForce RTX 4070 using H.264 NVENC. Demo data.",
+    },
   },
   {
-    image: img("EternalMonitor/PairingQr"),
-    title: "Pair with a QR code",
-    caption: "An iPad can connect by scanning this code with its camera. The code carries the PC's pairing key.",
-    alt: "A Scan to connect dialog over the Stream page of EternalMonitor's Windows app. It shows a QR code, the address 192.0.2.10:9876, a note that the code carries this PC's pairing key and should only be shown to trusted iPads, and a Done button.",
+    image: img("EternalMonitor/PairingQrInline"),
+    title: "Pairing with a QR code",
+    caption: "On the iPad, Scan QR code reads this code, which carries the PC's address and pairing key. Demo data: the address is a documentation address and connects to nothing.",
+    alt: "The Scan to connect dialog of EternalMonitor's Windows app: a QR code, the address 192.0.2.10:9876, a note that the code carries this PC's pairing key and should only be shown to iPads you trust, and a Done button. Demo data.",
+    full: {
+      image: img("EternalMonitor/PairingQr"),
+      alt: "The Scan to connect dialog over the Stream page of EternalMonitor's Windows app, with a QR code, the address 192.0.2.10:9876, a note about the pairing key and a Done button. Demo data.",
+    },
   },
   {
-    image: img("EternalMonitor/IpadConnect"),
+    image: img("EternalMonitor/IpadConnectInline"),
     title: "Connecting from the iPad",
-    caption: "The iPad app lists PCs it finds on the network, scans a QR code or takes an address, and can connect over a USB cable.",
-    alt: "The EternalMonitor iPad app's connect screen in landscape. Under the app's name, a Connect to your PC card has fields for the PC address and port, a Connect button, and Scan QR code and Find PCs buttons. Below, Found on this network lists EternalMonitor STUDIO-PC with Tap to connect, and a USB cable card says to plug the iPad into the PC.",
+    caption: "The iPad app finds PCs on the same network, scans a PC's QR code or takes its address, and can connect over a USB cable. The PC in the list is a demo entry.",
+    alt: "The EternalMonitor iPad app's connect screen: Use this iPad as a second screen for your Windows PC, a Connect to your PC card with PC address and Port fields, Connect, Scan QR code and Find PCs, then Found on this network with EternalMonitor STUDIO-PC at 192.0.2.10, and a USB cable card. The found PC is a demo entry.",
+    full: {
+      image: img("EternalMonitor/IpadConnectFramed"),
+      alt: "The EternalMonitor iPad app's whole connect screen in landscape, with the app's name, the Connect to your PC card, a found PC that is a demo entry, and the USB cable card.",
+    },
   },
   {
-    image: img("EternalMonitor/IpadSettingsPicture"),
+    image: img("EternalMonitor/IpadSettingsPictureInline"),
     title: "Fit or fill the picture",
     caption: "In the iPad's settings, Picture chooses whether the PC's picture fits the screen or fills it, beside switches such as Show stream stats.",
-    alt: "The EternalMonitor iPad app's Settings sheet, Streaming section, with rows for Frame rate, Play PC audio, Show stream stats, Keep screen awake and Picture. The Picture menu is open with Fit checked and Fill below it. Under it is the Connection section with three switches.",
+    alt: "The EternalMonitor iPad app's Settings sheet, Streaming section, with Frame rate 60 fps and switches for Play PC audio, Show stream stats and Keep screen awake. The Picture menu is open with Fit checked and Fill below it. Under it the Connection section has three switches.",
+    full: {
+      image: img("EternalMonitor/IpadSettingsPictureFramed"),
+      alt: "The EternalMonitor iPad app's Settings sheet over its connect screen, with the Picture menu open on Fit and Fill.",
+    },
   },
   {
-    image: img("EternalMonitor/IpadDrawingMode"),
+    image: img("EternalMonitor/IpadDrawingModeInline"),
     title: "Drawing mode for Apple Pencil",
     caption: "Drawing mode lets Apple Pencil draw in Windows apps with pressure and tilt, and ignores fingers on the picture.",
-    alt: "The EternalMonitor iPad app's Settings sheet scrolled to Control and Apple Pencil. Control PC is on, the Command key acts as Ctrl, and Drawing mode is switched on, with a note that it draws with Apple Pencil in Windows apps with pressure and tilt. Below, Connected PC says Not connected.",
+    alt: "The EternalMonitor iPad app's Settings sheet at Control and Apple Pencil. Control PC is on, the Command key acts as Ctrl, and Drawing mode is on, with a note that it draws with Apple Pencil in Windows apps with pressure and tilt. Connected PC says Not connected.",
+    full: {
+      image: img("EternalMonitor/IpadDrawingModeFramed"),
+      alt: "The EternalMonitor iPad app's Settings sheet over its connect screen, scrolled to Control and Apple Pencil, with Drawing mode on.",
+    },
   },
 ];
 
@@ -512,7 +545,8 @@ export const featuredProjects = [
     live: "https://eternalmonitor.dev",
     film: emFilm,
     shots: emShots,
-    images: [kaEternalMonitor, ...emShots.map((s) => s.image)],
+    // The Work deck gets each screen's whole picture, not the page's crop.
+    images: [kaEternalMonitor, ...emShots.map((s) => s.full.image)],
     imageLabels: ["Frame Transport", ...emShots.map((s) => s.title)],
     // From the GitHub snapshot, so they are as new as the last deploy.
     metrics: [

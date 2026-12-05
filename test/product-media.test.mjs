@@ -25,9 +25,9 @@ const CLAWTRATE = [
 ];
 const MONITOR = [
   "The iPad as a second screen",
-  "Display settings for the iPad",
-  "Encoder and session details",
-  "Pair with a QR code",
+  "Resolution of the second screen",
+  "Encode time and encoder",
+  "Pairing with a QR code",
   "Connecting from the iPad",
   "Fit or fill the picture",
   "Drawing mode for Apple Pencil",
@@ -60,6 +60,25 @@ test("each page leads with its loop and shows the new screens in the manifest's 
       assert.ok(video.poster.src, "the poster went through the image pipeline");
     }
   }
+  // Eternal Monitor's screens are crops for the page, each naming the whole
+  // picture the viewer opens: the Windows master, or the iPad screen framed.
+  // A crop is cut with no scaling, so it is never larger than its picture.
+  for (const s of monitor.shots) {
+    assert.ok(s.image?.src && s.full?.image?.src && s.full.alt, s.title);
+    assert.notEqual(s.full.image.src, s.image.src, s.title);
+    assert.notEqual(s.full.alt, s.alt, `${s.title}: the page's alt text describes the crop`);
+    assert.ok(s.image.width <= s.full.image.width && s.image.height <= s.full.image.height, s.title);
+  }
+  assert.deepEqual(monitor.shots.map((s) => /Framed/.test(s.full.image.lqipKey)), [false, false, false, false, true, true, true]);
+  // The numbers and addresses on the Windows screens and the loop are demo
+  // data, and their words say so; so does the iPad's list of found PCs.
+  for (const item of [monitor.film, ...monitor.shots.slice(0, 5)]) {
+    assert.match(item.caption, /demo/i, item.title);
+    assert.match(item.alt, /demo/i, item.title);
+  }
+  // Nothing about the loop's length: a later cut of the same size and format
+  // replaces the files at the same paths.
+  for (const words of [monitor.film.title, monitor.film.caption]) assert.doesNotMatch(words, /\d+(\.\d+)?\s*(s|sec|seconds)\b/, words);
   // The one loop among Clawtrate's screens follows the chart still, its pair.
   assert.deepEqual(claw.shots.map((s) => Boolean(s.video)), [false, false, false, false, true, false, false, false]);
 });
@@ -68,7 +87,8 @@ test("the playground reads the new stills and never a video, and Eternal Rich Pr
   const { featuredProjects } = await loadModule("/src/data/projects.js");
   const monitor = featuredProjects.find((p) => p.slug === "eternal-monitor");
   assert.equal(monitor.images.length, 8);
-  assert.deepEqual(monitor.images.slice(1), monitor.shots.map((s) => s.image));
+  // The Work deck shows each screen's whole picture, not the page's crop.
+  assert.deepEqual(monitor.images.slice(1), monitor.shots.map((s) => s.full.image));
   assert.deepEqual(monitor.imageLabels, ["Frame Transport", ...MONITOR]);
   for (const p of featuredProjects) {
     for (const image of p.images ?? []) assert.doesNotMatch(String(image.src ?? image), /\.(webm|mp4)$/, p.slug);
