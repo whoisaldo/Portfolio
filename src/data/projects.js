@@ -49,6 +49,7 @@ import { img } from "./images";
 // Eternal Monitor's stars, forks, releases and downloads, and every
 // product's stars, refreshed daily by scripts/github-snapshot.mjs.
 import github from "./github.json";
+import { readableNotes } from "./release-notes";
 // Eternal Rich Presence's logo is a vector, eternalrichpresence.dev's own
 // icon, so it skips the raster pipeline.
 import erpLogoSvg from "../assets/Products/eternal-rich-presence.svg";
@@ -74,13 +75,10 @@ const monitor = github.eternalMonitor;
 /** A product's stars from the snapshot, or null when it has none for it. */
 const starsOf = (repo) => github.products?.find((p) => p.repo.toLowerCase() === repo.toLowerCase())?.stars ?? null;
 /** A product's latest release and the newest changes in its release notes,
- *  from the snapshot, for "Latest changes" on its page, with the address of
- *  all its releases, built from the repository's name written here and not
- *  from the snapshot; or null when it has no change to list. */
-const releaseNotesOf = (repo) => {
-  const p = github.products?.find((x) => x.repo.toLowerCase() === repo.toLowerCase());
-  return p?.latest && p.changes?.length ? { latest: p.latest, changes: p.changes, all: `https://github.com/${repo}/releases` } : null;
-};
+ *  from the snapshot, for "Latest changes" on its page; or null when it has
+ *  none the page can read (release-notes.js). */
+const releaseNotesOf = (repo) =>
+  readableNotes(github.products?.find((x) => x.repo.toLowerCase() === repo.toLowerCase()), repo);
 /** The stars metric, or nothing, so a page without them leaves no gap. */
 const starsMetric = (repo) => {
   const stars = starsOf(repo);
