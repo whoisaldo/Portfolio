@@ -1,65 +1,101 @@
 // test/wifi-model.test.mjs: what one iPad in "Break the Wi-Fi" shows and
-// counts (src/front/wifi-model.js), from made-up frames: when it is frozen,
+// counts (src/front/wifi-model.js), from made-up frames: what a freeze is,
 // the three numbers under it, and the clock on its screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FROZEN_AFTER, PRESETS, START, advanceSide, clockText, glideAt, isFrozen, isRestoring, newSide, newTally, numbersOf } from "../src/front/wifi-model.js";
+import { FREEZE, LONG_FREEZE, PRESETS, START, advanceSide, clockText, glideAt, isRestoring, newSide, newTally, numbersOf } from "../src/front/wifi-model.js";
 
 const ms = (n) => n * 1000;
 /** A frame's fate as the engine reports it. */
 const frame = (seq, captured, known, { keyframe = false, shown = true } = {}) => [seq, keyframe ? 1 : 0, ms(captured), ms(known), shown ? 1 : 0];
 
-test("a side is frozen while the newest picture it shows is more than 100 ms old", () => {
+test("a freeze is a gap of more than 100 ms between two pictures shown, however old the pictures are", () => {
   const side = newSide();
-  advanceSide(side, frame(1, 0, 5, { keyframe: true }), ms(100));
-  assert.equal(side.captured, 0);
-  assert.equal(isFrozen(side), false, "exactly 100 ms old");
-  advanceSide(side, [], ms(101));
-  assert.equal(isFrozen(side), true);
-  // A newer picture thaws it at once, however late it arrives.
-  advanceSide(side, frame(2, 17, 101), ms(101));
-  assert.equal(isFrozen(side), false);
-  assert.equal(FROZEN_AFTER, ms(100));
+  // Late but moving: every picture is shown 300 ms after it was captured,
+  // 50 ms after the one before. No freeze.
+  for (let i = 0; i < 20; i++) advanceSide(side, frame(i + 1, i * 50, 300 + i * 50, { keyframe: i === 0 }), ms(300 + i * 50));
+  // From the start to the first picture, 300 ms with nothing on the screen.
+  assert.equal(side.tally.longest, ms(300));
+  side.tally = newTally(side.now);
+  for (let i = 20; i < 40; i++) advanceSide(side, frame(i + 1, i * 50, 300 + i * 50), ms(300 + i * 50));
+  assert.equal(side.tally.longest, 0);
+  assert.deepEqual(numbersOf(side), { longest: "0.0 s", over: "0", keyframes: "0 of 0" });
+  // A gap of exactly 100 ms is not one; a gap still open counts as it grows.
+  const t = side.now;
+  advanceSide(side, [], t + ms(100));
+  assert.equal(side.tally.longest, 0);
+  advanceSide(side, [], t + ms(101));
+  assert.equal(side.tally.longest, ms(101));
+  assert.equal(FREEZE, ms(100));
+  assert.equal(LONG_FREEZE, ms(1000));
 });
 
-test("a frame that is lost, or older than the picture, does not change the picture", () => {
+test("a frame that is lost, or older than the picture, does not change the picture or close the gap", () => {
   const side = newSide();
   advanceSide(side, [...frame(1, 0, 3, { keyframe: true }), ...frame(2, 17, 20, { shown: false })], ms(30));
   assert.equal(side.captured, 0);
   assert.equal(side.shownAt, ms(3));
   assert.deepEqual(side.frames.map((f) => [f.captured, f.keyframe, f.shown]), [[0, true, true], [ms(17), false, false]]);
+  advanceSide(side, frame(0, -10, 400), ms(400));
+  assert.equal(side.shownAt, ms(3));
+  assert.equal(side.tally.longest, ms(397));
 });
 
-test("time frozen and the longest freeze are counted exactly, between the moments frames arrive", () => {
+test("the longest freeze and the freezes over a second are counted exactly, between the moments frames are shown", () => {
   const side = newSide();
-  // Shown at once, then nothing until 1.5 s, when a frame captured at 1.4 s
-  // arrives; then 2 s with nothing.
+  // Shown at 2 ms, then nothing until 1.5 s; then 2 s with nothing.
   advanceSide(side, frame(1, 0, 2, { keyframe: true }), ms(1000));
+  assert.equal(side.tally.longest, ms(998));
+  assert.equal(side.tally.over, 0);
   advanceSide(side, frame(2, 1400, 1500), ms(1500));
-  assert.equal(side.tally.frozen, ms(1400));
-  assert.equal(side.tally.longest, ms(1500));
+  assert.equal(side.tally.longest, ms(1498));
+  assert.equal(side.tally.over, 1);
+  // Open: counted once it passes a second, and only once.
+  advanceSide(side, [], ms(2500));
+  assert.equal(side.tally.over, 1);
+  advanceSide(side, [], ms(2501));
+  assert.equal(side.tally.over, 2);
   advanceSide(side, [], ms(3500));
-  // Frozen from 1.5 s (the picture already 100 ms old) to 3.5 s.
-  assert.equal(side.tally.frozen, ms(1400 + 2000));
-  assert.equal(side.tally.longest, ms(2100));
-  assert.deepEqual(numbersOf(side), { longest: "2.1 s", frozen: "97%", keyframes: "1 of 1" });
+  assert.equal(side.tally.over, 2);
+  assert.equal(side.tally.longest, ms(2000));
+  assert.deepEqual(numbersOf(side), { longest: "2.0 s", over: "2", keyframes: "1 of 1" });
+  // When it closes it is not counted again; a gap of exactly a second is
+  // not one over a second.
+  advanceSide(side, [...frame(3, 3400, 3500), ...frame(4, 3417, 4500)], ms(4500));
+  assert.equal(side.tally.over, 2);
+  advanceSide(side, frame(5, 4400, 5501), ms(5501));
+  assert.equal(side.tally.over, 3);
+});
+
+test("the longest freeze is cut to tenths, so it reads 1.0 s only once one freeze has passed a second", () => {
+  const side = newSide();
+  advanceSide(side, frame(1, 0, 0, { keyframe: true }), ms(999));
+  assert.deepEqual(numbersOf(side), { longest: "0.9 s", over: "0", keyframes: "1 of 1" });
+  advanceSide(side, [], ms(1001));
+  assert.deepEqual(numbersOf(side), { longest: "1.0 s", over: "1", keyframes: "1 of 1" });
+  advanceSide(side, [], ms(12_345));
+  assert.equal(numbersOf(side).longest, "12.3 s");
 });
 
 test("the numbers start again from a new tally, and count only frames captured since", () => {
   const side = newSide();
-  advanceSide(side, [...frame(1, 0, 2, { keyframe: true }), ...frame(31, 500, 900, { keyframe: true, shown: false })], ms(1000));
+  advanceSide(side, [...frame(1, 0, 2, { keyframe: true }), ...frame(31, 500, 900, { keyframe: true, shown: false })], ms(1300));
   assert.equal(side.tally.keyframes, 2);
   assert.equal(side.tally.whole, 1);
+  assert.equal(side.tally.over, 1);
   side.tally = newTally(side.now);
-  assert.deepEqual(numbersOf(side), { longest: "0.0 s", frozen: "0%", keyframes: "0 of 0" });
+  assert.deepEqual(numbersOf(side), { longest: "0.0 s", over: "0", keyframes: "0 of 0" });
   // A keyframe captured before the change, known after it, is not counted;
-  // the freeze already going on counts from the change.
-  advanceSide(side, [...frame(55, 950, 1100, { keyframe: true }), ...frame(61, 1010, 1200, { keyframe: true })], ms(1500));
+  // the gap already open (since 2 ms) counts from the change, at 1.3 s.
+  advanceSide(side, frame(55, 950, 1390, { keyframe: true }), ms(1390));
+  assert.equal(side.tally.longest, 0);
+  advanceSide(side, frame(61, 1310, 1600, { keyframe: true }), ms(1700));
   assert.equal(side.tally.keyframes, 1);
   assert.equal(side.tally.whole, 1);
-  assert.equal(side.tally.frozen, ms(500));
-  assert.equal(side.tally.longest, ms(1500 - 1010));
-  assert.deepEqual(numbersOf(side), { longest: "0.5 s", frozen: "100%", keyframes: "1 of 1" });
+  assert.equal(side.tally.longest, ms(1600 - 1390));
+  advanceSide(side, [], ms(2700));
+  assert.equal(side.tally.longest, ms(1100));
+  assert.deepEqual(numbersOf(side), { longest: "1.1 s", over: "1", keyframes: "1 of 1" });
 });
 
 test("the iPad says it is restoring the picture once nothing new has shown for a second", () => {

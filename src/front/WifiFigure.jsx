@@ -23,7 +23,7 @@ const SIDES = [
   { key: "before", label: "0.3.4" },
   { key: "after", label: "0.3.5 and later" },
 ];
-const NO_NUMBERS = { longest: "0.0 s", frozen: "0%", keyframes: "0 of 0" };
+const NO_NUMBERS = { longest: "0.0 s", over: "0", keyframes: "0 of 0" };
 const LEGEND = [
   { label: "Shown", className: "h-2.5 bg-bone/55" },
   { label: "Keyframe", className: "h-[18px] bg-volt" },
@@ -64,15 +64,18 @@ function Ipad({ parts }) {
 function Numbers({ numbers }) {
   const rows = [
     ["Longest freeze", numbers.longest],
-    ["Time frozen", numbers.frozen],
+    ["Freezes over 1 s", numbers.over],
     ["Keyframes whole", numbers.keyframes],
   ];
+  // Side by side only where the column has room for the widest of them
+  // (see .wifi-numbers); a number never wraps, so the mat keeps its height
+  // however large they grow.
   return (
-    <dl className="mt-4 grid gap-x-4 gap-y-3 sm:grid-cols-3">
+    <dl className="wifi-numbers mt-4 gap-x-4 gap-y-3">
       {rows.map(([label, value]) => (
         <div key={label} className="flex min-w-0 flex-col-reverse justify-end border-t border-ink-line pt-2.5">
           <dt className="mt-1 text-pretty text-xs leading-snug text-dim sm:text-sm">{label}</dt>
-          <dd className="font-display text-base font-semibold leading-none tabular-nums text-bone sm:text-lg">{value}</dd>
+          <dd className="whitespace-nowrap font-display text-base font-semibold leading-none tabular-nums text-bone sm:text-lg">{value}</dd>
         </div>
       ))}
     </dl>
@@ -143,8 +146,12 @@ export default function WifiFigure() {
       return undefined;
     }
     const near = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: NEAR });
-    const seen = new IntersectionObserver(([e]) => setInView(e.isIntersecting && e.intersectionRatio >= IN_VIEW - 0.001), {
-      threshold: [0, IN_VIEW, 0.5, 1],
+    // Called whenever the share on screen crosses a quarter, either way, and
+    // with the share the browser decided that crossing on, so it is taken as
+    // it is: a callback just under a quarter means below it, however slowly
+    // the page scrolled there.
+    const seen = new IntersectionObserver(([e]) => setInView(e.isIntersecting && e.intersectionRatio >= IN_VIEW), {
+      threshold: [0, IN_VIEW],
     });
     near.observe(section.current);
     seen.observe(mat.current);
@@ -228,7 +235,7 @@ export default function WifiFigure() {
           <div className={failed ? "invisible" : undefined}>
             <div className="grid grid-cols-2 gap-x-3 sm:gap-x-6 lg:gap-x-10">
               {SIDES.map((side, i) => (
-                <div key={side.key} className="min-w-0">
+                <div key={side.key} className="wifi-side min-w-0">
                   <p className="mb-2 text-xs tabular-nums text-dim sm:text-sm">{side.label}</p>
                   <Ipad parts={parts[i]} />
                   <canvas ref={traces[i]} className="mt-3 block h-[18px] w-full" aria-hidden="true" />

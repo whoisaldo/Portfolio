@@ -27,14 +27,23 @@ function run(engine, seed, loss, held) {
     advanceSide(side, engine.advance(t), t);
   }
   const { tally } = side;
-  return { whole: tally.whole, keyframes: tally.keyframes, longest: tally.longest / 1e6, frozen: tally.frozen / side.now, totals: engine.totals() };
+  return { whole: tally.whole, keyframes: tally.keyframes, longest: tally.longest / 1e6, over: tally.over, open: side.now - side.shownAt, totals: engine.totals() };
 }
 
-const row = (r) => `${r.whole} of ${r.keyframes}, longest ${r.longest.toFixed(2)} s, frozen ${(100 * r.frozen).toFixed(1)}%`;
+const row = (r) => `${r.whole} of ${r.keyframes}, longest ${r.longest.toFixed(2)} s, ${r.over} over 1 s`;
+
+/** The figure's longest freeze is the project's own measure: the longest
+ *  time between two frames shown. The engine counts a gap when it closes;
+ *  the figure also counts the one still open at the end. */
+function sameLongest(r, what) {
+  const gap = Math.max(r.totals[4], r.open);
+  assert.equal(r.longest, gap > 100_000 ? gap / 1e6 : 0, what);
+}
 
 test("with the project's own random stream, each engine repeats what the project recorded", () => {
-  const before = run(engines.before, 0, 10, 30).totals;
-  const after = run(engines.after, 0, 10, 30).totals;
+  const runs = [run(engines.before, 0, 10, 30), run(engines.after, 0, 10, 30)];
+  runs.forEach((r, i) => sameLongest(r, `seed 0, ${i ? "after" : "before"}`));
+  const [before, after] = runs.map((r) => r.totals);
   // Frames, keyframes sent, keyframes complete, longest time between
   // decodable frames.
   assert.deepEqual([before[0], before[1], before[2], Math.round(before[4] / 1e5) / 10], [7201, 390, 148, 3.4]);
@@ -47,6 +56,8 @@ for (const preset of PRESETS) {
       const before = run(engines.before, seed, preset.loss, preset.held);
       const after = run(engines.after, seed, preset.loss, preset.held);
       t.diagnostic(`seed ${seed}: 0.3.4 ${row(before)} | 0.3.6 ${row(after)}`);
+      sameLongest(before, `seed ${seed}, before`);
+      sameLongest(after, `seed ${seed}, after`);
       if (preset.loss === 0) {
         // Nothing to repair: both receivers see the same stream.
         assert.deepEqual(before, after, `seed ${seed}`);
@@ -54,12 +65,12 @@ for (const preset of PRESETS) {
       }
       assert.ok(before.whole / before.keyframes <= after.whole / after.keyframes, `seed ${seed} keyframes`);
       assert.ok(before.longest >= after.longest, `seed ${seed} longest freeze`);
-      assert.ok(before.frozen >= after.frozen, `seed ${seed} time frozen`);
+      assert.ok(before.over >= after.over, `seed ${seed} freezes over 1 s`);
       if (preset.name === "Bad Wi-Fi") {
         // The case the project measured: clearly worse before, as recorded.
         assert.ok(before.whole < before.keyframes / 2 && after.whole >= after.keyframes * 0.95, `seed ${seed}: ${row(before)} | ${row(after)}`);
         assert.ok(before.longest > 2 && after.longest < 1, `seed ${seed}: ${row(before)} | ${row(after)}`);
-        assert.ok(before.frozen > after.frozen + 0.15, `seed ${seed}: ${row(before)} | ${row(after)}`);
+        assert.ok(before.over >= 10 && after.over === 0, `seed ${seed}: ${row(before)} | ${row(after)}`);
       }
     }
   });

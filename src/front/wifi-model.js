@@ -8,8 +8,10 @@
 // reports each frame once its fate is known, in the order fates became known:
 // [seq, keyframe, captured at, known at, shown], five numbers a frame.
 
-/** A side is frozen while the newest frame it has shown is older than this. */
-export const FROZEN_AFTER = 100_000;
+/** A gap between two pictures a side shows longer than this is a freeze. */
+export const FREEZE = 100_000;
+/** The middle number counts freezes longer than this. */
+export const LONG_FREEZE = 1_000_000;
 /** With nothing new shown for this long, the iPad says it is restoring. */
 export const RESTORING_AFTER = 1_000_000;
 /** The window glides across the screen and back once in this long. */
@@ -28,17 +30,25 @@ export function newSide(now = 0) {
   return { now, captured: now, shownAt: now, frames: [], tally: newTally(now) };
 }
 
-/** The three numbers, counted from `since`. */
+/**
+ * The three numbers, counted from `since`: the longest freeze, how many
+ * freezes passed a second, keyframes captured and how many were shown.
+ * `counted` says whether the gap open now has been counted as one past a
+ * second.
+ */
 export function newTally(since) {
-  return { since, frozen: 0, longest: 0, keyframes: 0, whole: 0 };
+  return { since, longest: 0, over: 0, counted: false, keyframes: 0, whole: 0 };
 }
 
 /**
  * Moves `side` to `until`, through the frames whose fates became known on the
- * way (`settled`, the engine's numbers, in order). Frozen time and the
- * longest freeze are counted exactly between those moments, so the numbers do
- * not depend on how often the page draws. Frames captured before the tally
- * started are not counted in it. Frames older than `keep` are let go.
+ * way (`settled`, the engine's numbers, in order). A freeze is the gap
+ * between two pictures shown one after the other, in the simulated time they
+ * were shown, when it is longer than 100 ms; the gap still open counts at its
+ * length so far. Gaps are measured exactly at the moments frames arrive, so
+ * the numbers do not depend on how often the page draws. A gap open when the
+ * tally started counts from then, and frames captured before it are not
+ * counted in it. Frames older than `keep` are let go.
  */
 export function advanceSide(side, settled, until, keep = 6_000_000) {
   for (let i = 0; i + 4 < settled.length; i += 5) {
@@ -50,8 +60,10 @@ export function advanceSide(side, settled, until, keep = 6_000_000) {
       side.tally.whole += keyframe & shown;
     }
     if (shown && captured >= side.captured) {
+      // A new picture: the gap before it closes.
       side.captured = captured;
       side.shownAt = known;
+      side.tally.counted = false;
     }
   }
   pass(side, until);
@@ -62,22 +74,17 @@ export function advanceSide(side, settled, until, keep = 6_000_000) {
   return side;
 }
 
-/** Counts the time from `side.now` to `t`, with the picture unchanged. */
+/** Moves `side.now` to `t` with the picture unchanged: the open gap grows. */
 function pass(side, t) {
   if (t <= side.now) return;
-  const { tally } = side;
-  const start = Math.max(side.now, tally.since);
-  const frozenFrom = Math.max(start, side.captured + FROZEN_AFTER);
-  if (t > frozenFrom) {
-    tally.frozen += t - frozenFrom;
-    tally.longest = Math.max(tally.longest, t - Math.max(side.captured, tally.since));
-  }
   side.now = t;
-}
-
-/** True while the newest picture shown is more than 100 ms old. */
-export function isFrozen(side) {
-  return side.now - side.captured > FROZEN_AFTER;
+  const { tally } = side;
+  const gap = t - Math.max(side.shownAt, tally.since);
+  if (gap > FREEZE) tally.longest = Math.max(tally.longest, gap);
+  if (gap > LONG_FREEZE && !tally.counted) {
+    tally.over += 1;
+    tally.counted = true;
+  }
 }
 
 /** True once nothing new has been shown for a second. */
@@ -85,13 +92,14 @@ export function isRestoring(side) {
   return side.now - side.shownAt >= RESTORING_AFTER;
 }
 
-/** The three numbers as the figure writes them. */
+/** The three numbers as the figure writes them. The longest freeze is cut
+ *  to tenths, not rounded, so it reads 1.0 s or more only once a freeze has
+ *  passed a second and the middle number has counted it. */
 export function numbersOf(side) {
   const { tally } = side;
-  const span = side.now - tally.since;
   return {
-    longest: `${(tally.longest / 1e6).toFixed(1)} s`,
-    frozen: `${span > 0 ? Math.round((100 * tally.frozen) / span) : 0}%`,
+    longest: `${(Math.floor(tally.longest / 1e5) / 10).toFixed(1)} s`,
+    over: String(tally.over),
     keyframes: `${tally.whole} of ${tally.keyframes}`,
   };
 }

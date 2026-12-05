@@ -256,6 +256,15 @@ html:has(dialog[open]) {
   border: 1px solid rgb(236 234 228 / 0.18);
 }
 
+/* The three numbers under an iPad: one above the other, and side by side
+   only where a third of the column holds the widest they reach in a long
+   run ("9999 of 9999"). They never wrap, so the mat never grows. */
+.wifi-side { container-type: inline-size; }
+.wifi-numbers { display: grid; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 27rem) {
+  .wifi-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 /* Its sliders: real range inputs, the thumb and the filled part of the track
    volt (--fill is how far it is filled). */
 .wifi-range {
