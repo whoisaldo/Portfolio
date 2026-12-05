@@ -425,8 +425,10 @@ test("avatars are saved from GitHub's avatar host only; a failed download keeps 
 // A made-up GraphQL answer for the contribution calendar: `weeks` weeks from
 // `from` (a Sunday), the last one `last` days long, each day's count from
 // `n(i)` for the i-th day. Levels follow the count the way GitHub's do. The
-// token it was asked with is `viewer`'s, by default a deploy's, not his.
-function calendarAnswer({ from = "2025-11-30", weeks = 53, last = 7, n = (i) => (i % 3 === 0 ? 0 : i % 7), viewer = "github-actions[bot]" } = {}) {
+// token it was asked with is `viewer`'s, by default a deploy's, not his, and
+// `restricted` is how many of his contributions GitHub says that viewer may
+// not see, by default none.
+function calendarAnswer({ from = "2025-11-30", weeks = 53, last = 7, n = (i) => (i % 3 === 0 ? 0 : i % 7), viewer = "github-actions[bot]", restricted = 0 } = {}) {
   const start = Date.parse(`${from}T00:00:00Z`);
   let i = 0;
   const level = (c) => LEVELS[c === 0 ? 0 : Math.min(4, Math.ceil(c / 2))];
@@ -438,7 +440,7 @@ function calendarAnswer({ from = "2025-11-30", weeks = 53, last = 7, n = (i) => 
     }),
   }));
   const total = out.flatMap((w) => w.contributionDays).reduce((s, d) => s + d.contributionCount, 0);
-  return { data: { viewer: { login: viewer }, user: { contributionsCollection: { contributionCalendar: { totalContributions: total, weeks: out } } } } };
+  return { data: { viewer: { login: viewer }, user: { contributionsCollection: { restrictedContributionsCount: restricted, contributionCalendar: { totalContributions: total, weeks: out } } } } };
 }
 
 // One repository in an owner's list, as the API lists it. Names are made up.
@@ -999,6 +1001,7 @@ test("the calendar is asked for the year ending today, with whose token it is in
   const [{ query, variables }] = gh.queries;
   assert.equal(query, CALENDAR_QUERY);
   assert.match(query, /viewer \{ login \}/);
+  assert.match(query, /contributionsCollection\(from: \$from, to: \$to\) \{ restrictedContributionsCount /);
   assert.match(query, /contributionsCollection\(from: \$from, to: \$to\)/);
   assert.deepEqual(variables, { login: "whoisaldo", from: "2025-12-05T12:00:00.000Z", to: "2026-12-05T12:00:00.000Z" });
 });
@@ -1031,15 +1034,16 @@ test("a calendar asked for with the deploy's token is written", async () => {
   assert.equal(calendar.counts, daysOf(answer).map((d) => d.contributionCount).join(","));
 });
 
-test("only a run inside GitHub Actions with a bot's token refreshes the calendar; every other run keeps the saved one", async () => {
+test("only a run inside GitHub Actions with the deploy's own token refreshes the calendar; every other run keeps the saved one", async () => {
   const refused = "contribution calendar: refreshed only by the deploy's own token";
-  // Inside Actions, with a bot as the viewer: written.
+  // Inside Actions, with the deploy's token as the viewer: written.
   const bot = calendarAnswer({ viewer: "github-actions[bot]", n: (i) => (i % 2) * 3 });
   const { text, said } = await runMain(fakeGitHub({ [CAL]: bot }), withCalendar, NOW, { GITHUB_ACTIONS: "true" });
   assert.equal(JSON.parse(text).calendar.counts, daysOf(bot).map((d) => d.contributionCount).join(","));
   assert.equal(said.length, 1);
-  // Inside Actions, with a person's token: kept.
-  for (const viewer of ["quiet-harbour", "whoisaldo", "bot", "quiet[bot]-harbour"]) {
+  // Inside Actions, with a person's token, or another bot's or app's: kept.
+  // The reviewer's case is the second kind: any login ending in "[bot]".
+  for (const viewer of ["quiet-harbour", "whoisaldo", "bot", "quiet[bot]-harbour", "quiet-harbour[bot]", "dependabot[bot]", "github-actions", "GitHub-Actions[bot]", "github-actions[bot] ", "x-github-actions[bot]"]) {
     await keepsCalendar({ [CAL]: calendarAnswer({ viewer, n: () => 7 }) }, refused, "quiet", { GITHUB_ACTIONS: "true" });
   }
   // Outside Actions, with a bot's token or his own: kept.
@@ -1052,6 +1056,25 @@ test("only a run inside GitHub Actions with a bot's token refreshes the calendar
   const outside = await runMain(fakeGitHub({ [CAL]: calendarAnswer({ n: () => 7 }) }), withCalendar, NOW, {});
   assert.deepEqual(JSON.parse(outside.text).starTotal, { total: 37, repositories: 3 });
   assert.deepEqual(JSON.parse(outside.text).calendar, savedCalendar);
+});
+
+test("a calendar that counts contributions the deploy's token cannot see is not used, nor one that does not say", async () => {
+  // The reviewer's case: the deploy's own token inside Actions, and a
+  // profile that shares its private counts, so the year holds more than the
+  // public one.
+  for (const restricted of [1, 412]) {
+    await keepsCalendar({ [CAL]: calendarAnswer({ restricted, n: () => 7 }) }, "contribution calendar: it counts contributions that are not public", "quiet");
+  }
+  // Without the count, or with one that is not a count, it is not used.
+  for (const restricted of [undefined, null, "0", -1, 0.5, false]) {
+    const answer = calendarAnswer({ n: () => 7 });
+    if (restricted === undefined) delete answer.data.user.contributionsCollection.restrictedContributionsCount;
+    else answer.data.user.contributionsCollection.restrictedContributionsCount = restricted;
+    await keepsCalendar({ [CAL]: answer }, "contribution calendar: incomplete answer", "quiet");
+  }
+  // Whose token it is comes first: his own, with nothing restricted, is
+  // still refused for being his.
+  await keepsCalendar({ [CAL]: calendarAnswer({ viewer: "whoisaldo", restricted: 0, n: () => 7 }) }, "contribution calendar: refreshed only by the deploy's own token", "quiet");
 });
 
 test("a calendar cut short at either end, with its total made to match, is refused and the saved one kept", async () => {

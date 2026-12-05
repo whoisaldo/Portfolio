@@ -19,11 +19,14 @@
 // and GitHub's own level for it. It names no repository. GitHub fills it in
 // for whoever asks, and asked with Ali's own token it can count his private
 // and internal contributions too, and so can anyone's for their own. So the
-// same query asks whose token it is, and a calendar is used only when this
-// runs inside GitHub Actions (GITHUB_ACTIONS is "true") and the token is a
-// bot's (its login ends in "[bot]"): the deploy's own token, which sees the
-// year as anyone else does. Run by hand, with his token or anyone else's,
-// this keeps the saved calendar.
+// same query asks whose token it is and how many of his contributions the
+// asker cannot see, and a calendar is used only when all three hold: this
+// runs inside GitHub Actions (GITHUB_ACTIONS is "true"); the token's login
+// is exactly "github-actions[bot]", the deploy's own token, which sees the
+// year as anyone else does, and no other bot's or app's; and GitHub counts
+// no restricted contributions in it (restrictedContributionsCount is 0,
+// which it is unless his profile shares his private counts). Run by hand,
+// with his token or anyone else's, this keeps the saved calendar.
 //
 // The calendar asked for is the year ending today, with its dates given, and
 // it is taken only if it starts and ends where that year does.
@@ -295,10 +298,12 @@ export function refuseEmptied(snapshot, previous) {
 // the digit the snapshot keeps for it.
 export const LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"];
 
-// `viewer` is whoever the token belongs to: see the top.
+// `viewer` is whoever the token belongs to, and the restricted count is how
+// many of his contributions that viewer may not see: see the top.
+export const DEPLOY_LOGIN = "github-actions[bot]";
 export const CALENDAR_QUERY =
   "query($login: String!, $from: DateTime!, $to: DateTime!) { viewer { login } user(login: $login) { " +
-  "contributionsCollection(from: $from, to: $to) { contributionCalendar { " +
+  "contributionsCollection(from: $from, to: $to) { restrictedContributionsCount contributionCalendar { " +
   "totalContributions weeks { contributionDays { date contributionCount contributionLevel } } } } } }";
 
 const DAY_MS = 86_400_000;
@@ -338,9 +343,11 @@ export function calendarRange(now) {
  * Commas, not spaces: a run of counts must never read as a phone number to
  * scripts/check-sensitive.py.
  *
- * Refused unless it was asked for by the deploy: `env` (the environment)
- * says this runs inside GitHub Actions and the token's login is a bot's (see
- * the top). Then refused unless it is a whole year as GitHub draws one: weeks of seven days from a
+ * Refused unless it was asked for by the deploy and is the public year:
+ * `env` (the environment) says this runs inside GitHub Actions, the token's
+ * login is the deploy's own, and the answer counts no restricted
+ * contributions (see the top). Then refused unless it is a whole year as
+ * GitHub draws one: weeks of seven days from a
  * Sunday, only the last allowed fewer, days that follow each other with no
  * gap or repeat, each count a whole number of zero or more and each level
  * one GitHub names; then the check every saved calendar passes too
@@ -352,8 +359,12 @@ export function calendarFrom(answer, range, env = {}) {
   if (!answer || typeof answer !== "object" || answer.errors) throw refuse("incomplete answer");
   const viewer = answer.data?.viewer?.login;
   if (typeof viewer !== "string" || viewer === "") throw refuse("incomplete answer");
-  if (env.GITHUB_ACTIONS !== "true" || !viewer.endsWith("[bot]")) throw refuse("refreshed only by the deploy's own token");
-  const cal = answer.data?.user?.contributionsCollection?.contributionCalendar;
+  if (env.GITHUB_ACTIONS !== "true" || viewer !== DEPLOY_LOGIN) throw refuse("refreshed only by the deploy's own token");
+  const collection = answer.data?.user?.contributionsCollection;
+  const restricted = collection?.restrictedContributionsCount;
+  if (!Number.isInteger(restricted) || restricted < 0) throw refuse("incomplete answer");
+  if (restricted !== 0) throw refuse("it counts contributions that are not public");
+  const cal = collection.contributionCalendar;
   if (!cal || typeof cal !== "object") throw refuse("incomplete answer");
   const { weeks } = cal;
   if (!Array.isArray(weeks) || weeks.length < 53 || weeks.length > 54) throw refuse("not a year of weeks");
