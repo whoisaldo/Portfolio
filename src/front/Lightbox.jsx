@@ -12,13 +12,20 @@
 // a CSS pixel, and the reader scrolls around it the ordinary way; the same
 // again fits it back. While it is at real size the arrow keys scroll it
 // instead of stepping to the next one.
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+//
+// A picture may come with a title and a caption (a project's screen does;
+// the homepage's photos do not). They sit in a band of their own under the
+// picture, in both views, so what the page says about it, that its numbers
+// are demo data say, is read with it and never drawn over it. The dialog
+// takes its name from the title and its description from the caption.
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
 
 const control =
   "flex size-11 items-center justify-center rounded-full bg-ink/80 text-bone transition-colors duration-150 hover:bg-volt hover:text-ink";
 
 export default function Lightbox({ photos, index, onChange, onClose }) {
+  const id = useId();
   const dialog = useRef(null);
   const scroller = useRef(null);
   const image = useRef(null);
@@ -27,6 +34,7 @@ export default function Lightbox({ photos, index, onChange, onClose }) {
   const [bigger, setBigger] = useState(false); // the picture is larger than it is drawn fitted
   const photo = index === null ? null : photos[index];
   const src = photo ? photo.large ?? photo.src : null;
+  const words = Boolean(photo?.title || photo?.caption);
 
   // The dialog's open state lives in the DOM, so it is synced to React here.
   useEffect(() => {
@@ -93,60 +101,84 @@ export default function Lightbox({ photos, index, onChange, onClose }) {
         if (e.key === "ArrowRight") step(1);
         if (e.key === "ArrowLeft") step(-1);
       }}
-      aria-label="Photo"
+      aria-label={photo?.title ? undefined : "Photo"}
+      aria-labelledby={photo?.title ? `${id}-title` : undefined}
+      aria-describedby={photo?.caption ? `${id}-caption` : undefined}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-black/90"
     >
       {photo && (
-        <div className="relative size-full">
-          <div
-            ref={scroller}
-            tabIndex={actual ? 0 : -1}
-            aria-label={actual ? "The picture at real size; scroll to move around it" : undefined}
-            className={`absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-volt ${actual ? "overflow-auto overscroll-contain" : "overflow-hidden"}`}
-            onClick={(e) => e.target === e.currentTarget && onClose()}
-          >
+        <div className="flex size-full flex-col">
+          <div className="relative min-h-0 flex-1">
             <div
-              className={
-                actual
-                  ? "flex min-h-full w-max min-w-full items-center justify-center p-4 sm:p-16"
-                  : "flex size-full items-center justify-center px-4 pb-24 pt-20 sm:p-16"
-              }
+              ref={scroller}
+              tabIndex={actual ? 0 : -1}
+              aria-label={actual ? "The picture at real size; scroll to move around it" : undefined}
+              className={`absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-volt ${actual ? "overflow-auto overscroll-contain" : "overflow-hidden"}`}
               onClick={(e) => e.target === e.currentTarget && onClose()}
             >
-              <img
-                ref={image}
-                key={src}
-                src={src}
-                alt={photo.alt}
-                onLoad={measure}
-                onClick={toggle}
-                className={`chamfer ${actual ? "max-w-none cursor-zoom-out" : `max-h-full max-w-full object-contain ${bigger ? "cursor-zoom-in" : ""}`}`}
-              />
-            </div>
-          </div>
-          <div className="absolute right-4 top-4 flex gap-2">
-            {(bigger || actual) && (
-              <button
-                type="button"
-                onClick={toggle}
-                aria-pressed={actual}
-                aria-label={actual ? "Fit to the screen" : "Show at real size"}
-                title={actual ? "Fit to the screen" : "Show at real size"}
-                className={control}
+              <div
+                className={
+                  actual
+                    ? "flex min-h-full w-max min-w-full items-center justify-center p-4 sm:p-16"
+                    : `flex size-full items-center justify-center px-4 pb-24 pt-20 sm:p-16 ${words ? "sm:pb-6" : ""}`
+                }
+                onClick={(e) => e.target === e.currentTarget && onClose()}
               >
-                {actual ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
+                <img
+                  ref={image}
+                  key={src}
+                  src={src}
+                  alt={photo.alt}
+                  onLoad={measure}
+                  onClick={toggle}
+                  className={`chamfer ${actual ? "max-w-none cursor-zoom-out" : `max-h-full max-w-full object-contain ${bigger ? "cursor-zoom-in" : ""}`}`}
+                />
+              </div>
+            </div>
+            <div className="absolute right-4 top-4 flex gap-2">
+              {(bigger || actual) && (
+                <button
+                  type="button"
+                  onClick={toggle}
+                  aria-pressed={actual}
+                  aria-label={actual ? "Fit to the screen" : "Show at real size"}
+                  title={actual ? "Fit to the screen" : "Show at real size"}
+                  className={control}
+                >
+                  {actual ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
+                </button>
+              )}
+              <button type="button" onClick={onClose} aria-label="Close" className={control}>
+                <X className="size-5" aria-hidden="true" />
               </button>
-            )}
-            <button type="button" onClick={onClose} aria-label="Close" className={control}>
-              <X className="size-5" aria-hidden="true" />
+            </div>
+            <button type="button" onClick={() => step(-1)} aria-label="Previous photo" className={`${control} absolute bottom-6 left-[calc(50%-3.5rem)] sm:bottom-auto sm:left-4 sm:top-1/2 sm:-translate-y-1/2`}>
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </button>
+            <button type="button" onClick={() => step(1)} aria-label="Next photo" className={`${control} absolute bottom-6 right-[calc(50%-3.5rem)] sm:bottom-auto sm:right-4 sm:top-1/2 sm:-translate-y-1/2`}>
+              <ChevronRight className="size-5" aria-hidden="true" />
             </button>
           </div>
-          <button type="button" onClick={() => step(-1)} aria-label="Previous photo" className={`${control} absolute bottom-6 left-[calc(50%-3.5rem)] sm:bottom-auto sm:left-4 sm:top-1/2 sm:-translate-y-1/2`}>
-            <ChevronLeft className="size-5" aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => step(1)} aria-label="Next photo" className={`${control} absolute bottom-6 right-[calc(50%-3.5rem)] sm:bottom-auto sm:right-4 sm:top-1/2 sm:-translate-y-1/2`}>
-            <ChevronRight className="size-5" aria-hidden="true" />
-          </button>
+          {words && (
+            // The page's caption, in its type and colours a step lighter for
+            // the dark behind it, at the reading measure under the picture.
+            // Its band is opaque, so the page behind the dialog does not show
+            // through the words.
+            <div className="shrink-0 border-t border-ink-line bg-black px-4 pb-5 pt-4 sm:px-16 sm:pb-7" onClick={(e) => e.target === e.currentTarget && onClose()}>
+              <div className="mx-auto max-w-[42rem] text-pretty text-sm">
+                {photo.title && (
+                  <p id={`${id}-title`} className="font-medium text-bone">
+                    {photo.title}
+                  </p>
+                )}
+                {photo.caption && (
+                  <p id={`${id}-caption`} className={`${photo.title ? "mt-1" : ""} text-muted`}>
+                    {photo.caption}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </dialog>

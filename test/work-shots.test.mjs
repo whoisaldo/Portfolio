@@ -109,18 +109,28 @@ test("Eternal Monitor shows each screen's crop on the page and opens its whole p
       assert.equal(img.style.maxWidth, `min(100%, ${shot.image.width / 2}px)`);
       assert.equal(li.querySelector("figcaption p").textContent, shot.title);
     }
-    // Each screen opens its whole picture, with that picture's alt text.
+    // Each screen opens its whole picture, with that picture's alt text,
+    // and the screen's title and caption under it, which name and describe
+    // the dialog.
     for (const [i, li] of items.entries()) {
       const shot = monitor.shots[i];
       await act(async () => li.querySelector("button").click());
-      assert.ok(page.host.querySelector("dialog").hasAttribute("open"), shot.title);
+      const d = page.host.querySelector("dialog");
+      assert.ok(d.hasAttribute("open"), shot.title);
       assert.equal(page.viewer().getAttribute("src"), shot.full.image.src, shot.title);
       assert.notEqual(shot.full.image.src, shot.image.src);
       assert.equal(page.viewer().getAttribute("alt"), shot.full.alt);
+      assert.equal(document.getElementById(d.getAttribute("aria-labelledby")).textContent, shot.title);
+      assert.equal(document.getElementById(d.getAttribute("aria-describedby")).textContent, shot.caption);
     }
     // And the viewer steps through the whole pictures in page order.
     await act(async () => page.host.querySelector("button[aria-label='Next photo']").click());
     assert.equal(page.viewer().getAttribute("src"), monitor.shots[0].full.image.src);
+    // The Performance capture says "Live measurements"; its caption, which
+    // says it is sample data, is in the viewer with it.
+    const perf = monitor.shots.findIndex((s) => s.title === "Encode time and encoder");
+    await act(async () => items[perf].querySelector("button").click());
+    assert.match(page.host.querySelector("dialog").textContent, /Demo data from a sample NVIDIA session, not a measurement/);
   } finally {
     await page.done();
   }
@@ -143,8 +153,30 @@ test("a screen with no whole picture of its own opens itself, and its page keeps
       await act(async () => button.click());
       assert.equal(page.viewer().getAttribute("src"), src, slug);
       assert.equal(page.viewer().getAttribute("alt"), descriptionOf(button), slug);
+      assert.equal(page.host.querySelector("dialog").textContent.includes(shot.title ?? shot.label), true, slug);
     } finally {
       await page.done();
     }
+  }
+});
+
+test("the homepage's photo viewer, given no title or caption, is as it was", async () => {
+  const { default: Lightbox } = await loadModule("/src/front/Lightbox.jsx");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(React.createElement(Lightbox, { photos: [{ src: "/a.webp", alt: "A photo" }], index: 0, onChange() {}, onClose() {} }));
+    });
+    const d = host.querySelector("dialog");
+    assert.equal(d.getAttribute("aria-label"), "Photo");
+    assert.equal(d.hasAttribute("aria-labelledby"), false);
+    assert.equal(d.hasAttribute("aria-describedby"), false);
+    assert.equal(d.querySelectorAll("p").length, 0, "no caption band");
+    assert.equal(d.querySelector("img").getAttribute("alt"), "A photo");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
   }
 });

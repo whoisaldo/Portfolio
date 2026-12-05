@@ -556,11 +556,16 @@ export default function WorkPage() {
   // Everything that opens full size, in page order, for the viewer to step
   // through: a project's screens, a role's photos. A loop does not open. A
   // screen that names a whole picture (`full`) opens that one, with its own
-  // alt text; the page shows its crop.
+  // alt text; the page shows its crop. A screen's title and caption go with
+  // it, so the viewer says what the page says about it.
   const stills = shots.filter((s) => s.image);
   const gallery = role
     ? photos.map((p) => ({ src: p.image.src, alt: p.alt }))
-    : stills.map((shot, i) => (shot.full ? { src: shot.full.image.src, alt: shot.full.alt } : { src: shot.image.src, alt: altOf(shot, i) }));
+    : stills.map((shot) => {
+        const i = shots.indexOf(shot);
+        const words = { title: shot.title, caption: shot.title ? shot.caption : shot.label };
+        return shot.full ? { src: shot.full.image.src, alt: shot.full.alt, ...words } : { src: shot.image.src, alt: altOf(shot, i), ...words };
+      });
   const open = (shot) => () => setShown(stills.indexOf(shot));
 
   const facts = factsOf(entry, role);
