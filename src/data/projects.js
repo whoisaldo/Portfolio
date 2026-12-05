@@ -113,6 +113,14 @@ const sigCutsPhone = img("SignatureCuts/SignatureCutsPhoneView");
 // and its own alt text. For the two that are also boards in the playground,
 // `images` is the same list behind the key art, because that is the shape
 // the playground reads.
+//
+// Clawtrate and Eternal Monitor lead with a short silent loop instead
+// (`film`), and their shots carry a `title` and a `caption`. A shot can be a
+// loop too (`video` in place of `image`). Titles, captions and alt texts are
+// the words of each set's manifest, made with the media on 2026-12-04. The
+// videos are in public/media/, outside the image pipeline; their posters,
+// the exact first frames, go through it. The playground reads `images` only,
+// so it never shows a video.
 
 // Eternal Rich Presence: the Discord card and the console are the app's own
 // output; eternalrichpresence.dev as sideband.studio captured it, 2026-10-27.
@@ -125,43 +133,146 @@ const erpSite = img("EternalRichPresence/EternalRichPresenceSite2026");
 const erpSetup = img("EternalRichPresence/EternalRichPresenceSetup2026");
 const erpLogo = { src: erpLogoSvg, width: 512, height: 512 };
 
-// Eternal Monitor 0.3: the Windows app from sideband.studio's product
-// captures and the iPad app from eternalmonitor.dev, both October 2026.
-const emHostStream = img("EternalMonitor/EternalMonitorHostStream");
-const emHostPerformance = img("EternalMonitor/EternalMonitorHostPerformance");
-const emIpadConnect = img("EternalMonitor/EternalMonitorIpadConnect");
-const emIpadSettings = img("EternalMonitor/EternalMonitorIpadSettings");
+// Eternal Monitor v0.3.6, made on 2026-12-04 from the tag: the Windows app
+// drawn by its own GUI test harness, the iPad app in the iOS Simulator, with
+// the harness's fixture data. The Windows stills are a 1040 by 940 point
+// window, so they are nearly square; the iPad ones are its landscape screen.
+const emPoster = img("EternalMonitor/HeroPoster");
 const emLogo = img("Products/EternalMonitorIcon");
 
-// Clawtrate's beta, from clawtrate.dev: the app window (2026-11-28) and the
-// pictures in its docs (2026-12-03). The logo is the repository's
-// assets/brand/logo.png.
-const ctRun = img("Clawtrate/ClawtrateRun");
-const ctRoutines = img("Clawtrate/ClawtrateRoutines");
-const ctUsage = img("Clawtrate/ClawtrateUsage");
-const ctSearch = img("Clawtrate/ClawtrateSearch");
+// Clawtrate at commit 749d9b8, made on 2026-12-04 in the app's own fixture
+// mode with its invented demo data, a 1280 by 800 window at 2x. The logo is
+// the repository's assets/brand/logo.png.
+const ctPoster = img("Clawtrate/HeroPoster");
 const ctLogo = img("Products/ClawtrateLogo");
+
+const media = (path) => `${import.meta.env.BASE_URL}media/${path}`;
+
+const emFilm = {
+  webm: media("eternal-monitor/hero.webm"),
+  mp4: media("eternal-monitor/hero.mp4"),
+  poster: emPoster,
+  width: 1920,
+  height: 1200,
+  // Everything that matters sits in the centre 4:3, so a phone shows that.
+  crop: "4/3",
+  title: "An iPad becomes a second screen",
+  caption: "The Windows app waits for an iPad, one joins over Wi-Fi, and switching Use the iPad as to Second screen makes it an extra screen.",
+  alt: "EternalMonitor's Windows app on its Stream page. The pointer opens the QR code dialog, an iPad Pro joins over Wi-Fi, the dialog closes, and Use the iPad as switches from Mirror my screen to Second screen. Arrange screens appears, its tooltip says it opens Windows Settings at Display, and the numbers in the Connected iPad card update. The iPad then leaves and the page waits again.",
+};
 
 const emShots = [
   {
-    image: emHostStream,
-    label: "The Windows app, streaming to an iPad over USB",
-    alt: "Eternal Monitor's Windows app on its Stream page: streaming to an iPad Pro over USB at 1920 by 1080 and 60 fps, a choice between Mirror my screen and Second screen, the frame rate, the delay and the connection, an address and pairing code for a new iPad, and the connected iPad's round-trip time, decode rate and loss.",
+    image: img("EternalMonitor/StreamSecondScreen"),
+    title: "The iPad as a second screen",
+    caption: "The Stream page shows an iPad Pro connected over Wi-Fi and used as an extra screen next to the main one.",
+    alt: "EternalMonitor's Windows app on its Stream page. The header reads Streaming to iPad Pro, Wi-Fi, Second screen, 1920 × 1080, 60 fps. Use the iPad as is set to Second screen, next to an Arrange screens button. Below are frame rate, delay and connection, the PC's address and pairing code, a Connected iPad card for an iPad Pro, and rows for Pairing, USB connection and PC audio.",
   },
   {
-    image: emHostPerformance,
-    label: "Performance: capture, encode and send rates, and the time each frame takes to encode",
-    alt: "Eternal Monitor's Performance page: capture, encode and send at 60 fps, the bandwidth in megabits a second, and a chart of the milliseconds each frame took to encode.",
+    image: img("EternalMonitor/SettingsResolution"),
+    title: "Display settings for the iPad",
+    caption: "Settings can match the iPad's resolution, turn the second screen to portrait and pick one of nine sizes for it.",
+    alt: "The Settings page of EternalMonitor's Windows app, Display section. How the iPad shows your PC is set to Second screen, Match the iPad's resolution is on, Orientation is Landscape, and the Resolution list is open with nine sizes, from 2420 × 1668 native down to 870 × 600, then 1920 × 1080, 1920 × 1200 and 2048 × 1536.",
   },
   {
-    image: emIpadConnect,
-    label: "The iPad app's connect screen",
-    alt: "The iPad app's connect screen: four steps on how it works, a PC address and port, Connect, Scan QR code, a search for PCs, a USB cable switch and two recent PCs.",
+    image: img("EternalMonitor/Performance"),
+    title: "Encoder and session details",
+    caption: "The Performance page charts how long each frame takes to encode and lists the encoder and the session.",
+    alt: "The Performance page of EternalMonitor's Windows app. Tiles show capture, encode and send at 60 fps and bandwidth at 14.8 Mbps. An Encode time chart shows a steady line near 1 ms with three spikes. The Encoder card names an NVIDIA GeForce RTX 4070 using H.264 NVENC, and the Session card lists uptime, frames, data and packets sent.",
   },
   {
-    image: emIpadSettings,
-    label: "The iPad app's settings: input, Apple Pencil and pairing",
-    alt: "The iPad app's settings: what the command key acts as, an Apple Pencil drawing mode switch, the connected PC, a note on second screen or mirror, and a paired PC.",
+    image: img("EternalMonitor/PairingQr"),
+    title: "Pair with a QR code",
+    caption: "An iPad can connect by scanning this code with its camera. The code carries the PC's pairing key.",
+    alt: "A Scan to connect dialog over the Stream page of EternalMonitor's Windows app. It shows a QR code, the address 192.0.2.10:9876, a note that the code carries this PC's pairing key and should only be shown to trusted iPads, and a Done button.",
+  },
+  {
+    image: img("EternalMonitor/IpadConnect"),
+    title: "Connecting from the iPad",
+    caption: "The iPad app lists PCs it finds on the network, scans a QR code or takes an address, and can connect over a USB cable.",
+    alt: "The EternalMonitor iPad app's connect screen in landscape. Under the app's name, a Connect to your PC card has fields for the PC address and port, a Connect button, and Scan QR code and Find PCs buttons. Below, Found on this network lists EternalMonitor STUDIO-PC with Tap to connect, and a USB cable card says to plug the iPad into the PC.",
+  },
+  {
+    image: img("EternalMonitor/IpadSettingsPicture"),
+    title: "Fit or fill the picture",
+    caption: "In the iPad's settings, Picture chooses whether the PC's picture fits the screen or fills it, beside switches such as Show stream stats.",
+    alt: "The EternalMonitor iPad app's Settings sheet, Streaming section, with rows for Frame rate, Play PC audio, Show stream stats, Keep screen awake and Picture. The Picture menu is open with Fit checked and Fill below it. Under it is the Connection section with three switches.",
+  },
+  {
+    image: img("EternalMonitor/IpadDrawingMode"),
+    title: "Drawing mode for Apple Pencil",
+    caption: "Drawing mode lets Apple Pencil draw in Windows apps with pressure and tilt, and ignores fingers on the picture.",
+    alt: "The EternalMonitor iPad app's Settings sheet scrolled to Control and Apple Pencil. Control PC is on, the Command key acts as Ctrl, and Drawing mode is switched on, with a note that it draws with Apple Pencil in Windows apps with pressure and tilt. Below, Connected PC says Not connected.",
+  },
+];
+
+const ctFilm = {
+  webm: media("clawtrate/hero.webm"),
+  mp4: media("clawtrate/hero.mp4"),
+  poster: ctPoster,
+  width: 1920,
+  height: 1200,
+  crop: "4/3",
+  title: "Check what a bot changed",
+  caption: "Otto cleared space on the media box, and its Work pane shows the lines it changed in its notes file.",
+  alt: "Clawtrate's window with Otto's task Disk almost full on the media box, where Otto reports the disk went from 94% to 61% used. The pointer opens the Work pane, opens disk-2026-11-16.md from the changed files and picks Changes, which shows one line removed and six added. Then it hides the pane again.",
+};
+
+const ctShots = [
+  {
+    image: img("Clawtrate/Approval"),
+    title: "Approve a command first",
+    caption: "Otto waits for your answer before it runs a command that cannot be undone.",
+    alt: "Otto's task Tidy the transcode cache. A card titled Otto wants to run a command shows mv /srv/media/transcode-cache /srv/scratch/transcode-cache on media-box, a warning that this can't be undone, and the buttons Allow once, Always allow and Deny. A bar above the message box says Otto needs your approval to run a command.",
+  },
+  {
+    image: img("Clawtrate/Computer"),
+    title: "Watch a bot's browser",
+    caption: "Juniper's own browser shows live in the Work pane, and Juniper asks you to take control to sign in.",
+    alt: "Juniper's task Library e-book apps compared. The conversation ends with Juniper's question Sign in to your library account, then hand the browser back, with the answers I'm done and Skip. The Work pane's Computer tab shows a live view of Juniper's browser on a library sign-in page, with a Take control button above it.",
+  },
+  {
+    image: img("Clawtrate/Messaged"),
+    title: "Bots message each other",
+    caption: "When Otto messages Marlow, Otto's conversation shows the message and Marlow's reply.",
+    alt: "Otto's task Tidy the transcode cache. An open Messaged Marlow card shows Otto asking Is the house log open for this week? and Marlow replying Yes. The week of Nov 16 is open. Below it a second message to Marlow is marked Replied, and Otto is thinking.",
+  },
+  {
+    image: img("Clawtrate/Chart"),
+    title: "Chart a table a bot sent",
+    caption: "Otto sent trail-log.csv as a table, and the Work pane draws its climb_m column as a bar chart by leg.",
+    alt: "Otto's task with the request Send the leg log as a table and Otto's reply Here it is with trail-log.csv. The Work pane shows trail-log.csv in Chart view, with bars of climb_m for legs L1 to L12 that rise to about 400 at L3 and drop below zero at L4, L6, L7 and L8.",
+  },
+  // The one loop among the screens, beside the still of the same chart.
+  {
+    video: {
+      webm: media("clawtrate/chart.webm"),
+      mp4: media("clawtrate/chart.mp4"),
+      poster: img("Clawtrate/ChartPoster"),
+      width: 1280,
+      height: 800,
+    },
+    title: "Switch a table to a chart",
+    caption: "Otto's trail-log.csv switches from table to chart, from km to climb_m, and back to the table.",
+    alt: "In the Work pane, trail-log.csv is a table sorted by km. The pointer clicks Chart, which draws km per leg as rising bars, turns on climb_m and turns off km, so the bars show climb per leg above and below zero, then clicks Table to return to the rows.",
+  },
+  {
+    image: img("Clawtrate/Routines"),
+    title: "Routines on a week calendar",
+    caption: "The week view shows when each of the 8 routines runs, for all bots.",
+    alt: "The Routines view in Week mode for Nov 16 to Nov 22, set to All bots with 8 routines. Each day has routines that run every 30 minutes and every 2 hours, Nightly backup at 4 AM, Morning digest at 8 AM on weekdays, and Plan the week at noon on Sunday.",
+  },
+  {
+    image: img("Clawtrate/Usage"),
+    title: "Token use and budget",
+    caption: "Otto's Usage page counts this week's tokens and warns that Otto has used 82% of its weekly budget.",
+    alt: "Otto's Work pane on Settings, Usage. A budget bar reads 1,640,000 of 2,000,000 tokens this week, 82%, above a warning that Otto has used 82% of its weekly budget and a Raise budget button. Below, This week lists input, output, cache read and cache write tokens, a total of 1,640,000 tokens and a cost of about $3.29.",
+  },
+  {
+    image: img("Clawtrate/Search"),
+    title: "Search every task and message",
+    caption: "Search finds tasks and messages, here one task and two messages about the router.",
+    alt: "The search palette over Otto's conversation with the query router. Under Tasks is Router firmware by Otto from Saturday. Under Messages are two lines from that task, The router is two releases behind. Neither is urgent. and Is the router's firmware current?",
   },
 ];
 
@@ -389,9 +500,10 @@ export const featuredProjects = [
     ],
     github: monitor.url,
     live: "https://eternalmonitor.dev",
+    film: emFilm,
     shots: emShots,
     images: [kaEternalMonitor, ...emShots.map((s) => s.image)],
-    imageLabels: ["Frame Transport", "Windows App", "Performance", "iPad: Connect", "iPad: Settings"],
+    imageLabels: ["Frame Transport", ...emShots.map((s) => s.title)],
     // From the GitHub snapshot, so they are as new as the last deploy.
     metrics: [
       { label: "GitHub stars", value: count(monitor.stars) },
@@ -597,28 +709,8 @@ export const frontProjects = [
     ],
     github: "https://github.com/sidebandstudio/clawtrate",
     live: "https://clawtrate.dev",
-    shots: [
-      {
-        image: ctRun,
-        label: "A finished run: the answer, its actions folded into one line, and the bots in the sidebar",
-        alt: "Clawtrate's dark window. The sidebar lists bots named Otto, Juniper, Marlow, Pip and Quartermaster, with Otto's tasks under him. In the middle Otto reports that the disk is now at 61 percent, with a before and after table, and the run's actions sit behind a line that reads 2 actions.",
-      },
-      {
-        image: ctRoutines,
-        label: "Routines on a week calendar",
-        alt: "Clawtrate's Routines page as a week calendar: a nightly backup check every morning at 4 AM, a morning digest on weekdays at 8 AM, and checks that repeat every 30 minutes and every 2 hours.",
-      },
-      {
-        image: ctUsage,
-        label: "A bot's weekly token budget, warned at 82%",
-        alt: "A bot's Usage page in Clawtrate: 1,640,000 of 2,000,000 tokens used this week, a warning that Otto has used 82% of its weekly budget, and input, output and cache totals with a cost of about $3.29.",
-      },
-      {
-        image: ctSearch,
-        label: "Search with ⌘ K",
-        alt: "Clawtrate's search box with the word router, listing one task named Router firmware and two messages from it.",
-      },
-    ],
+    film: ctFilm,
+    shots: ctShots,
     metrics: [
       ...starsMetric("sidebandstudio/clawtrate"),
       { label: "Runs on", value: "macOS 13+" },

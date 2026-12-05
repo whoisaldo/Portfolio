@@ -19,6 +19,6 @@ export default defineConfig({
     // only exists inside a modal. Emit the encoded variants as real files;
     // everything else keeps Vite's default behaviour.
     assetsInlineLimit: (filePath) =>
-      /-(?:320|1024|1600)\.(?:avif|webp|jpg)$/.test(filePath) ? false : undefined,
+      /-(?:320|1024|1280|1600|1920)\.(?:avif|webp|jpg)$/.test(filePath) ? false : undefined,
   },
 })

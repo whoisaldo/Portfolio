@@ -53,6 +53,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 //            Photographic, so AVIF is very happy with them. Gets a JPEG
 //            fallback because these are the hero images.
 //   ui     : product screenshots, text-heavy, up to 3200x2000. Capped at 1600.
+//   poster : the first frame of a hero loop, at the video's 1920 and 1280.
 // ---------------------------------------------------------------------------
 export const SOURCES = [
   ["keyart", "KeyArt/KeyArt_Sideband.png"],
@@ -101,19 +102,31 @@ export const SOURCES = [
   ["ui", "EternalRichPresence/EternalRichPresenceSite2026.webp"],
   ["ui", "EternalRichPresence/EternalRichPresenceSetup2026.webp"],
 
-  // Eternal Monitor 0.3: the Windows app and the iPad app, from
-  // sideband.studio's product captures and eternalmonitor.dev (2026-10).
-  ["ui", "EternalMonitor/EternalMonitorHostStream.webp"],
-  ["ui", "EternalMonitor/EternalMonitorHostPerformance.webp"],
-  ["ui", "EternalMonitor/EternalMonitorIpadConnect.webp"],
-  ["ui", "EternalMonitor/EternalMonitorIpadSettings.webp"],
+  // Eternal Monitor v0.3.6, made on 2026-12-04: the Windows app through its
+  // own GUI test harness and the iPad app in the iOS Simulator. The poster
+  // is the first frame of the page's hero loop (public/media/eternal-monitor).
+  ["poster", "EternalMonitor/HeroPoster.png"],
+  ["ui", "EternalMonitor/StreamSecondScreen.png"],
+  ["ui", "EternalMonitor/SettingsResolution.png"],
+  ["ui", "EternalMonitor/Performance.png"],
+  ["ui", "EternalMonitor/PairingQr.png"],
+  ["ui", "EternalMonitor/IpadConnect.png"],
+  ["ui", "EternalMonitor/IpadSettingsPicture.png"],
+  ["ui", "EternalMonitor/IpadDrawingMode.png"],
 
-  // Clawtrate's beta, from clawtrate.dev: the app window and its docs'
-  // pictures (2026-11-28 and 2026-12-03).
-  ["ui", "Clawtrate/ClawtrateRun.webp"],
-  ["ui", "Clawtrate/ClawtrateRoutines.webp"],
-  ["ui", "Clawtrate/ClawtrateUsage.webp"],
-  ["ui", "Clawtrate/ClawtrateSearch.webp"],
+  // Clawtrate at commit 749d9b8, made on 2026-12-04 in the app's own fixture
+  // mode. The posters are the first frames of the page's two loops
+  // (public/media/clawtrate); the chart loop is 1280 wide, so its poster
+  // stays at that width under the ui profile.
+  ["poster", "Clawtrate/HeroPoster.png"],
+  ["ui", "Clawtrate/ChartPoster.png"],
+  ["ui", "Clawtrate/Approval.png"],
+  ["ui", "Clawtrate/Computer.png"],
+  ["ui", "Clawtrate/Messaged.png"],
+  ["ui", "Clawtrate/Chart.png"],
+  ["ui", "Clawtrate/Routines.png"],
+  ["ui", "Clawtrate/Usage.png"],
+  ["ui", "Clawtrate/Search.png"],
 
   // The products' own logos, from their repositories.
   ["logo", "Products/ClawtrateLogo.png"],
@@ -203,6 +216,18 @@ PROFILES.logo = {
   widths: [256],
   avif: { quality: 80, effort: 6 },
   webp: { quality: 90, effort: 6, alphaQuality: 100 },
+  jpegWidth: null,
+  jpeg: null,
+};
+
+// A hero loop's poster: its first frame, shown until the video plays and in
+// its place for a reader who asks for less motion. At the video's own 1920
+// so the switch to the video does not sharpen the picture, and at 1280 for
+// a laptop at 1x and for phones. The ui encoder, since it is a screenshot.
+PROFILES.poster = {
+  widths: [1920, 1280],
+  avif: PROFILES.ui.avif,
+  webp: PROFILES.ui.webp,
   jpegWidth: null,
   jpeg: null,
 };
