@@ -9,7 +9,8 @@
 // audio, no neon, and one hazard strip, on the card that leads to the place
 // where all of that lives. The motion is small: the photos and stickers in
 // the margins drift a few pixels toward the cursor, the way t3.codes's
-// floating marks do, and a photo straightens when it is pointed at. The
+// floating marks do, and a photo straightens when it is pointed at. Any of
+// them can be picked up and put somewhere else (src/front/Pickup.jsx). The
 // words are src/data/home.js.
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -30,6 +31,7 @@ import Lightbox from "./Lightbox";
 import GithubYear from "./GithubYear";
 import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
+import { Movable, PickupBoard } from "./Pickup";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 
 const LATEST = 5;
@@ -101,8 +103,9 @@ function WorkLink({ slug, children }) {
 }
 
 // Every photo on the page, in the order they appear, for the full-size view
-// to step through.
+// to step through, and each one's name, to tell a moved one apart.
 const gallery = Object.values(photos);
+const photoName = new Map(Object.entries(photos).map(([name, photo]) => [photo, name]));
 const OpenPhoto = createContext(() => {});
 
 // The tilted ones straighten, lift and grow a little under the pointer. The
@@ -131,20 +134,14 @@ function Photo({ photo, wide = false, className = "" }) {
   );
 }
 
-/** A thing in the margin that drifts toward the cursor. --px and --py run
- *  -1 to 1 across the window (set on <main> below); `depth` is how many
- *  pixels that is at the edge, so nearer things move further. `translate`
- *  rather than `transform`, so it adds to a photo's own tilt and lift
- *  instead of replacing them. */
-function Float({ depth, className = "", style, children }) {
-  return (
-    <div
-      className={`absolute hidden hover:z-10 motion-safe:transition-[translate] motion-safe:duration-700 motion-safe:ease-out xl:block ${className}`}
-      style={{ ...style, translate: `calc(var(--px, 0) * ${depth}px) calc(var(--py, 0) * ${depth}px)` }}
-    >
-      {children}
-    </div>
-  );
+/** A thing in the margin that drifts toward the cursor, and can be picked
+ *  up. --px and --py run -1 to 1 across the window (set on <main> below);
+ *  `depth` is how many pixels that is at the edge, so nearer things move
+ *  further. The drift is `translate` rather than `transform`, so it adds to
+ *  a photo's own tilt and lift instead of replacing them; once an item has
+ *  been moved, its place is the translate instead. */
+function Float({ className = "", ...props }) {
+  return <Movable {...props} className={`absolute hidden hover:z-10 xl:block ${className}`} />;
 }
 
 // Where each section's photos and stickers go. From xl up the page has room
@@ -208,23 +205,39 @@ function spot([side, x, y]) {
 }
 
 function Scatter({ items, className = "" }) {
+  const open = useContext(OpenPhoto);
   const inline = items.filter((item) => item.photo && item.inline !== false);
   return (
     <>
       {inline.length > 0 && (
         <div className={`flex items-end justify-center gap-5 xl:hidden ${className}`}>
           {inline.map((item) => (
-            <Photo key={item.photo.src} photo={item.photo} className={`w-36 sm:w-44 ${item.tilt}`} />
+            <Movable
+              key={item.photo.src}
+              id={`row:${photoName.get(item.photo)}`}
+              kind="photo"
+              onOpen={() => open(item.photo)}
+              className="w-36 sm:w-44"
+            >
+              <Photo photo={item.photo} className={item.tilt} />
+            </Movable>
           ))}
         </div>
       )}
       {items.map((item) =>
         item.photo ? (
-          <Float key={item.photo.src} depth={item.depth} className={item.place}>
+          <Float
+            key={item.photo.src}
+            id={`photo:${photoName.get(item.photo)}`}
+            kind="photo"
+            depth={item.depth}
+            onOpen={() => open(item.photo)}
+            className={item.place}
+          >
             <Photo photo={item.photo} className={item.tilt} />
           </Float>
         ) : (
-          <Float key={item.sticker} depth={item.depth} style={spot(item.at)}>
+          <Float key={item.sticker} id={`sticker:${item.sticker}`} kind="sticker" depth={item.depth} style={spot(item.at)}>
             <span className="block" style={{ rotate: `${item.at[3]}deg` }} data-sticker={item.sticker}>
               <Sticker name={item.sticker} />
             </span>
@@ -477,142 +490,146 @@ export default function FrontHome() {
 
   return (
     <OpenPhoto.Provider value={openPhoto}>
-      <FrontHeader />
+      <PickupBoard>
+        <FrontHeader />
 
-      <main ref={stage} className={`${COLUMN} pb-24`}>
-        <section aria-labelledby="intro" className="relative pt-16 sm:pt-24">
-          <div className="flex items-center gap-5">
-            <img
-              src={portrait}
-              alt={profile.name}
-              width="96"
-              height="96"
-              className="chamfer size-20 shrink-0 object-cover sm:size-24"
-            />
-            <div>
-              <h1 id="intro" className="font-display text-4xl font-semibold leading-none text-bone text-balance sm:text-5xl">
-                {profile.name}
-              </h1>
-              <p className="mt-2.5 text-dim">Software engineer · {profile.base}</p>
-            </div>
-          </div>
-
-          <p className="prose-lede mt-10 text-pretty">{intro.lede}</p>
-          <p className="prose-dark mt-4 text-pretty">{intro.line}</p>
-
-          {/* X on a line of its own on a phone, so the four text links wrap
-              as a group instead of one of them riding beside the button. */}
-          <div className="mt-8 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-6">
-            <FollowOnX />
-            <div className="flex flex-wrap gap-x-6 gap-y-3">
-              <a href={links.github} target="_blank" rel="noreferrer" className={textLink}>
-                <BrandIcon name="github" /> GitHub
-              </a>
-              <a href={links.linkedin} target="_blank" rel="noreferrer" className={textLink}>
-                <BrandIcon name="linkedin" /> LinkedIn
-              </a>
-              <a href={resume} target="_blank" rel="noreferrer" className={textLink}>
-                <FileText className="size-4" aria-hidden="true" /> Résumé
-              </a>
-              <a href={links.email} className={textLink}>
-                <Mail className="size-4" aria-hidden="true" /> Email
-              </a>
-            </div>
-          </div>
-
-          <Scatter items={SCATTER.intro} className="mt-12" />
-        </section>
-
-        {/* Second, straight under the intro: writing is half of what this
-            page is for, and down between Experience and the projects it was
-            the easiest thing on it to miss. */}
-        <section aria-labelledby="writing" className="relative mt-16 xl:mt-20">
-          <SectionLabel
-            id="writing"
-            action={
-              <Link to="/blog" className={textLink}>
-                All posts <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Link>
-            }
-          >
-            Writing
-          </SectionLabel>
-          <div className="mt-5">
-            <PostList posts={posts.slice(0, LATEST)} />
-          </div>
-          <Scatter items={SCATTER.writing} className="mt-12" />
-        </section>
-
-        <section aria-labelledby="experience" className="relative mt-16 xl:mt-20">
-          <Scatter items={SCATTER.experience} />
-          <SectionLabel id="experience">Experience</SectionLabel>
-          <Timeline items={timeline} />
-        </section>
-
-        <Photo photo={photos.boston} wide className="mt-16" />
-
-        <section aria-labelledby="built" className="relative mt-16">
-          <SectionLabel id="built">Things I’ve built</SectionLabel>
-          <ul className="mt-2">
-            {projects.map((project) => (
-              <ProductRow key={project.slug} project={project} />
-            ))}
-          </ul>
-
-          <Scatter items={SCATTER.built} className="mt-12" />
-        </section>
-
-        {github.contributions.length > 0 && (
-          <section aria-labelledby="open-source" className="relative mt-16 xl:mt-20">
-            {/* The link to his profile is on "On GitHub" below, not here as
-                well: two links to one place a section apart. */}
-            <SectionLabel id="open-source">Open source</SectionLabel>
-            <p className="mt-5 text-pretty text-dim">
-              Pull requests of mine merged into other people’s projects. The list refreshes from GitHub each time the site deploys.
-            </p>
-            <OpenSource groups={github.contributions} />
-          </section>
-        )}
-
-        {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} profile={links.github} linkClass={textLink} />}
-
-        <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">
-          <Scatter items={SCATTER.playground} className="mb-12" />
-          {/* door: true puts the playground's door up whatever the sound
-              preference says, so this is always the way in through the
-              entrance (src/components/EntryGate.jsx). */}
-          <Link to={PLAYGROUND} state={{ door: true }} className="group block">
-            <div className="chamfer overflow-hidden bg-ink-raised">
-              {/* The one hazard strip on this page, on the way into the place
-                  that has the rest of them. */}
-              <div className="hazard h-1.5" aria-hidden="true" />
+        {/* Focusable from script only, for "Put them back" to hand the focus
+            back to when it goes. */}
+        <main ref={stage} tabIndex={-1} className={`${COLUMN} pb-24 focus-visible:shadow-none`}>
+          <section aria-labelledby="intro" className="relative pt-16 sm:pt-24">
+            <div className="flex items-center gap-5">
               <img
-                src={neon}
-                alt=""
-                width="1120"
-                height="560"
-                loading="lazy"
-                decoding="async"
-                className="aspect-[2/1] w-full object-cover opacity-75 transition-opacity duration-200 group-hover:opacity-100"
+                src={portrait}
+                alt={profile.name}
+                width="96"
+                height="96"
+                className="chamfer size-20 shrink-0 object-cover sm:size-24"
               />
-              <div className="p-5 sm:p-7">
-                <p className="text-sm font-medium text-volt">{playgroundCard.label}</p>
-                <h2 id="playground" className="mt-2 font-display text-2xl font-semibold leading-tight text-bone text-balance">
-                  {playgroundCard.title}
-                </h2>
-                <p className="mt-2 text-dim">{playgroundCard.body}</p>
-                <span className="mt-6 inline-flex items-center gap-2 font-semibold text-volt">
-                  {playgroundCard.cta}
-                  <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-                </span>
+              <div>
+                <h1 id="intro" className="font-display text-4xl font-semibold leading-none text-bone text-balance sm:text-5xl">
+                  {profile.name}
+                </h1>
+                <p className="mt-2.5 text-dim">Software engineer · {profile.base}</p>
               </div>
             </div>
-          </Link>
-        </section>
-      </main>
 
-      <FrontFooter />
-      <Lightbox photos={gallery} index={shown} onChange={setShown} onClose={() => setShown(null)} />
+            <p className="prose-lede mt-10 text-pretty">{intro.lede}</p>
+            <p className="prose-dark mt-4 text-pretty">{intro.line}</p>
+
+            {/* X on a line of its own on a phone, so the four text links wrap
+                as a group instead of one of them riding beside the button. */}
+            <div className="mt-8 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-6">
+              <FollowOnX />
+              <div className="flex flex-wrap gap-x-6 gap-y-3">
+                <a href={links.github} target="_blank" rel="noreferrer" className={textLink}>
+                  <BrandIcon name="github" /> GitHub
+                </a>
+                <a href={links.linkedin} target="_blank" rel="noreferrer" className={textLink}>
+                  <BrandIcon name="linkedin" /> LinkedIn
+                </a>
+                <a href={resume} target="_blank" rel="noreferrer" className={textLink}>
+                  <FileText className="size-4" aria-hidden="true" /> Résumé
+                </a>
+                <a href={links.email} className={textLink}>
+                  <Mail className="size-4" aria-hidden="true" /> Email
+                </a>
+              </div>
+            </div>
+
+            <Scatter items={SCATTER.intro} className="mt-12" />
+          </section>
+
+          {/* Second, straight under the intro: writing is half of what this
+              page is for, and down between Experience and the projects it was
+              the easiest thing on it to miss. */}
+          <section aria-labelledby="writing" className="relative mt-16 xl:mt-20">
+            <SectionLabel
+              id="writing"
+              action={
+                <Link to="/blog" className={textLink}>
+                  All posts <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              }
+            >
+              Writing
+            </SectionLabel>
+            <div className="mt-5">
+              <PostList posts={posts.slice(0, LATEST)} />
+            </div>
+            <Scatter items={SCATTER.writing} className="mt-12" />
+          </section>
+
+          <section aria-labelledby="experience" className="relative mt-16 xl:mt-20">
+            <Scatter items={SCATTER.experience} />
+            <SectionLabel id="experience">Experience</SectionLabel>
+            <Timeline items={timeline} />
+          </section>
+
+          <Photo photo={photos.boston} wide className="mt-16" />
+
+          <section aria-labelledby="built" className="relative mt-16">
+            <SectionLabel id="built">Things I’ve built</SectionLabel>
+            <ul className="mt-2">
+              {projects.map((project) => (
+                <ProductRow key={project.slug} project={project} />
+              ))}
+            </ul>
+
+            <Scatter items={SCATTER.built} className="mt-12" />
+          </section>
+
+          {github.contributions.length > 0 && (
+            <section aria-labelledby="open-source" className="relative mt-16 xl:mt-20">
+              {/* The link to his profile is on "On GitHub" below, not here as
+                  well: two links to one place a section apart. */}
+              <SectionLabel id="open-source">Open source</SectionLabel>
+              <p className="mt-5 text-pretty text-dim">
+                Pull requests of mine merged into other people’s projects. The list refreshes from GitHub each time the site deploys.
+              </p>
+              <OpenSource groups={github.contributions} />
+            </section>
+          )}
+
+          {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} profile={links.github} linkClass={textLink} />}
+
+          <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">
+            <Scatter items={SCATTER.playground} className="mb-12" />
+            {/* door: true puts the playground's door up whatever the sound
+                preference says, so this is always the way in through the
+                entrance (src/components/EntryGate.jsx). */}
+            <Link to={PLAYGROUND} state={{ door: true }} className="group block">
+              <div className="chamfer overflow-hidden bg-ink-raised">
+                {/* The one hazard strip on this page, on the way into the place
+                    that has the rest of them. */}
+                <div className="hazard h-1.5" aria-hidden="true" />
+                <img
+                  src={neon}
+                  alt=""
+                  width="1120"
+                  height="560"
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-[2/1] w-full object-cover opacity-75 transition-opacity duration-200 group-hover:opacity-100"
+                />
+                <div className="p-5 sm:p-7">
+                  <p className="text-sm font-medium text-volt">{playgroundCard.label}</p>
+                  <h2 id="playground" className="mt-2 font-display text-2xl font-semibold leading-tight text-bone text-balance">
+                    {playgroundCard.title}
+                  </h2>
+                  <p className="mt-2 text-dim">{playgroundCard.body}</p>
+                  <span className="mt-6 inline-flex items-center gap-2 font-semibold text-volt">
+                    {playgroundCard.cta}
+                    <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                  </span>
+                </div>
+              </div>
+            </Link>
+          </section>
+        </main>
+
+        <FrontFooter />
+        <Lightbox photos={gallery} index={shown} onChange={setShown} onClose={() => setShown(null)} />
+      </PickupBoard>
     </OpenPhoto.Provider>
   );
 }

@@ -1,0 +1,385 @@
+// src/front/Pickup.jsx: the homepage's stickers and photos, picked up and
+// put down.
+//
+// Every scattered item is a Movable. With a mouse or a trackpad it is pressed
+// and dragged; on a touchscreen it is held for a quarter of a second first,
+// so a swipe that starts on one still scrolls the page. Picked up, it grows a
+// touch, its shadow deepens and it leans toward where it is going; let go, it
+// settles and stays, or a flick carries it a short way. It never leaves the
+// page.
+//
+// Where each one was put is kept for the rest of the visit (sessionStorage,
+// so a reload keeps it and a new visit starts tidy) and forgotten when the
+// window crosses a layout change, where the items change place anyway. Once
+// anything has moved, a small "Put them back" button puts everything back; a
+// double click sends one item home.
+//
+// During a drag only `translate`, `rotate` and `scale` change, once a frame
+// at most, written straight to the element. The offset is `translate` and not
+// `transform`, because translate is applied last: the lean and the lift turn
+// and grow the item about its own centre wherever it has been put. Nothing in
+// the page's layout moves. The items are not focusable and the stickers stay
+// hidden from screen readers; the photos are the buttons they always were.
+//
+// The arithmetic is src/front/drag.js.
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { clampOffset, layoutOf, leanOf, readMoved, readTranslate, throwOf, velocityOf, writeMoved } from "./drag";
+
+const KEY = "front:moved";
+// A touch must be held this long, and stay within TOUCH_SLOP px, to pick an
+// item up; a mouse must move SLOP px before a press becomes a drag.
+const HOLD = 250;
+const TOUCH_SLOP = 10;
+const SLOP = 4;
+// How much larger an item is while held.
+const LIFT = 1.06;
+// How long a moved photo waits for a second click before opening.
+const DOUBLE = 260;
+
+// At rest, the drift's easing (and the soft way home); while held, the
+// offset follows the pointer exactly; let go, it settles in 200ms and a
+// throw eases to a stop.
+const REST = "translate 700ms cubic-bezier(0.22, 1, 0.36, 1), rotate 200ms ease-out, scale 200ms ease-out";
+const HELD = "translate 0s, rotate 140ms ease-out, scale 160ms ease-out";
+const DROP = "translate 380ms cubic-bezier(0.16, 1, 0.3, 1), rotate 200ms ease-out, scale 200ms ease-out";
+const SETTLED = 400;
+
+const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function load(layout) {
+  try {
+    return readMoved(window.sessionStorage.getItem(KEY), layout);
+  } catch {
+    return {};
+  }
+}
+
+function save(items, layout) {
+  try {
+    if (Object.keys(items).length) window.sessionStorage.setItem(KEY, writeMoved(items, layout));
+    else window.sessionStorage.removeItem(KEY);
+  } catch {
+    // No storage: the items stay put until the page is left.
+  }
+}
+
+const Board = createContext(null);
+
+/** Holds where every item has been put, and the button that puts them back. */
+export function PickupBoard({ children }) {
+  const [layout, setLayout] = useState(() => layoutOf(window.innerWidth));
+  // { id: [x, y] }, in the order they were last moved, so the last is on top.
+  const [moved, setMoved] = useState(() => load(layoutOf(window.innerWidth)));
+  const fits = useRef(new Map());
+
+  useEffect(() => save(moved, layout), [moved, layout]);
+
+  const place = useCallback((id, x, y, raise = true) => {
+    setMoved((m) => {
+      if (!raise && m[id]) return { ...m, [id]: [x, y] };
+      const next = { ...m };
+      delete next[id];
+      next[id] = [x, y];
+      return next;
+    });
+  }, []);
+  const home = useCallback((id) => {
+    setMoved((m) => {
+      if (!m[id]) return m;
+      const next = { ...m };
+      delete next[id];
+      return next;
+    });
+  }, []);
+
+  // Across a layout change everything goes back; within one, a moved item
+  // the narrower window would cut off is brought back inside it.
+  const layoutNow = useRef(layout);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const next = layoutOf(window.innerWidth);
+      if (next !== layoutNow.current) {
+        layoutNow.current = next;
+        setLayout(next);
+        setMoved({});
+        return;
+      }
+      for (const fit of fits.current.values()) fit();
+    };
+    const resized = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    window.addEventListener("resize", resized);
+    return () => {
+      window.removeEventListener("resize", resized);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  const ids = Object.keys(moved);
+  const board = useMemo(() => ({ moved, ids, place, home, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const tidy = (e) => {
+    setMoved({});
+    // The button goes once it has done its work; the page keeps the focus
+    // rather than dropping it on the body.
+    if (e.currentTarget.contains(document.activeElement)) document.querySelector("main")?.focus({ preventScroll: true });
+  };
+
+  return (
+    <Board.Provider value={board}>
+      {ids.length > 0 && (
+        <button
+          type="button"
+          onClick={tidy}
+          className="put-back chamfer chamfer-sm fixed left-1/2 z-[70] inline-flex min-h-11 -translate-x-1/2 items-center gap-2 bg-ink-raised px-4 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt sm:left-5 sm:translate-x-0"
+        >
+          <RotateCcw className="size-3.5" aria-hidden="true" />
+          Put them back
+        </button>
+      )}
+      {children}
+    </Board.Provider>
+  );
+}
+
+/**
+ * Something on the page that can be picked up. `kind` is "photo" or
+ * "sticker"; `depth` is how far it drifts toward the cursor at rest (see
+ * FrontHome's Float); `onOpen` opens a photo full size.
+ */
+export function Movable({ id, kind, depth = 0, onOpen, className = "", style, children }) {
+  const board = useContext(Board);
+  const el = useRef(null);
+  const drag = useRef(null);
+  const swallow = useRef(false);
+  const pending = useRef(0);
+  const at = board.moved[id];
+  const z = at ? 20 + board.ids.indexOf(id) : null;
+
+  const drift = depth ? `calc(var(--px, 0) * ${depth}px) calc(var(--py, 0) * ${depth}px)` : undefined;
+  const translate = at ? `${at[0]}px ${at[1]}px` : drift;
+
+  useLayoutEffect(() => {
+    el.current.style.transition = reduced() ? "none" : REST;
+  }, []);
+  // The last one moved is on top; the one in hand above them all.
+  useLayoutEffect(() => {
+    if (!drag.current?.live) el.current.style.zIndex = z === null ? "" : String(z);
+  });
+
+  // Brought back inside a window that has narrowed.
+  const latest = useRef(at);
+  latest.current = at;
+  useEffect(() => {
+    const fit = () => {
+      const now = latest.current;
+      if (!now || drag.current?.live) return;
+      const r = el.current.getBoundingClientRect();
+      if (!r.width) return;
+      const rect = { left: r.left + window.scrollX, right: r.right + window.scrollX, top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+      const page = { width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight };
+      const c = clampOffset({ x: now[0], y: now[1] }, { x: now[0], y: now[1] }, rect, page, pad(r));
+      if (c.x !== now[0] || c.y !== now[1]) board.place(id, c.x, c.y, false);
+    };
+    board.fits.set(id, fit);
+    return () => board.fits.delete(id);
+  }, [board, id]);
+
+  // A held item stops the page from scrolling under the finger. It has to
+  // be a listener of its own: React's touch listeners are passive.
+  useEffect(() => {
+    const node = el.current;
+    const hold = (e) => {
+      if (drag.current?.live) e.preventDefault();
+    };
+    node.addEventListener("touchmove", hold, { passive: false });
+    return () => node.removeEventListener("touchmove", hold);
+  }, []);
+
+  useEffect(() => () => {
+    clearTimeout(pending.current);
+    drag.current?.stop();
+  }, []);
+
+  const down = (e) => {
+    if (e.button !== 0 || drag.current) return;
+    const touch = e.pointerType === "touch";
+    // A mouse press neither selects text nor starts the browser's own image
+    // drag. The click it ends in still happens.
+    if (!touch) e.preventDefault();
+    const node = el.current;
+    const d = {
+      id: e.pointerId,
+      touch,
+      live: false,
+      sx: e.clientX,
+      sy: e.clientY,
+      cx: e.clientX,
+      cy: e.clientY,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      samples: [],
+      frame: 0,
+      timer: 0,
+    };
+    drag.current = d;
+
+    const lift = () => {
+      d.live = true;
+      const now = latest.current;
+      d.origin = now ? { x: now[0], y: now[1] } : readTranslate(getComputedStyle(node).translate);
+      d.x = d.origin.x;
+      d.y = d.origin.y;
+      const r = node.getBoundingClientRect();
+      d.rect = { left: r.left + window.scrollX, right: r.right + window.scrollX, top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+      d.page = { width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight };
+      d.pad = pad(r);
+      d.samples = [{ t: performance.now(), x: d.cx + d.scrollX, y: d.cy + d.scrollY }];
+      try {
+        node.setPointerCapture(d.id);
+      } catch {
+        // The pointer is already gone; pointerup ends it.
+      }
+      node.style.transition = reduced() ? "none" : HELD;
+      node.style.translate = `${d.x}px ${d.y}px`;
+      node.style.scale = String(LIFT);
+      node.style.zIndex = "60";
+      node.dataset.lifted = "";
+      document.documentElement.classList.add("is-holding");
+      window.addEventListener("scroll", schedule, { passive: true });
+      schedule();
+    };
+
+    const apply = () => {
+      d.frame = 0;
+      const want = {
+        x: d.origin.x + (d.cx - d.sx) + (window.scrollX - d.scrollX),
+        y: d.origin.y + (d.cy - d.sy) + (window.scrollY - d.scrollY),
+      };
+      const c = clampOffset(want, d.origin, d.rect, d.page, d.pad);
+      d.x = c.x;
+      d.y = c.y;
+      node.style.translate = `${c.x}px ${c.y}px`;
+      // The lean eases back upright once the pointer stops.
+      const t = performance.now();
+      const v = velocityOf([...d.samples, { t, x: d.cx + window.scrollX, y: d.cy + window.scrollY }]);
+      const lean = leanOf(v.x, reduced());
+      node.style.rotate = `${lean.toFixed(2)}deg`;
+      if (Math.abs(lean) > 0.05) d.frame = requestAnimationFrame(apply);
+    };
+    function schedule() {
+      if (d.live && !d.frame) d.frame = requestAnimationFrame(apply);
+    }
+
+    const move = (ev) => {
+      if (ev.pointerId !== d.id) return;
+      d.cx = ev.clientX;
+      d.cy = ev.clientY;
+      if (!d.live) {
+        const far = Math.hypot(d.cx - d.sx, d.cy - d.sy);
+        if (d.touch && far > TOUCH_SLOP) stop();
+        else if (!d.touch && far > SLOP) lift();
+        return;
+      }
+      const t = performance.now();
+      d.samples.push({ t, x: d.cx + window.scrollX, y: d.cy + window.scrollY });
+      if (d.samples.length > 12) d.samples.shift();
+      schedule();
+    };
+
+    const up = (ev) => {
+      if (ev.pointerId !== d.id) return;
+      if (!d.live) return stop();
+      // A drag never ends in a click: not on a photo, not anywhere.
+      swallow.current = true;
+      setTimeout(() => (swallow.current = false), 0);
+      cancelAnimationFrame(d.frame);
+      d.frame = 0;
+      const still = reduced();
+      // Held still before letting go is a put-down: the moment of release
+      // counts as a sample, so a pause leaves no speed to throw with.
+      const release = { t: performance.now(), x: d.cx + window.scrollX, y: d.cy + window.scrollY };
+      const flung = ev.type === "pointerup" ? throwOf(velocityOf([...d.samples, release]), still) : { x: 0, y: 0 };
+      const end = clampOffset({ x: d.x + flung.x, y: d.y + flung.y }, d.origin, d.rect, d.page, d.pad);
+      node.style.transition = still ? "none" : DROP;
+      node.style.translate = `${end.x}px ${end.y}px`;
+      node.style.rotate = "0deg";
+      node.style.scale = "1";
+      delete node.dataset.lifted;
+      d.live = false;
+      stop();
+      board.place(id, end.x, end.y);
+      setTimeout(() => {
+        if (el.current) el.current.style.transition = reduced() ? "none" : REST;
+      }, still ? 0 : SETTLED);
+    };
+
+    function stop() {
+      clearTimeout(d.timer);
+      cancelAnimationFrame(d.frame);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("scroll", schedule);
+      document.documentElement.classList.remove("is-holding");
+      if (d.live) {
+        // Unmounted mid-drag: leave it where it was.
+        delete node.dataset.lifted;
+      }
+      if (drag.current === d) drag.current = null;
+    }
+    d.stop = stop;
+
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    if (touch) d.timer = setTimeout(lift, HOLD);
+  };
+
+  const click = (e) => {
+    if (swallow.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    // A key's click (detail 0) and a photo that has not moved open at once.
+    // A moved photo waits a moment for a second click, which sends it home.
+    if (kind !== "photo" || !at || e.detail === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearTimeout(pending.current);
+    if (e.detail >= 2) board.home(id);
+    else pending.current = setTimeout(() => onOpen?.(), DOUBLE);
+  };
+
+  const twice = () => {
+    if (kind !== "photo" && at) board.home(id);
+  };
+
+  return (
+    <div
+      ref={el}
+      data-movable={kind}
+      data-moved={at ? "" : undefined}
+      className={className}
+      style={{ ...style, translate }}
+      onPointerDown={down}
+      onClickCapture={click}
+      onDoubleClick={twice}
+      onContextMenu={(e) => drag.current && e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Room kept free at the page's edges for an item of this size: enough for
+ *  the lift and the lean. */
+function pad(r) {
+  return Math.ceil(Math.max(r.width, r.height) * 0.08) + 2;
+}

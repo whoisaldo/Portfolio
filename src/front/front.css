@@ -208,3 +208,40 @@ html:has(dialog[open]) {
 @media (min-width: 640px) {
   .clip-box { aspect-ratio: var(--clip); }
 }
+
+/* The homepage's stickers and photos, which can be picked up
+   (src/front/Pickup.jsx). Grabbable to look at, never selected as text,
+   never dragged as an image by the browser, and no long-press menu on a
+   phone. Held, the shadow deepens: a cut-out sticker's follows its outline,
+   a photo's is its box's. The lift itself is `scale`. */
+[data-movable] {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-movable] button { cursor: inherit; }
+[data-movable] img { -webkit-user-drag: none; }
+[data-movable][data-lifted] {
+  cursor: grabbing;
+  will-change: translate, rotate, scale;
+}
+[data-movable="sticker"][data-lifted] { filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.55)); }
+[data-movable="photo"][data-lifted] > span { box-shadow: 0 10px 18px rgb(0 0 0 / 0.55); }
+html.is-holding,
+html.is-holding * { cursor: grabbing !important; }
+
+/* "Put them back": fades in once something has moved. Bottom left, or on a
+   phone bottom centre, clear of the home indicator. */
+@keyframes put-back-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.put-back {
+  bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+  animation: put-back-in 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .put-back { animation: none; }
+}
