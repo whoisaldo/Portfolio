@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { loadModule, unload } from "./page.mjs";
-import { afterRejection, clipState, controlOf, playable, shownRatio, sourcesOf, statusAfter } from "../src/front/clip-state.js";
+import { afterRejection, attachNow, clipState, controlOf, playable, shownRatio, sourcesOf, statusAfter } from "../src/front/clip-state.js";
 import { wideShots } from "../src/front/shot-rows.js";
 
 after(unload);
@@ -86,6 +86,14 @@ test("a rejected play is ignored once replaced, and otherwise pauses or fails", 
   assert.equal(afterRejection("NotAllowedError", true), "pause");
   assert.equal(afterRejection("NotSupportedError", true), "fail");
   assert.equal(afterRejection(undefined, true), "fail");
+});
+
+test("the files go on only if the box shows now, read from its geometry and the tab at that moment", () => {
+  assert.equal(attachNow({ ratio: 0.44, hidden: false, threshold: 0.25 }), true);
+  assert.equal(attachNow({ ratio: 0.25, hidden: false, threshold: 0.25 }), true);
+  assert.equal(attachNow({ ratio: 0, hidden: false, threshold: 0.25 }), false, "scrolled away since the observer last said");
+  assert.equal(attachNow({ ratio: 0.2, hidden: false, threshold: 0.25 }), false);
+  assert.equal(attachNow({ ratio: 1, hidden: true, threshold: 0.25 }), false, "the tab hidden since");
 });
 
 test("how much of a box a viewport shows", () => {
@@ -332,6 +340,36 @@ test("with no IntersectionObserver the poster stays with a Play button that play
   assert.ok(played.includes(c.video()));
   await c.done();
   stage();
+});
+
+test("a poster that loads just as the reader scrolls away fetches nothing, whatever the observer said last", async () => {
+  const { enter, where, played } = stage();
+  const created = [];
+  const make = document.createElement.bind(document);
+  document.createElement = (tag, ...rest) => {
+    const el = make(tag, ...rest);
+    if (String(tag).toLowerCase() === "source") created.push(el);
+    return el;
+  };
+  try {
+    const c = await mountClip();
+    await enter(0.44); // the last reading: 44% on screen
+    where.top = -5000; // scrolled away before the observer has said so
+    await c.load();
+    assert.equal(c.video(), null, "no video left on the page");
+    assert.equal(created.length, 0, "no source was ever put on a video");
+    assert.equal(played.length, 0);
+    // The observer's reading of 0 that follows changes nothing; back on
+    // screen, it plays.
+    await enter(0);
+    where.top = 0;
+    await enter(1);
+    assert.ok(c.video(), "back on screen");
+    assert.equal(c.video().querySelectorAll("source").length, 2);
+    await c.done();
+  } finally {
+    document.createElement = make;
+  }
 });
 
 test("Play pressed with the frame nearly off screen brings it into view first", async () => {

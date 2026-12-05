@@ -9,13 +9,15 @@
 // change cannot be seen.
 //
 // Its files go on the video only while a quarter of the box is on screen in a
-// visible tab, after its poster, and it plays only then. A reader who asks
-// for less motion gets the poster as a still and a Play button, and the file
-// is fetched only if they press it; turning that setting on mid-visit stops
-// and lets go of the video and asks for Play again. A browser that cannot say
-// what is on screen gets the same. The button follows what the video element
-// reports, so it says Pause only while frames move. clip-state.js decides all
-// of this; this file only wires it to the browser.
+// visible tab, after its poster, and it plays only then; whether the box is
+// on screen is read again from its geometry at the moment they would go on.
+// A reader who asks for less motion gets the poster as a still and a Play
+// button, and the file is fetched only if they press it; turning that setting
+// on mid-visit stops and lets go of the video and asks for Play again. A
+// browser that cannot say what is on screen gets the same. The button
+// follows what the video element reports, so it says Pause only while frames
+// move. clip-state.js decides all of this; this file only wires it to the
+// browser.
 //
 // The text alternative is on the poster, the picture a reader is given; the
 // video repeats it, so it is hidden from assistive technology and inert.
@@ -24,7 +26,7 @@ import { flushSync } from "react-dom";
 import { LoaderCircle, Pause, Play, RotateCcw } from "lucide-react";
 import ProjectImage from "../components/projects/ProjectImage";
 import { usePrefersReducedMotion } from "../hooks";
-import { afterRejection, clipState, controlOf, playable, shownRatio, sourcesOf, statusAfter } from "./clip-state";
+import { afterRejection, attachNow, clipState, controlOf, playable, shownRatio, sourcesOf, statusAfter } from "./clip-state";
 
 // How much of the box must be on screen for it to play.
 const IN_VIEW = 0.25;
@@ -156,6 +158,18 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
   const videoRef = useCallback(
     (v) => {
       if (!v) return undefined;
+      // The observer's last reading can be a frame old: the reader may have
+      // scrolled away, or hidden the tab, since. Read both again now, and if
+      // the box is no longer on screen let the element go without its files,
+      // with the readings brought up to date, so nothing is fetched.
+      const ratio = box.current ? ratioOf(box.current) : 0;
+      const tabHidden = document.visibilityState === "hidden";
+      if (!attachNow({ ratio, hidden: tabHidden, threshold: IN_VIEW })) {
+        setHidden(tabHidden);
+        setInView(ratio >= IN_VIEW - 0.001);
+        setAttached(false);
+        return undefined;
+      }
       ref.current = v;
       v.muted = true;
       sources.forEach((s, i) => {

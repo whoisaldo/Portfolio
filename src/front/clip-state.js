@@ -100,6 +100,18 @@ export function afterRejection(name, current) {
   return "fail";
 }
 
+/**
+ * Whether the files may go on the video at the moment they would, from the
+ * box's geometry and the tab's visibility read then (`ratio`, `hidden`), not
+ * from the last observer reading, which can be a frame old: a poster that
+ * finishes loading in the same moment the reader scrolls away would otherwise
+ * attach them on a reading taken while the box was still on screen. A press
+ * has brought the box into view already, so it passes the same test.
+ */
+export function attachNow({ ratio, hidden, threshold }) {
+  return !hidden && ratio >= threshold - 0.001;
+}
+
 /** How much of a box (a DOMRect) a viewport shows, from 0 to 1. */
 export function shownRatio(r, width, height) {
   if (!r.width || !r.height) return 0;
