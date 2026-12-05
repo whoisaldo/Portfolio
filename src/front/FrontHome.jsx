@@ -33,6 +33,7 @@ import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
+import ProductPreview from "./ProductPreview";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 import { hello } from "./hello";
 
@@ -304,7 +305,7 @@ function Stars({ n, className = "" }) {
 function ProductRow({ project }) {
   const hasStars = Number.isInteger(project.stars);
   return (
-    <li className="border-b border-ink-line last:border-b-0">
+    <li data-preview={project.slug} className="border-b border-ink-line last:border-b-0">
       <Link to={`/work/${project.slug}`} className={`group/row -mx-3 ${row} ${rowHover}`}>
         <span className={tile} aria-hidden="true">
           {project.logo && <Picture sources={project.logo} alt="" sizes="48px" loading="lazy" className="size-full object-contain" />}
@@ -510,6 +511,7 @@ export default function FrontHome() {
   // --py on <main>, for the margin's Floats. Once a frame at most, and only
   // for a mouse or trackpad and a reader who has not asked for less motion.
   const stage = useRef(null);
+  const builtList = useRef(null);
   useEffect(() => {
     const el = stage.current;
     if (!window.matchMedia("(pointer: fine)").matches) return;
@@ -627,11 +629,13 @@ export default function FrontHome() {
 
           <section aria-labelledby="built" className="relative mt-16">
             <SectionLabel id="built">Things I’ve built</SectionLabel>
-            <ul className="mt-2">
+            <ul ref={builtList} className="mt-2">
               {projects.map((project) => (
                 <ProductRow key={project.slug} project={project} />
               ))}
             </ul>
+            {/* The hovered or focused product, running, in the margin. */}
+            <ProductPreview list={builtList} projects={projects} />
 
             <Scatter items={SCATTER.built} className="mt-12" />
           </section>
