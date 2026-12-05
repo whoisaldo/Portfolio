@@ -25,11 +25,17 @@ const MONITOR = [
 
 // Clawtrate's words are its set's manifest's, written in by the set script,
 // so nothing here names them: a later set with other wording goes in as is.
+// Its order is the manifest's too, and is pinned by each screen's picture.
+const CLAW = ["Computer", "Fix", "Handoff", "Messaged", "Chart", "Routines", "Budget"];
 test("each page leads with its loop and shows the new screens in the manifest's order, each titled and captioned", async () => {
   const { featuredProjects, frontProjects } = await loadModule("/src/data/projects.js");
   const claw = frontProjects.find((p) => p.slug === "clawtrate");
   const monitor = featuredProjects.find((p) => p.slug === "eternal-monitor");
-  assert.equal(claw.shots.length, 7);
+  // Seven screens in the manifest's order: each entry's whole picture and
+  // its crop for the page, so two entries swapped, or one entry's picture
+  // under another's words, is caught.
+  assert.deepEqual(claw.shots.map((s) => s.full.image.lqipKey), CLAW.map((name) => `Clawtrate/${name}`));
+  assert.deepEqual(claw.shots.map((s) => s.image.lqipKey), CLAW.map((name) => `Clawtrate/${name}Inline`));
   assert.equal(new Set(claw.shots.map((s) => s.title)).size, 7, "each screen has its own title");
   assert.deepEqual(monitor.shots.map((s) => s.title), MONITOR);
   for (const p of [claw, monitor]) {

@@ -319,7 +319,7 @@ const ctShots = [
     image: img("Clawtrate/RoutinesInline"),
     title: "Routines on a schedule",
     caption: "Ward's morning digest runs every day at 9:00 AM Chicago time, and the one run shown was started by hand.",
-    alt: "Ward's routine Morning error digest: it runs every day at 9:00 AM, Chicago; its instruction, to summarize Tidewell API errors from the last 24 hours against the day before; When to run with the schedule, the time zone Chicago and the next run today at 9:00 AM, 3:00 PM your time; and under Runs its one run, today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
+    alt: "Part of a routine's page: it runs every day at 9:00 AM, Chicago; its instruction, to summarize Tidewell API errors from the last 24 hours against the day before; When to run with the schedule, the time zone Chicago and the next run today at 9:00 AM, 3:00 PM your time; and under Runs its one run, today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
     full: {
       image: img("Clawtrate/Routines"),
       alt: "The page of Ward's routine Morning error digest, with Run now, Pause and Edit. It runs every day at 9:00 AM, Chicago. Its instruction asks for a summary of the last 24 hours of Tidewell API errors against the day before. Under When to run: Schedule, every day at 9:00 AM; Time zone, Chicago; Next run, today, Saturday December 5 at 9:00 AM, 3:00 PM your time; it runs in a new conversation each time and its results are announced to the gateway's channels. Under Runs, one run: today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
