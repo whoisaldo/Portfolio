@@ -27,6 +27,7 @@ import { WIDE, useTitle } from "./lib";
 import { BrandIcon } from "./icons";
 import { FrontFooter, FrontHeader, StudioLine } from "./parts";
 import Lightbox from "./Lightbox";
+import Clip from "./Clip";
 
 const backLink =
   "inline-flex items-center gap-1.5 text-sm font-medium text-dim transition-colors duration-150 hover:text-volt active:text-bone";
@@ -157,7 +158,7 @@ function Facts({ items, className = "" }) {
 
 /** A capture's shape: "screen" for a landscape screen that sits well in a
  *  16:10 box, "wide" for a strip much wider than that, "tall" for anything
- *  square or upright (a phone, a portrait iPad). */
+ *  square or upright (a phone, a portrait iPad). A loop has a shape too. */
 function shapeOf(image) {
   const ratio = image?.width && image?.height ? image.width / image.height : 1.6;
   if (ratio > 2.2) return "wide";
@@ -205,6 +206,41 @@ function Screen({ shot, alt, onOpen, eager = false, sizes, frame }) {
         />
       </span>
     </button>
+  );
+}
+
+/** Under a screen: its title and a sentence, or the one line older entries
+ *  have (`label`). */
+function ShotCaption({ shot }) {
+  if (shot.title) {
+    return (
+      <div className="text-pretty text-sm">
+        <p className="font-medium text-muted">{shot.title}</p>
+        {shot.caption && <p className="mt-1 text-dim">{shot.caption}</p>}
+      </div>
+    );
+  }
+  return shot.label ? <p className="text-pretty text-sm text-dim">{shot.label}</p> : null;
+}
+
+/** A screen or a loop, with what it says under it. */
+function Shot({ shot, alt, onOpen, sizes, frame }) {
+  if (shot.video) {
+    return (
+      <Clip video={shot.video} alt={alt} title={shot.title} sizes={sizes}>
+        <ShotCaption shot={shot} />
+      </Clip>
+    );
+  }
+  return (
+    <figure>
+      <Screen shot={shot} alt={alt} onOpen={onOpen} frame={frame} sizes={sizes} />
+      {(shot.title || shot.label) && (
+        <figcaption className="mt-3">
+          <ShotCaption shot={shot} />
+        </figcaption>
+      )}
+    </figure>
   );
 }
 
@@ -441,23 +477,32 @@ export default function WorkPage() {
   const role = kind === "role";
   const { prev, next } = neighbours(slug);
   const all = role ? [] : entry.shots ?? [];
-  const [lead, ...others] = all;
-  // After the lead, landscape screens two to a row, then the tall ones in a
-  // row of their own, at their own shape.
-  const rest = others.filter((s) => shapeOf(s.image) !== "tall");
-  const tall = others.filter((s) => shapeOf(s.image) === "tall");
-  const shots = lead ? [lead, ...rest, ...tall] : [];
+  // A page with a loop (`film`) leads with it, and every shot follows it.
+  const film = role ? null : entry.film;
+  const lead = film ? null : all[0];
+  const others = film ? all : all.slice(1);
+  const shapeOfShot = (s) => shapeOf(s.image ?? s.video);
+  // After the lead, landscape screens two to a row, and the tall ones in a
+  // row of their own, at their own shape; the two groups in the order their
+  // first shot comes in.
+  const rest = others.filter((s) => shapeOfShot(s) !== "tall");
+  const tall = others.filter((s) => shapeOfShot(s) === "tall");
+  const tallFirst = tall.length > 0 && others[0] === tall[0];
+  const shots = [...(lead ? [lead] : []), ...(tallFirst ? [...tall, ...rest] : [...rest, ...tall])];
   // Tall captures side by side share one frame, the shape of the tallest, so
   // their mats and captions line up.
   const tallFrame = tall.length > 1 ? String(Math.min(...tall.map((s) => s.image.width / s.image.height))) : undefined;
   const photos = role ? workPhotos[entry.company] ?? [] : [];
   const altOf = (shot, i) => shot.alt ?? `${entry.title}, ${shot.label ?? `screen ${i + 1}`}`;
+  const keyOf = (shot) => shot.image?.src ?? shot.video.webm ?? shot.video.mp4;
 
   // Everything that opens full size, in page order, for the viewer to step
-  // through: a project's screens, a role's photos.
+  // through: a project's screens, a role's photos. A loop does not open.
+  const stills = shots.filter((s) => s.image);
   const gallery = role
     ? photos.map((p) => ({ src: p.image.src, alt: p.alt }))
-    : shots.map((shot, i) => ({ src: shot.image.src, alt: altOf(shot, i) }));
+    : stills.map((shot, i) => ({ src: shot.image.src, alt: altOf(shot, i) }));
+  const open = (shot) => () => setShown(stills.indexOf(shot));
 
   const facts = factsOf(entry, role);
   const sections = entry.sections ?? (entry.longDescription ? sectionsOf(entry.longDescription) : []);
@@ -483,6 +528,13 @@ export default function WorkPage() {
           <div className="mt-6 flex flex-col sm:mt-10 lg:mt-14 lg:grid lg:grid-cols-12 lg:items-end lg:gap-x-12">
             <header className="order-1 lg:order-none lg:col-span-7">{role ? <RoleHero entry={entry} /> : <ProjectHero entry={entry} />}</header>
             {facts.length > 0 && <Facts items={facts} className="order-3 mt-10 lg:order-none lg:col-span-5 lg:mt-0" />}
+            {film && (
+              <div className="order-2 mt-8 lg:order-none lg:col-span-12 lg:mt-16">
+                <Clip video={film} alt={film.alt} title={film.title} crop={film.crop} eager sizes="(min-width: 1152px) 1064px, (min-width: 640px) 92vw, 110vw">
+                  <ShotCaption shot={film} />
+                </Clip>
+              </div>
+            )}
             {lead && (
               <figure className="order-2 mt-8 lg:order-none lg:col-span-12 lg:mt-16">
                 <Screen shot={lead} alt={altOf(lead, 0)} eager onOpen={() => setShown(0)} sizes="(min-width: 1152px) 1064px, 92vw" />
@@ -581,33 +633,30 @@ export default function WorkPage() {
               <h2 id="screens" className="work-h2">
                 More screens
               </h2>
-              {rest.length > 0 && (
-                <ul className="mt-8 grid gap-x-8 gap-y-10 sm:grid-cols-2">
-                  {/* An odd number leaves a hole at the end of a two-up grid,
-                      so the first one takes the whole row instead. */}
-                  {rest.map((shot, i) => (
-                    <li key={shot.image.src} className={rest.length % 2 === 1 && i === 0 ? "sm:col-span-2" : ""}>
-                      <figure>
-                        <Screen shot={shot} alt={altOf(shot, i + 1)} onOpen={() => setShown(i + 1)} sizes={rest.length % 2 === 1 && i === 0 ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
-                        {shot.label && <figcaption className="mt-3 text-pretty text-sm text-dim">{shot.label}</figcaption>}
-                      </figure>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {tall.length > 0 && (
-                // Phones three to a row from lg, anything else upright two;
-                // one alone takes the row, at up to 44rem high.
-                <ul className={`grid gap-x-8 gap-y-10 ${rest.length ? "mt-10" : "mt-8"} ${tall.length === 1 ? "" : "sm:grid-cols-2"} ${tall.length >= 3 && tall.every((s) => s.image.height > 1.6 * s.image.width) ? "lg:grid-cols-3" : ""}`}>
-                  {tall.map((shot, i) => (
-                    <li key={shot.image.src}>
-                      <figure>
-                        <Screen shot={shot} alt={altOf(shot, 1 + rest.length + i)} onOpen={() => setShown(1 + rest.length + i)} frame={tallFrame} sizes="(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw" />
-                        {shot.label && <figcaption className="mt-3 text-pretty text-sm text-dim">{shot.label}</figcaption>}
-                      </figure>
-                    </li>
-                  ))}
-                </ul>
+              {(tallFirst ? ["tall", "rest"] : ["rest", "tall"]).map((group, g) =>
+                group === "rest"
+                  ? rest.length > 0 && (
+                      <ul key={group} className={`grid gap-x-8 gap-y-10 sm:grid-cols-2 ${g && tall.length ? "mt-10" : "mt-8"}`}>
+                        {/* An odd number leaves a hole at the end of a two-up
+                            grid, so the first one takes the whole row instead. */}
+                        {rest.map((shot, i) => (
+                          <li key={keyOf(shot)} className={rest.length % 2 === 1 && i === 0 ? "sm:col-span-2" : ""}>
+                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} onOpen={open(shot)} sizes={rest.length % 2 === 1 && i === 0 ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  : tall.length > 0 && (
+                      // Phones three to a row from lg, anything else upright
+                      // two; one alone takes the row, at up to 44rem high.
+                      <ul key={group} className={`grid gap-x-8 gap-y-10 ${g && rest.length ? "mt-10" : "mt-8"} ${tall.length === 1 ? "" : "sm:grid-cols-2"} ${tall.length >= 3 && tall.every((s) => s.image.height > 1.6 * s.image.width) ? "lg:grid-cols-3" : ""}`}>
+                        {tall.map((shot) => (
+                          <li key={keyOf(shot)}>
+                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} onOpen={open(shot)} frame={tallFrame} sizes="(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw" />
+                          </li>
+                        ))}
+                      </ul>
+                    ),
               )}
             </section>
           )}

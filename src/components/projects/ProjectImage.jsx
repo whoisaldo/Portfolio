@@ -21,6 +21,8 @@ export default function ProjectImage({
   loading,
   decoding = "async",
   style,
+  onLoad,
+  onError,
 }) {
   const src = imageSrc(image);
   if (!src) return null;
@@ -43,6 +45,8 @@ export default function ProjectImage({
       decoding={decoding}
       loading={loading}
       fetchPriority={fetchPriority}
+      onLoad={onLoad}
+      onError={onError}
     />
   );
 

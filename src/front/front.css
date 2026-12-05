@@ -200,3 +200,11 @@ html:has(dialog[open]) {
   .work-lede,
   .work-h3 { font-size: 1.375rem; }
 }
+
+/* A loop's box (src/front/Clip.jsx): the video's own shape, or on a phone
+   the part of it the loop was composed for, its centre 4:3, so the product
+   is shown large instead of the whole frame small. */
+.clip-box { aspect-ratio: var(--clip-phone); }
+@media (min-width: 640px) {
+  .clip-box { aspect-ratio: var(--clip); }
+}
