@@ -1,5 +1,5 @@
 // src/front/GithubYear.jsx: the homepage's "On GitHub" section. Three
-// numbers for the last year, the stars on his projects and Sideband's when
+// numbers for the twelve months the calendar covers, the stars on his projects and Sideband's when
 // the snapshot has them, and the year itself as GitHub draws it, a square a
 // day, a column a week, from the calendar in src/data/github.json.
 //
@@ -12,7 +12,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Star } from "lucide-react";
 import { SectionLabel } from "./parts";
-import { ROW_GAP, calendarLayout, describe, formatCount, monthLabels, readCalendar, weeksOf, yearStats } from "./github-year";
+import { ROW_GAP, calendarLayout, describe, formatCount, monthLabels, period, readCalendar, weeksOf, yearStats } from "./github-year";
 
 // No contributions, then GitHub's four levels: volt at four strengths on the
 // carbon ground, evenly spaced in lightness (CIE L* about 10, 29, 53, 75,
@@ -67,9 +67,11 @@ export default function GithubYear({ calendar, starTotal, profile, linkClass }) 
         On GitHub
       </SectionLabel>
       {/* What the numbers cover, said once here so each label below is a
-          word or two and all four sit on one line. */}
+          word or two and all four sit on one line. The period ends on the
+          calendar's own last day: a saved calendar can be older than today. */}
       <p className="mt-5 text-pretty text-dim">
-        The last twelve months.{stars !== null && " Stars are across my projects and Sideband’s."}
+        {period(calendar.to)}
+        {stars !== null && " Stars are across my projects and Sideband’s."}
       </p>
 
       {/* Four across, two by two on a phone; without the star total, the
@@ -102,7 +104,7 @@ export default function GithubYear({ calendar, starTotal, profile, linkClass }) 
         </div>
         <svg
           role="img"
-          aria-label={describe(stats)}
+          aria-label={describe(stats, calendar.to)}
           width={layout.width}
           height={layout.height}
           viewBox={`0 0 ${layout.width} ${layout.height}`}

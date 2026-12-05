@@ -70,6 +70,10 @@ export function readCalendar(calendar) {
   return calendar.counts.split(",").map((c, i) => ({ date: dateOf(start + i * DAY_MS), count: Number(c), level: levels[i] }));
 }
 
+const longDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+/** "Dec 5, 2026", from "2026-12-05": the site's usual date (src/front/posts.js). */
+export const formatDay = (date) => longDate.format(dayTime(date));
+
 /**
  * The year in numbers: every contribution, the days with at least one, the
  * longest run of such days in a row, and the month with the most (the
@@ -109,12 +113,18 @@ export function monthName(month) {
 
 /** What the calendar says, in one sentence, for a screen reader: it stands
  *  for the whole picture. */
-export function describe(stats) {
+export function describe(stats, to) {
   const day = stats.active === 1 ? "day" : "days";
   const busiest = stats.busiest
     ? ` The busiest month was ${monthName(stats.busiest.month)}, with ${formatCount(stats.busiest.count)}.`
     : "";
-  return `Contribution calendar for the last year: ${formatCount(stats.total)} contributions on ${formatCount(stats.active)} ${day}.${busiest}`;
+  return `Contribution calendar for the twelve months to ${formatDay(to)}: ${formatCount(stats.total)} contributions on ${formatCount(stats.active)} ${day}.${busiest}`;
+}
+
+/** What the numbers cover, from the calendar's own last day, which can be
+ *  before today when the saved calendar is an old one. */
+export function period(to) {
+  return `The twelve months to ${formatDay(to)}.`;
 }
 
 /** The days as weeks, Sunday first, the way GitHub draws them. The last week
