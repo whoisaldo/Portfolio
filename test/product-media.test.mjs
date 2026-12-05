@@ -89,7 +89,14 @@ test("the playground reads the new stills and never a video, and Eternal Rich Pr
   assert.equal(monitor.images.length, 8);
   // The Work deck shows each screen's whole picture, not the page's crop.
   assert.deepEqual(monitor.images.slice(1), monitor.shots.map((s) => s.full.image));
-  assert.deepEqual(monitor.imageLabels, ["Frame Transport", ...MONITOR]);
+  // Each label starts from its screen's title and says what its picture
+  // shows; every picture with numbers or addresses says they are demo data.
+  // The Performance capture says "Live measurements" itself.
+  assert.equal(monitor.imageLabels.length, 8);
+  assert.equal(monitor.imageLabels[0], "Frame Transport");
+  monitor.imageLabels.slice(1).forEach((label, i) => assert.ok(label.startsWith(MONITOR[i]), label));
+  for (const label of monitor.imageLabels.slice(1, 6)) assert.match(label, /demo/i, label);
+  assert.match(monitor.imageLabels[3], /demo data, not a live measurement/);
   for (const p of featuredProjects) {
     for (const image of p.images ?? []) assert.doesNotMatch(String(image.src ?? image), /\.(webm|mp4)$/, p.slug);
   }

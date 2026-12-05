@@ -545,9 +545,21 @@ export const featuredProjects = [
     live: "https://eternalmonitor.dev",
     film: emFilm,
     shots: emShots,
-    // The Work deck gets each screen's whole picture, not the page's crop.
+    // The Work deck gets each screen's whole picture, not the page's crop,
+    // and shows each one's label under it. A label says what its picture
+    // shows, and that its numbers are demo data wherever there are any: the
+    // Performance capture itself says "Live measurements".
     images: [kaEternalMonitor, ...emShots.map((s) => s.full.image)],
-    imageLabels: ["Frame Transport", ...emShots.map((s) => s.title)],
+    imageLabels: [
+      "Frame Transport",
+      "The iPad as a second screen, demo data",
+      "Resolution of the second screen, sizes from a demo iPad Pro",
+      "Encode time and encoder, demo data, not a live measurement",
+      "Pairing with a QR code, demo address",
+      "Connecting from the iPad, a demo PC in the list",
+      "Fit or fill the picture",
+      "Drawing mode for Apple Pencil",
+    ],
     // From the GitHub snapshot, so they are as new as the last deploy.
     metrics: [
       { label: "GitHub stars", value: count(monitor.stars) },

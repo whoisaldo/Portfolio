@@ -211,6 +211,13 @@ function Screen({ p, index, total, expanded, shot, setShot, demo, setDemo, idBas
               )}
             </Panel>
 
+            {/* What the screen on show is, from the entry's labels, so what
+                its words say about it (that its numbers are demo data, say)
+                is read with it. Its line is kept, empty, under the key art
+                and the model, so the thumbnails do not move. */}
+            {gallery && p.imageLabels && (
+              <p className="mt-3 min-h-[1lh] mono-label text-muted">{shot > 0 && !showDemo ? p.imageLabels[shot] : ""}</p>
+            )}
             {gallery && (
               <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Screens">
                 {images.map((im, i) => (
