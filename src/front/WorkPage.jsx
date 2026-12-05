@@ -28,7 +28,7 @@ import { BrandIcon } from "./icons";
 import { FrontFooter, FrontHeader, StudioLine } from "./parts";
 import Lightbox from "./Lightbox";
 import Clip from "./Clip";
-import { wideShots } from "./shot-rows";
+import { cropsOnly, wideShots } from "./shot-rows";
 
 const backLink =
   "inline-flex items-center gap-1.5 text-sm font-medium text-dim transition-colors duration-150 hover:text-volt active:text-bone";
@@ -179,9 +179,10 @@ function shapeOf(image) {
  * viewer. The cut is on the mat, not the button, so the button's focus ring
  * is not clipped away.
  */
-function Screen({ shot, alt, onOpen, eager = false, sizes, frame }) {
+function Screen({ shot, alt, onOpen, eager = false, sizes, frame, crop = false }) {
   const shape = shapeOf(shot.image);
   const box = shape === "screen";
+  if (crop) return <CropScreen shot={shot} alt={alt} onOpen={onOpen} sizes={sizes} />;
   return (
     <button type="button" onClick={onOpen} className="group block w-full cursor-zoom-in">
       <span
@@ -210,6 +211,32 @@ function Screen({ shot, alt, onOpen, eager = false, sizes, frame }) {
   );
 }
 
+/**
+ * A crop of a screen, cut for the page from a 2x capture with no scaling,
+ * whose whole picture the viewer opens (`full`). It is drawn at most at half
+ * its pixels, the size the app itself draws it, so it is never enlarged on a
+ * 2x screen, and a narrow one sits centred on its mat at that size. The mat
+ * takes its row's height (see the crop grid in WorkPage), so mats side by
+ * side line up whatever the crops' shapes.
+ */
+function CropScreen({ shot, alt, onOpen, sizes }) {
+  const { width } = shot.image;
+  return (
+    <button type="button" onClick={onOpen} className="group block w-full cursor-zoom-in">
+      <span className="chamfer flex size-full items-center justify-center bg-ink-raised p-2.5 transition-colors duration-200 group-hover:bg-ink-line/70 sm:p-5 lg:p-7 [&>picture]:contents">
+        <ProjectImage
+          image={shot.image}
+          alt={alt}
+          loading="lazy"
+          sizes={sizes}
+          style={{ maxWidth: `min(100%, ${width / 2}px)` }}
+          className="h-auto w-full object-contain"
+        />
+      </span>
+    </button>
+  );
+}
+
 /** Under a screen: its title and a sentence, or the one line older entries
  *  have (`label`). */
 function ShotCaption({ shot }) {
@@ -225,7 +252,7 @@ function ShotCaption({ shot }) {
 }
 
 /** A screen or a loop, with what it says under it. */
-function Shot({ shot, alt, onOpen, sizes, frame }) {
+function Shot({ shot, alt, onOpen, sizes, frame, crop = false }) {
   if (shot.video) {
     return (
       <Clip video={shot.video} alt={alt} title={shot.title} crop={shot.video.crop} sizes={sizes}>
@@ -233,11 +260,14 @@ function Shot({ shot, alt, onOpen, sizes, frame }) {
       </Clip>
     );
   }
+  // In the crop grid the figure is the mat's row and the caption's, shared
+  // with the other screens in its row (a subgrid), so mats and captions
+  // line up.
   return (
-    <figure>
-      <Screen shot={shot} alt={alt} onOpen={onOpen} frame={frame} sizes={sizes} />
+    <figure className={crop ? "sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:gap-y-3" : undefined}>
+      <Screen shot={shot} alt={alt} onOpen={onOpen} frame={frame} sizes={sizes} crop={crop} />
       {(shot.title || shot.label) && (
-        <figcaption className="mt-3">
+        <figcaption className={crop ? "mt-3 sm:mt-0" : "mt-3"}>
           <ShotCaption shot={shot} />
         </figcaption>
       )}
@@ -483,11 +513,15 @@ export default function WorkPage() {
   const lead = film ? null : all[0];
   const others = film ? all : all.slice(1);
   const shapeOfShot = (s) => shapeOf(s.image ?? s.video);
+  // Screens that are crops cut for the page, each naming the whole picture
+  // the viewer opens (`full`), have no device shape to group them by: they
+  // stay in the manifest's order in one two-up grid, whatever their shapes.
+  const crops = !role && cropsOnly(others);
   // After the lead, landscape screens two to a row, and the tall ones in a
   // row of their own, at their own shape; the two groups in the order their
   // first shot comes in.
-  const rest = others.filter((s) => shapeOfShot(s) !== "tall");
-  const tall = others.filter((s) => shapeOfShot(s) === "tall");
+  const rest = crops ? others : others.filter((s) => shapeOfShot(s) !== "tall");
+  const tall = crops ? [] : others.filter((s) => shapeOfShot(s) === "tall");
   const tallFirst = tall.length > 0 && others[0] === tall[0];
   const shots = [...(lead ? [lead] : []), ...(tallFirst ? [...tall, ...rest] : [...rest, ...tall])];
   // Tall captures side by side share one frame, the shape of the tallest, so
@@ -500,11 +534,13 @@ export default function WorkPage() {
   const wide = wideShots(rest);
 
   // Everything that opens full size, in page order, for the viewer to step
-  // through: a project's screens, a role's photos. A loop does not open.
+  // through: a project's screens, a role's photos. A loop does not open. A
+  // screen that names a whole picture (`full`) opens that one, with its own
+  // alt text; the page shows its crop.
   const stills = shots.filter((s) => s.image);
   const gallery = role
     ? photos.map((p) => ({ src: p.image.src, alt: p.alt }))
-    : stills.map((shot, i) => ({ src: shot.image.src, alt: altOf(shot, i) }));
+    : stills.map((shot, i) => (shot.full ? { src: shot.full.image.src, alt: shot.full.alt } : { src: shot.image.src, alt: altOf(shot, i) }));
   const open = (shot) => () => setShown(stills.indexOf(shot));
 
   const facts = factsOf(entry, role);
@@ -644,10 +680,11 @@ export default function WorkPage() {
                       <ul key={group} className={`grid gap-x-8 gap-y-10 sm:grid-cols-2 ${g && tall.length ? "mt-10" : "mt-8"}`}>
                         {/* A still and its loop share a row, and where an odd
                             run would leave a hole its first one takes the whole
-                            row instead. */}
+                            row instead. Crops share their row's two tracks, the
+                            mats' and the captions', so they line up. */}
                         {rest.map((shot) => (
-                          <li key={keyOf(shot)} className={wide.has(shot) ? "sm:col-span-2" : ""}>
-                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} onOpen={open(shot)} sizes={wide.has(shot) ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
+                          <li key={keyOf(shot)} className={[wide.has(shot) && "sm:col-span-2", crops && "sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:gap-y-3"].filter(Boolean).join(" ")}>
+                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} onOpen={open(shot)} crop={crops} sizes={wide.has(shot) ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
                           </li>
                         ))}
                       </ul>

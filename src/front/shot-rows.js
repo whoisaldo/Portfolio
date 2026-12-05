@@ -25,3 +25,12 @@ export function wideShots(list) {
   close();
   return wide;
 }
+
+/**
+ * True when every shot is a still cropped for the page, naming the whole
+ * picture the viewer opens (`full`). Such crops are cut to what matters, not
+ * to a device's shape, so the page keeps them in one two-up grid in the
+ * manifest's order instead of sorting them into landscape and tall groups.
+ * A list with a loop, or with any screen shown whole, is laid out as before.
+ */
+export const cropsOnly = (list) => list.length > 0 && list.every((shot) => Boolean(shot?.image && shot.full?.image));
