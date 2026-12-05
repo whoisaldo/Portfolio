@@ -165,10 +165,9 @@ export const built = [
 ];
 
 // The question box under the intro (src/front/Ask.jsx), shown when the
-// site is built with VITE_SITE_API: the line beside its label, the field's
-// placeholder and the three questions a reader can press instead of typing.
+// site is built with VITE_SITE_API: the field's placeholder and the three
+// questions a reader can press instead of typing.
 export const ask = {
-  note: "Claude Haiku, from this site’s pages",
   placeholder: "Ask about my work",
   suggestions: ["What is Eternal Monitor?", "What did Ali do at AWS?", "Which of his projects are open source?"],
 };

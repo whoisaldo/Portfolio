@@ -17,7 +17,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { featuredProjects, frontProjects } from "../data/projects";
-import { ask, built, headline, intro, photos, playgroundCard, timeline } from "../data/home";
+import { built, headline, intro, photos, playgroundCard, timeline } from "../data/home";
 import { PLAYGROUND } from "../data/site";
 import portrait from "../assets/Photos/portrait-seattle-640.webp";
 import neon from "../assets/front/playground-neon-1120.webp";
@@ -605,7 +605,7 @@ export default function FrontHome() {
 
           {SITE_API && (
             <section aria-labelledby="ask" className="relative mt-16 xl:mt-20">
-              <SectionLabel id="ask" action={<span className="text-right text-sm text-dim">{ask.note}</span>}>
+              <SectionLabel id="ask">
                 Ask
               </SectionLabel>
               <Suspense fallback={<AskForm waiting />}>
