@@ -1,0 +1,66 @@
+// test/wifi-sim.test.mjs: the two engines of "Break the Wi-Fi", Eternal
+// Monitor's frame reassembly from v0.3.4 and from v0.3.6 compiled to
+// WebAssembly (scripts/wifi-sim), run here as the figure runs them, for 120
+// simulated seconds, and counted by the figure's own rules (wifi-model.js).
+//
+// With seed 0 the engines draw the project's own random stream, so they must
+// repeat what its test (proto/tests/wifi_repair_sim.rs) recorded for the
+// change: 148 of 390 keyframes complete before and a longest freeze of 3.4 s;
+// 394 of 399 and 0.61 s after. Each preset then runs on three other seeds,
+// and the table it prints is the one the figure's numbers come from.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { engineFrom } from "../src/front/wifi-engine.js";
+import { PRESETS, advanceSide, newSide } from "../src/front/wifi-model.js";
+
+const SECONDS = 120;
+const load = async (name) => engineFrom(await readFile(new URL(`../src/assets/wifi-sim/${name}.wasm`, import.meta.url)));
+const engines = { before: await load("before"), after: await load("after") };
+
+/** Runs one engine as the page does, a 60th of a second at a time. */
+function run(engine, seed, loss, held) {
+  engine.start(seed, loss, held);
+  const side = newSide();
+  for (let f = 1; f <= SECONDS * 60; f++) {
+    const t = Math.round((f * 1e6) / 60);
+    advanceSide(side, engine.advance(t), t);
+  }
+  const { tally } = side;
+  return { whole: tally.whole, keyframes: tally.keyframes, longest: tally.longest / 1e6, frozen: tally.frozen / side.now, totals: engine.totals() };
+}
+
+const row = (r) => `${r.whole} of ${r.keyframes}, longest ${r.longest.toFixed(2)} s, frozen ${(100 * r.frozen).toFixed(1)}%`;
+
+test("with the project's own random stream, each engine repeats what the project recorded", () => {
+  const before = run(engines.before, 0, 10, 30).totals;
+  const after = run(engines.after, 0, 10, 30).totals;
+  // Frames, keyframes sent, keyframes complete, longest time between
+  // decodable frames.
+  assert.deepEqual([before[0], before[1], before[2], Math.round(before[4] / 1e5) / 10], [7201, 390, 148, 3.4]);
+  assert.deepEqual([after[0], after[1], after[2], Math.round(after[4] / 1e4) / 100], [7201, 399, 394, 0.61]);
+});
+
+for (const preset of PRESETS) {
+  test(`${preset.name} (${preset.loss}% lost, ${preset.held}% held up), 120 s on three seeds`, (t) => {
+    for (const seed of [1, 2, 3]) {
+      const before = run(engines.before, seed, preset.loss, preset.held);
+      const after = run(engines.after, seed, preset.loss, preset.held);
+      t.diagnostic(`seed ${seed}: 0.3.4 ${row(before)} | 0.3.6 ${row(after)}`);
+      if (preset.loss === 0) {
+        // Nothing to repair: both receivers see the same stream.
+        assert.deepEqual(before, after, `seed ${seed}`);
+        continue;
+      }
+      assert.ok(before.whole / before.keyframes <= after.whole / after.keyframes, `seed ${seed} keyframes`);
+      assert.ok(before.longest >= after.longest, `seed ${seed} longest freeze`);
+      assert.ok(before.frozen >= after.frozen, `seed ${seed} time frozen`);
+      if (preset.name === "Bad Wi-Fi") {
+        // The case the project measured: clearly worse before, as recorded.
+        assert.ok(before.whole < before.keyframes / 2 && after.whole >= after.keyframes * 0.95, `seed ${seed}: ${row(before)} | ${row(after)}`);
+        assert.ok(before.longest > 2 && after.longest < 1, `seed ${seed}: ${row(before)} | ${row(after)}`);
+        assert.ok(before.frozen > after.frozen + 0.15, `seed ${seed}: ${row(before)} | ${row(after)}`);
+      }
+    }
+  });
+}

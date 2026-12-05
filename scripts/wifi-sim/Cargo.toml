@@ -1,0 +1,24 @@
+# The figure's engine. build.sh puts the app's `proto` crate, from the commit
+# it is building, in a copy of this directory at ./proto; it is not part of
+# this repo. Inside the workspace, so the build does not depend on its path.
+[package]
+name = "wifi-sim"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+eternal-wire = { path = "proto" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]
