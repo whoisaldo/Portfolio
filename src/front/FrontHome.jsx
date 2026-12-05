@@ -33,10 +33,13 @@ import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
+import StickerSection from "./StickerSection";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 import { hello } from "./hello";
 
 const LATEST = 5;
+// The backend behind "Leave a sticker"; without it the section is not there.
+const SITE_API = (import.meta.env.VITE_SITE_API || "").replace(/\/+$/, "");
 const resume = `${import.meta.env.BASE_URL}resume.pdf`;
 
 const projects = built
@@ -683,6 +686,8 @@ export default function FrontHome() {
               </div>
             </Link>
           </section>
+
+          {SITE_API && <StickerSection api={SITE_API} />}
         </main>
 
         <FrontFooter />

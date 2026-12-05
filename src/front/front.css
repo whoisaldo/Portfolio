@@ -298,9 +298,18 @@ html.is-holding * { cursor: grabbing !important; }
   .failover-label { left: 0; top: 100%; margin: 0.25rem 0 0; }
 }
 
+/* A sticker just put on the lid of "Leave a sticker"
+   (src/front/StickerBoard.jsx) lands with a small slap. */
+@keyframes lid-slap {
+  from { scale: 1.25; }
+  to { scale: 1; }
+}
+.lid-slap { animation: lid-slap 180ms ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
   .put-back,
-  .pair-caption { animation: none; }
+  .pair-caption,
+  .lid-slap { animation: none; }
   .packet { animation: none; translate: calc(1.25rem - 1.5px) 0; }
   .failover-label { transition: none; }
 }

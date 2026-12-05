@@ -1,0 +1,268 @@
+// src/front/StickerBoard.jsx: the lid's stickers and the sheet to put more
+// on from, the part of "Leave a sticker" (src/front/StickerSection.jsx)
+// loaded once the section is near.
+//
+// The board comes from the backend's GET /stickers as this mounts, and each
+// sticker put on goes to its POST /stickers (the contract's section 1). A
+// sticker is put on three ways:
+//
+//   - With a mouse or a pen, pressed on the sheet and dragged: a copy is
+//     carried with the pointer and, let go over the lid, lands where it was
+//     let go. Let go anywhere else, it flies back to the sheet and nothing
+//     happens. A press that does not move is a click.
+//   - A click or a tap on the sheet selects one; a click or a tap on the lid
+//     then puts it there. A touch never drags, so the page always scrolls.
+//   - From the keyboard: the sheet is a radio group (the arrows move, Space
+//     selects), and the button that comes with a selection puts it on at a
+//     random spot.
+//
+// It is drawn at once, landing with a slap, and the request goes out; until
+// the answer comes nothing else can be put on. The answer keeps it or takes
+// it off again, and says so in the line under the sheet, which is read out.
+// The words and the arithmetic are src/front/sticker-board.js.
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { LidSticker } from "./LidStickers";
+import { Lid, Tray, lineClass } from "./StickerSection";
+import { FIRST_LINE, KINDS, NAMES, OFFLINE_LINE, afterPost, lidPoint, randomSpot, readBoard, tiltOf } from "./sticker-board";
+
+// How far a pressed mouse moves before the press is a drag, and how long a
+// copy let go off the lid takes to fly back.
+const SLOP = 4;
+const BACK = 150;
+const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The lid's inside box, where the stickers' fractions are measured. */
+function insideOf(el) {
+  const r = el.getBoundingClientRect();
+  return { left: r.left + el.clientLeft, top: r.top + el.clientTop, width: el.clientWidth, height: el.clientHeight };
+}
+
+const over = (x, y, b) => x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height;
+
+export default function StickerBoard({ api, onTotal }) {
+  // "loading", "ready", "offline", or "closed" once this visitor is done
+  // for today.
+  const [status, setStatus] = useState("loading");
+  const [stickers, setStickers] = useState([]);
+  const [total, setTotal] = useState(null);
+  const [line, setLine] = useState(FIRST_LINE);
+  const [selected, setSelected] = useState(null);
+  const [focus, setFocus] = useState(0);
+  const [busy, setBusy] = useState(false);
+  // The copy being carried: { kind, x, y }, where it started.
+  const [carry, setCarry] = useState(null);
+  const lid = useRef(null);
+  const radios = useRef([]);
+  const copy = useRef(null);
+  const press = useRef(null);
+  const swallow = useRef(false);
+  const flight = useRef(0);
+
+  const usable = status === "ready" && !busy;
+  const dim = status === "offline" || status === "closed";
+
+  useEffect(() => {
+    let live = true;
+    const offline = () => {
+      if (!live) return;
+      setStatus("offline");
+      setLine(OFFLINE_LINE);
+    };
+    fetch(`${api}/stickers`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        const board = body && readBoard(body);
+        if (!board) return offline();
+        if (!live) return;
+        setStickers(board.stickers);
+        setTotal(board.total);
+        setStatus("ready");
+      })
+      .catch(offline);
+    return () => {
+      live = false;
+    };
+  }, [api]);
+
+  useEffect(() => onTotal(total), [total, onTotal]);
+  // The copy is drawn a moment after it is taken hold of; by then the
+  // pointer may have moved on.
+  useLayoutEffect(() => {
+    const at = press.current?.at;
+    if (carry && at && copy.current) copy.current.style.translate = `${at.x}px ${at.y}px`;
+  }, [carry]);
+  useEffect(() => () => clearTimeout(flight.current), []);
+
+  /** Puts `kind` on the lid at `at` ({ x, y }) and tells the backend. */
+  const place = (kind, at) => {
+    if (!usable) return;
+    const sticker = { id: `new-${Date.now()}`, kind, x: at.x, y: at.y, r: tiltOf(), fresh: true };
+    setStickers((s) => [...s, sticker]);
+    setSelected(null);
+    setBusy(true);
+    fetch(`${api}/stickers`, { method: "POST", body: JSON.stringify({ kind, x: sticker.x, y: sticker.y, r: sticker.r }) })
+      .then(async (res) => ({ status: res.status, body: await res.json().catch(() => null) }))
+      .catch(() => ({ status: 0, body: null }))
+      .then(({ status, body }) => {
+        const out = afterPost(status, body);
+        if (out.keep) setTotal((t) => t + 1);
+        else setStickers((s) => s.filter((t) => t !== sticker));
+        if (out.closed) setStatus("closed");
+        setLine(out.line);
+        setBusy(false);
+      });
+  };
+
+  // A mouse or a pen pressed on the sheet; a touch is left to scroll, and
+  // to tap.
+  const down = (e, kind) => {
+    if (!usable || e.button !== 0 || e.pointerType === "touch") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const home = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    press.current = { kind, id: e.pointerId, el: e.currentTarget, x0: e.clientX, y0: e.clientY, home, at: home, carrying: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const move = (e) => {
+    const p = press.current;
+    if (!p || e.pointerId !== p.id) return;
+    // The copy's centre keeps where it was taken hold of.
+    p.at = { x: p.home.x + e.clientX - p.x0, y: p.home.y + e.clientY - p.y0 };
+    if (!p.carrying) {
+      if (Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < SLOP) return;
+      p.carrying = true;
+      clearTimeout(flight.current);
+      document.documentElement.classList.add("is-holding");
+      setCarry({ kind: p.kind, ...p.at });
+      return;
+    }
+    if (copy.current) copy.current.style.translate = `${p.at.x}px ${p.at.y}px`;
+  };
+
+  // Let go, or taken away by the browser: on the lid it is put on, anywhere
+  // else it goes back.
+  const up = (e) => {
+    const p = press.current;
+    if (!p || e.pointerId !== p.id) return;
+    press.current = null;
+    if (!p.carrying) return;
+    document.documentElement.classList.remove("is-holding");
+    // The click that follows a drag is not a selection.
+    swallow.current = true;
+    setTimeout(() => (swallow.current = false));
+    const box = insideOf(lid.current);
+    if (e.type === "pointerup" && over(e.clientX, e.clientY, box)) {
+      setCarry(null);
+      place(p.kind, lidPoint(p.at.x, p.at.y, box));
+      return;
+    }
+    const el = copy.current;
+    if (!el || reduced()) return setCarry(null);
+    const r = p.el.getBoundingClientRect();
+    const sticker = el.firstElementChild;
+    el.style.transition = `translate ${BACK}ms ease-out`;
+    el.style.translate = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
+    sticker.style.transition = `scale ${BACK}ms ease-out, rotate ${BACK}ms ease-out`;
+    sticker.style.scale = "1";
+    sticker.style.rotate = "0deg";
+    flight.current = setTimeout(() => setCarry(null), BACK);
+  };
+
+  const pick = (kind, i) => {
+    if (swallow.current || !usable) return;
+    setSelected(kind);
+    setFocus(i);
+  };
+
+  const keys = (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const next = step ? (focus + step + KINDS.length) % KINDS.length : e.key === "Home" ? 0 : e.key === "End" ? KINDS.length - 1 : null;
+    if (next === null) return;
+    e.preventDefault();
+    setFocus(next);
+    radios.current[next]?.focus();
+  };
+
+  const tapLid = (e) => {
+    if (selected && usable) place(selected, lidPoint(e.clientX, e.clientY, insideOf(lid.current)));
+  };
+
+  const putOn = () => {
+    place(selected, randomSpot());
+    radios.current[focus]?.focus();
+  };
+
+  const n = stickers.length;
+  return (
+    <>
+      <Lid
+        ref={lid}
+        label={n ? `A laptop lid with ${n} ${n === 1 ? "sticker" : "stickers"} left by visitors` : "No stickers yet"}
+        onClick={tapLid}
+        className={selected && usable ? "cursor-pointer" : ""}
+      >
+        {stickers.map((s) => (
+          <span
+            key={s.id}
+            className={`absolute w-[13%] sm:w-[11%] ${s.fresh ? "lid-slap" : ""}`}
+            style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, translate: "-50% -50%", rotate: `${s.r}deg` }}
+            data-lid-sticker={s.kind}
+          >
+            <LidSticker kind={s.kind} />
+          </span>
+        ))}
+      </Lid>
+
+      <Tray role="radiogroup" aria-label="Stickers" aria-disabled={!usable || undefined} className={`select-none ${dim ? "opacity-40" : ""}`}>
+        {KINDS.map((kind, i) => (
+          <button
+            key={kind}
+            ref={(el) => (radios.current[i] = el)}
+            type="button"
+            role="radio"
+            aria-checked={selected === kind}
+            aria-label={NAMES[kind]}
+            tabIndex={i === focus ? 0 : -1}
+            disabled={dim}
+            onPointerDown={(e) => down(e, kind)}
+            onPointerMove={move}
+            onPointerUp={up}
+            onPointerCancel={up}
+            onClick={() => pick(kind, i)}
+            onKeyDown={keys}
+            className={`flex size-11 items-center justify-center rounded-lg [-webkit-touch-callout:none] ${usable ? "cursor-grab" : "cursor-default"} ${selected === kind ? "ring-2 ring-volt ring-offset-2 ring-offset-ink" : ""}`}
+          >
+            <LidSticker kind={kind} className="pointer-events-none w-11" />
+          </button>
+        ))}
+      </Tray>
+
+      {selected && (
+        <button
+          type="button"
+          onClick={putOn}
+          disabled={!usable}
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-volt transition-colors duration-150 hover:text-bone disabled:text-dim"
+        >
+          Put it on the lid
+        </button>
+      )}
+      <p className={lineClass} aria-live="polite">
+        {line}
+      </p>
+
+      {/* The copy in hand: the outer span is where the pointer has it, the
+          inner one the sticker, centred on that point, larger and tilted. */}
+      {carry &&
+        createPortal(
+          <span ref={copy} className="pointer-events-none fixed left-0 top-0 z-[80]" style={{ translate: `${carry.x}px ${carry.y}px` }} aria-hidden="true">
+            <span className="absolute left-0 top-0 w-11" style={{ translate: "-50% -50%", scale: "1.15", rotate: "6deg" }} data-carried={carry.kind}>
+              <LidSticker kind={carry.kind} />
+            </span>
+          </span>,
+          document.body,
+        )}
+    </>
+  );
+}
