@@ -343,8 +343,8 @@ const tileFull = "chamfer chamfer-sm flex size-10 items-center justify-center ov
 /** One merged pull request on one line: its number, its words, its kind
  *  (the title's prefix: fix · web, CW-17b) and the day it merged. The lines
  *  share their columns (the list is the grid, each line a subgrid). The
- *  number's column is the same width in every list, so every title starts
- *  at one edge down the whole section; the kind's column is as wide as the
+ *  number's column is the same width in every list, room for a six-figure
+ *  "#200878", so every title starts at one edge down the whole section; the kind's column is as wide as the
  *  longest kind in its list, its words set to the right, and a phone leaves
  *  it out. The whole line opens the pull request. A title is one line with
  *  an ellipsis where a pointer can show the rest, and up to two lines on a
@@ -403,7 +403,7 @@ function PullList({ id, pulls, hidden }) {
   };
   return (
     <div id={id} hidden={hidden} className="pb-5 sm:pl-[4.25rem]">
-      <ol ref={list} className="grid grid-cols-[3.25rem_minmax(0,1fr)_auto] sm:grid-cols-[3.25rem_minmax(0,1fr)_auto_auto]">
+      <ol ref={list} className="grid grid-cols-[3.75rem_minmax(0,1fr)_auto] sm:grid-cols-[3.75rem_minmax(0,1fr)_auto_auto]">
         {shown.map((pull) => (
           <PullLine key={pull.number} pull={pull} now={now} />
         ))}
