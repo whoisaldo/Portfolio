@@ -148,6 +148,7 @@ function writePage(route, { title, description, type = "website", noindex = fals
   mkdirSync(join(dist, route), { recursive: true });
   writeFileSync(join(dist, route, "index.html"), html);
   if (!noindex) {
+    if (!page) throw new Error(`static-pages: ${route}/ is in the sitemap, so it needs its page for site.json`);
     listed.push({ url, lastmod });
     const { name, ...rest } = page;
     pages.push({ url: `${route}/`, ...rest, title: name, summary: description ?? homeDescription });

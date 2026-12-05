@@ -157,13 +157,13 @@ const resume = (extra = {}) =>
   );
 
 test("resume.json: the JSON Resume schema's parts, from the timeline as it is written", () => {
-  const r = resume({ email: "aldo@example.test" });
+  const r = resume({ email: "hello@sideband.studio" });
   assert.deepEqual(Object.keys(r), ["$schema", "basics", "work", "education", "projects"]);
   assert.deepEqual(r.basics, {
     name: "Ali Younes",
     label: "Software Engineer, applied AI and systems",
     url: "https://example.test",
-    email: "aldo@example.test",
+    email: "hello@sideband.studio",
     profiles: [
       { network: "GitHub", username: "whoisaldo", url: "https://github.com/whoisaldo" },
       { network: "LinkedIn", username: "alialdoyounes", url: "https://www.linkedin.com/in/alialdoyounes/" },
