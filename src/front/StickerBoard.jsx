@@ -193,12 +193,15 @@ export default function StickerBoard({ api, onTotal }) {
     radios.current[focus]?.focus();
   };
 
+  // Until the board is known, or when it cannot be, the lid is only a lid.
   const n = stickers.length;
+  const known = status === "ready" || status === "closed";
   return (
     <>
       <Lid
         ref={lid}
-        label={n ? `A laptop lid with ${n} ${n === 1 ? "sticker" : "stickers"} left by visitors` : "No stickers yet"}
+        label={!known ? "A laptop lid" : n ? `A laptop lid with ${n} ${n === 1 ? "sticker" : "stickers"} left by visitors` : "No stickers yet"}
+        busy={status === "loading"}
         onClick={tapLid}
         className={selected && usable ? "cursor-pointer" : ""}
       >

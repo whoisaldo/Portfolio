@@ -24,12 +24,13 @@ const AY =
 
 /** The lid, seen from above, with its logo in the middle and `children`
  *  on it. */
-export function Lid({ ref, label, onClick, className = "", children }) {
+export function Lid({ ref, label, busy = false, onClick, className = "", children }) {
   return (
     <div
       ref={ref}
       role="img"
       aria-label={label}
+      aria-busy={busy || undefined}
       onClick={onClick}
       className={`relative mt-5 aspect-[16/10] w-full rounded-[14px] border border-white/[0.06] bg-gradient-to-b from-[#1b1b20] to-[#131317] shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] sm:rounded-[20px] ${className}`}
     >
