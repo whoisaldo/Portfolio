@@ -508,7 +508,15 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
     e.stopPropagation();
     clearTimeout(pending.current);
     if (e.detail >= 2) board.home(id);
-    else pending.current = setTimeout(() => onOpen?.(), DOUBLE);
+    else {
+      pending.current = setTimeout(() => {
+        // The viewer hands the focus back, when it closes, to whatever had
+        // it when it opened: the photo's own button, not a link a mouse
+        // press left it on.
+        el.current?.querySelector("button")?.focus({ preventScroll: true });
+        onOpen?.();
+      }, DOUBLE);
+    }
   };
 
   const twice = () => {

@@ -121,7 +121,16 @@ function Photo({ photo, wide = false, className = "" }) {
   const open = useContext(OpenPhoto);
   return (
     <span className={`relative block ${wide ? "w-full" : lift} ${className}`}>
-      <button type="button" onClick={() => open(photo)} className="block w-full cursor-zoom-in">
+      {/* Focused first, so the viewer gives the focus back to this button
+          when it closes; a mouse press does not focus it. */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.currentTarget.focus({ preventScroll: true });
+          open(photo);
+        }}
+        className="block w-full cursor-zoom-in"
+      >
         <img
           src={photo.src}
           alt={photo.alt}
