@@ -18,6 +18,12 @@
 // picture, in both views, so what the page says about it, that its numbers
 // are demo data say, is read with it and never drawn over it. The dialog
 // takes its name from the title and its description from the caption.
+//
+// On a short screen, a phone held sideways say, the band and the usual
+// margins would leave the picture no room, so there a picture with words
+// keeps most of the height: the controls share one row along the top, the
+// margins shrink, and the band starts just above the bottom edge with its
+// title showing, the rest of it a scroll away.
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
 
@@ -35,6 +41,8 @@ export default function Lightbox({ photos, index, onChange, onClose }) {
   const photo = index === null ? null : photos[index];
   const src = photo ? photo.large ?? photo.src : null;
   const words = Boolean(photo?.title || photo?.caption);
+  // Classes for a short screen, only where there is a band.
+  const low = (classes) => (words ? classes : "");
 
   // The dialog's open state lives in the DOM, so it is synced to React here.
   useEffect(() => {
@@ -107,8 +115,8 @@ export default function Lightbox({ photos, index, onChange, onClose }) {
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-black/90"
     >
       {photo && (
-        <div className="flex size-full flex-col">
-          <div className="relative min-h-0 flex-1">
+        <div className={`flex size-full flex-col ${low("[@media(max-height:30rem)]:overflow-y-auto [@media(max-height:30rem)]:overscroll-contain")}`}>
+          <div className={`relative min-h-0 flex-1 ${low("[@media(max-height:30rem)]:min-h-[calc(100dvh-2.5rem)]")}`}>
             <div
               ref={scroller}
               tabIndex={actual ? 0 : -1}
@@ -120,7 +128,7 @@ export default function Lightbox({ photos, index, onChange, onClose }) {
                 className={
                   actual
                     ? "flex min-h-full w-max min-w-full items-center justify-center p-4 sm:p-16"
-                    : `flex size-full items-center justify-center px-4 pb-24 pt-20 sm:p-16 ${words ? "sm:pb-6" : ""}`
+                    : `flex size-full items-center justify-center px-4 pb-24 pt-20 sm:p-16 ${low("sm:pb-6 [@media(max-height:30rem)]:px-4 [@media(max-height:30rem)]:pb-2 [@media(max-height:30rem)]:pt-14")}`
                 }
                 onClick={(e) => e.target === e.currentTarget && onClose()}
               >
@@ -135,7 +143,7 @@ export default function Lightbox({ photos, index, onChange, onClose }) {
                 />
               </div>
             </div>
-            <div className="absolute right-4 top-4 flex gap-2">
+            <div className={`absolute right-4 top-4 flex gap-2 ${low("[@media(max-height:30rem)]:top-2")}`}>
               {(bigger || actual) && (
                 <button
                   type="button"
@@ -152,10 +160,10 @@ export default function Lightbox({ photos, index, onChange, onClose }) {
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
-            <button type="button" onClick={() => step(-1)} aria-label="Previous photo" className={`${control} absolute bottom-6 left-[calc(50%-3.5rem)] sm:bottom-auto sm:left-4 sm:top-1/2 sm:-translate-y-1/2`}>
+            <button type="button" onClick={() => step(-1)} aria-label="Previous photo" className={`${control} absolute bottom-6 left-[calc(50%-3.5rem)] sm:bottom-auto sm:left-4 sm:top-1/2 sm:-translate-y-1/2 ${low("[@media(max-height:30rem)]:bottom-auto [@media(max-height:30rem)]:left-4 [@media(max-height:30rem)]:top-2 [@media(max-height:30rem)]:translate-y-0")}`}>
               <ChevronLeft className="size-5" aria-hidden="true" />
             </button>
-            <button type="button" onClick={() => step(1)} aria-label="Next photo" className={`${control} absolute bottom-6 right-[calc(50%-3.5rem)] sm:bottom-auto sm:right-4 sm:top-1/2 sm:-translate-y-1/2`}>
+            <button type="button" onClick={() => step(1)} aria-label="Next photo" className={`${control} absolute bottom-6 right-[calc(50%-3.5rem)] sm:bottom-auto sm:right-4 sm:top-1/2 sm:-translate-y-1/2 ${low("[@media(max-height:30rem)]:bottom-auto [@media(max-height:30rem)]:left-[4.25rem] [@media(max-height:30rem)]:right-auto [@media(max-height:30rem)]:top-2 [@media(max-height:30rem)]:translate-y-0")}`}>
               <ChevronRight className="size-5" aria-hidden="true" />
             </button>
           </div>
