@@ -50,6 +50,20 @@ test("with the project's own random stream, each engine repeats what the project
   assert.deepEqual([after[0], after[1], after[2], Math.round(after[4] / 1e4) / 100], [7201, 399, 394, 0.61]);
 });
 
+test("the site serves Eternal Monitor's MIT notice with the binaries, at /licenses/eternal-monitor.txt", async () => {
+  const text = await readFile(new URL("../public/licenses/eternal-monitor.txt", import.meta.url), "utf8");
+  const words = text.replace(/\s+/g, " ");
+  assert.match(text, /^MIT License\n/);
+  assert.match(text, /^Copyright \(c\) 2026 Sideband Studio$/m);
+  assert.ok(
+    words.includes(
+      "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
+    ),
+    "the permission notice",
+  );
+  assert.ok(words.includes('THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND'), "the disclaimer");
+});
+
 for (const preset of PRESETS) {
   test(`${preset.name} (${preset.loss}% lost, ${preset.held}% held up), 120 s on three seeds`, (t) => {
     for (const seed of [1, 2, 3]) {

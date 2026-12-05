@@ -2,7 +2,9 @@
 # scripts/wifi-sim/build.sh: builds the two engines of "Break the Wi-Fi", the
 # figure on the Eternal Monitor page, from Eternal Monitor's public
 # repository. Each is this crate linked with the app's own `proto` crate from
-# one commit, compiled to WebAssembly; see README.md for the commits.
+# one commit, compiled to WebAssembly; see README.md for the commits. It also
+# copies the repository's MIT licence, which has to go with the binaries, to
+# public/licenses/eternal-monitor.txt, where the site serves it.
 #
 #   scripts/wifi-sim/build.sh
 #
@@ -14,6 +16,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$here/../../src/assets/wifi-sim"
+licence="$here/../../public/licenses/eternal-monitor.txt"
 repo="${EM_REPO:-https://github.com/sidebandstudio/EternalMonitor.git}"
 # v0.3.4, the last release before the keyframe change; its proto/ is the same
 # as that of 6daa9d5, the commit before the change (190fbba).
@@ -32,6 +35,12 @@ fi
 rm -rf "$work/src.git"
 git init -q --bare "$work/src.git"
 git -C "$work/src.git" fetch -q --depth 1 "$repo" "$before" "$after"
+
+# The licence is the same at both commits; the copy is the one at v0.3.6.
+git -C "$work/src.git" diff --quiet "$before" "$after" -- LICENSE
+mkdir -p "$(dirname "$licence")"
+git -C "$work/src.git" show "$after:LICENSE" > "$licence"
+echo "licence: $(head -n 3 "$licence" | tail -n 1)"
 
 mkdir -p "$out"
 for side in before after; do

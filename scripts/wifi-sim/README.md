@@ -9,6 +9,8 @@ The engine of "Break the Wi-Fi", the figure on the Eternal Monitor page. It is E
 
 Both come from [sidebandstudio/EternalMonitor](https://github.com/sidebandstudio/EternalMonitor), MIT, Copyright (c) 2026 Sideband Studio. The reassembly code is linked unchanged. This crate is MIT too.
 
+The licence asks for its notice to go with every copy, so `build.sh` copies the repository's `LICENSE` from the commits it builds to `public/licenses/eternal-monitor.txt`, and the site serves it beside the binaries at [`/licenses/eternal-monitor.txt`](https://aliyounes.dev/licenses/eternal-monitor.txt). `test/wifi-sim.test.mjs` checks it holds the copyright line and the permission notice.
+
 To build them again:
 
 ```sh
