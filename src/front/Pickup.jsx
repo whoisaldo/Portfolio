@@ -215,13 +215,19 @@ export function PickupBoard({ children }) {
   return (
     <Board.Provider value={board}>
       {ids.length > 0 && (
+        // The button is the focus ring's box and the span inside it the cut
+        // dark plate, so the ring goes round the plate, as on the site's
+        // other controls, and the label keeps its own colours on it: a
+        // chamfered control's own focus fill would cover its label.
         <button
           type="button"
           onClick={tidy}
-          className="put-back chamfer chamfer-sm fixed left-1/2 z-[70] inline-flex min-h-11 -translate-x-1/2 items-center gap-2 bg-ink-raised px-4 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt sm:left-5 sm:translate-x-0"
+          className="put-back group fixed left-1/2 z-[70] inline-flex -translate-x-1/2 sm:left-5 sm:translate-x-0"
         >
-          <RotateCcw className="size-3.5" aria-hidden="true" />
-          Put them back
+          <span className="chamfer chamfer-sm inline-flex min-h-11 items-center gap-2 bg-ink-raised px-4 text-sm font-medium text-muted transition-colors duration-150 group-hover:text-volt">
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            Put them back
+          </span>
         </button>
       )}
       {children}
