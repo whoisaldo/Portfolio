@@ -9,8 +9,9 @@
 // So this module does exactly two jobs: give every entry a stable slug, and
 // resolve a slug back to its record and kind. It owns no content. Editing copy
 // still means editing projects.js or experience.js.
-import { featuredProjects } from "./projects";
+import { featuredProjects, frontProjects } from "./projects";
 import { experiences } from "./experience";
+import { built } from "./home";
 
 /** Roles with a page of their own, which is now all of them. */
 // This used to hold three. The reasoning for leaving two out was that the
@@ -47,9 +48,12 @@ export const RENAMED_SLUGS = {
   "eternal-reverse": "sideband",
 };
 
+/** Every project with a page: the playground's, then the front site's own. */
+const projects = [...featuredProjects, ...frontProjects];
+
 /** slug -> { kind: "project" | "role", entry } */
 const index = new Map();
-for (const p of featuredProjects) index.set(p.slug, { kind: "project", entry: p });
+for (const p of projects) index.set(p.slug, { kind: "project", entry: p });
 for (const r of workRoles) index.set(r.slug, { kind: "role", entry: r });
 
 export function findWork(slug) {
@@ -63,14 +67,20 @@ export function hasWorkPage(slug) {
 /** Every slug with a page, for prefetch hints and for the sitemap. */
 export const workSlugs = [...index.keys()];
 
+// The homepage's products, in its order: their pages walk that order, so a
+// reader who came from the list goes on through the list.
+const products = built.map((b) => projects.find((p) => p.slug === b.slug)).filter(Boolean);
+
 /**
  * Previous/next within the same kind, so the footer of a case study offers
- * another case study rather than dumping you into an unrelated project.
+ * another case study rather than dumping you into an unrelated project. The
+ * homepage's three products walk the homepage's order among themselves.
  */
 export function neighbours(slug) {
   const hit = index.get(slug);
   if (!hit) return { prev: null, next: null };
-  const list = hit.kind === "project" ? featuredProjects : workRoles;
+  const product = products.some((p) => p.slug === slug);
+  const list = product ? products : hit.kind === "project" ? projects : workRoles;
   const i = list.findIndex((x) => x.slug === slug);
   if (i < 0) return { prev: null, next: null };
   return {

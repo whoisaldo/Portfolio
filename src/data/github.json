@@ -1,0 +1,173 @@
+{
+  "updated": "2026-12-05",
+  "author": "whoisaldo",
+  "contributions": [
+    {
+      "repo": "pawtograder/platform",
+      "url": "https://github.com/pawtograder/platform",
+      "stars": 22,
+      "merged": 9,
+      "pulls": [
+        {
+          "number": 1417,
+          "title": "test(e2e): wait for the edit form to load before the host picker tests save",
+          "url": "https://github.com/pawtograder/platform/pull/1417",
+          "merged": "2026-11-25"
+        },
+        {
+          "number": 1327,
+          "title": "docs(operations): runbook for Forgejo and Coder on staging",
+          "url": "https://github.com/pawtograder/platform/pull/1327",
+          "merged": "2026-11-23"
+        },
+        {
+          "number": 1326,
+          "title": "fix(functions): start a workspace on its template's active version",
+          "url": "https://github.com/pawtograder/platform/pull/1326",
+          "merged": "2026-11-19"
+        },
+        {
+          "number": 1314,
+          "title": "feat(chart): nightly Forgejo and Coder backups, checked by verify and the drill (#1192)",
+          "url": "https://github.com/pawtograder/platform/pull/1314",
+          "merged": "2026-11-19"
+        },
+        {
+          "number": 1313,
+          "title": "CW-10: Repository host picker and GitHub prompts on Forgejo assignments (2/2)",
+          "url": "https://github.com/pawtograder/platform/pull/1313",
+          "merged": "2026-11-18"
+        },
+        {
+          "number": 1230,
+          "title": "CW-17c: Coder accounts and the workspace-open edge function",
+          "url": "https://github.com/pawtograder/platform/pull/1230",
+          "merged": "2026-11-17"
+        },
+        {
+          "number": 1229,
+          "title": "CW-17b: Coder workspace template that clones the student's repository",
+          "url": "https://github.com/pawtograder/platform/pull/1229",
+          "merged": "2026-11-16"
+        },
+        {
+          "number": 1228,
+          "title": "CW-14: accept push webhooks from Forgejo",
+          "url": "https://github.com/pawtograder/platform/pull/1228",
+          "merged": "2026-11-13"
+        },
+        {
+          "number": 1128,
+          "title": "CW-10: add assignment provider and GitHub guards (1/2)",
+          "url": "https://github.com/pawtograder/platform/pull/1128",
+          "merged": "2026-11-06"
+        }
+      ]
+    },
+    {
+      "repo": "pingdotgg/t3code",
+      "url": "https://github.com/pingdotgg/t3code",
+      "stars": 89787,
+      "merged": 7,
+      "pulls": [
+        {
+          "number": 33903,
+          "title": "fix(web): Select All then Copy in a read-only file preview copies the whole file",
+          "url": "https://github.com/pingdotgg/t3code/pull/33903",
+          "merged": "2026-11-12"
+        },
+        {
+          "number": 19553,
+          "title": "fix(web): Changes row matches the diff comparison",
+          "url": "https://github.com/pingdotgg/t3code/pull/19553",
+          "merged": "2026-11-11"
+        },
+        {
+          "number": 25632,
+          "title": "fix(mobile): opening a new thread before it is created no longer marks it unavailable",
+          "url": "https://github.com/pingdotgg/t3code/pull/25632",
+          "merged": "2026-10-27"
+        },
+        {
+          "number": 19771,
+          "title": "fix(provider-cursor): say when Cursor rejects a free-plan account",
+          "url": "https://github.com/pingdotgg/t3code/pull/19771",
+          "merged": "2026-10-20"
+        },
+        {
+          "number": 19550,
+          "title": "fix(web): reopening the Changes panel refreshes its diff",
+          "url": "https://github.com/pingdotgg/t3code/pull/19550",
+          "merged": "2026-10-20"
+        },
+        {
+          "number": 18238,
+          "title": "fix(desktop): Option-click on a chat link opens the system browser",
+          "url": "https://github.com/pingdotgg/t3code/pull/18238",
+          "merged": "2026-10-12"
+        },
+        {
+          "number": 16480,
+          "title": "fix(mobile): image-only messages ask the agent to respond, like desktop",
+          "url": "https://github.com/pingdotgg/t3code/pull/16480",
+          "merged": "2026-10-11"
+        }
+      ]
+    },
+    {
+      "repo": "openclaw/openclaw",
+      "url": "https://github.com/openclaw/openclaw",
+      "stars": 395661,
+      "merged": 1,
+      "pulls": [
+        {
+          "number": 200878,
+          "title": "fix: recognize image input for GPT-6.2 models routed through ClawRouter",
+          "url": "https://github.com/openclaw/openclaw/pull/200878",
+          "merged": "2026-11-18"
+        }
+      ]
+    }
+  ],
+  "eternalMonitor": {
+    "repo": "sidebandstudio/EternalMonitor",
+    "url": "https://github.com/sidebandstudio/EternalMonitor",
+    "stars": 189,
+    "forks": 15,
+    "releases": 21,
+    "downloads": 4908,
+    "latest": {
+      "tag": "v0.3.6",
+      "date": "2026-11-25",
+      "url": "https://github.com/sidebandstudio/EternalMonitor/releases/tag/v0.3.6"
+    }
+  },
+  "products": [
+    {
+      "repo": "sidebandstudio/clawtrate",
+      "url": "https://github.com/sidebandstudio/clawtrate",
+      "stars": 5
+    },
+    {
+      "repo": "sidebandstudio/EternalMonitor",
+      "url": "https://github.com/sidebandstudio/EternalMonitor",
+      "stars": 189
+    },
+    {
+      "repo": "sidebandstudio/Eternal-Rich-Presence",
+      "url": "https://github.com/sidebandstudio/Eternal-Rich-Presence",
+      "stars": 20
+    }
+  ],
+  "calendar": {
+    "from": "2025-11-30",
+    "to": "2026-12-05",
+    "total": 10747,
+    "counts": "0,0,0,0,0,0,5,1,0,0,0,0,0,0,4,1,0,0,0,0,0,1,0,0,0,15,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,7,0,1,0,0,1,0,0,1,0,0,0,2,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,15,0,5,0,1,0,2,0,0,0,0,2,0,2,1,1,1,0,0,0,0,0,0,0,1,1,0,7,5,1,0,0,1,1,3,2,8,1,11,9,64,33,11,9,2,1,2,1,1,2,1,1,0,1,0,0,0,8,0,5,0,0,0,0,9,3,0,0,0,0,0,0,0,4,1,0,0,1,0,3,25,5,0,0,3,0,3,0,7,0,1,0,8,1,0,3,9,3,4,0,0,8,1,3,0,0,0,0,0,0,0,0,11,0,0,1,0,11,16,11,0,1,22,1,0,0,3,0,0,0,25,37,12,0,0,0,11,0,0,3,0,0,0,0,0,0,0,0,0,0,0,5,0,0,0,2,1,10,3,0,1,12,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,7,17,0,0,20,2,19,36,16,23,17,0,1,1,2,9,7,7,2,3,4,3,0,16,20,3,6,3,29,16,20,8,2,16,44,30,57,90,13,3,31,85,36,5,11,7,1,4,199,89,7,167,87,144,401,211,89,65,133,145,43,261,111,221,96,101,3,46,136,205,59,296,162,123,37,44,63,20,12,137,342,452,181,42,21,26,44,39,48,185,642,235,104,88,75,120,170,156,231,212,276,459,247,242,205,137,204,305,23",
+    "levels": "00000011000000110000010001000000000000010010100100100010100000000000100000000000000010101010000101111000000011011100111111111111111111110100010100001100000001100101110010101010110111100111000000001001011101110010001110001001000000000001000111101100000010000000001100111111101111111111011111111111111111111111112112113211111212111112122111111133211111124211112122232221221"
+  },
+  "starTotal": {
+    "total": 223,
+    "repositories": 41
+  }
+}

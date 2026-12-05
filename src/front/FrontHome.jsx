@@ -9,29 +9,38 @@
 // audio, no neon, and one hazard strip, on the card that leads to the place
 // where all of that lives. The motion is small: the photos and stickers in
 // the margins drift a few pixels toward the cursor, the way t3.codes's
-// floating marks do, and a photo straightens when it is pointed at. The
+// floating marks do, and a photo straightens when it is pointed at. Any of
+// them can be picked up and put somewhere else (src/front/Pickup.jsx). The
 // words are src/data/home.js.
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
-import { featuredProjects } from "../data/projects";
-import { built, intro, photos, playgroundCard, timeline } from "../data/home";
+import { featuredProjects, frontProjects } from "../data/projects";
+import { built, headline, intro, photos, playgroundCard, timeline } from "../data/home";
 import { PLAYGROUND } from "../data/site";
 import portrait from "../assets/Photos/portrait-seattle-640.webp";
 import neon from "../assets/front/playground-neon-1120.webp";
-import { posts } from "./posts";
+import github from "../data/github.json";
+import { formatDate, posts } from "./posts";
 import { COLUMN, useTitle } from "./lib";
 import { BrandIcon } from "./icons";
 import { FollowOnX, FrontFooter, FrontHeader, PostList, SectionLabel } from "./parts";
+import Picture from "../components/Picture";
 import Lightbox from "./Lightbox";
+import GithubYear from "./GithubYear";
+import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
+import { Movable, PickupBoard } from "./Pickup";
+import Cities from "./Cities";
+import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
+import { hello } from "./hello";
 
 const LATEST = 5;
 const resume = `${import.meta.env.BASE_URL}resume.pdf`;
 
 const projects = built
-  .map((b) => ({ ...featuredProjects.find((p) => p.slug === b.slug), line: b.line }))
+  .map((b) => ({ ...[...featuredProjects, ...frontProjects].find((p) => p.slug === b.slug), line: b.line }))
   .filter((p) => p.title);
 
 /** The work history, one entry a company, laid out the way hadisalman.com
@@ -96,8 +105,9 @@ function WorkLink({ slug, children }) {
 }
 
 // Every photo on the page, in the order they appear, for the full-size view
-// to step through.
+// to step through, and each one's name, to tell a moved one apart.
 const gallery = Object.values(photos);
+const photoName = new Map(Object.entries(photos).map(([name, photo]) => [photo, name]));
 const OpenPhoto = createContext(() => {});
 
 // The tilted ones straighten, lift and grow a little under the pointer. The
@@ -111,7 +121,16 @@ function Photo({ photo, wide = false, className = "" }) {
   const open = useContext(OpenPhoto);
   return (
     <span className={`relative block ${wide ? "w-full" : lift} ${className}`}>
-      <button type="button" onClick={() => open(photo)} className="block w-full cursor-zoom-in">
+      {/* Focused first, so the viewer gives the focus back to this button
+          when it closes; a mouse press does not focus it. */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.currentTarget.focus({ preventScroll: true });
+          open(photo);
+        }}
+        className="block w-full cursor-zoom-in"
+      >
         <img
           src={photo.src}
           alt={photo.alt}
@@ -126,20 +145,14 @@ function Photo({ photo, wide = false, className = "" }) {
   );
 }
 
-/** A thing in the margin that drifts toward the cursor. --px and --py run
- *  -1 to 1 across the window (set on <main> below); `depth` is how many
- *  pixels that is at the edge, so nearer things move further. `translate`
- *  rather than `transform`, so it adds to a photo's own tilt and lift
- *  instead of replacing them. */
-function Float({ depth, className = "", style, children }) {
-  return (
-    <div
-      className={`absolute hidden hover:z-10 motion-safe:transition-[translate] motion-safe:duration-700 motion-safe:ease-out xl:block ${className}`}
-      style={{ ...style, translate: `calc(var(--px, 0) * ${depth}px) calc(var(--py, 0) * ${depth}px)` }}
-    >
-      {children}
-    </div>
-  );
+/** A thing in the margin that drifts toward the cursor, and can be picked
+ *  up. --px and --py run -1 to 1 across the window (set on <main> below);
+ *  `depth` is how many pixels that is at the edge, so nearer things move
+ *  further. The drift is `translate` rather than `transform`, so it adds to
+ *  a photo's own tilt and lift instead of replacing them; once an item has
+ *  been moved, its place is the translate instead. */
+function Float({ className = "", ...props }) {
+  return <Movable {...props} className={`absolute hidden hover:z-10 xl:block ${className}`} />;
 }
 
 // Where each section's photos and stickers go. From xl up the page has room
@@ -203,23 +216,39 @@ function spot([side, x, y]) {
 }
 
 function Scatter({ items, className = "" }) {
+  const open = useContext(OpenPhoto);
   const inline = items.filter((item) => item.photo && item.inline !== false);
   return (
     <>
       {inline.length > 0 && (
         <div className={`flex items-end justify-center gap-5 xl:hidden ${className}`}>
           {inline.map((item) => (
-            <Photo key={item.photo.src} photo={item.photo} className={`w-36 sm:w-44 ${item.tilt}`} />
+            <Movable
+              key={item.photo.src}
+              id={`row:${photoName.get(item.photo)}`}
+              kind="photo"
+              onOpen={() => open(item.photo)}
+              className="w-36 sm:w-44"
+            >
+              <Photo photo={item.photo} className={item.tilt} />
+            </Movable>
           ))}
         </div>
       )}
       {items.map((item) =>
         item.photo ? (
-          <Float key={item.photo.src} depth={item.depth} className={item.place}>
+          <Float
+            key={item.photo.src}
+            id={`photo:${photoName.get(item.photo)}`}
+            kind="photo"
+            depth={item.depth}
+            onOpen={() => open(item.photo)}
+            className={item.place}
+          >
             <Photo photo={item.photo} className={item.tilt} />
           </Float>
         ) : (
-          <Float key={item.sticker} depth={item.depth} style={spot(item.at)}>
+          <Float key={item.sticker} id={`sticker:${item.sticker}`} kind="sticker" depth={item.depth} style={spot(item.at)}>
             <span className="block" style={{ rotate: `${item.at[3]}deg` }} data-sticker={item.sticker}>
               <Sticker name={item.sticker} />
             </span>
@@ -233,10 +262,249 @@ function Scatter({ items, className = "" }) {
 const textLink =
   "inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt";
 
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// Each contributed repository's owner's avatar, saved next to the snapshot
+// by scripts/github-snapshot.mjs, so no picture comes from another host.
+// Keyed by the owner's name in lower case. A row without one shows the
+// owner's initial instead.
+const avatars = Object.fromEntries(
+  Object.entries(import.meta.glob("../assets/front/avatars/*.{png,jpg}", { eager: true, import: "default" })).map(([file, url]) => [
+    file.split("/").pop().replace(/\.\w+$/, ""),
+    url,
+  ]),
+);
+
+// The two lists below share one row: a picture in the same 48px slot, a
+// name in Chakra Petch over one line, and the stars at the end. Their rules,
+// hover and spacing are the same, so they read as one family.
+const row = "grid grid-cols-[2.5rem_1fr_auto] items-start gap-x-4 px-3 py-5 sm:grid-cols-[3rem_1fr_auto] sm:items-center sm:gap-x-5";
+const rowHover = "transition-colors duration-150 hover:bg-ink-raised active:bg-ink-line/60";
+// The picture's slot: one cut tile for a logo or an avatar alike, so a logo
+// whose own dark plate would vanish into the page still has an edge.
+const tile = "chamfer chamfer-sm flex size-10 items-center justify-center bg-ink-raised p-1 sm:size-12 sm:p-1.5";
+const rowName = "font-display text-lg font-semibold leading-snug text-bone transition-colors duration-150 sm:text-xl";
+
+/** A count of stars, with what it counts for a screen reader. The star is
+ *  filled gold, the one place the page uses it, so the count is the first
+ *  thing the eye finds at the end of a row; volt stays the colour of links. */
+function Stars({ n, className = "" }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-base font-semibold tabular-nums text-bone ${className}`}>
+      <Star className="size-[1.125rem] fill-current text-[#f2b632]" aria-hidden="true" />
+      <span className="sr-only">GitHub stars: </span>
+      {compact.format(n)}
+    </span>
+  );
+}
+
+/** One product: its logo, its name, one sentence and its stars, and the
+ *  whole row a link to its page. */
+function ProductRow({ project }) {
+  const hasStars = Number.isInteger(project.stars);
+  return (
+    <li className="border-b border-ink-line last:border-b-0">
+      <Link to={`/work/${project.slug}`} className={`group/row -mx-3 ${row} ${rowHover}`}>
+        <span className={tile} aria-hidden="true">
+          {project.logo && <Picture sources={project.logo} alt="" sizes="48px" loading="lazy" className="size-full object-contain" />}
+        </span>
+        <span className="min-w-0">
+          <span className={`block ${rowName} group-hover/row:text-volt`}>{project.title}</span>
+          <span className="mt-1 block text-pretty text-muted">{project.line}</span>
+          {hasStars && <Stars n={project.stars} className="mt-2 sm:hidden" />}
+        </span>
+        <span className="flex items-center gap-5">
+          {hasStars && <Stars n={project.stars} className="hidden w-[5.5rem] justify-end sm:inline-flex" />}
+          <ArrowRight
+            className="size-4 text-dim transition-[color,translate] duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-volt"
+            aria-hidden="true"
+          />
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** A repository's owner, as their avatar, or their initial when there is no
+ *  saved avatar. The avatar fills the tile, so one with its own dark plate
+ *  is that plate, cut like every other tile, rather than a box in a box. */
+function OwnerMark({ owner }) {
+  const src = avatars[owner.toLowerCase()];
+  return (
+    <span className={`${src ? tileFull : tile} font-display font-semibold uppercase text-dim`} aria-hidden="true">
+      {src ? <img src={src} alt="" width="48" height="48" loading="lazy" decoding="async" className="size-full object-cover" /> : owner[0]}
+    </span>
+  );
+}
+
+const tileFull = "chamfer chamfer-sm flex size-10 items-center justify-center overflow-hidden bg-ink-raised sm:size-12";
+
+/** One merged pull request on one line: its number, its words, its kind
+ *  (the title's prefix: fix · web, CW-17b) and the day it merged. The lines
+ *  share their columns (the list is the grid, each line a subgrid). The
+ *  number's column is the same width in every list, room for a six-figure
+ *  "#200878", so every title starts at one edge down the whole section; the kind's column is as wide as the
+ *  longest kind in its list, its words set to the right, and a phone leaves
+ *  it out. The whole line opens the pull request. A title is one line with
+ *  an ellipsis where a pointer can show the rest, and up to two lines on a
+ *  phone, which has no hover. */
+function PullLine({ pull, now }) {
+  const parts = splitTitle(pull.title);
+  const kind = kindLabel(parts);
+  return (
+    <li className="col-span-full grid grid-cols-subgrid [&+&]:border-t [&+&]:border-ink-line/70">
+      <a
+        href={pull.url}
+        target="_blank"
+        rel="noreferrer"
+        title={pull.title}
+        aria-label={`${pull.title}, pull request ${pull.number}, merged ${formatDate(pull.merged)}`}
+        className="group/pull col-span-full grid min-h-10 grid-cols-subgrid items-center transition-[background-color,box-shadow] duration-150 hover:bg-ink-raised hover:shadow-[-12px_0_#131316,12px_0_#131316] focus-visible:bg-ink-raised active:bg-ink-line/60"
+      >
+        <span className="text-sm tabular-nums text-dim">#{pull.number}</span>
+        <span className="min-w-0 text-[15px] text-muted transition-colors duration-150 group-hover/pull:text-bone group-focus-visible/pull:text-bone max-sm:py-2 max-sm:leading-snug">
+          {/* The clamp is on a span of its own: as the grid's item it would
+              be made a block and never clamp. */}
+          <span className="block max-sm:line-clamp-2 sm:truncate">{parts.text}</span>
+        </span>
+        {/* Empty, it takes no room, so a list with no kinds gives its titles
+            the width. */}
+        <span className={`hidden max-w-[10.5rem] truncate text-right text-sm text-dim sm:block ${kind ? "pl-4" : ""}`}>{kind}</span>
+        <time dateTime={pull.merged} className="pl-4 text-right text-sm tabular-nums text-dim">
+          {shortDate(pull.merged, now)}
+        </time>
+      </a>
+    </li>
+  );
+}
+
+/** A repository's pull requests, from the name's column, or on a phone from
+ *  the row's own edge, so the titles have the width: the newest five, then
+ *  all of them on request, and back. "Show all" hands the focus to the first
+ *  pull request it brought; "Show fewer" keeps it, and keeps itself in view
+ *  as the list shrinks above it. */
+function PullList({ id, pulls, hidden }) {
+  const [all, setAll] = useState(false);
+  const list = useRef(null);
+  const more = useRef(null);
+  const after = useRef(null);
+  const now = new Date();
+  const shown = all ? pulls : pulls.slice(0, FIRST);
+  useLayoutEffect(() => {
+    const what = after.current;
+    after.current = null;
+    if (what === "all") list.current?.children[FIRST]?.querySelector("a")?.focus();
+    else if (what === "fewer") more.current?.scrollIntoView({ block: "nearest" });
+  }, [all]);
+  const toggle = () => {
+    after.current = all ? "fewer" : "all";
+    setAll(!all);
+  };
+  return (
+    <div id={id} hidden={hidden} className="pb-5 sm:pl-[4.25rem]">
+      <ol ref={list} className="grid grid-cols-[3.75rem_minmax(0,1fr)_auto] sm:grid-cols-[3.75rem_minmax(0,1fr)_auto_auto]">
+        {shown.map((pull) => (
+          <PullLine key={pull.number} pull={pull} now={now} />
+        ))}
+      </ol>
+      {pulls.length > FIRST && (
+        <button
+          ref={more}
+          type="button"
+          onClick={toggle}
+          className="-mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-dim transition-colors duration-150 hover:text-volt"
+        >
+          {all ? "Show fewer" : `Show all ${pulls.length}`}
+          <ChevronDown className={`size-3.5 transition-[rotate] duration-150 motion-reduce:transition-none ${all ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** One repository: its owner's avatar; its name, the way to it on GitHub;
+ *  how many of his pull requests it merged; its stars; and the button that
+ *  lists them. A click anywhere else on the row toggles the list too, for a
+ *  pointer's sake; the button is the control for a keyboard and a screen
+ *  reader. */
+function Repo({ group }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const [owner, name] = group.repo.split("/");
+  const toggle = (e) => {
+    if (!e.target.closest("a, button")) setOpen((o) => !o);
+  };
+  return (
+    <li className="border-b border-ink-line last:border-b-0">
+      <div onClick={toggle} className={`group/row -mx-3 cursor-pointer ${row} ${rowHover}`}>
+        <OwnerMark owner={owner} />
+        <span className="min-w-0">
+          <a
+            href={group.url}
+            target="_blank"
+            rel="noreferrer"
+            className={`group/name -my-[10px] inline-block break-words py-[10px] ${rowName} hover:text-volt focus-visible:text-volt`}
+          >
+            <span className="text-dim transition-colors duration-150 group-hover/name:text-volt group-focus-visible/name:text-volt">{owner}/</span>
+            {/* A narrow screen wraps after the slash, and the arrow stays with the name. */}
+            <wbr />
+            <span className="whitespace-nowrap">
+              {name}
+              <ArrowUpRight
+                className="ml-1 inline size-3.5 align-[-0.05em] text-dim transition-colors duration-150 group-hover/name:text-volt group-focus-visible/name:text-volt"
+                aria-hidden="true"
+              />
+            </span>
+          </a>
+          <span className="mt-2 block tabular-nums text-muted">{plural(group.merged, "merged pull request", "merged pull requests")}</span>
+          <Stars n={group.stars} className="mt-2 sm:hidden" />
+        </span>
+        <span className="flex items-center gap-2">
+          <Stars n={group.stars} className="hidden w-[5.5rem] justify-end sm:inline-flex" />
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            aria-label={`${open ? "Hide" : "Show"} merged pull requests in ${group.repo}`}
+            onClick={() => setOpen((o) => !o)}
+            className="-my-3 -mr-3.5 flex size-11 items-center justify-center text-dim transition-colors duration-150 hover:text-volt group-hover/row:text-volt"
+          >
+            <ChevronDown className={`size-4 transition-[rotate] duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
+        </span>
+      </div>
+      <PullList id={id} pulls={group.pulls} hidden={!open} />
+    </li>
+  );
+}
+
+/** Pull requests merged into other people's projects, one row a repository,
+ *  from src/data/github.json (scripts/github-snapshot.mjs refreshes it on
+ *  each deploy). */
+function OpenSource({ groups }) {
+  return (
+    <ul className="mt-2">
+      {groups.map((group) => (
+        <Repo key={group.repo} group={group} />
+      ))}
+    </ul>
+  );
+}
+
+// The console's greeting, once a page load.
+let greeted = false;
+
 export default function FrontHome() {
   useTitle(`${profile.name} · Software Engineer`);
   const [shown, setShown] = useState(null);
   const openPhoto = (photo) => setShown(gallery.indexOf(photo));
+
+  useEffect(() => {
+    if (greeted) return;
+    greeted = true;
+    console.log(...hello());
+  }, []);
 
   // The cursor's place in the window, -1 to 1 on each axis, as --px and
   // --py on <main>, for the margin's Floats. Once a frame at most, and only
@@ -268,170 +536,158 @@ export default function FrontHome() {
 
   return (
     <OpenPhoto.Provider value={openPhoto}>
-      <FrontHeader />
+      <PickupBoard>
+        <FrontHeader />
 
-      <main ref={stage} className={`${COLUMN} pb-24`}>
-        <section aria-labelledby="intro" className="relative pt-16 sm:pt-24">
-          <div className="flex items-center gap-5">
-            <img
-              src={portrait}
-              alt={profile.name}
-              width="96"
-              height="96"
-              className="chamfer size-20 shrink-0 object-cover sm:size-24"
-            />
-            <div>
-              <h1 id="intro" className="font-display text-4xl font-semibold leading-none text-bone text-balance sm:text-5xl">
-                {profile.name}
-              </h1>
-              <p className="mt-2.5 text-dim">Software engineer · {profile.base}</p>
+        {/* Focusable from script only, for "Put them back" to hand the focus
+            back to when it goes. */}
+        <main ref={stage} tabIndex={-1} className={`${COLUMN} pb-24 focus-visible:shadow-none`}>
+          <section aria-labelledby="intro" className="relative pt-16 sm:pt-24">
+            {/* The portrait beside the name and the two lines under it. Up to
+                385px wide the cities take a row of their own under both, so
+                the line, and a failover's longer one, fit. */}
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5">
+              <img
+                src={portrait}
+                alt={profile.name}
+                width="96"
+                height="96"
+                className="chamfer size-20 shrink-0 object-cover min-[386px]:row-span-2 sm:size-24"
+              />
+              <div className="min-w-0 min-[386px]:self-end">
+                <h1 id="intro" className="font-display text-4xl font-semibold leading-none text-bone text-balance sm:text-5xl">
+                  {profile.name}
+                </h1>
+                {/* The two halves wrap as wholes on a narrow screen. */}
+                <p className="mt-2.5 text-muted">
+                  {headline.map((part, i) => (
+                    <React.Fragment key={part}>
+                      {i > 0 && " "}
+                      <span className="inline-block">{part}</span>
+                    </React.Fragment>
+                  ))}
+                </p>
+              </div>
+              <Cities className="col-span-2 mt-4 min-[386px]:col-span-1 min-[386px]:col-start-2 min-[386px]:mt-1.5 min-[386px]:self-start" />
             </div>
-          </div>
 
-          <p className="prose-lede mt-10 text-pretty">{intro.lede}</p>
-          <p className="prose-dark mt-4 text-pretty">{intro.line}</p>
+            <p className="prose-lede mt-10 text-pretty">{intro.lede}</p>
+            <p className="prose-dark mt-4 text-pretty">{intro.line}</p>
 
-          {/* X on a line of its own on a phone, so the four text links wrap
-              as a group instead of one of them riding beside the button. */}
-          <div className="mt-8 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-6">
-            <FollowOnX />
-            <div className="flex flex-wrap gap-x-6 gap-y-3">
-              <a href={links.github} target="_blank" rel="noreferrer" className={textLink}>
-                <BrandIcon name="github" /> GitHub
-              </a>
-              <a href={links.linkedin} target="_blank" rel="noreferrer" className={textLink}>
-                <BrandIcon name="linkedin" /> LinkedIn
-              </a>
-              <a href={resume} target="_blank" rel="noreferrer" className={textLink}>
-                <FileText className="size-4" aria-hidden="true" /> Résumé
-              </a>
-              <a href={links.email} className={textLink}>
-                <Mail className="size-4" aria-hidden="true" /> Email
-              </a>
+            {/* X on a line of its own on a phone, so the four text links wrap
+                as a group instead of one of them riding beside the button. */}
+            <div className="mt-8 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-6">
+              <FollowOnX />
+              <div className="flex flex-wrap gap-x-6 gap-y-3">
+                <a href={links.github} target="_blank" rel="noreferrer" className={textLink}>
+                  <BrandIcon name="github" /> GitHub
+                </a>
+                <a href={links.linkedin} target="_blank" rel="noreferrer" className={textLink}>
+                  <BrandIcon name="linkedin" /> LinkedIn
+                </a>
+                <a href={resume} target="_blank" rel="noreferrer" className={textLink}>
+                  <FileText className="size-4" aria-hidden="true" /> Résumé
+                </a>
+                <a href={links.email} className={textLink}>
+                  <Mail className="size-4" aria-hidden="true" /> Email
+                </a>
+              </div>
             </div>
-          </div>
 
-          <Scatter items={SCATTER.intro} className="mt-12" />
-        </section>
+            <Scatter items={SCATTER.intro} className="mt-12" />
+          </section>
 
-        {/* Second, straight under the intro: writing is half of what this
-            page is for, and down between Experience and the projects it was
-            the easiest thing on it to miss. */}
-        <section aria-labelledby="writing" className="relative mt-16 xl:mt-20">
-          <SectionLabel
-            id="writing"
-            action={
-              <Link to="/blog" className={textLink}>
-                All posts <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Link>
-            }
-          >
-            Writing
-          </SectionLabel>
-          <div className="mt-5">
-            <PostList posts={posts.slice(0, LATEST)} />
-          </div>
-          <Scatter items={SCATTER.writing} className="mt-12" />
-        </section>
-
-        <section aria-labelledby="experience" className="relative mt-16 xl:mt-20">
-          <Scatter items={SCATTER.experience} />
-          <SectionLabel id="experience">Experience</SectionLabel>
-          <Timeline items={timeline} />
-        </section>
-
-        <Photo photo={photos.boston} wide className="mt-16" />
-
-        <section aria-labelledby="built" className="relative mt-16">
-          <SectionLabel id="built">Things I’ve built</SectionLabel>
-          {/* Closed, a row is a name and one sentence. Open, it adds the
-              project's own two lines, its stack and its links, one of them
-              to its page, and no more.
-              <details> because it is the disclosure the browser already
-              makes keyboard- and reader-friendly. */}
-          <ul className="mt-2">
-            {projects.map((project) => (
-              <li key={project.slug} className="border-b border-ink-line last:border-b-0">
-                <details className="group">
-                  <summary className="group/row flex cursor-pointer list-none items-center justify-between gap-4 py-4 [&::-webkit-details-marker]:hidden">
-                    <div className="min-w-0">
-                      <h3 className="font-display text-lg font-semibold text-bone transition-colors duration-150 group-hover/row:text-volt">
-                        {project.title}
-                      </h3>
-                      <p className="mt-0.5 text-pretty text-dim">{project.line}</p>
-                    </div>
-                    <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-dim group-open:text-bone">
-                      <span className="group-open:hidden">More</span>
-                      <span className="hidden group-open:inline">Less</span>
-                      <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
-                    </span>
-                  </summary>
-                  <div className="pb-5 sm:pr-16">
-                    <p className="text-pretty text-muted">{project.description}</p>
-                    <p className="mt-2 text-sm text-dim">{project.tech.slice(0, 5).join(" · ")}</p>
-                    <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3">
-                      <Link to={`/work/${project.slug}`} className={textLink}>
-                        Read more <ArrowRight className="size-3.5" aria-hidden="true" />
-                      </Link>
-                      {project.live && (
-                        <a href={project.live} target="_blank" rel="noreferrer" className={textLink}>
-                          Site <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                        </a>
-                      )}
-                      {project.github && (
-                        <a href={project.github} target="_blank" rel="noreferrer" className={textLink}>
-                          <BrandIcon name="github" className="size-3.5" /> Source
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ul>
-
-          <Scatter items={SCATTER.built} className="mt-12" />
-        </section>
-
-        <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">
-          <Scatter items={SCATTER.playground} className="mb-12" />
-          {/* door: true puts the playground's door up whatever the sound
-              preference says, so this is always the way in through the
-              entrance (src/components/EntryGate.jsx). */}
-          <Link
-            to={PLAYGROUND}
-            state={{ door: true }}
-            className="chamfer group block overflow-hidden bg-ink-raised"
-          >
-            {/* The one hazard strip on this page, on the way into the place
-                that has the rest of them. */}
-            <div className="hazard h-1.5" aria-hidden="true" />
-            <img
-              src={neon}
-              alt=""
-              width="1120"
-              height="560"
-              loading="lazy"
-              decoding="async"
-              className="aspect-[2/1] w-full object-cover opacity-75 transition-opacity duration-200 group-hover:opacity-100"
-            />
-            <div className="p-5 sm:p-7">
-              <p className="text-sm font-medium text-volt">{playgroundCard.label}</p>
-              <h2 id="playground" className="mt-2 font-display text-2xl font-semibold leading-tight text-bone text-balance">
-                {playgroundCard.title}
-              </h2>
-              <p className="mt-2 text-dim">{playgroundCard.body}</p>
-              <span className="mt-6 inline-flex items-center gap-2 font-semibold text-volt">
-                {playgroundCard.cta}
-                <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-              </span>
+          {/* Second, straight under the intro: writing is half of what this
+              page is for, and down between Experience and the projects it was
+              the easiest thing on it to miss. */}
+          <section aria-labelledby="writing" className="relative mt-16 xl:mt-20">
+            <SectionLabel
+              id="writing"
+              action={
+                <Link to="/blog" className={textLink}>
+                  All posts <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              }
+            >
+              Writing
+            </SectionLabel>
+            <div className="mt-5">
+              <PostList posts={posts.slice(0, LATEST)} />
             </div>
-          </Link>
-        </section>
-      </main>
+            <Scatter items={SCATTER.writing} className="mt-12" />
+          </section>
 
-      <FrontFooter />
-      <Lightbox photos={gallery} index={shown} onChange={setShown} onClose={() => setShown(null)} />
+          <section aria-labelledby="experience" className="relative mt-16 xl:mt-20">
+            <Scatter items={SCATTER.experience} />
+            <SectionLabel id="experience">Experience</SectionLabel>
+            <Timeline items={timeline} />
+          </section>
+
+          <Photo photo={photos.boston} wide className="mt-16" />
+
+          <section aria-labelledby="built" className="relative mt-16">
+            <SectionLabel id="built">Things I’ve built</SectionLabel>
+            <ul className="mt-2">
+              {projects.map((project) => (
+                <ProductRow key={project.slug} project={project} />
+              ))}
+            </ul>
+
+            <Scatter items={SCATTER.built} className="mt-12" />
+          </section>
+
+          {github.contributions.length > 0 && (
+            <section aria-labelledby="open-source" className="relative mt-16 xl:mt-20">
+              {/* The link to his profile is on "On GitHub" below, not here as
+                  well: two links to one place a section apart. */}
+              <SectionLabel id="open-source">Open source</SectionLabel>
+              <p className="mt-5 text-pretty text-dim">
+                Pull requests of mine merged into other people’s projects. The list refreshes from GitHub each time the site deploys.
+              </p>
+              <OpenSource groups={github.contributions} />
+            </section>
+          )}
+
+          {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} starTotal={github.starTotal} profile={links.github} linkClass={textLink} />}
+
+          <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">
+            <Scatter items={SCATTER.playground} className="mb-12" />
+            {/* door: true puts the playground's door up whatever the sound
+                preference says, so this is always the way in through the
+                entrance (src/components/EntryGate.jsx). */}
+            <Link to={PLAYGROUND} state={{ door: true }} className="group block">
+              <div className="chamfer overflow-hidden bg-ink-raised">
+                {/* The one hazard strip on this page, on the way into the place
+                    that has the rest of them. */}
+                <div className="hazard h-1.5" aria-hidden="true" />
+                <img
+                  src={neon}
+                  alt=""
+                  width="1120"
+                  height="560"
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-[2/1] w-full object-cover opacity-75 transition-opacity duration-200 group-hover:opacity-100"
+                />
+                <div className="p-5 sm:p-7">
+                  <p className="text-sm font-medium text-volt">{playgroundCard.label}</p>
+                  <h2 id="playground" className="mt-2 font-display text-2xl font-semibold leading-tight text-bone text-balance">
+                    {playgroundCard.title}
+                  </h2>
+                  <p className="mt-2 text-dim">{playgroundCard.body}</p>
+                  <span className="mt-6 inline-flex items-center gap-2 font-semibold text-volt">
+                    {playgroundCard.cta}
+                    <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+                  </span>
+                </div>
+              </div>
+            </Link>
+          </section>
+        </main>
+
+        <FrontFooter />
+        <Lightbox photos={gallery} index={shown} onChange={setShown} onClose={() => setShown(null)} />
+      </PickupBoard>
     </OpenPhoto.Provider>
   );
 }

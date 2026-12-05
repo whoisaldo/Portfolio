@@ -5,7 +5,7 @@ import { ArrowRight, ArrowUpRight, Mail } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { PLAYGROUND } from "../data/site";
 import { formatDate } from "./posts";
-import { COLUMN, handle } from "./lib";
+import { COLUMN, WIDE, handle } from "./lib";
 import { BrandIcon } from "./icons";
 
 // One face for everything that is not a heading: Barlow, the body face, in
@@ -14,9 +14,11 @@ import { BrandIcon } from "./icons";
 // place mono stays.
 const navLink = "text-sm font-medium text-dim transition-colors duration-150 hover:text-volt";
 
-export function FrontHeader() {
+/** `wide` sets it to the project pages' frame instead of the reading
+ *  column, so the name lines up with everything under it. */
+export function FrontHeader({ wide = false }) {
   return (
-    <header className={`${COLUMN} flex items-center justify-between gap-6 pt-7`}>
+    <header className={`${wide ? WIDE : COLUMN} flex items-center justify-between gap-6 pt-7`}>
       <Link to="/" className="font-display font-semibold text-bone transition-colors duration-150 hover:text-volt">
         {profile.name}
       </Link>
@@ -36,9 +38,9 @@ export function FrontHeader() {
   );
 }
 
-export function FrontFooter() {
+export function FrontFooter({ wide = false }) {
   return (
-    <footer className={`${COLUMN} pb-10`}>
+    <footer className={`${wide ? WIDE : COLUMN} pb-10`}>
       <div className="flex flex-col-reverse gap-4 border-t border-ink-line pt-8 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-dim">
           {profile.name} · {new Date().getFullYear()}
@@ -76,18 +78,31 @@ export function SectionLabel({ id, children, action }) {
   );
 }
 
-/** The way to X. Filled, because it is the one thing on the page to press. */
+/** Under a project that ships under Sideband (`sideband: true` in
+ *  projects.js), the same words everywhere: it is his, and it is the
+ *  studio's. */
+export function StudioLine({ className = "" }) {
+  return (
+    <p className={`text-pretty text-sm text-dim ${className}`}>
+      Built by me, shipped under{" "}
+      <Link to="/work/sideband" className="font-medium text-muted transition-colors duration-150 hover:text-volt">
+        Sideband
+      </Link>, the studio I co-founded.
+    </p>
+  );
+}
+
+/** The way to X. Filled, because it is the one thing on the page to press.
+ *  The cut is on the inner span: on the link it clipped away the link's own
+ *  focus ring, so a keyboard reader could not see it was focused. */
 export function FollowOnX({ label = "Follow" }) {
   return (
-    <a
-      href={links.x}
-      target="_blank"
-      rel="noreferrer"
-      className="chamfer chamfer-sm inline-flex items-center gap-2.5 bg-volt px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-bone"
-    >
-      <BrandIcon name="x" className="size-3.5" />
-      <span>
-        {label} <span className="font-medium text-ink/70">{handle}</span>
+    <a href={links.x} target="_blank" rel="noreferrer" className="group inline-flex">
+      <span className="chamfer chamfer-sm inline-flex items-center gap-2.5 bg-volt px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 group-hover:bg-bone">
+        <BrandIcon name="x" className="size-3.5" />
+        <span>
+          {label} <span className="font-medium text-ink/70">{handle}</span>
+        </span>
       </span>
     </a>
   );
@@ -102,21 +117,22 @@ export function PostList({ posts, base = "/blog" }) {
     <ul className="space-y-3">
       {posts.map((post) => (
         <li key={post.slug}>
-          <Link
-            to={`${base}/${post.slug}`}
-            className="chamfer group block bg-ink-raised p-5 transition-colors duration-150 hover:bg-ink-line/60 sm:p-6"
-          >
-            <h3 className="font-display text-xl font-semibold leading-snug text-bone text-balance transition-colors duration-150 group-hover:text-volt">
-              {post.title}
-            </h3>
-            <p className="mt-1.5 text-sm tabular-nums text-dim">
-              <time dateTime={post.date}>{formatDate(post.date)}</time> · {post.minutes} min read
-            </p>
-            <p className="mt-3 text-pretty text-muted">{post.summary}</p>
-            <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-volt">
-              Read
-              <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-            </span>
+          {/* The panel inside the link carries the cut, so the link's focus
+              ring is not clipped away. */}
+          <Link to={`${base}/${post.slug}`} className="group block">
+            <div className="chamfer bg-ink-raised p-5 transition-colors duration-150 group-hover:bg-ink-line/60 sm:p-6">
+              <h3 className="font-display text-xl font-semibold leading-snug text-bone text-balance transition-colors duration-150 group-hover:text-volt">
+                {post.title}
+              </h3>
+              <p className="mt-1.5 text-sm tabular-nums text-dim">
+                <time dateTime={post.date}>{formatDate(post.date)}</time> · {post.minutes} min read
+              </p>
+              <p className="mt-3 text-pretty text-muted">{post.summary}</p>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-volt">
+                Read
+                <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+              </span>
+            </div>
           </Link>
         </li>
       ))}

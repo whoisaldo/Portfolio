@@ -155,7 +155,7 @@ export const experiences = [
     type: "work",
     slug: "pawtograder",
     title: "Backend Engineer, Grading Server",
-    subtitle: "Northeastern's open-source autograder · github.com/pawtograder",
+    subtitle: "Northeastern's open-source autograder",
     company: "Pawtograder",
     period: "Aug 2026 to present",
     location: "Boston, MA",

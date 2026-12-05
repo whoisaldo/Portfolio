@@ -21,6 +21,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
 
+    <!-- The faces the first screen is set in. The app draws its text only
+         after its script runs, so without these the fonts were asked for
+         after the first paint and the text moved when they arrived (a title
+         that took a second line pushed the page down). Vite gives each the
+         same fingerprinted address the stylesheet's @font-face uses. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/barlow/files/barlow-latin-500-normal.woff2" />
+
     <!-- Open Graph / Twitter. None of this existed before, so every link to the
          site unfurled as a bare URL. The image is served through the stats
          domain, which hands back public/og.png and notes which app asked for
