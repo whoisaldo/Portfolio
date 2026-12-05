@@ -12,7 +12,7 @@
 // floating marks do, and a photo straightens when it is pointed at. Any of
 // them can be picked up and put somewhere else (src/front/Pickup.jsx). The
 // words are src/data/home.js.
-import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
@@ -331,14 +331,18 @@ function OwnerMark({ owner }) {
 
 const tileFull = "chamfer chamfer-sm flex size-10 items-center justify-center overflow-hidden bg-ink-raised sm:size-12";
 
-/** One merged pull request on one line: its number, its kind (the title's
- *  prefix: fix · web, CW-17b), its words and the day it merged. The lines
- *  share their columns (the list is the grid, each line a subgrid), so every
- *  kind, title and date starts at one edge. The whole line opens the pull
- *  request. A title is one line with an ellipsis where a pointer can show the
- *  rest, and up to two lines on a phone, which has no hover. */
+/** One merged pull request on one line: its number, its words, its kind
+ *  (the title's prefix: fix · web, CW-17b) and the day it merged. The lines
+ *  share their columns (the list is the grid, each line a subgrid). The
+ *  number's column is the same width in every list, so every title starts
+ *  at one edge down the whole section; the kind's column is as wide as the
+ *  longest kind in its list, its words set to the right, and a phone leaves
+ *  it out. The whole line opens the pull request. A title is one line with
+ *  an ellipsis where a pointer can show the rest, and up to two lines on a
+ *  phone, which has no hover. */
 function PullLine({ pull, now }) {
   const parts = splitTitle(pull.title);
+  const kind = kindLabel(parts);
   return (
     <li className="col-span-full grid grid-cols-subgrid [&+&]:border-t [&+&]:border-ink-line/70">
       <a
@@ -350,12 +354,14 @@ function PullLine({ pull, now }) {
         className="group/pull col-span-full grid min-h-10 grid-cols-subgrid items-center transition-[background-color,box-shadow] duration-150 hover:bg-ink-raised hover:shadow-[-12px_0_#131316,12px_0_#131316] focus-visible:bg-ink-raised active:bg-ink-line/60"
       >
         <span className="text-sm tabular-nums text-dim">#{pull.number}</span>
-        <span className="hidden max-w-[10.5rem] truncate pr-4 text-sm text-dim sm:block">{kindLabel(parts)}</span>
         <span className="min-w-0 text-[15px] text-muted transition-colors duration-150 group-hover/pull:text-bone group-focus-visible/pull:text-bone max-sm:py-2 max-sm:leading-snug">
           {/* The clamp is on a span of its own: as the grid's item it would
               be made a block and never clamp. */}
           <span className="block max-sm:line-clamp-2 sm:truncate">{parts.text}</span>
         </span>
+        {/* Empty, it takes no room, so a list with no kinds gives its titles
+            the width. */}
+        <span className={`hidden max-w-[10.5rem] truncate text-right text-sm text-dim sm:block ${kind ? "pl-4" : ""}`}>{kind}</span>
         <time dateTime={pull.merged} className="pl-4 text-right text-sm tabular-nums text-dim">
           {shortDate(pull.merged, now)}
         </time>
@@ -364,23 +370,40 @@ function PullLine({ pull, now }) {
   );
 }
 
-/** A repository's pull requests, from the name's column: the newest five,
- *  then all of them on request, and back. */
+/** A repository's pull requests, from the name's column, or on a phone from
+ *  the row's own edge, so the titles have the width: the newest five, then
+ *  all of them on request, and back. "Show all" hands the focus to the first
+ *  pull request it brought; "Show fewer" keeps it, and keeps itself in view
+ *  as the list shrinks above it. */
 function PullList({ id, pulls, hidden }) {
   const [all, setAll] = useState(false);
+  const list = useRef(null);
+  const more = useRef(null);
+  const after = useRef(null);
   const now = new Date();
   const shown = all ? pulls : pulls.slice(0, FIRST);
+  useLayoutEffect(() => {
+    const what = after.current;
+    after.current = null;
+    if (what === "all") list.current?.children[FIRST]?.querySelector("a")?.focus();
+    else if (what === "fewer") more.current?.scrollIntoView({ block: "nearest" });
+  }, [all]);
+  const toggle = () => {
+    after.current = all ? "fewer" : "all";
+    setAll(!all);
+  };
   return (
-    <div id={id} hidden={hidden} className="pb-5 pl-14 sm:pl-[4.25rem]">
-      <ol className="grid grid-cols-[3.25rem_minmax(0,1fr)_auto] sm:grid-cols-[3.25rem_auto_minmax(0,1fr)_auto]">
+    <div id={id} hidden={hidden} className="pb-5 sm:pl-[4.25rem]">
+      <ol ref={list} className="grid grid-cols-[3.25rem_minmax(0,1fr)_auto] sm:grid-cols-[3.25rem_minmax(0,1fr)_auto_auto]">
         {shown.map((pull) => (
           <PullLine key={pull.number} pull={pull} now={now} />
         ))}
       </ol>
       {pulls.length > FIRST && (
         <button
+          ref={more}
           type="button"
-          onClick={() => setAll((a) => !a)}
+          onClick={toggle}
           className="-mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-dim transition-colors duration-150 hover:text-volt"
         >
           {all ? "Show fewer" : `Show all ${pulls.length}`}
@@ -434,7 +457,7 @@ function Repo({ group }) {
             type="button"
             aria-expanded={open}
             aria-controls={id}
-            aria-label={open ? "Hide merged pull requests" : "Show merged pull requests"}
+            aria-label={`${open ? "Hide" : "Show"} merged pull requests in ${group.repo}`}
             onClick={() => setOpen((o) => !o)}
             className="-my-3 -mr-3.5 flex size-11 items-center justify-center text-dim transition-colors duration-150 hover:text-volt group-hover/row:text-volt"
           >
