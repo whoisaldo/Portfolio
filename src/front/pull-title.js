@@ -3,32 +3,34 @@
 
 // The kinds a conventional commit title starts with.
 const KINDS = new Set(["feat", "fix", "docs", "test", "tests", "chore", "refactor", "perf", "build", "ci", "style", "revert"]);
-const CONVENTIONAL = /^([a-z]+)(?:\(([^()\s][^()]*)\))?!?:\s+(\S.*)$/i;
+const CONVENTIONAL = /^([a-z]+)(?:\(([^()\s][^()]*)\))?(!?):\s+(\S.*)$/i;
 // A ticket code: letters, a dash, a number and an optional letter (CW-17b).
 const TICKET = /^([A-Z][A-Z0-9]*-\d+[a-z]?):\s+(\S.*)$/;
 
 /**
  * A title's prefix, read as a kind, and the words after it. A conventional
- * prefix such as `fix(web):` gives { kind: "fix", scope: "web" }, a ticket
- * code such as `CW-17b:` gives { kind: "CW-17b", scope: null }, and in both
- * `text` is the rest of the title exactly as written. A title with no prefix
- * it knows is all `text`, with `kind` null.
+ * prefix such as `fix(web):` gives { kind: "fix", scope: "web" }, with
+ * `breaking` true when it carries the breaking-change mark (`feat(api)!:`);
+ * a ticket code such as `CW-17b:` gives { kind: "CW-17b", scope: null }; and
+ * in all of them `text` is the rest of the title exactly as written. A title
+ * with no prefix it knows is all `text`, with `kind` null.
  */
 export function splitTitle(title) {
   const t = String(title ?? "");
   const c = CONVENTIONAL.exec(t);
-  if (c && KINDS.has(c[1].toLowerCase())) return { kind: c[1], scope: c[2] ?? null, text: c[3] };
+  if (c && KINDS.has(c[1].toLowerCase())) return { kind: c[1], scope: c[2] ?? null, breaking: c[3] === "!", text: c[4] };
   const k = TICKET.exec(t);
-  if (k) return { kind: k[1], scope: null, text: k[2] };
-  return { kind: null, scope: null, text: t };
+  if (k) return { kind: k[1], scope: null, breaking: false, text: k[2] };
+  return { kind: null, scope: null, breaking: false, text: t };
 }
 
 /** The kind as the list shows it: a conventional type and scope joined by
- *  a middle dot ("fix · web"), the type alone without a scope, a ticket code
- *  as itself, and nothing for a title with no prefix. */
-export function kindLabel({ kind, scope }) {
+ *  a middle dot ("fix · web"), the type alone without a scope, then the
+ *  breaking-change mark if it had one ("feat · api !"); a ticket code as
+ *  itself; and nothing for a title with no prefix. */
+export function kindLabel({ kind, scope, breaking = false }) {
   if (!kind) return "";
-  return scope ? `${kind} · ${scope}` : kind;
+  return `${scope ? `${kind} · ${scope}` : kind}${breaking ? " !" : ""}`;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
