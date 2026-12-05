@@ -11,9 +11,9 @@
 // the margins drift a few pixels toward the cursor, the way t3.codes's
 // floating marks do, and a photo straightens when it is pointed at. The
 // words are src/data/home.js.
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { featuredProjects, frontProjects } from "../data/projects";
 import { built, intro, photos, playgroundCard, timeline } from "../data/home";
@@ -30,6 +30,7 @@ import Lightbox from "./Lightbox";
 import GithubYear from "./GithubYear";
 import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
+import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 
 const LATEST = 5;
 const resume = `${import.meta.env.BASE_URL}resume.pdf`;
@@ -302,68 +303,141 @@ function ProductRow({ project }) {
 }
 
 /** A repository's owner, as their avatar, or their initial when there is no
- *  saved avatar. */
+ *  saved avatar. The avatar fills the tile, so one with its own dark plate
+ *  is that plate, cut like every other tile, rather than a box in a box. */
 function OwnerMark({ owner }) {
   const src = avatars[owner.toLowerCase()];
   return (
-    <span className={`${tile} font-display font-semibold uppercase text-dim`} aria-hidden="true">
+    <span className={`${src ? tileFull : tile} font-display font-semibold uppercase text-dim`} aria-hidden="true">
       {src ? <img src={src} alt="" width="48" height="48" loading="lazy" decoding="async" className="size-full object-cover" /> : owner[0]}
     </span>
   );
 }
 
+const tileFull = "chamfer chamfer-sm flex size-10 items-center justify-center overflow-hidden bg-ink-raised sm:size-12";
+
+/** One merged pull request on one line: its number, its kind (the title's
+ *  prefix: fix · web, CW-17b), its words and the day it merged. The lines
+ *  share their columns (the list is the grid, each line a subgrid), so every
+ *  kind, title and date starts at one edge. The whole line opens the pull
+ *  request. */
+function PullLine({ pull, now }) {
+  const parts = splitTitle(pull.title);
+  return (
+    <li className="col-span-full grid grid-cols-subgrid [&+&]:border-t [&+&]:border-ink-line/70">
+      <a
+        href={pull.url}
+        target="_blank"
+        rel="noreferrer"
+        title={pull.title}
+        aria-label={`${pull.title}, pull request ${pull.number}, merged ${formatDate(pull.merged)}`}
+        className="group/pull col-span-full grid h-10 grid-cols-subgrid items-center transition-[background-color,box-shadow] duration-150 hover:bg-ink-raised hover:shadow-[-12px_0_#131316,12px_0_#131316] focus-visible:bg-ink-raised active:bg-ink-line/60"
+      >
+        <span className="text-sm tabular-nums text-dim">#{pull.number}</span>
+        <span className="hidden max-w-[6.5rem] truncate pr-4 text-sm text-dim sm:block">{kindLabel(parts)}</span>
+        <span className="min-w-0 truncate text-[15px] text-muted transition-colors duration-150 group-hover/pull:text-bone group-focus-visible/pull:text-bone">
+          {parts.text}
+        </span>
+        <time dateTime={pull.merged} className="pl-4 text-right text-sm tabular-nums text-dim">
+          {shortDate(pull.merged, now)}
+        </time>
+      </a>
+    </li>
+  );
+}
+
+/** A repository's pull requests, from the name's column: the newest five,
+ *  then all of them on request, and back. */
+function PullList({ id, pulls, hidden }) {
+  const [all, setAll] = useState(false);
+  const now = new Date();
+  const shown = all ? pulls : pulls.slice(0, FIRST);
+  return (
+    <div id={id} hidden={hidden} className="pb-5 pl-14 sm:pl-[4.25rem]">
+      <ol className="grid grid-cols-[3.25rem_minmax(0,1fr)_auto] sm:grid-cols-[3.25rem_auto_minmax(0,1fr)_auto]">
+        {shown.map((pull) => (
+          <PullLine key={pull.number} pull={pull} now={now} />
+        ))}
+      </ol>
+      {pulls.length > FIRST && (
+        <button
+          type="button"
+          onClick={() => setAll((a) => !a)}
+          className="-mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-dim transition-colors duration-150 hover:text-volt"
+        >
+          {all ? "Show fewer" : `Show all ${pulls.length}`}
+          <ChevronDown className={`size-3.5 transition-[rotate] duration-150 motion-reduce:transition-none ${all ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** One repository: its owner's avatar; its name, the way to it on GitHub;
+ *  how many of his pull requests it merged; its stars; and the button that
+ *  lists them. A click anywhere else on the row toggles the list too, for a
+ *  pointer's sake; the button is the control for a keyboard and a screen
+ *  reader. */
+function Repo({ group }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const [owner, name] = group.repo.split("/");
+  const toggle = (e) => {
+    if (!e.target.closest("a, button")) setOpen((o) => !o);
+  };
+  return (
+    <li className="border-b border-ink-line last:border-b-0">
+      <div onClick={toggle} className={`group/row -mx-3 cursor-pointer ${row} ${rowHover}`}>
+        <OwnerMark owner={owner} />
+        <span className="min-w-0">
+          <a
+            href={group.url}
+            target="_blank"
+            rel="noreferrer"
+            className={`group/name -my-[10px] inline-block break-words py-[10px] ${rowName} hover:text-volt focus-visible:text-volt`}
+          >
+            <span className="text-dim transition-colors duration-150 group-hover/name:text-volt group-focus-visible/name:text-volt">{owner}/</span>
+            {/* A narrow screen wraps after the slash, and the arrow stays with the name. */}
+            <wbr />
+            <span className="whitespace-nowrap">
+              {name}
+              <ArrowUpRight
+                className="ml-1 inline size-3.5 align-[-0.05em] text-dim transition-colors duration-150 group-hover/name:text-volt group-focus-visible/name:text-volt"
+                aria-hidden="true"
+              />
+            </span>
+          </a>
+          <span className="mt-2 block tabular-nums text-muted">{plural(group.merged, "merged pull request", "merged pull requests")}</span>
+          <Stars n={group.stars} className="mt-2 sm:hidden" />
+        </span>
+        <span className="flex items-center gap-2">
+          <Stars n={group.stars} className="hidden w-[5.5rem] justify-end sm:inline-flex" />
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            aria-label={open ? "Hide merged pull requests" : "Show merged pull requests"}
+            onClick={() => setOpen((o) => !o)}
+            className="-my-3 -mr-3.5 flex size-11 items-center justify-center text-dim transition-colors duration-150 hover:text-volt group-hover/row:text-volt"
+          >
+            <ChevronDown className={`size-4 transition-[rotate] duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
+        </span>
+      </div>
+      <PullList id={id} pulls={group.pulls} hidden={!open} />
+    </li>
+  );
+}
+
 /** Pull requests merged into other people's projects, one row a repository,
  *  from src/data/github.json (scripts/github-snapshot.mjs refreshes it on
- *  each deploy). Closed, a row is the owner's avatar, the repository, how
- *  many and its stars; open, it lists each pull request. */
+ *  each deploy). */
 function OpenSource({ groups }) {
   return (
     <ul className="mt-2">
-      {groups.map((group) => {
-        const [owner, name] = group.repo.split("/");
-        return (
-          <li key={group.repo} className="border-b border-ink-line last:border-b-0">
-            <details className="group">
-              <summary className={`group/row -mx-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden ${row} ${rowHover}`}>
-                <OwnerMark owner={owner} />
-                <span className="min-w-0">
-                  <span className={`block break-words ${rowName} group-hover/row:text-volt`}>
-                    <span className="text-dim">{owner}/</span>
-                    {name}
-                  </span>
-                  <span className="mt-1 block tabular-nums text-muted">{plural(group.merged, "merged pull request", "merged pull requests")}</span>
-                  <Stars n={group.stars} className="mt-2 sm:hidden" />
-                </span>
-                <span className="flex items-center gap-5">
-                  <Stars n={group.stars} className="hidden w-[5.5rem] justify-end sm:inline-flex" />
-                  <ChevronDown
-                    className="size-4 text-dim transition-[color,transform] duration-150 group-open:rotate-180 group-hover/row:text-volt motion-reduce:transition-none"
-                    aria-hidden="true"
-                  />
-                  <span className="sr-only">Show the pull requests</span>
-                </span>
-              </summary>
-              <div className="pb-6 pl-14 sm:pl-[4.25rem] sm:pr-16">
-                <ul className="space-y-3">
-                  {group.pulls.map((pull) => (
-                    <li key={pull.number}>
-                      <a href={pull.url} target="_blank" rel="noreferrer" className="text-pretty text-muted transition-colors duration-150 hover:text-volt">
-                        {pull.title}
-                      </a>
-                      <p className="text-sm tabular-nums text-dim">
-                        #{pull.number} · merged <time dateTime={pull.merged}>{formatDate(pull.merged)}</time>
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-                <a href={group.url} target="_blank" rel="noreferrer" className={`${textLink} mt-5`}>
-                  <BrandIcon name="github" className="size-3.5" /> Repository
-                </a>
-              </div>
-            </details>
-          </li>
-        );
-      })}
+      {groups.map((group) => (
+        <Repo key={group.repo} group={group} />
+      ))}
     </ul>
   );
 }
