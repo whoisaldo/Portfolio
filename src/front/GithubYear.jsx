@@ -1,6 +1,7 @@
 // src/front/GithubYear.jsx: the homepage's "On GitHub" section. Three
-// numbers for the last year and the year itself as GitHub draws it, a square
-// a day, a column a week, from the calendar in src/data/github.json.
+// numbers for the last year, the stars on his projects and Sideband's when
+// the snapshot has them, and the year itself as GitHub draws it, a square a
+// day, a column a week, from the calendar in src/data/github.json.
 //
 // The squares are one inline SVG at whole pixels, so each is sharp and the
 // same size at every width; src/front/github-year.js works out where they go.
@@ -9,7 +10,7 @@
 // the calendar is one image with a sentence for its alternative; the three
 // numbers above it say the same in words, so nothing rests on colour.
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Star } from "lucide-react";
 import { SectionLabel } from "./parts";
 import { ROW_GAP, calendarLayout, describe, formatCount, monthLabels, readCalendar, weeksOf, yearStats } from "./github-year";
 
@@ -30,7 +31,8 @@ function Fact({ value, label, className = "" }) {
   );
 }
 
-export default function GithubYear({ calendar, profile, linkClass }) {
+export default function GithubYear({ calendar, starTotal, profile, linkClass }) {
+  const stars = Number.isInteger(starTotal?.total) && starTotal.total >= 0 ? starTotal.total : null;
   const { weeks, stats } = useMemo(() => {
     const days = readCalendar(calendar);
     return { weeks: weeksOf(days), stats: yearStats(days) };
@@ -65,10 +67,24 @@ export default function GithubYear({ calendar, profile, linkClass }) {
         On GitHub
       </SectionLabel>
 
-      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-3">
-        <Fact value={formatCount(stats.total)} label="Contributions in the last year" className="col-span-2 sm:col-span-1" />
+      {/* Four across, two by two on a phone; without the star total, the
+          three as they were. */}
+      <dl className={`mt-6 grid grid-cols-2 gap-x-6 gap-y-7 ${stars === null ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+        <Fact value={formatCount(stats.total)} label="Contributions in the last year" className={stars === null ? "col-span-2 sm:col-span-1" : ""} />
         <Fact value={formatCount(stats.active)} label="Days with a contribution" />
         <Fact value={formatCount(stats.longest)} label="Most days in a row" />
+        {stars !== null && (
+          <Fact
+            value={
+              <>
+                {/* The filled gold star, as on the star counts in the rows above. */}
+                <Star className="mr-2 inline size-[0.75em] fill-current align-[-0.06em] text-[#f2b632]" aria-hidden="true" />
+                {formatCount(stars)}
+              </>
+            }
+            label="Stars on my projects and Sideband’s"
+          />
+        )}
       </dl>
 
       <div ref={box} className="mt-9" style={{ height: MONTHS_ROW + layout.height }}>

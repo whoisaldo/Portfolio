@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
-  LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar,
+  LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar, keptStarTotal, reposAll, starTotalFrom,
   main, monitorStats, productStats, refuseEmptied, saveAvatars, searchAll, summarize, validate, writeSnapshot,
 } from "../scripts/github-snapshot.mjs";
 
@@ -432,6 +432,25 @@ function calendarAnswer({ from = "2025-11-30", weeks = 53, last = 7, n = (i) => 
   return { data: { user: { contributionsCollection: { contributionCalendar: { totalContributions: total, weeks: out } } } } };
 }
 
+// One repository in an owner's list, as the API lists it. Names are made up.
+const listed = (id, stars, owner = "whoisaldo", extra = {}) => ({
+  id,
+  full_name: `${owner}/quiet-harbour-${id}`,
+  owner: { login: owner },
+  fork: false,
+  archived: false,
+  private: false,
+  visibility: "public",
+  stargazers_count: stars,
+  ...extra,
+});
+// His list and the studio's: 5 and 12 and 20 count; a fork, an archived
+// one and a private one do not. 37 stars on 3 repositories.
+const ownList = () => [listed(1, 5), listed(2, 100, "whoisaldo", { fork: true }), listed(3, 50, "whoisaldo", { archived: true })];
+const studioList = () => [listed(10, 12, "sidebandstudio"), listed(11, 20, "sidebandstudio"), listed(12, 999, "sidebandstudio", { private: true, visibility: "private" })];
+const USER_REPOS = "/users/whoisaldo/repos";
+const ORG_REPOS = "/orgs/sidebandstudio/repos";
+
 // The answer's days, to change one in place.
 const daysOf = (answer) => answer.data.user.contributionsCollection.contributionCalendar.weeks.flatMap((w) => w.contributionDays);
 const calendarOf = (answer) => answer.data.user.contributionsCollection.contributionCalendar;
@@ -449,6 +468,8 @@ function fakeGitHub(over = {}) {
     [`/repos/${MONITOR_REPO}/releases/latest`]: { id: 9, tag_name: "v0.3.6", published_at: "2026-11-25T00:00:00Z", html_url: "https://github.com/x/y/releases/tag/v0.3.6" },
     ...Object.fromEntries(PRODUCT_REPOS.filter((n) => n !== MONITOR_REPO).map((n, i) => [`/repos/${n}`, repo(n, 20 + i)])),
     "/graphql": calendarAnswer(),
+    [USER_REPOS]: ownList(),
+    [ORG_REPOS]: studioList(),
     ...over,
   };
   const fetch = async (url) => {
@@ -772,4 +793,97 @@ test("a calendar that throws something unexpected is named only as that", async 
   const { text, said } = await runMain({ fetch }, withCalendar);
   assert.deepEqual(JSON.parse(text).calendar, savedCalendar);
   assert.equal(said[1], "github-snapshot: warning: contribution calendar: unreadable answer; kept the last calendar in src/data/github.json");
+});
+
+test("the star total counts his public repositories and the studio's, not forks, archived or private ones", async () => {
+  const gh = fakeGitHub();
+  const { text, said } = await runMain(gh, previous);
+  const snap = JSON.parse(text);
+  assert.deepEqual(snap.starTotal, { total: 37, repositories: 3 });
+  assert.match(said[0], /; 37 stars on 3 repositories; /);
+  assert.equal(said.length, 1);
+  // Only the sum and the count: no name from either list.
+  assert.ok(!text.includes("quiet-harbour"));
+  assert.ok(said.every((line) => !line.includes("quiet-harbour")));
+  assert.ok(gh.asked.includes(USER_REPOS) && gh.asked.includes(ORG_REPOS));
+});
+
+test("each list is read to its end, a page at a time", async () => {
+  const pages = (q) => (q.get("page") === "1" ? Array.from({ length: 100 }, (_, i) => listed(1000 + i, 1)) : [listed(2000, 7)]);
+  const { text } = await runMain(fakeGitHub({ [USER_REPOS]: pages }), previous);
+  assert.deepEqual(JSON.parse(text).starTotal, { total: 100 + 7 + 32, repositories: 103 });
+});
+
+test("one repository listed twice, or in both lists, is refused rather than counted twice", () => {
+  assert.throws(() => starTotalFrom({ whoisaldo: [listed(1, 5), listed(1, 5)] }), /star total: the same repository listed twice/);
+  // A repository listed under the other owner is not that owner's.
+  assert.throws(() => starTotalFrom({ whoisaldo: [listed(1, 5)], sidebandstudio: [listed(1, 5)] }), /star total: a repository of another owner/);
+  assert.deepEqual(starTotalFrom({ whoisaldo: [listed(1, 5)], sidebandstudio: [listed(2, 6, "sidebandstudio")] }), { total: 11, repositories: 2 });
+});
+
+test("a list that does not end within ten pages is refused", async () => {
+  await assert.rejects(reposAll(async () => Array.from({ length: 100 }, (_, i) => listed(i, 1))), /star total: more pages than it reads/);
+  await assert.rejects(reposAll(async () => ({ message: "quiet-harbour" })), /star total: incomplete answer/);
+});
+
+const savedStars = { total: 4321, repositories: 9 };
+const withStars = `${JSON.stringify({ kept: true, starTotal: savedStars })}\n`;
+
+// Runs against a made-up GitHub whose repository lists are wrong in one way,
+// and checks that everything else is written, the saved total is written
+// again (or none, from a file with none), and the only lines printed are the
+// summary and the one fixed warning, so nothing from the answer is repeated.
+async function keepsStarTotal(over, warning) {
+  const { text, said } = await runMain(fakeGitHub(over), withStars);
+  const snap = JSON.parse(text);
+  assert.deepEqual(snap.starTotal, savedStars);
+  assert.ok(!("kept" in snap));
+  assert.equal(snap.products.length, 3);
+  assert.ok(snap.calendar);
+  assert.equal(said.length, 2);
+  assert.match(said[0], /; 4321 stars on 9 repositories; /);
+  assert.equal(said[1], `github-snapshot: warning: ${warning}; kept the last star total in src/data/github.json`);
+  assert.ok(!text.includes("quiet-harbour") && said.every((line) => !line.includes("quiet-harbour")));
+
+  const none = await runMain(fakeGitHub(over), previous);
+  assert.ok(!("starTotal" in JSON.parse(none.text)));
+  assert.match(none.said[0], /; no star total; /);
+  assert.equal(none.said[1], `github-snapshot: warning: ${warning}; wrote no star total, since the last snapshot had none`);
+}
+
+test("a list that failed, or is not a list, writes the rest and keeps the saved total", async () => {
+  await keepsStarTotal({ [USER_REPOS]: () => new Response('{"message":"quiet-harbour broke"}', { status: 502 }) }, "star total: HTTP 502");
+  await keepsStarTotal({ [ORG_REPOS]: { message: "quiet-harbour" } }, "star total: incomplete answer");
+  await keepsStarTotal({ [ORG_REPOS]: "[{\"id\":1,\"name\":\"quiet-harbour\"" }, "star total: unreadable answer");
+  await keepsStarTotal({ [USER_REPOS]: () => Array.from({ length: 100 }, (_, i) => listed(i + 100, 1)) }, "star total: more pages than it reads");
+});
+
+test("an entry that is not a whole answer writes the rest and keeps the saved total", async () => {
+  const bad = (edit) => {
+    const list = ownList();
+    edit(list[0]);
+    return list;
+  };
+  await keepsStarTotal({ [USER_REPOS]: bad((r) => delete r.fork) }, "star total: incomplete answer");
+  await keepsStarTotal({ [USER_REPOS]: bad((r) => (r.archived = "no")) }, "star total: incomplete answer");
+  await keepsStarTotal({ [USER_REPOS]: bad((r) => delete r.id) }, "star total: incomplete answer");
+  await keepsStarTotal({ [USER_REPOS]: [...ownList(), null] }, "star total: incomplete answer");
+  for (const stars of [-1, 2.5, "5", null]) {
+    await keepsStarTotal({ [USER_REPOS]: bad((r) => (r.stargazers_count = stars)) }, "star total: a count that is not a whole number");
+  }
+  await keepsStarTotal({ [USER_REPOS]: bad((r) => (r.owner.login = "quiet-harbour")) }, "star total: a repository of another owner");
+  await keepsStarTotal({ [USER_REPOS]: [...ownList(), listed(1, 5)] }, "star total: the same repository listed twice");
+  await keepsStarTotal({ [USER_REPOS]: [], [ORG_REPOS]: [] }, "star total: no repositories");
+});
+
+test("a saved star total is kept only in the snapshot's form", () => {
+  assert.deepEqual(keptStarTotal({ starTotal: { ...savedStars, note: "quiet-harbour" } }), savedStars);
+  for (const bad of [null, {}, { starTotal: 5 }, { starTotal: { total: -1, repositories: 2 } }, { starTotal: { total: 5, repositories: 0 } }, { starTotal: { total: "5", repositories: 2 } }]) {
+    assert.equal(keptStarTotal(bad), undefined, JSON.stringify(bad));
+  }
+});
+
+test("a failed star total does not loosen anything else: a failed product still keeps the old file", async () => {
+  const { text } = await runMain(fakeGitHub({ [USER_REPOS]: {}, [`/repos/${PRODUCT_REPOS[1]}`]: {} }), withStars);
+  assert.equal(text, withStars);
 });

@@ -610,7 +610,7 @@ export default function FrontHome() {
             </section>
           )}
 
-          {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} profile={links.github} linkClass={textLink} />}
+          {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} starTotal={github.starTotal} profile={links.github} linkClass={textLink} />}
 
           <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">
             <Scatter items={SCATTER.playground} className="mb-12" />

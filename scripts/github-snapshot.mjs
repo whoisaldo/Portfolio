@@ -1,9 +1,10 @@
 // scripts/github-snapshot.mjs: refresh src/data/github.json from the GitHub API.
 //
-// Four things on the site are counts that change on their own: the pull
+// Five things on the site are counts that change on their own: the pull
 // requests Ali has had merged into other people's projects, Eternal
 // Monitor's stars, forks, releases and downloads, the stars of each product
-// on the homepage, and his contribution calendar for the last year. This
+// on the homepage, his contribution calendar for the last year, and the
+// stars on his projects and Sideband's all together. This
 // asks GitHub for all of them and writes them to one JSON file that the site
 // imports. The file is committed, so a local
 // build, a fork or a build during a GitHub outage uses the last snapshot.
@@ -25,11 +26,16 @@
 // replaced only by a snapshot with everything in it. deploy.yml runs it
 // before `npm run build`, on every push and once a day.
 //
-// The calendar is the one exception. It is asked for separately and only
-// feeds "On GitHub", so a calendar that cannot be read, or is not a whole
-// year of well-formed days, does not hold back the stars and pull requests:
-// everything else is written as usual, with the calendar the saved file
-// already has, or none if it has none, and a warning written in this file.
+// The calendar and the star total are the exceptions. Each is asked for
+// separately and only feeds "On GitHub", so one that cannot be read, or does
+// not hang together, does not hold back the rest: everything else is written
+// as usual, with the calendar or the total the saved file already has, or
+// none if it has none, and a warning written in this file.
+//
+// The star total counts every public repository, not a fork and not
+// archived, owned by his account or by the studio's, each once: both lists
+// are read to the end. Only the sum and how many repositories it covers go
+// into the file; no name from those lists is kept or printed.
 //
 // Only public repositories go in. The search asks for `is:public`, and every
 // repository it names is looked up again and dropped unless the API says it
@@ -363,6 +369,64 @@ export function keptCalendar(previous) {
   return { from, to, total, counts, levels };
 }
 
+/**
+ * Every repository an owner lists, or an error. `page(n)` answers page n of
+ * the owner's repositories at 100 a page; the list is whole only once a page
+ * comes back short of 100. A page that fails, or a full tenth page with more
+ * unread, leaves repositories out, and a total without them would be wrong.
+ */
+export async function reposAll(page) {
+  const repos = [];
+  for (let n = 1; n <= 10; n++) {
+    const batch = await page(n);
+    if (!Array.isArray(batch)) throw new SnapshotError("star total: incomplete answer");
+    repos.push(...batch);
+    if (batch.length < 100) return repos;
+  }
+  throw new SnapshotError("star total: more pages than it reads");
+}
+
+/**
+ * The stars on his projects and the studio's, from each owner's list of
+ * repositories ({ owner: [repository, ...] }), as { total, repositories }.
+ * Forks, archived repositories and anything the API does not report public
+ * are left out. Refused when an entry is not a whole answer (an id, an owner
+ * that is the one asked about, yes-or-no answers for fork and archived, a
+ * star count of zero or more), when one repository is listed twice, or when
+ * nothing at all is left to count.
+ */
+export function starTotalFrom(lists) {
+  const refuse = (why) => new SnapshotError(`star total: ${why}`);
+  const seen = new Set();
+  let total = 0;
+  let repositories = 0;
+  for (const [owner, repos] of Object.entries(lists)) {
+    if (!Array.isArray(repos)) throw refuse("incomplete answer");
+    for (const r of repos) {
+      if (!r || typeof r !== "object" || !Number.isInteger(r.id) || typeof r.fork !== "boolean" || typeof r.archived !== "boolean") {
+        throw refuse("incomplete answer");
+      }
+      if (typeof r.owner?.login !== "string" || r.owner.login.toLowerCase() !== owner.toLowerCase()) throw refuse("a repository of another owner");
+      if (seen.has(r.id)) throw refuse("the same repository listed twice");
+      seen.add(r.id);
+      if (r.fork || r.archived || !isPublic(r)) continue;
+      if (!count(r.stargazers_count)) throw refuse("a count that is not a whole number");
+      total += r.stargazers_count;
+      repositories++;
+    }
+  }
+  if (repositories === 0) throw refuse("no repositories");
+  return { total, repositories };
+}
+
+/** The star total a saved snapshot holds, to write again when a new one
+ *  cannot be had, or undefined when it holds none in the snapshot's form. */
+export function keptStarTotal(previous) {
+  const t = previous?.starTotal;
+  if (!t || typeof t !== "object" || !count(t.total) || !Number.isInteger(t.repositories) || t.repositories < 1) return undefined;
+  return { total: t.total, repositories: t.repositories };
+}
+
 /** Writes the file whole or not at all: to a neighbour first, then renamed
  *  over the old one, so a write that fails partway leaves the old file. */
 export function writeSnapshot(file, snapshot) {
@@ -579,6 +643,23 @@ async function fetchSnapshot(token, previous) {
     calendar = keptCalendar(previous);
   }
 
+  // On its own too, for the same reason.
+  let starTotal;
+  let starWarning = null;
+  try {
+    const lists = {};
+    for (const [owner, path] of [
+      [OWN_USER, `/users/${OWN_USER}/repos?type=owner`],
+      [OWN_ORG, `/orgs/${OWN_ORG}/repos?type=public`],
+    ]) {
+      lists[owner] = await reposAll((page) => get(`${path}&per_page=100&page=${page}`, token, "star total"));
+    }
+    starTotal = starTotalFrom(lists);
+  } catch (err) {
+    starWarning = err instanceof SnapshotError ? err.message : "star total: unexpected error";
+    starTotal = keptStarTotal(previous);
+  }
+
   const contributions = summarize(items, repos);
   const snapshot = validate({
     updated: new Date().toISOString().slice(0, 10),
@@ -587,15 +668,16 @@ async function fetchSnapshot(token, previous) {
     eternalMonitor,
     products,
     ...(calendar ? { calendar } : {}),
+    ...(starTotal ? { starTotal } : {}),
   });
-  return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning };
+  return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning, starWarning };
 }
 
 export async function main(file = OUT, avatars = AVATARS) {
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
   try {
     const previous = readPrevious(file);
-    const { snapshot, owners, calendarWarning } = await fetchSnapshot(token, previous);
+    const { snapshot, owners, calendarWarning, starWarning } = await fetchSnapshot(token, previous);
     refuseEmptied(snapshot, previous);
     writeSnapshot(file, snapshot);
     const pictures = await saveAvatars(avatars, owners, downloadAvatar);
@@ -606,11 +688,16 @@ export async function main(file = OUT, avatars = AVATARS) {
         `Eternal Monitor ${m.stars} stars, ${m.releases} releases, ${m.downloads} downloads; ` +
         `${snapshot.products.length} products; ` +
         `${snapshot.calendar ? `${snapshot.calendar.total} contributions in the last year` : "no calendar"}; ` +
+        `${snapshot.starTotal ? `${snapshot.starTotal.total} stars on ${snapshot.starTotal.repositories} repositories` : "no star total"}; ` +
         `${pictures} of ${owners.length} avatars saved`,
     );
     if (calendarWarning) {
       const kept = snapshot.calendar ? "kept the last calendar in src/data/github.json" : "wrote no calendar, since the last snapshot had none";
       console.warn(`github-snapshot: warning: ${calendarWarning}; ${kept}`);
+    }
+    if (starWarning) {
+      const kept = snapshot.starTotal ? "kept the last star total in src/data/github.json" : "wrote no star total, since the last snapshot had none";
+      console.warn(`github-snapshot: warning: ${starWarning}; ${kept}`);
     }
   } catch (err) {
     const why = err instanceof SnapshotError ? err.message : "unexpected error";
