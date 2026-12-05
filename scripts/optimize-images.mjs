@@ -56,6 +56,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 //   poster : the first frame of a hero loop, at the video's 1920 and 1280.
 //   full   : a screenshot the viewer opens whole while the page shows a crop
 //            of it: at its own pixels, up to 2560, and at 1280.
+//   fullwide: the same for a window captured at 1440 CSS px and 2x: at its own
+//            pixels, up to 2880, and at 1280.
 // ---------------------------------------------------------------------------
 export const SOURCES = [
   ["keyart", "KeyArt/KeyArt_Sideband.png"],
@@ -252,6 +254,17 @@ PROFILES.poster = {
 // thumbnails. The ui encoder, since it is a screenshot.
 PROFILES.full = {
   widths: [2560, 1280],
+  avif: PROFILES.ui.avif,
+  webp: PROFILES.ui.webp,
+  jpegWidth: null,
+  jpeg: null,
+};
+
+// The same for a whole window captured at 1440 CSS px and 2x, 2880 wide,
+// which the 2560 bucket would scale down: here real size is still the
+// capture's own pixels.
+PROFILES.fullwide = {
+  widths: [2880, 1280],
   avif: PROFILES.ui.avif,
   webp: PROFILES.ui.webp,
   jpegWidth: null,
