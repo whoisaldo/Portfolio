@@ -43,7 +43,9 @@ test("a calendar that is missing or does not hang together reads as nothing, so 
 test("a calendar must span a whole year from a Sunday, add up, and give each day the level its count calls for", () => {
   assert.equal(calendarProblem(calendar()), null);
   assert.equal(calendarProblem(calendar({ n: 366 })), null);
-  assert.equal(calendarProblem(calendar({ n: 373 })), null);
+  // The longest year: a leap day in it, and the day a year before its last
+  // a Saturday, so six days of the first week come before the year.
+  assert.equal(calendarProblem(calendar({ from: "2023-02-26", n: 373 })), null);
   assert.equal(calendarProblem(calendar({ n: 365 })), "not a year of days");
   assert.equal(calendarProblem(calendar({ n: 374 })), "not a year of days");
   // Seven days of nothing, each at the brightest level.
@@ -62,6 +64,27 @@ test("a calendar must span a whole year from a Sunday, add up, and give each day
   assert.equal(calendarProblem({ ...good, total: String(good.total) }), "a total that is not the sum of its days");
   assert.equal(calendarProblem({ ...good, from: "2025-02-30" }), "not in the snapshot's form");
   assert.equal(calendarProblem(null), "not in the snapshot's form");
+});
+
+test("a calendar starts on the Sunday of the week that holds the day a year before its last", () => {
+  // The reviewer's case: 366 days from a Sunday, ending March 4, 2024. The
+  // year to that day starts with the week of March 4, 2023, a Saturday,
+  // so on February 26; a start a week later leaves that week out.
+  const late = calendar({ from: "2023-03-05", n: 366 });
+  assert.equal(late.to, "2024-03-04");
+  assert.equal(calendarProblem(late), "not a year of days");
+  assert.equal(readCalendar(late), null);
+  const whole = calendar({ from: "2023-02-26", n: 373 });
+  assert.equal(whole.to, "2024-03-04");
+  assert.equal(calendarProblem(whole), null);
+  // A week early, ending the same day, is more than the year.
+  assert.equal(calendarProblem(calendar({ from: "2025-11-23", n: 378 })), "not a year of days");
+  // A Sunday's year starts on the Sunday a year before.
+  assert.equal(calendarProblem(calendar({ from: "2025-12-07", n: 366 })), null);
+  assert.equal(calendarProblem(calendar({ from: "2025-11-30", n: 373 })), "not a year of days");
+  // The year to a leap day starts with the week of March 1 a year before.
+  assert.equal(calendar({ from: "2027-02-28", n: 367 }).to, "2028-02-29");
+  assert.equal(calendarProblem(calendar({ from: "2027-02-28", n: 367 })), null);
 });
 
 test("the three numbers: every contribution, the days with one, and the longest run of days in a row", () => {

@@ -26,6 +26,15 @@ const dayTime = (date) => {
 export const MIN_DAYS = 366;
 export const MAX_DAYS = 373;
 
+/** Midnight UTC of the first day of the year that ends on the day at `end`:
+ *  the Sunday of the week holding the same date a year earlier (the first of
+ *  March, for a leap day). */
+function firstSunday(end) {
+  const before = new Date(end);
+  before.setUTCFullYear(before.getUTCFullYear() - 1);
+  return before.getTime() - before.getUTCDay() * DAY_MS;
+}
+
 /**
  * What is wrong with a calendar in the snapshot's form, in a few words, or
  * null when nothing is. The one check for a calendar wherever it is read:
@@ -33,8 +42,9 @@ export const MAX_DAYS = 373;
  * and on the one a saved file holds before writing that again, and the page
  * runs it on the snapshot it was built with.
  *
- * A calendar is whole when it covers a year with no day missing (a Sunday
- * first, 366 to 373 days, and `to` the last of them), its total is the sum
+ * A calendar is whole when it covers a year with no day missing (first the
+ * Sunday of the week that holds the day a year before `to`, 366 to 373
+ * days, and `to` the last of them), its total is the sum
  * of its days, and each day's level agrees with its count: the empty level
  * for a day with none, one of the four others for a day with some.
  */
@@ -44,10 +54,11 @@ export function calendarProblem(calendar) {
   if (typeof counts !== "string" || !/^\d+(,\d+)*$/.test(counts)) return "not in the snapshot's form";
   if (typeof levels !== "string" || !/^[0-4]+$/.test(levels)) return "not in the snapshot's form";
   const start = dayTime(from);
-  if (Number.isNaN(start) || Number.isNaN(dayTime(to))) return "not in the snapshot's form";
+  const end = dayTime(to);
+  if (Number.isNaN(start) || Number.isNaN(end)) return "not in the snapshot's form";
   const n = counts.split(",").length;
   if (levels.length !== n) return "not in the snapshot's form";
-  if (new Date(start).getUTCDay() !== 0 || n < MIN_DAYS || n > MAX_DAYS || dateOf(start + (n - 1) * DAY_MS) !== to) {
+  if (start !== firstSunday(end) || n < MIN_DAYS || n > MAX_DAYS || dateOf(start + (n - 1) * DAY_MS) !== to) {
     return "not a year of days";
   }
   const days = counts.split(",").map(Number);
