@@ -15,7 +15,7 @@
 // case-study prose and the homepage would otherwise download all of it. It
 // owns no words: projects.js and experience.js do, and src/data/work.js gives
 // every entry its address.
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { profile } from "../data/profile";
@@ -179,19 +179,19 @@ function shapeOf(image) {
  * viewer. The cut is on the mat, not the button, so the button's focus ring
  * is not clipped away.
  */
-function Screen({ shot, alt, onOpen, eager = false, sizes, frame, crop = false }) {
+function Screen({ shot, alt, name, onOpen, eager = false, sizes, frame, crop = false }) {
   const shape = shapeOf(shot.image);
   const box = shape === "screen";
-  if (crop) return <CropScreen shot={shot} alt={alt} onOpen={onOpen} sizes={sizes} />;
+  if (crop) return <CropScreen shot={shot} alt={alt} name={name} onOpen={onOpen} sizes={sizes} />;
   return (
-    <button type="button" onClick={onOpen} className="group block w-full cursor-zoom-in">
+    <OpenButton alt={alt} name={name} onOpen={onOpen}>
       <span
         style={frame ? { aspectRatio: frame } : undefined}
         className={`chamfer flex w-full items-center justify-center bg-ink-raised p-2.5 transition-colors duration-200 group-hover:bg-ink-line/70 sm:p-5 lg:p-7 [&>picture]:contents ${box ? "sm:aspect-[16/10]" : ""}`}
       >
         <ProjectImage
           image={shot.image}
-          alt={alt}
+          alt=""
           loading={eager ? "eager" : "lazy"}
           fetchPriority={eager ? "high" : undefined}
           sizes={sizes}
@@ -207,6 +207,24 @@ function Screen({ shot, alt, onOpen, eager = false, sizes, frame, crop = false }
           }
         />
       </span>
+    </OpenButton>
+  );
+}
+
+/**
+ * The button a screen is drawn in. It is named for what it does, "Open full
+ * image" and the screen's title (`name`), and described by the picture's alt
+ * text, which a screen reader then reads once, as the description: the
+ * picture inside it has an empty alt.
+ */
+function OpenButton({ alt, name, onOpen, children }) {
+  const id = useId();
+  return (
+    <button type="button" onClick={onOpen} aria-label={`Open full image: ${name}`} aria-describedby={id} className="group block w-full cursor-zoom-in">
+      {children}
+      <span id={id} hidden>
+        {alt}
+      </span>
     </button>
   );
 }
@@ -219,21 +237,21 @@ function Screen({ shot, alt, onOpen, eager = false, sizes, frame, crop = false }
  * takes its row's height (see the crop grid in WorkPage), so mats side by
  * side line up whatever the crops' shapes.
  */
-function CropScreen({ shot, alt, onOpen, sizes }) {
+function CropScreen({ shot, alt, name, onOpen, sizes }) {
   const { width } = shot.image;
   return (
-    <button type="button" onClick={onOpen} className="group block w-full cursor-zoom-in">
+    <OpenButton alt={alt} name={name} onOpen={onOpen}>
       <span className="chamfer flex size-full items-center justify-center bg-ink-raised p-2.5 transition-colors duration-200 group-hover:bg-ink-line/70 sm:p-5 lg:p-7 [&>picture]:contents">
         <ProjectImage
           image={shot.image}
-          alt={alt}
+          alt=""
           loading="lazy"
           sizes={sizes}
           style={{ maxWidth: `min(100%, ${width / 2}px)` }}
           className="h-auto w-full object-contain"
         />
       </span>
-    </button>
+    </OpenButton>
   );
 }
 
@@ -252,7 +270,7 @@ function ShotCaption({ shot }) {
 }
 
 /** A screen or a loop, with what it says under it. */
-function Shot({ shot, alt, onOpen, sizes, frame, crop = false }) {
+function Shot({ shot, alt, name, onOpen, sizes, frame, crop = false }) {
   if (shot.video) {
     return (
       <Clip video={shot.video} alt={alt} title={shot.title} crop={shot.video.crop} sizes={sizes}>
@@ -265,7 +283,7 @@ function Shot({ shot, alt, onOpen, sizes, frame, crop = false }) {
   // line up.
   return (
     <figure className={crop ? "sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:gap-y-3" : undefined}>
-      <Screen shot={shot} alt={alt} onOpen={onOpen} frame={frame} sizes={sizes} crop={crop} />
+      <Screen shot={shot} alt={alt} name={name} onOpen={onOpen} frame={frame} sizes={sizes} crop={crop} />
       {(shot.title || shot.label) && (
         <figcaption className={crop ? "mt-3 sm:mt-0" : "mt-3"}>
           <ShotCaption shot={shot} />
@@ -529,6 +547,8 @@ export default function WorkPage() {
   const tallFrame = tall.length > 1 ? String(Math.min(...tall.map((s) => s.image.width / s.image.height))) : undefined;
   const photos = role ? workPhotos[entry.company] ?? [] : [];
   const altOf = (shot, i) => shot.alt ?? `${entry.title}, ${shot.label ?? `screen ${i + 1}`}`;
+  // What a screen is called: its title, or the one line older entries have.
+  const nameOfShot = (shot, i) => shot.title ?? shot.label ?? `${entry.title}, screen ${i + 1}`;
   const keyOf = (shot) => shot.image?.src ?? shot.video.webm ?? shot.video.mp4;
   // A still and its loop share a row; see shot-rows.js.
   const wide = wideShots(rest);
@@ -578,7 +598,7 @@ export default function WorkPage() {
             )}
             {lead && (
               <figure className="order-2 mt-8 lg:order-none lg:col-span-12 lg:mt-16">
-                <Screen shot={lead} alt={altOf(lead, 0)} eager onOpen={() => setShown(0)} sizes="(min-width: 1152px) 1064px, 92vw" />
+                <Screen shot={lead} alt={altOf(lead, 0)} name={nameOfShot(lead, 0)} eager onOpen={() => setShown(0)} sizes="(min-width: 1152px) 1064px, 92vw" />
                 {lead.label && <figcaption className="mt-3 text-pretty text-sm text-dim">{lead.label}</figcaption>}
               </figure>
             )}
@@ -684,7 +704,7 @@ export default function WorkPage() {
                             mats' and the captions', so they line up. */}
                         {rest.map((shot) => (
                           <li key={keyOf(shot)} className={[wide.has(shot) && "sm:col-span-2", crops && "sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:gap-y-3"].filter(Boolean).join(" ")}>
-                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} onOpen={open(shot)} crop={crops} sizes={wide.has(shot) ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
+                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} name={nameOfShot(shot, shots.indexOf(shot))} onOpen={open(shot)} crop={crops} sizes={wide.has(shot) ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
                           </li>
                         ))}
                       </ul>
@@ -695,7 +715,7 @@ export default function WorkPage() {
                       <ul key={group} className={`grid gap-x-8 gap-y-10 ${g && rest.length ? "mt-10" : "mt-8"} ${tall.length === 1 ? "" : "sm:grid-cols-2"} ${tall.length >= 3 && tall.every((s) => s.image.height > 1.6 * s.image.width) ? "lg:grid-cols-3" : ""}`}>
                         {tall.map((shot) => (
                           <li key={keyOf(shot)}>
-                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} onOpen={open(shot)} frame={tallFrame} sizes="(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw" />
+                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} name={nameOfShot(shot, shots.indexOf(shot))} onOpen={open(shot)} frame={tallFrame} sizes="(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw" />
                           </li>
                         ))}
                       </ul>

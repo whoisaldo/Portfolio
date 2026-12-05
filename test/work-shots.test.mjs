@@ -57,6 +57,14 @@ async function mountPage(slug) {
   return { host, items, viewer, done };
 }
 
+// A button's description: the text of what aria-describedby points at.
+const descriptionOf = (button) =>
+  button
+    .getAttribute("aria-describedby")
+    .split(" ")
+    .map((id) => button.ownerDocument.getElementById(id)?.textContent)
+    .join(" ");
+
 const project = async (slug) => {
   const { featuredProjects, frontProjects } = await loadModule("/src/data/projects.js");
   return [...featuredProjects, ...frontProjects].find((p) => p.slug === slug);
@@ -89,10 +97,14 @@ test("Eternal Monitor shows each screen's crop on the page and opens its whole p
       assert.match(li.className, /sm:grid-rows-subgrid/, shot.title);
       assert.equal(/sm:col-span-2/.test(li.className), wide.has(shot), shot.title);
       const img = li.querySelector("img");
-      // The crop, with the alt text for the crop, never drawn wider than
-      // half its pixels.
+      // The crop, never drawn wider than half its pixels, in a button named
+      // for what it does and described by the crop's alt text, which the
+      // picture then leaves to it so it is read once.
       assert.equal(img.getAttribute("src"), shot.image.src, shot.title);
-      assert.equal(img.getAttribute("alt"), shot.alt);
+      const button = li.querySelector("button");
+      assert.equal(button.getAttribute("aria-label"), `Open full image: ${shot.title}`);
+      assert.equal(descriptionOf(button), shot.alt);
+      assert.equal(img.getAttribute("alt"), "");
       assert.equal(img.getAttribute("width"), String(shot.image.width));
       assert.equal(img.style.maxWidth, `min(100%, ${shot.image.width / 2}px)`);
       assert.equal(li.querySelector("figcaption p").textContent, shot.title);
@@ -126,9 +138,11 @@ test("a screen with no whole picture of its own opens itself, and its page keeps
       const src = li.querySelector("img").getAttribute("src");
       const shot = p.shots.find((s) => s.image?.src === src);
       assert.ok(shot && !shot.full, slug);
-      await act(async () => li.querySelector("button").click());
+      const button = li.querySelector("button");
+      assert.equal(button.getAttribute("aria-label"), `Open full image: ${shot.title ?? shot.label}`, slug);
+      await act(async () => button.click());
       assert.equal(page.viewer().getAttribute("src"), src, slug);
-      assert.equal(page.viewer().getAttribute("alt"), li.querySelector("img").getAttribute("alt"), slug);
+      assert.equal(page.viewer().getAttribute("alt"), descriptionOf(button), slug);
     } finally {
       await page.done();
     }
