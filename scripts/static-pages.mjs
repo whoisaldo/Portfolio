@@ -106,11 +106,26 @@ const posts = new URL("../src/blog/", import.meta.url);
 for (const file of readdirSync(posts).filter((f) => f.endsWith(".md"))) {
   const { meta: post } = parsePost(readFileSync(new URL(file, posts), "utf8"));
   if (!post.title || !post.summary) throw new Error(`static-pages: ${file} needs a title and a summary`);
-  writePage(`/blog/${file.replace(/\.md$/, "")}`, {
-    title: `${post.title} · ${NAME}`,
-    description: post.summary,
-    type: "article",
-  });
+  const slug = file.replace(/\.md$/, "");
+  // An unlisted post has no page under /blog until the line comes out
+  // (src/front/posts.js).
+  if (post.unlisted !== "true") {
+    writePage(`/blog/${slug}`, {
+      title: `${post.title} · ${NAME}`,
+      description: post.summary,
+      type: "article",
+    });
+  }
+  // The copy with nothing of the site around it, for a link handed out by
+  // hand. Kept out of search either way.
+  if (post.standalone === "true") {
+    writePage(`/read/${slug}`, {
+      title: `${post.title} · ${NAME}`,
+      description: post.summary,
+      type: "article",
+      noindex: true,
+    });
+  }
 }
 
 // The work pages are named from the same data the app reads. work.js imports
