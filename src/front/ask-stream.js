@@ -25,10 +25,13 @@ export const asking = (question) => ({
   error: null,
 });
 
-// Only a page on this site, as the marker is a link to it: a plain path, one
-// "/" first, no "//", and none of the "\" a browser reads as "/" ("/\host"
-// is another site), nothing but letters, digits, "-", "_", ".", "~" and "/".
-const onSite = (url) => typeof url === "string" && /^\/[A-Za-z0-9\-_.~/]*$/.test(url) && !url.includes("//");
+// Only a page on this site, as the marker is a link to it: "/", or a path
+// of plain segments that ends in "/" as every page's address here does. One
+// "/" first, no "//", none of the "\" a browser reads as "/" ("/\host" is
+// another site), no "." or ".." segment and none that ends in "." (a
+// browser resolves those to somewhere else), nothing but letters, digits,
+// "-", "_", ".", "~" and "/".
+const onSite = (url) => typeof url === "string" && /^\/(?:[A-Za-z0-9_~-][A-Za-z0-9._~-]*\/)*$/.test(url) && !url.includes("./");
 
 const failed = (state, error) => (state.status === "streaming" ? { ...state, status: "error", error } : state);
 

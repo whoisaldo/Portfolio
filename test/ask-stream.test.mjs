@@ -84,15 +84,16 @@ test("a source that is not a page on this site is left out", () => {
 });
 
 // A browser reads "\" as "/" in an address, so "/\host" is "//host": another
-// site. Only a plain path is a page here: one "/" first, no "//", no "\",
-// and nothing but letters, digits, "-", "_", ".", "~" and "/".
+// site. Only a page's path is a source here: "/" or plain segments ending
+// in "/", one "/" first, no "//", no "\", no "." or ".." segment and none
+// ending in ".", nothing but letters, digits, "-", "_", ".", "~" and "/".
 test("a source is used only if its address is a plain path on this site", () => {
-  const off = ["/\\example.test/x", "\\/example.test/", "\\\\example.test", "/work\\eternal-monitor/", "/work//eternal-monitor/", "/work/eternal-monitor//", "///example.test", "/work/eternal-monitor/?q=1", "/work/eternal-monitor/#x", "/work/%2F%2Fexample.test", " /work/eternal-monitor/", "/work/eternal monitor/", "/wörk/", "work/eternal-monitor/", "", undefined, null, 5];
+  const off = ["/\\example.test/x", "\\/example.test/", "\\\\example.test", "/work\\eternal-monitor/", "/work//eternal-monitor/", "/work/eternal-monitor//", "///example.test", "/work/eternal-monitor/?q=1", "/work/eternal-monitor/#x", "/work/%2F%2Fexample.test", " /work/eternal-monitor/", "/work/eternal monitor/", "/wörk/", "work/eternal-monitor/", "/work/../site.json", "/work/./eternal-monitor/", "/../", "/site.json", "/work/eternal-monitor./", "/work/eternal-monitor", "/.well-known/x/", "", undefined, null, 5];
   for (const url of off) {
     const s = run([text("One."), { t: "cite", n: 1, url, title: "T", quote: "q" }]);
     assert.deepEqual([s.passages[0].cites, s.sources], [[], []], JSON.stringify(url));
   }
-  for (const url of ["/", "/work/eternal-monitor/", "/blog/night-city-final/", "/a-b_c.d~e/1"]) {
+  for (const url of ["/", "/work/eternal-monitor/", "/blog/night-city-final/", "/a-b_c.d~e/1/"]) {
     const s = run([text("One."), { t: "cite", n: 1, url, title: "T", quote: "q" }]);
     assert.equal(s.sources[0]?.url, url, url);
   }

@@ -81,6 +81,7 @@ test("a page's text leaves out what a visitor never sees at any width, in code t
       <p>Seen.</p>
       <p hidden>The hidden attribute.</p>
       <p style="display:none">Inline display none.</p>
+      <p style="display: none ! important">Inline display none, with a spaced important.</p>
       <p style="color: red; DISPLAY : None ;">Inline display none, spaced.</p>
       <p style="visibility:hidden">Inline visibility hidden.</p>
       <p class="hidden">Tailwind hidden.</p>
@@ -88,7 +89,7 @@ test("a page's text leaves out what a visitor never sees at any width, in code t
       <div class="hidden"><p class="block">Inside a hidden one.</p></div>
       <p class="hidden md:visible">Hidden, made visible but never displayed.</p>
       <p class="invisible md:block">Invisible, displayed but never visible.</p>
-      <p class="hidden max-md:block">Hidden, shown by a class this does not read.</p>
+      <p class="hidden max-md:block">Shown below md.</p>
       <p class="hidden md:block">Shown from md.</p>
       <p>Then <span class="hidden sm:inline">from sm</span><span class="hidden 2xl:inline-grid"> and 2xl</span>.</p>
       <p class="invisible lg:visible">Visible from lg.</p>
@@ -101,6 +102,7 @@ test("a page's text leaves out what a visitor never sees at any width, in code t
     pageText(markup),
     [
       "Seen.",
+      "Shown below md.",
       "Shown from md.",
       "Then from sm and 2xl.",
       "Visible from lg.",
@@ -111,7 +113,7 @@ test("a page's text leaves out what a visitor never sees at any width, in code t
     ].join("\n"),
   );
   const shows = ["block", "inline", "inline-block", "flex", "inline-flex", "grid", "inline-grid", "contents", "table", "table-row", "table-cell", "list-item"];
-  for (const at of ["sm", "md", "lg", "xl", "2xl"]) {
+  for (const at of ["sm", "md", "lg", "xl", "2xl", "max-sm", "max-md", "max-lg", "max-xl", "max-2xl"]) {
     for (const d of shows) assert.equal(pageText(`<main><p class="hidden ${at}:${d}">x</p></main>`), "x", `hidden ${at}:${d}`);
     assert.equal(pageText(`<main><p class="invisible ${at}:visible">x</p></main>`), "x", `invisible ${at}:visible`);
   }

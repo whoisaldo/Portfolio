@@ -28,11 +28,11 @@ const SKIP = new Set([
 ]);
 // Hidden at every width: the `hidden` attribute, an inline display:none or
 // visibility:hidden, or Tailwind's `hidden` or `invisible` with no class on
-// the same element that shows it again from a breakpoint up (`md:block`,
-// `lg:visible`).
-const UNSHOWN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)/i;
-const DISPLAYS_AGAIN = /^(?:sm|md|lg|xl|2xl):(?:block|inline|inline-block|flex|inline-flex|grid|inline-grid|contents|table|table-row|table-cell|list-item)$/;
-const VISIBLE_AGAIN = /^(?:sm|md|lg|xl|2xl):visible$/;
+// the same element that shows it again from a breakpoint up or below one
+// (`md:block`, `max-md:block`, `lg:visible`).
+const UNSHOWN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!\s*important\s*)?(?:;|$)/i;
+const DISPLAYS_AGAIN = /^(?:max-)?(?:sm|md|lg|xl|2xl):(?:block|inline|inline-block|flex|inline-flex|grid|inline-grid|contents|table|table-row|table-cell|list-item)$/;
+const VISIBLE_AGAIN = /^(?:max-)?(?:sm|md|lg|xl|2xl):visible$/;
 function hidden(el) {
   if (el.hasAttribute("hidden") || UNSHOWN.test(el.getAttribute("style") ?? "")) return true;
   const cls = [...el.classList];
