@@ -17,7 +17,8 @@
 // browser that cannot say what is on screen gets the same, and once played
 // the box is measured on scroll and resize so it still pauses off screen. The
 // button follows what the video element reports, so it says Pause only while
-// frames move. clip-state.js decides all of this; this file only wires it to
+// frames move, and pressed while it says Loading it lets go of the video and
+// its download. clip-state.js decides all of this; this file only wires it to
 // the browser.
 //
 // The text alternative is on the poster, the picture a reader is given; the
@@ -27,7 +28,7 @@ import { flushSync } from "react-dom";
 import { LoaderCircle, Pause, Play, RotateCcw } from "lucide-react";
 import ProjectImage from "../components/projects/ProjectImage";
 import { usePrefersReducedMotion } from "../hooks";
-import { afterRejection, attachNow, clipState, controlOf, playable, shownRatio, sourcesOf, statusAfter } from "./clip-state";
+import { afterRejection, attachNow, clipState, controlOf, playable, pressOf, shownRatio, sourcesOf, statusAfter } from "./clip-state";
 
 // How much of the box must be on screen for it to play.
 const IN_VIEW = 0.25;
@@ -248,9 +249,17 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
   };
 
   const press = () => {
-    if (control === "pause" || control === "loading") {
+    const { choice: next, release } = pressOf(control);
+    if (next === "pause") {
       setChoice("pause");
       stop(ref.current);
+      // Stop loading: take the files off, which cancels the download, and
+      // show the poster. The control stays where it is, focused, as Play.
+      if (release) {
+        setAttached(false);
+        setShown(false);
+        setStatus("idle");
+      }
       return;
     }
     // Play or Retry. Bring the frame into view if too little of it shows,

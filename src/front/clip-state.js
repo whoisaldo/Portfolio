@@ -112,6 +112,18 @@ export function attachNow({ ratio, hidden, threshold }) {
   return !hidden && ratio >= threshold - 0.001;
 }
 
+/**
+ * What a press of the control does. Pause holds the video with its files on,
+ * so playing again fetches nothing more. Stop loading (pressed while it
+ * says Loading) also takes the files off, which cancels the download that is
+ * still going, and leaves the poster. Play and Retry ask for it to play.
+ */
+export function pressOf(control) {
+  if (control === "pause") return { choice: "pause", release: false };
+  if (control === "loading") return { choice: "pause", release: true };
+  return { choice: "play", release: false };
+}
+
 /** How much of a box (a DOMRect) a viewport shows, from 0 to 1. */
 export function shownRatio(r, width, height) {
   if (!r.width || !r.height) return 0;

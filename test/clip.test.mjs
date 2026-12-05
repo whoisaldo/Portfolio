@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { loadModule, unload } from "./page.mjs";
-import { afterRejection, attachNow, clipState, controlOf, playable, shownRatio, sourcesOf, statusAfter } from "../src/front/clip-state.js";
+import { afterRejection, attachNow, clipState, controlOf, playable, pressOf, shownRatio, sourcesOf, statusAfter } from "../src/front/clip-state.js";
 import { wideShots } from "../src/front/shot-rows.js";
 
 after(unload);
@@ -94,6 +94,13 @@ test("the files go on only if the box shows now, read from its geometry and the 
   assert.equal(attachNow({ ratio: 0, hidden: false, threshold: 0.25 }), false, "scrolled away since the observer last said");
   assert.equal(attachNow({ ratio: 0.2, hidden: false, threshold: 0.25 }), false);
   assert.equal(attachNow({ ratio: 1, hidden: true, threshold: 0.25 }), false, "the tab hidden since");
+});
+
+test("Pause holds the files, Stop loading lets them go, Play and Retry play", () => {
+  assert.deepEqual(pressOf("pause"), { choice: "pause", release: false });
+  assert.deepEqual(pressOf("loading"), { choice: "pause", release: true });
+  assert.deepEqual(pressOf("play"), { choice: "play", release: false });
+  assert.deepEqual(pressOf("retry"), { choice: "play", release: false });
 });
 
 test("how much of a box a viewport shows", () => {
@@ -398,6 +405,33 @@ test("with no IntersectionObserver a loop the reader played pauses when scrolled
   stage();
 });
 
+test("Stop loading lets go of the video and its download, shows the poster and keeps focus on the control as Play", async () => {
+  const { enter, loads } = stage();
+  const c = await mountClip();
+  await c.load();
+  await enter(1);
+  const v = c.video();
+  const button = c.button();
+  assert.equal(button.textContent, "Loading");
+  assert.equal(button.getAttribute("aria-label"), "Stop loading the loop: A loop");
+  button.focus();
+  await c.press();
+  assert.equal(v.paused, true);
+  assert.equal(v.querySelectorAll("source").length, 0, "its files taken off");
+  assert.ok(loads.includes(v), "and reloaded empty, which cancels the request");
+  assert.equal(c.video(), null, "the poster alone");
+  assert.equal(c.button(), button, "the same button");
+  assert.equal(document.activeElement, button, "still focused");
+  assert.equal(button.textContent, "Play");
+  // It stays stopped on screen, and Play fetches it again.
+  await enter(0);
+  await enter(1);
+  assert.equal(c.video(), null);
+  await c.press();
+  assert.ok(c.video());
+  await c.done();
+});
+
 test("Play pressed with the frame nearly off screen brings it into view first", async () => {
   const { enter, where, played } = stage({ reduced: true });
   const c = await mountClip();
@@ -468,7 +502,7 @@ test("a play() that fails is a failure, a refused one offers Play, and a replace
     assert.equal(c.button().textContent, "Play");
     await act(async () => rejectLater(new window.DOMException("late", "NotSupportedError")));
     assert.equal(c.button().textContent, "Play", "the replaced attempt's rejection is ignored");
-    assert.ok(c.video());
+    assert.equal(c.video(), null, "stopped while loading, so its files were let go");
     await c.done();
   }
 });
