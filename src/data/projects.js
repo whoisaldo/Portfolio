@@ -546,6 +546,9 @@ export const featuredProjects = [
         body: "The Windows installer is on GitHub Releases and the iPad app is on TestFlight, not the App Store yet. The installer is not code-signed yet either, so Windows SmartScreen asks before it runs. Mirroring works on Windows 10, version 1809 or later, and on Windows 11. Extending is built for Windows 11 and only works on some Windows 10 PCs. Every tap, keystroke and Pencil stroke goes back to the PC. I have not instrumented true glass-to-glass latency, so I don't quote a number for it. MIT, and the repository lives under Sideband now.",
       },
     ],
+    // "Break the Wi-Fi" (src/front/WifiFigure.jsx), after the reading: the
+    // receiver from 0.3.4 and from 0.3.6, live on the same bad network.
+    breakTheWifi: true,
     tech: ["Rust", "SwiftUI", "DXGI", "FFmpeg", "H.264 / HEVC", "VideoToolbox", "Metal", "Opus", "tokio", "mDNS"],
     features: [
       "Extend the desktop onto the iPad, landscape or portrait, or mirror any screen",
