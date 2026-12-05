@@ -12,7 +12,7 @@
 // floating marks do, and a photo straightens when it is pointed at. Any of
 // them can be picked up and put somewhere else (src/front/Pickup.jsx). The
 // words are src/data/home.js.
-import React, { createContext, lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
@@ -35,15 +35,14 @@ import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 import { hello } from "./hello";
-import AskForm from "./AskForm";
+import AskBox from "./AskBox";
 
 const LATEST = 5;
 const resume = `${import.meta.env.BASE_URL}resume.pdf`;
 
-// The question box (Ask.jsx), in a chunk of its own, and only on a build
-// that names the stats service it asks.
+// The question box (AskBox.jsx, its answer in a chunk of its own), only on a
+// build that names the stats service it asks.
 const SITE_API = (import.meta.env.VITE_SITE_API || "").replace(/\/+$/, "");
-const Ask = lazy(() => import("./Ask"));
 
 const projects = built
   .map((b) => ({ ...[...featuredProjects, ...frontProjects].find((p) => p.slug === b.slug), line: b.line }))
@@ -608,9 +607,7 @@ export default function FrontHome() {
               <SectionLabel id="ask">
                 Ask
               </SectionLabel>
-              <Suspense fallback={<AskForm waiting />}>
-                <Ask api={SITE_API} />
-              </Suspense>
+              <AskBox api={SITE_API} />
             </section>
           )}
 
