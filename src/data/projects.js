@@ -259,6 +259,8 @@ const ctShots = [
       poster: img("Clawtrate/ChartPoster"),
       width: 1280,
       height: 800,
+      // On a phone, its centre 4:3, as the hero loops are.
+      crop: "4/3",
     },
     title: "Switch a table to a chart",
     caption: "Otto's trail-log.csv switches from table to chart, from km to climb_m, and back to the table.",

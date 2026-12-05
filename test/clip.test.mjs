@@ -1,5 +1,6 @@
 // test/clip.test.mjs: a short silent loop on a project page. What it does
-// from what the page knows (src/front/clip-state.js), and the loop itself
+// from what the page knows (src/front/clip-state.js), how the screens around
+// it fill their rows (src/front/shot-rows.js), and the loop itself
 // (src/front/Clip.jsx) mounted in happy-dom with the browser's observers and
 // media element stood in for. Playback in a real browser is checked outside
 // the suite, in installed Chrome.
@@ -10,6 +11,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { loadModule, unload } from "./page.mjs";
 import { afterRejection, clipState, controlOf, playable, shownRatio, sourcesOf, statusAfter } from "../src/front/clip-state.js";
+import { wideShots } from "../src/front/shot-rows.js";
 
 after(unload);
 
@@ -92,6 +94,21 @@ test("how much of a box a viewport shows", () => {
   assert.equal(shownRatio(r(-88, 100), 100, 800), 0.12);
   assert.equal(shownRatio(r(800, 100), 100, 800), 0);
   assert.equal(shownRatio(r(0, 0), 100, 800), 0);
+});
+
+test("a still and its loop share a row, in the manifest's order, and an odd run's first takes a whole row", () => {
+  const still = (n) => ({ n, image: {} });
+  const loop = (n) => ({ n, video: {} });
+  const names = (list) => [...wideShots(list)].map((s) => s.n);
+  // No loops: the old rule, the first of an odd number.
+  assert.deepEqual(names([still(1), still(2), still(3)]), [1]);
+  assert.deepEqual(names([still(1), still(2)]), []);
+  // Clawtrate's shape: three stills, a still and its loop, three stills.
+  assert.deepEqual(names([still(1), still(2), still(3), still(4), loop(5), still(6), still(7), still(8)]), [1, 6]);
+  // A pair first, then an even run.
+  assert.deepEqual(names([still(1), loop(2), still(3), still(4)]), []);
+  // A loop with no still before it is a screen like any other.
+  assert.deepEqual(names([loop(1), still(2), still(3)]), [1]);
 });
 
 test("WebM is offered first and MP4 second, and a browser that plays neither is caught", () => {

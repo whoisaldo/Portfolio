@@ -41,6 +41,7 @@ test("each page leads with its loop and shows the new screens in the manifest's 
   assert.deepEqual(monitor.shots.map((s) => s.title), MONITOR);
   for (const p of [claw, monitor]) {
     assert.equal(p.film.crop, "4/3");
+    for (const s of p.shots.filter((s) => s.video)) assert.equal(s.video.crop, "4/3", `${p.slug}: ${s.title} is cropped on a phone`);
     assert.deepEqual([p.film.width, p.film.height], [1920, 1200]);
     // The poster is at the video's own width.
     assert.equal(p.film.poster.width, 1920);
@@ -59,7 +60,7 @@ test("each page leads with its loop and shows the new screens in the manifest's 
       assert.ok(video.poster.src, "the poster went through the image pipeline");
     }
   }
-  // The one loop among Clawtrate's screens sits beside the chart still.
+  // The one loop among Clawtrate's screens follows the chart still, its pair.
   assert.deepEqual(claw.shots.map((s) => Boolean(s.video)), [false, false, false, false, true, false, false, false]);
 });
 

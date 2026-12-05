@@ -28,6 +28,7 @@ import { BrandIcon } from "./icons";
 import { FrontFooter, FrontHeader, StudioLine } from "./parts";
 import Lightbox from "./Lightbox";
 import Clip from "./Clip";
+import { wideShots } from "./shot-rows";
 
 const backLink =
   "inline-flex items-center gap-1.5 text-sm font-medium text-dim transition-colors duration-150 hover:text-volt active:text-bone";
@@ -227,7 +228,7 @@ function ShotCaption({ shot }) {
 function Shot({ shot, alt, onOpen, sizes, frame }) {
   if (shot.video) {
     return (
-      <Clip video={shot.video} alt={alt} title={shot.title} sizes={sizes}>
+      <Clip video={shot.video} alt={alt} title={shot.title} crop={shot.video.crop} sizes={sizes}>
         <ShotCaption shot={shot} />
       </Clip>
     );
@@ -495,6 +496,8 @@ export default function WorkPage() {
   const photos = role ? workPhotos[entry.company] ?? [] : [];
   const altOf = (shot, i) => shot.alt ?? `${entry.title}, ${shot.label ?? `screen ${i + 1}`}`;
   const keyOf = (shot) => shot.image?.src ?? shot.video.webm ?? shot.video.mp4;
+  // A still and its loop share a row; see shot-rows.js.
+  const wide = wideShots(rest);
 
   // Everything that opens full size, in page order, for the viewer to step
   // through: a project's screens, a role's photos. A loop does not open.
@@ -639,11 +642,12 @@ export default function WorkPage() {
                 group === "rest"
                   ? rest.length > 0 && (
                       <ul key={group} className={`grid gap-x-8 gap-y-10 sm:grid-cols-2 ${g && tall.length ? "mt-10" : "mt-8"}`}>
-                        {/* An odd number leaves a hole at the end of a two-up
-                            grid, so the first one takes the whole row instead. */}
-                        {rest.map((shot, i) => (
-                          <li key={keyOf(shot)} className={rest.length % 2 === 1 && i === 0 ? "sm:col-span-2" : ""}>
-                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} onOpen={open(shot)} sizes={rest.length % 2 === 1 && i === 0 ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
+                        {/* A still and its loop share a row, and where an odd
+                            run would leave a hole its first one takes the whole
+                            row instead. */}
+                        {rest.map((shot) => (
+                          <li key={keyOf(shot)} className={wide.has(shot) ? "sm:col-span-2" : ""}>
+                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} onOpen={open(shot)} sizes={wide.has(shot) ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
                           </li>
                         ))}
                       </ul>
