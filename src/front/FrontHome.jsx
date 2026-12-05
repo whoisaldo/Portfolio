@@ -335,7 +335,8 @@ const tileFull = "chamfer chamfer-sm flex size-10 items-center justify-center ov
  *  prefix: fix · web, CW-17b), its words and the day it merged. The lines
  *  share their columns (the list is the grid, each line a subgrid), so every
  *  kind, title and date starts at one edge. The whole line opens the pull
- *  request. */
+ *  request. A title is one line with an ellipsis where a pointer can show the
+ *  rest, and up to two lines on a phone, which has no hover. */
 function PullLine({ pull, now }) {
   const parts = splitTitle(pull.title);
   return (
@@ -346,12 +347,14 @@ function PullLine({ pull, now }) {
         rel="noreferrer"
         title={pull.title}
         aria-label={`${pull.title}, pull request ${pull.number}, merged ${formatDate(pull.merged)}`}
-        className="group/pull col-span-full grid h-10 grid-cols-subgrid items-center transition-[background-color,box-shadow] duration-150 hover:bg-ink-raised hover:shadow-[-12px_0_#131316,12px_0_#131316] focus-visible:bg-ink-raised active:bg-ink-line/60"
+        className="group/pull col-span-full grid min-h-10 grid-cols-subgrid items-center transition-[background-color,box-shadow] duration-150 hover:bg-ink-raised hover:shadow-[-12px_0_#131316,12px_0_#131316] focus-visible:bg-ink-raised active:bg-ink-line/60"
       >
         <span className="text-sm tabular-nums text-dim">#{pull.number}</span>
-        <span className="hidden max-w-[6.5rem] truncate pr-4 text-sm text-dim sm:block">{kindLabel(parts)}</span>
-        <span className="min-w-0 truncate text-[15px] text-muted transition-colors duration-150 group-hover/pull:text-bone group-focus-visible/pull:text-bone">
-          {parts.text}
+        <span className="hidden max-w-[10.5rem] truncate pr-4 text-sm text-dim sm:block">{kindLabel(parts)}</span>
+        <span className="min-w-0 text-[15px] text-muted transition-colors duration-150 group-hover/pull:text-bone group-focus-visible/pull:text-bone max-sm:py-2 max-sm:leading-snug">
+          {/* The clamp is on a span of its own: as the grid's item it would
+              be made a block and never clamp. */}
+          <span className="block max-sm:line-clamp-2 sm:truncate">{parts.text}</span>
         </span>
         <time dateTime={pull.merged} className="pl-4 text-right text-sm tabular-nums text-dim">
           {shortDate(pull.merged, now)}

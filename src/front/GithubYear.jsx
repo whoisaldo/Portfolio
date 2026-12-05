@@ -66,13 +66,18 @@ export default function GithubYear({ calendar, starTotal, profile, linkClass }) 
       >
         On GitHub
       </SectionLabel>
+      {/* What the numbers cover, said once here so each label below is a
+          word or two and all four sit on one line. */}
+      <p className="mt-5 text-pretty text-dim">
+        The last twelve months.{stars !== null && " Stars are across my projects and Sideband’s."}
+      </p>
 
       {/* Four across, two by two on a phone; without the star total, the
           three as they were. */}
       <dl className={`mt-6 grid grid-cols-2 gap-x-6 gap-y-7 ${stars === null ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
-        <Fact value={formatCount(stats.total)} label="Contributions in the last year" className={stars === null ? "col-span-2 sm:col-span-1" : ""} />
-        <Fact value={formatCount(stats.active)} label="Days with a contribution" />
-        <Fact value={formatCount(stats.longest)} label="Most days in a row" />
+        <Fact value={formatCount(stats.total)} label="Contributions" className={stars === null ? "col-span-2 sm:col-span-1" : ""} />
+        <Fact value={formatCount(stats.active)} label="Active days" />
+        <Fact value={formatCount(stats.longest)} label="Longest streak" />
         {stars !== null && (
           <Fact
             value={
@@ -82,7 +87,7 @@ export default function GithubYear({ calendar, starTotal, profile, linkClass }) 
                 {formatCount(stars)}
               </>
             }
-            label="Stars on my projects and Sideband’s"
+            label="Stars"
           />
         )}
       </dl>
