@@ -268,7 +268,7 @@ const ctShots = [
   {
     image: img("Clawtrate/ComputerInline"),
     title: "Watch a bot's browser",
-    caption: "Pilot's own browser, live in the Work pane, on the CI page for #487.",
+    caption: "The Work pane shows Pilot's browser live on the CI page for #487.",
     alt: "Pilot's Work pane on Computer: Pilot's name and avatar, the tabs Details, Files, Computer and Settings, the gateway's computer studio marked Not set up, and under Screen a live picture of Pilot's browser on Tidewell CI showing Changelog and release notes for 2.14.0, #487, 0206557 on main, All 4 checks passed, and its four checks, with buttons to enlarge it and stop watching, above the line Pilot's browser, used by all of its tasks, ci.tidewell.example.",
     full: {
       image: img("Clawtrate/Computer"),
@@ -279,20 +279,20 @@ const ctShots = [
     image: img("Clawtrate/FixInline"),
     title: "See the fix as a diff",
     caption: "The Work pane shows the two lines Tinker changed in slots.js.",
-    alt: "The Work pane showing slots.js, edited by Tinker, on Changes: Edited slots.js, plus 2 minus 2, and lines 7 to 18 of nextSlots, where the line building slots from midnight is replaced by the comment Each slot from the clinic's own wall clock, and the push line now calls zonedTime with the slot's minutes and the clinic's time zone.",
+    alt: "The Work pane showing slots.js, edited by Tinker, on Changes: Edited slots.js, plus 2 minus 2, and lines 7 to 18 of nextSlots, where the comment Each slot from the clinic's own wall clock replaces the line that calculated midnight, and the push line now builds each slot with zonedTime from the slot's minutes and the clinic's time zone.",
     full: {
       image: img("Clawtrate/Fix"),
-      alt: "Tinker's task Red api tests on main. Tinker says all 22 api tests pass, that nextSlots added opening minutes to the instant of local midnight, and that on Sunday, November 1 Chicago had a 25-hour day, so every urgent-care slot came out an hour early: the first slot 08:00 before and 09:00 after, the last 15:30 and 16:30. It says it added a test that urgent care opens at 09:00 on March 14, 2027, when clocks go forward, and that the fix changes two lines. The Work pane shows slots.js on Changes, plus 2 minus 2: the line building slots from midnight is replaced by a comment, and the push line now calls zonedTime with the slot's minutes and the clinic's time zone.",
+      alt: "Tinker's task Red api tests on main. Tinker says all 22 api tests pass, that nextSlots added opening minutes to the instant of local midnight, and that on Sunday, November 1 Chicago had a 25-hour day, so every urgent-care slot came out an hour early: the first slot 08:00 before and 09:00 after, the last 15:30 and 16:30. It says it added a test that urgent care opens at 09:00 on March 14, 2027, when clocks go forward, and that the fix changes two lines. The Work pane shows slots.js on Changes, plus 2 minus 2: a comment replaces the line that calculated midnight, and the push line now builds each slot with zonedTime from the slot's minutes and the clinic's time zone.",
     },
   },
   {
     image: img("Clawtrate/HandoffInline"),
     title: "Hand work to another bot",
     caption: "Pilot started this task for Quill with a brief, and Quill answered with its release notes.",
-    alt: "The top of Quill's task Release notes for 2.14.0: Pilot started this task from Pilot's Cut 2.14.0, Pilot's brief asking for release notes for clinic developers that lead with the new reschedule endpoint, and Quill's reply, docs/releases/2.14.0.md, 139 words, quoting its two lead items and saying it left out the internal changes.",
+    alt: "The top of the task Release notes for 2.14.0: Pilot started this task from Pilot's Cut 2.14.0, Pilot's brief asking for release notes for clinic developers that lead with the new reschedule endpoint, and the reply, docs/releases/2.14.0.md, 140 words, which summarizes two release-note items, the reschedule endpoint and that a Chicago urgent-care clinic showed its slots an hour early on November 1, with a test now checking its 09:00 opening on March 14, 2027, and says the internal changes were left out.",
     full: {
       image: img("Clawtrate/Handoff"),
-      alt: "Quill's task Release notes for 2.14.0. Under its title a line says Pilot started this task from Pilot's Cut 2.14.0. Below is Pilot's brief, asking for release notes for clinic developers that lead with the reschedule endpoint, then Quill's reply: docs/releases/2.14.0.md, 139 words, quoting its two lead items. The Work pane previews 2.14.0.md: Tidewell 2.14.0, Released December 5, 2026, Reschedule in one call, and under Fixed, Sunday slots on November 1 and Webhook retries.",
+      alt: "Quill's task Release notes for 2.14.0. Under its title a line says Pilot started this task from Pilot's Cut 2.14.0. Below is Pilot's brief, asking for release notes for clinic developers that lead with the reschedule endpoint, then Quill's reply: docs/releases/2.14.0.md, 140 words, which summarizes two release-note items, the reschedule endpoint and that a Chicago urgent-care clinic showed its slots an hour early on November 1, with a test now checking its 09:00 opening on March 14, 2027. The Work pane previews 2.14.0.md: Tidewell 2.14.0, Released December 5, 2026, Reschedule in one call, and under Fixed, Sunday slots on November 1, saying the same, and Webhook retries.",
     },
   },
   {
@@ -312,14 +312,14 @@ const ctShots = [
     alt: "The file p95-w48-w49.csv in the Work pane, filtered to /v1/a, 4 of 8 rows, in Chart view as bars by endpoint, with the series p95_w48_ms and p95_w49_ms chosen and shown in the legend. GET /v1/availability has the highest week 49 bar, about 655, then POST /v1/appointments, about 300, DELETE /v1/appointments/{id} and GET /v1/appointments/{id}.",
     full: {
       image: img("Clawtrate/Chart"),
-      alt: "Ledger's task Endpoints that got slower, with the file p95-w48-w49.csv open in the Work pane, filtered to 4 of 8 rows and shown as a bar chart of p95_w48_ms and p95_w49_ms side by side for GET /v1/availability, POST /v1/appointments, DELETE /v1/appointments/{id} and GET /v1/appointments/{id}. GET /v1/availability has the highest week 49 bar, about 655, and POST /v1/appointments the next, about 300.",
+      alt: "Ledger's task Endpoints that got slower, with the file p95-w48-w49.csv open in the Work pane, filtered to 4 of 8 rows and shown as a bar chart of p95_w48_ms and p95_w49_ms side by side for GET /v1/availability, POST /v1/appointments, DELETE /v1/appointments/{id} and GET /v1/appointments/{id}. GET /v1/availability has the highest week 49 bar, about 655, and POST /v1/appointments the next, about 300. Beside the chart, Ledger's reply begins Two endpoints got more than 5% slower and lists GET /v1/availability, p95 412 to 655 ms, up 59%, and POST /v1/appointments, 238 to 301 ms, up 26%.",
     },
   },
   {
     image: img("Clawtrate/RoutinesInline"),
     title: "Routines on a schedule",
-    caption: "Ward's morning digest runs every day at 9:00 AM Chicago time, and its one run so far was started by hand.",
-    alt: "Ward's routine Morning error digest: it runs every day at 9:00 AM, Chicago; its instruction; When to run with the schedule, the time zone Chicago and the next run today at 9:00 AM, 3:00 PM your time; and under Runs its one run, today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
+    caption: "Ward's morning digest runs every day at 9:00 AM Chicago time, and the one run shown was started by hand.",
+    alt: "Ward's routine Morning error digest: it runs every day at 9:00 AM, Chicago; its instruction, to summarize Tidewell API errors from the last 24 hours against the day before; When to run with the schedule, the time zone Chicago and the next run today at 9:00 AM, 3:00 PM your time; and under Runs its one run, today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
     full: {
       image: img("Clawtrate/Routines"),
       alt: "The page of Ward's routine Morning error digest, with Run now, Pause and Edit. It runs every day at 9:00 AM, Chicago. Its instruction asks for a summary of the last 24 hours of Tidewell API errors against the day before. Under When to run: Schedule, every day at 9:00 AM; Time zone, Chicago; Next run, today, Saturday December 5 at 9:00 AM, 3:00 PM your time; it runs in a new conversation each time and its results are announced to the gateway's channels. Under Runs, one run: today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
@@ -332,7 +332,7 @@ const ctShots = [
     alt: "Ledger's Usage page in the Work pane: Budget, a bar at 232,959 of 250,000 tokens this week, 93%, the warning Ledger has used 93% of its weekly budget and a Raise budget button, then Usage for this week with input, output, cache read, cache write, the total of 232,959 tokens and a cost of about $0.72.",
     full: {
       image: img("Clawtrate/Budget"),
-      alt: "Ledger's task Compute cost per clinic, November: your question asks which five clinics cost the most in compute in November, and Ledger's answer gives $4,212 across 61 clinics with a table of the five highest. Beside it the Work pane is on Settings, Usage. A bar reads 232,959 of 250,000 tokens this week, 93%, with the warning Ledger has used 93% of its weekly budget and a Raise budget button. Below are this week's input and output tokens, the total and a cost of about $0.72, then By source with its first two rows. A line in the conversation repeats the 93%.",
+      alt: "Ledger's task Compute cost per clinic, November: your question asks which five clinics cost the most in compute in November, and Ledger's answer gives $4,212 across 61 clinics with a table of the five highest. A line under it reads Ledger has used 93% of its weekly budget: 232,959 of 250,000 tokens. Beside it the Work pane is on Settings, Usage, from the top: Budget, a bar at 232,959 of 250,000 tokens this week, 93%; the warning Ledger has used 93% of its weekly budget and a Raise budget button; this week's input, output, cache read and cache write tokens, the total of 232,959 tokens and a cost of about $0.72; then By source: messages from people 0 tokens, routines 0 tokens, messages from other bots 10,086 tokens and not attributed 222,873 tokens, with the note saying what each source counts.",
     },
   },
 ];

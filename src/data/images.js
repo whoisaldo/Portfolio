@@ -864,7 +864,7 @@ export const images = {
   "Clawtrate/BudgetInline": {
     src: Clawtrate_BudgetInline_1094webp,
     width: 1094,
-    height: 1151,
+    height: 1074,
     avif: { 1094: Clawtrate_BudgetInline_1094avif },
     webp: { 1094: Clawtrate_BudgetInline_1094webp },
     thumb: Clawtrate_BudgetInline_thumb,
@@ -934,7 +934,7 @@ export const images = {
   "Clawtrate/Budget": {
     src: Clawtrate_Budget_2880webp,
     width: 2880,
-    height: 1800,
+    height: 2068,
     avif: { 1280: Clawtrate_Budget_1280avif, 2880: Clawtrate_Budget_2880avif },
     webp: { 1280: Clawtrate_Budget_1280webp, 2880: Clawtrate_Budget_2880webp },
     thumb: Clawtrate_Budget_thumb,

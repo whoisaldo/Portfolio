@@ -64,11 +64,14 @@ test("each page leads with its loop and shows the new screens in the manifest's 
     assert.ok(s.image.width <= s.full.image.width && s.image.height <= s.full.image.height, s.title);
   }
   // Clawtrate's crop and its window are the same capture: NameInline and Name.
-  // The window is a 1440 by 900 window at 2x, kept at its own pixels.
+  // The window is a 1440 by 900 window at 2x, kept at its own pixels. The
+  // usage screen alone was taken in a taller one, 1034, so the budget and
+  // all of By source are in it.
   for (const s of claw.shots) {
     assert.equal(s.image.lqipKey, `${s.full.image.lqipKey}Inline`, s.title);
     assert.match(s.full.image.lqipKey, /^Clawtrate\//, s.title);
-    assert.deepEqual([s.full.image.width, s.full.image.height], [2880, 1800], s.title);
+    const tall = s.full.image.lqipKey === "Clawtrate/Budget";
+    assert.deepEqual([s.full.image.width, s.full.image.height], [2880, tall ? 2068 : 1800], s.title);
   }
   assert.deepEqual(monitor.shots.map((s) => /Framed/.test(s.full.image.lqipKey)), [false, false, false, false, true, true, true]);
   // The numbers and addresses on the Windows screens and the loop are demo
