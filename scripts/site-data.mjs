@@ -16,23 +16,39 @@ import { Window } from "happy-dom";
 export const MAX_SITE_JSON = 600 * 1024;
 
 // What a page's text leaves out: the ways around the site, controls, media,
-// anything hidden or drawn twice for a phone (`sm:hidden`, beside the wider
-// screen's own), and anything marked data-nosnippet, the standard mark for
-// text not to be quoted (a clock's time, a "Read" on a card).
+// anything a visitor never sees (below), anything drawn twice for a phone
+// (`sm:hidden`, beside the wider screen's own), and anything marked
+// data-nosnippet, the standard mark for text not to be quoted (a clock's
+// time, a "Read" on a card). An <aside> is about something else (the note
+// under a post, a magazine post's "More from"), except a work page's rail,
+// "Details", whose links and stack are the page's own facts.
 const SKIP = new Set([
-  "NAV", "ASIDE", "BUTTON", "FORM", "INPUT", "SELECT", "TEXTAREA", "SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT",
+  "NAV", "BUTTON", "FORM", "INPUT", "SELECT", "TEXTAREA", "SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT",
   "IMG", "PICTURE", "VIDEO", "AUDIO", "SVG", "CANVAS", "IFRAME",
 ]);
+// Hidden at every width: the `hidden` attribute, an inline display:none or
+// visibility:hidden, or Tailwind's `hidden` or `invisible` with no class on
+// the same element that shows it again from a breakpoint up (`md:block`,
+// `lg:visible`).
+const UNSHOWN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)/i;
+const DISPLAYS_AGAIN = /^(?:sm|md|lg|xl|2xl):(?:block|inline|inline-block|flex|inline-flex|grid|inline-grid|contents|table|table-row|table-cell|list-item)$/;
+const VISIBLE_AGAIN = /^(?:sm|md|lg|xl|2xl):visible$/;
+function hidden(el) {
+  if (el.hasAttribute("hidden") || UNSHOWN.test(el.getAttribute("style") ?? "")) return true;
+  const cls = [...el.classList];
+  return (cls.includes("hidden") && !cls.some((c) => DISPLAYS_AGAIN.test(c))) || (cls.includes("invisible") && !cls.some((c) => VISIBLE_AGAIN.test(c)));
+}
 // An <svg>'s tagName is in lower case.
 const skipped = (el) =>
   SKIP.has(el.tagName.toUpperCase()) ||
-  el.hasAttribute("hidden") ||
+  (el.tagName.toUpperCase() === "ASIDE" && el.getAttribute("aria-label") !== "Details") ||
+  hidden(el) ||
   el.hasAttribute("data-nosnippet") ||
   el.getAttribute("aria-hidden") === "true" ||
   el.classList.contains("sm:hidden");
 const HEADING = /^H[1-6]$/;
 const BLOCK = new Set([
-  "ADDRESS", "ARTICLE", "BLOCKQUOTE", "DIV", "DL", "FIGCAPTION", "FIGURE", "HEADER", "FOOTER", "HR", "LI", "MAIN",
+  "ADDRESS", "ARTICLE", "ASIDE", "BLOCKQUOTE", "DIV", "DL", "FIGCAPTION", "FIGURE", "HEADER", "FOOTER", "HR", "LI", "MAIN",
   "OL", "P", "PRE", "SECTION", "TABLE", "TR", "UL",
 ]);
 // A span or a link the page lays out as a block of its own (Tailwind's
@@ -48,6 +64,10 @@ const SPACED = /(?:^|\s)(?:m[lx]-|inline-(?:flex|block)(?=\s|$))/;
  * term and its value ("Downloads: 5,000") on one line, a link's words
  * without its address, and code as it is written. Spaces are collapsed.
  */
+// The text of code as it is written, but for the parts of it left out.
+const shown = (node) =>
+  [...node.childNodes].map((c) => (c.nodeType === 3 ? c.textContent : c.nodeType === 1 && !skipped(c) ? shown(c) : "")).join("");
+
 export function pageText(markup, root = "main") {
   const { document } = new Window();
   document.body.innerHTML = markup;
@@ -78,7 +98,7 @@ export function pageText(markup, root = "main") {
     if (tag === "BR") return flush();
     if (tag === "PRE") {
       flush();
-      for (const l of node.textContent.replace(/\s+$/, "").split("\n")) lines.push(l.replace(/\s+$/, ""));
+      for (const l of shown(node).replace(/\s+$/, "").split("\n")) lines.push(l.replace(/\s+$/, ""));
       return;
     }
     if (HEADING.test(tag)) {

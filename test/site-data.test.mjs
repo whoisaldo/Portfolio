@@ -75,6 +75,62 @@ test("a page's text: headings on their own lines, items as '- ' lines, links' wo
   assert.equal(pageText("<article><h1>T</h1><p>x</p></article>", "article"), "T\nx");
 });
 
+test("a page's text leaves out what a visitor never sees at any width, in code too", () => {
+  const markup = `
+    <main>
+      <p>Seen.</p>
+      <p hidden>The hidden attribute.</p>
+      <p style="display:none">Inline display none.</p>
+      <p style="color: red; DISPLAY : None ;">Inline display none, spaced.</p>
+      <p style="visibility:hidden">Inline visibility hidden.</p>
+      <p class="hidden">Tailwind hidden.</p>
+      <p class="mt-2 invisible">Tailwind invisible.</p>
+      <div class="hidden"><p class="block">Inside a hidden one.</p></div>
+      <p class="hidden md:visible">Hidden, made visible but never displayed.</p>
+      <p class="invisible md:block">Invisible, displayed but never visible.</p>
+      <p class="hidden max-md:block">Hidden, shown by a class this does not read.</p>
+      <p class="hidden md:block">Shown from md.</p>
+      <p>Then <span class="hidden sm:inline">from sm</span><span class="hidden 2xl:inline-grid"> and 2xl</span>.</p>
+      <p class="invisible lg:visible">Visible from lg.</p>
+      <p class="hidden-ish">A class that only starts with hidden.</p>
+      <p style="display: block">Inline display block.</p>
+      <pre><code>Visible code.<span hidden>Hidden attribute in code.</span><span class="hidden">Hidden class in code.</span><span style="display:none">Hidden style in code.</span>
+  more code</code></pre>
+    </main>`;
+  assert.equal(
+    pageText(markup),
+    [
+      "Seen.",
+      "Shown from md.",
+      "Then from sm and 2xl.",
+      "Visible from lg.",
+      "A class that only starts with hidden.",
+      "Inline display block.",
+      "Visible code.",
+      "  more code",
+    ].join("\n"),
+  );
+  const shows = ["block", "inline", "inline-block", "flex", "inline-flex", "grid", "inline-grid", "contents", "table", "table-row", "table-cell", "list-item"];
+  for (const at of ["sm", "md", "lg", "xl", "2xl"]) {
+    for (const d of shows) assert.equal(pageText(`<main><p class="hidden ${at}:${d}">x</p></main>`), "x", `hidden ${at}:${d}`);
+    assert.equal(pageText(`<main><p class="invisible ${at}:visible">x</p></main>`), "x", `invisible ${at}:visible`);
+  }
+});
+
+test("a page's text keeps a work page's rail, and no other aside", () => {
+  const markup = `
+    <main>
+      <p>The page.</p>
+      <aside aria-label="Details">
+        <div><h2>Links</h2><ul><li><a href="https://lamp.test">lamp.test <svg></svg></a></li><li><a href="https://github.com/x/lamp"><svg></svg> x/lamp</a></li></ul></div>
+        <div><h2>Stack</h2><div><ul><li>Rust</li><li>tokio</li></ul></div></div>
+      </aside>
+      <aside><p>Thanks for reading.</p></aside>
+      <aside aria-labelledby="more"><h2 id="more">More from Ali</h2></aside>
+    </main>`;
+  assert.equal(pageText(markup), ["The page.", "", "Links", "- lamp.test", "- x/lamp", "", "Stack", "- Rust", "- tokio"].join("\n"));
+});
+
 test("site.json: the contract's shape, the pages in the order given, and a size it stops at", () => {
   const json = siteJson({ built: "2026-12-05T12:00:00.000Z", site: SITE, pages: PAGES });
   const data = JSON.parse(json);
@@ -221,6 +277,7 @@ test("the homepage's text: the intro, its experience under 'Experience', its pro
   assert.doesNotMatch(text, /Show all|Put them back|Open full image|Hide merged/);
   assert.doesNotMatch(text, /in sunglasses|\n#\d+/);
   assert.ok(!lines.includes("Read"), "no Read on the posts' cards");
+  assert.ok(!lines.some((l) => /^(Links|Stack|Skills|Details)$/.test(l)), "no work page's rail");
 });
 
 test("a project page's text: its pitch, facts, every titled section and its screens' captions", async () => {
@@ -244,4 +301,25 @@ test("a project page's text: its pitch, facts, every titled section and its scre
   }
   assert.doesNotMatch(text, /^Home$|Previous|Next|Open full image/m);
   assert.doesNotMatch(text, /^Website$|^Source$/m, "the phone's short labels are not doubled");
+  // The rail: the links by name, then the stack, an item a line.
+  const links = lines.indexOf("Links");
+  assert.ok(links > 0 && lines[links - 1] === "", "Links is a heading");
+  assert.deepEqual(lines.slice(links + 1, links + 3), ["- eternalmonitor.dev", `- ${entry.github.replace("https://github.com/", "")}`]);
+  const stack = lines.indexOf("Stack");
+  assert.ok(stack > links && lines[stack - 1] === "", "Stack is a heading after Links");
+  assert.deepEqual(lines.slice(stack + 1, stack + 1 + entry.tech.length), entry.tech.map((t) => `- ${t}`));
+  assert.ok(lines.includes("- tokio"));
+});
+
+test("a role's page has its Skills, and the way around the site stays out", async () => {
+  const prerender = await loadPrerender();
+  const { module: work } = await runnerImport(fileURLToPath(new URL("../src/data/work.js", import.meta.url)), { configFile: false, logLevel: "silent" });
+  const slug = work.workSlugs.find((s) => work.findWork(s).kind !== "project" && work.findWork(s).entry.skills?.length);
+  const { entry } = work.findWork(slug);
+  const lines = pageText(prerender.renderWork(slug)).split("\n");
+  const skills = lines.indexOf("Skills");
+  assert.ok(skills > 0 && lines[skills - 1] === "", `Skills is a heading on ${slug}`);
+  assert.deepEqual(lines.slice(skills + 1, skills + 1 + entry.skills.length), entry.skills.map((t) => `- ${t}`));
+  assert.ok(!lines.includes("Links"), "a role's page has no Links");
+  assert.ok(!lines.some((l) => /^(Home|Back|Writing|Playground|More work)$/.test(l)), "no header, footer or back links");
 });
