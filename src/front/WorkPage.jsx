@@ -530,7 +530,9 @@ export default function WorkPage() {
             {facts.length > 0 && <Facts items={facts} className="order-3 mt-10 lg:order-none lg:col-span-5 lg:mt-0" />}
             {film && (
               <div className="order-2 mt-8 lg:order-none lg:col-span-12 lg:mt-16">
-                <Clip video={film} alt={film.alt} title={film.title} crop={film.crop} eager sizes="(min-width: 1152px) 1064px, (min-width: 640px) 92vw, 110vw">
+                {/* Keyed by the page and its file, so a loop never carries
+                    its video, its pause or its failure to the next page. */}
+                <Clip key={`${slug}:${keyOf({ video: film })}`} video={film} alt={film.alt} title={film.title} crop={film.crop} eager sizes="(min-width: 1152px) 1064px, (min-width: 640px) 92vw, 110vw">
                   <ShotCaption shot={film} />
                 </Clip>
               </div>

@@ -8,69 +8,101 @@
 // only once it has drawn a frame, and since that frame is the poster the
 // change cannot be seen.
 //
-// It is fetched when it first comes on screen, after its poster, and plays
-// while a quarter of it is on screen and the tab is visible. A reader who
-// asks for less motion gets the poster as a still and a Play button, and the
-// file is fetched only if they press it. Everyone gets the button, as Pause,
-// because a loop that never stops must be stoppable. clip-state.js decides
-// all of this; this file only wires it to the browser.
+// Its files go on the video only while a quarter of the box is on screen in a
+// visible tab, after its poster, and it plays only then. A reader who asks
+// for less motion gets the poster as a still and a Play button, and the file
+// is fetched only if they press it; turning that setting on mid-visit stops
+// and lets go of the video and asks for Play again. A browser that cannot say
+// what is on screen gets the same. The button follows what the video element
+// reports, so it says Pause only while frames move. clip-state.js decides all
+// of this; this file only wires it to the browser.
 //
 // The text alternative is on the poster, the picture a reader is given; the
-// video repeats it and is hidden from assistive technology.
-import React, { useEffect, useId, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+// video repeats it, so it is hidden from assistive technology and inert.
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { LoaderCircle, Pause, Play, RotateCcw } from "lucide-react";
 import ProjectImage from "../components/projects/ProjectImage";
 import { usePrefersReducedMotion } from "../hooks";
-import { clipState, playable, sourcesOf } from "./clip-state";
+import { afterRejection, clipState, controlOf, playable, shownRatio, sourcesOf, statusAfter } from "./clip-state";
 
 // How much of the box must be on screen for it to play.
 const IN_VIEW = 0.25;
+// How long a stall in playback lasts before the control says Loading.
+const STALL_MS = 600;
+
+const LABEL = { play: "Play", pause: "Pause", loading: "Loading", retry: "Retry" };
+const NAME = { play: "Play the loop", pause: "Pause the loop", loading: "Stop loading the loop", retry: "Retry the loop" };
+const ICON = { play: Play, pause: Pause, loading: LoaderCircle, retry: RotateCcw };
+
+const ratioOf = (el) => shownRatio(el.getBoundingClientRect(), window.innerWidth, window.innerHeight);
 
 export default function Clip({ video, alt, title, children, crop, eager = false, sizes }) {
   const reduced = usePrefersReducedMotion();
   const box = useRef(null);
   const ref = useRef(null);
-  const labelId = useId();
-  const sources = sourcesOf(video);
+  const alive = useRef(true);
+  const attempt = useRef(0);
+  const frame = useRef(0);
+  const [sources] = useState(() => sourcesOf(video));
+  const [watch] = useState(() => typeof IntersectionObserver !== "undefined");
   const [choice, setChoice] = useState(null);
-  const [near, setNear] = useState(false);
   const [inView, setInView] = useState(false);
   const [ready, setReady] = useState(false);
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.visibilityState === "hidden");
   const [failed, setFailed] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const [unplayable, setUnplayable] = useState(false);
+  const [attached, setAttached] = useState(false);
   const [shown, setShown] = useState(false);
+  const [status, setStatus] = useState("idle");
+  // A new video element for each retry.
+  const [gen, setGen] = useState(0);
 
-  const state = clipState({ reduced, choice, near, ready, inView, hidden, failed });
-  // Once fetched, the video stays, so pausing and playing again does not
-  // fetch it again.
-  if (state.load && !mounted) setMounted(true);
+  // Turning on reduced motion forgets an earlier Play, lets the video go and
+  // shows the poster again, so playing it takes a fresh press.
+  const [wasReduced, setWasReduced] = useState(reduced);
+  if (reduced !== wasReduced) {
+    setWasReduced(reduced);
+    if (reduced) {
+      setChoice(null);
+      setAttached(false);
+      setShown(false);
+      setStatus("idle");
+    }
+  }
+
+  const state = clipState({ reduced, choice, watch, ready, inView, hidden, attached, failed: failed || unplayable });
+  if (state.attach && !attached) setAttached(true);
+  const show = attached && !failed && !unplayable;
+  const control = controlOf({ unplayable, failed, status });
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   // A browser that plays neither file keeps the poster and shows no button.
   useEffect(() => {
     const probe = document.createElement("video");
-    if (typeof probe.canPlayType !== "function" || !playable(sources, (t) => probe.canPlayType(t))) setFailed(true);
-    // The sources of one clip never change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (typeof probe.canPlayType !== "function" || !playable(sources, (t) => probe.canPlayType(t))) setUnplayable(true);
+  }, [sources]);
 
   useEffect(() => {
     const el = box.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
-      setNear(true);
+    if (!el) return undefined;
+    if (!watch) {
+      // Nothing can say when it is on screen, so only a press plays it.
       setInView(true);
       return undefined;
     }
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) setNear(true);
-        setInView(e.isIntersecting && e.intersectionRatio >= IN_VIEW);
-      },
-      { threshold: [0, IN_VIEW, 0.5, 1] },
-    );
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting && e.intersectionRatio >= IN_VIEW - 0.001), {
+      threshold: [0, IN_VIEW, 0.5, 1],
+    });
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [watch]);
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.visibilityState === "hidden");
@@ -85,37 +117,130 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
     if (img?.complete) setReady(true);
   }, []);
 
+  const fail = useCallback(() => {
+    if (!alive.current) return;
+    setFailed(true);
+    setShown(false);
+    setStatus("idle");
+  }, []);
+
+  // Every play() is an attempt; a later play or pause replaces it, and what
+  // the replaced one rejects with is ignored.
+  const start = useCallback(
+    (v) => {
+      if (!v || !v.paused) return;
+      const id = ++attempt.current;
+      v.muted = true;
+      let p;
+      try {
+        p = v.play();
+      } catch (err) {
+        p = Promise.reject(err);
+      }
+      p?.catch?.((err) => {
+        const next = afterRejection(err?.name, alive.current && id === attempt.current && ref.current === v);
+        if (next === "pause") setChoice("pause");
+        else if (next === "fail") fail();
+      });
+    },
+    [fail],
+  );
+  const stop = useCallback((v) => {
+    attempt.current++;
+    if (v && !v.paused) v.pause();
+  }, []);
+
+  // The files are put on the element here rather than rendered, so that
+  // letting the video go (taking them off and reloading it, which stops its
+  // download) cannot leave React's children out of step with the element.
+  const videoRef = useCallback(
+    (v) => {
+      if (!v) return undefined;
+      ref.current = v;
+      v.muted = true;
+      sources.forEach((s, i) => {
+        const el = document.createElement("source");
+        el.src = s.src;
+        el.type = s.type;
+        // A source that fails falls through to the next; the last one failing
+        // means none would play.
+        if (i === sources.length - 1) el.addEventListener("error", () => ref.current === v && fail());
+        v.append(el);
+      });
+      return () => {
+        if (frame.current && typeof v.cancelVideoFrameCallback === "function") v.cancelVideoFrameCallback(frame.current);
+        frame.current = 0;
+        attempt.current++;
+        if (!v.paused) v.pause();
+        v.removeAttribute("src");
+        v.replaceChildren();
+        v.load?.();
+        if (ref.current === v) ref.current = null;
+      };
+    },
+    [sources, fail],
+  );
+
   useEffect(() => {
     const v = ref.current;
-    if (!v || !mounted) return;
-    v.muted = true;
-    if (state.play) {
-      const p = v.play();
-      // A browser that refuses to start it (a power-saving mode, say) leaves
-      // the poster and offers Play. Pausing while it starts is not an error.
-      p?.catch?.((err) => {
-        if (err?.name === "NotAllowedError") setChoice("pause");
-      });
-    } else if (!v.paused) {
-      v.pause();
-    }
-  }, [mounted, state.play]);
+    if (!v) return;
+    if (state.play) start(v);
+    else stop(v);
+  }, [show, gen, state.play, start, stop]);
 
+  useEffect(() => {
+    if (status !== "stalling") return undefined;
+    const t = setTimeout(() => setStatus((s) => (s === "stalling" ? "loading" : s)), STALL_MS);
+    return () => clearTimeout(t);
+  }, [status]);
+
+  const note = (e) => setStatus((s) => statusAfter(s, e.type));
   // Show the video once it has drawn a frame of its own.
-  const onPlaying = () => {
-    const v = ref.current;
-    if (!v || shown) return;
-    if (typeof v.requestVideoFrameCallback === "function") v.requestVideoFrameCallback(() => setShown(true));
-    else setShown(true);
+  const onPlaying = (e) => {
+    note(e);
+    const v = e.currentTarget;
+    if (shown || frame.current) return;
+    if (typeof v.requestVideoFrameCallback === "function") {
+      frame.current = v.requestVideoFrameCallback(() => {
+        frame.current = 0;
+        if (alive.current && ref.current === v) setShown(true);
+      });
+    } else setShown(true);
   };
-  const onError = () => {
-    setFailed(true);
-    setMounted(false);
-    setShown(false);
+
+  const press = () => {
+    if (control === "pause" || control === "loading") {
+      setChoice("pause");
+      stop(ref.current);
+      return;
+    }
+    // Play or Retry. Bring the frame into view if too little of it shows,
+    // then start it inside this press, so a browser that only lets a press
+    // start a video lets this one.
+    const el = box.current;
+    let seen = true;
+    if (watch && el) {
+      if (ratioOf(el) < IN_VIEW) el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      seen = ratioOf(el) >= IN_VIEW - 0.001;
+    }
+    const before = attempt.current;
+    flushSync(() => {
+      setChoice("play");
+      setInView(seen);
+      if (control === "retry") {
+        setFailed(false);
+        setShown(false);
+        setStatus("idle");
+        setGen((g) => g + 1);
+      }
+    });
+    // Unless the render it caused has started it already: one press, one
+    // attempt.
+    if (seen && attempt.current === before) start(ref.current);
   };
 
   const ratio = `${video.width} / ${video.height}`;
-  const show = mounted && !failed;
+  const Icon = control ? ICON[control] : null;
   return (
     <figure>
       {/* The screens' mat, so a loop among them lines up with them. */}
@@ -137,45 +262,46 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
           />
           {show && (
             <video
-              ref={ref}
+              key={gen}
+              ref={videoRef}
               aria-hidden="true"
-              tabIndex={-1}
+              inert
               muted
               playsInline
               loop
               preload="auto"
               disablePictureInPicture
               disableRemotePlayback
+              onPlay={note}
               onPlaying={onPlaying}
-              onError={onError}
-              className={`absolute inset-0 size-full object-cover transition-opacity duration-300 ${shown ? "opacity-100" : "opacity-0"}`}
-            >
-              {sources.map((s, i) => (
-                <source key={s.src} src={s.src} type={s.type} onError={i === sources.length - 1 ? onError : undefined} />
-              ))}
-            </video>
+              onWaiting={note}
+              onPause={note}
+              onEmptied={note}
+              onError={fail}
+              className={`pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-300 ${shown ? "opacity-100" : "opacity-0"}`}
+            />
           )}
         </div>
       </div>
-      <figcaption className="mt-3 flex items-start justify-between gap-5">
-        <div id={labelId} className="min-w-0">
-          {children}
-        </div>
-        {state.control && (
+      {/* The control sits beside the words while they have room, and on a
+          row of its own under them when they would be squeezed. Its hit area
+          is 44px tall; the negative margins keep that from moving the text. */}
+      <figcaption className="mt-3 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
+        <div className="min-w-0 flex-[1_1_15rem]">{children}</div>
+        {control && (
           <button
             type="button"
-            onClick={() => setChoice(state.control === "pause" ? "pause" : "play")}
-            aria-describedby={title ? labelId : undefined}
-            className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt active:text-bone"
+            onClick={press}
+            aria-label={title ? `${NAME[control]}: ${title}` : NAME[control]}
+            className="-mx-2 -my-3 inline-flex min-h-11 min-w-11 shrink-0 items-center gap-1.5 px-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt active:text-bone"
           >
-            {state.control === "pause" ? (
-              <Pause className="size-3.5" aria-hidden="true" />
-            ) : (
-              <Play className="size-3.5" aria-hidden="true" />
-            )}
-            {state.control === "pause" ? "Pause" : "Play"}
+            <Icon className={`size-3.5 ${control === "loading" ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
+            {LABEL[control]}
           </button>
         )}
+        <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {failed ? `${title ?? "The loop"} did not load.` : ""}
+        </p>
       </figcaption>
     </figure>
   );

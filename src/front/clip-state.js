@@ -22,24 +22,88 @@ export function playable(sources, canPlayType) {
 /**
  * What the loop should do now.
  *
- *   reduced  the reader asks for less motion
- *   choice   null until the reader presses the control, then "play" or "pause"
- *   near     it has been on screen at least once
- *   ready    its poster has loaded, or failed to
- *   inView   enough of it is on screen to be watched
- *   hidden   the tab is hidden
- *   failed   the video could not play, or the browser plays neither file
+ *   reduced   the reader asks for less motion
+ *   choice    null until the reader presses the control, then "play" or "pause"
+ *   watch     the page can tell when the box is on screen (IntersectionObserver)
+ *   ready     its poster has loaded, or failed to
+ *   inView    enough of the box is on screen to be watched, now
+ *   hidden    the tab is hidden
+ *   attached  its files are on the video already
+ *   failed    the video could not play, or the browser plays neither file
  *
- * `load` says to fetch the file, `play` to play it, and `control` which
- * action the reader's button offers, or null for no button. A reader who
- * asked for less motion gets the poster and a Play button, and nothing is
- * fetched until they press it. Everyone else gets the loop once it is on
- * screen and its poster is in, so the poster is never held up by the video.
+ * `attach` says the files should be on the video, `play` that it should be
+ * playing. The files go on only while the box is on screen now, at the
+ * playback threshold, in a visible tab, and after the poster, so a poster that
+ * arrives after the reader has left fetches nothing. Once on, they stay, so
+ * pausing and playing again does not fetch them again. A reader who asked for
+ * less motion, or a browser that cannot say what is on screen, gets the poster
+ * and a Play button, and nothing is fetched until it is pressed.
  */
-export function clipState({ reduced, choice = null, near, ready, inView, hidden, failed }) {
-  if (failed) return { load: false, play: false, control: null };
-  const wants = choice ? choice === "play" : !reduced;
+export function clipState({ reduced, choice = null, watch = true, ready, inView, hidden, attached = false, failed }) {
+  if (failed) return { attach: false, play: false };
+  const wants = choice ? choice === "play" : !reduced && watch;
+  const visible = inView && !hidden;
   // A reader who presses Play does not wait for the poster.
-  const load = wants && near && (ready || choice === "play");
-  return { load, play: load && inView && !hidden, control: wants ? "pause" : "play" };
+  const attach = attached || (wants && visible && (ready || choice === "play"));
+  return { attach, play: attach && wants && visible };
+}
+
+/**
+ * What the video element is doing, from its own events: "idle" (paused, or
+ * no video), "loading" (asked to play, no frame moving yet), "playing", or
+ * "stalling" (it was playing and is waiting for data). Chrome reports a wait
+ * every few frames while the file is still arriving, so a stall reads as
+ * playing until it lasts (Clip.jsx turns a long one into "loading").
+ * Anything else leaves it as it was.
+ */
+export function statusAfter(status, event) {
+  switch (event) {
+    case "play":
+      return status === "playing" || status === "stalling" ? status : "loading";
+    case "waiting":
+      return status === "playing" || status === "stalling" ? "stalling" : "loading";
+    case "playing":
+      return "playing";
+    case "pause":
+    case "emptied":
+    case "ended":
+      return "idle";
+    default:
+      return status;
+  }
+}
+
+/**
+ * The control's action, or null for no control. It follows the element, so
+ * it says Pause only while frames are moving: "loading" while it waits for
+ * them, "retry" after a failure the reader can try again, and nothing for a
+ * browser that plays neither file.
+ */
+export function controlOf({ unplayable = false, failed = false, status }) {
+  if (unplayable) return null;
+  if (failed) return "retry";
+  if (status === "playing" || status === "stalling") return "pause";
+  if (status === "loading") return "loading";
+  return "play";
+}
+
+/**
+ * Where a rejected play() leaves the loop. A rejection from an attempt that
+ * a later play or pause has replaced is ignored, as is AbortError, which is
+ * only a pause or a reload cutting it short. A browser that refuses to start
+ * it (NotAllowedError, a power-saving mode say) leaves the poster and offers
+ * Play; anything else is a failure the reader can retry.
+ */
+export function afterRejection(name, current) {
+  if (!current || name === "AbortError") return "ignore";
+  if (name === "NotAllowedError") return "pause";
+  return "fail";
+}
+
+/** How much of a box (a DOMRect) a viewport shows, from 0 to 1. */
+export function shownRatio(r, width, height) {
+  if (!r.width || !r.height) return 0;
+  const w = Math.max(0, Math.min(width, r.right) - Math.max(0, r.left));
+  const h = Math.max(0, Math.min(height, r.bottom) - Math.max(0, r.top));
+  return (w * h) / (r.width * r.height);
 }
