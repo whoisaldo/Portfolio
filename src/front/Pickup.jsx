@@ -25,7 +25,13 @@
 //
 // The Claude and OpenAI stickers left on top of each other get a caption for
 // a moment, once each time they meet; one of them sent home has left the
-// other, so the next meeting gets it again.
+// other, so the next meeting gets it again. Whether they have met is settled
+// the moment one of them is put down, from where each will rest, so nothing
+// that happens straight after can lose it.
+//
+// While anything is in hand, a click with a pointer on a photo does nothing:
+// the viewer does not open under a held item, and a moved photo is not sent
+// home.
 //
 // During a drag only `translate`, `rotate` and `scale` change, once a frame
 // at most, written straight to the element. The offset is `translate` and not
@@ -167,12 +173,22 @@ export function PickupBoard({ children }) {
     };
   }, [gestures, fitAll, parted]);
 
-  const dropped = useCallback((id) => {
+  // One of the pair put down at offset `to` ({ x, y }): have they met? Asked
+  // at the drop itself and answered from where each will rest, its own size
+  // about its centre at the offset it is going to, not from where it is
+  // drawn on the way there. So the answer never waits on a timer that the
+  // next gesture could call off, and `together` always says how the last
+  // drop left them.
+  const dropped = useCallback((id, to) => {
     if (!paired(id)) return;
-    const [a, b] = PAIR.map((name) => document.querySelector(`[data-sticker="${name}"]`)?.closest("[data-movable]"));
-    if (!a?.getClientRects().length || !b?.getClientRects().length) return;
-    const ra = a.getBoundingClientRect();
-    const rb = b.getBoundingClientRect();
+    const [ra, rb] = PAIR.map((name) => {
+      const node = document.querySelector(`[data-sticker="${name}"]`)?.closest("[data-movable]");
+      if (!node?.getClientRects().length) return null;
+      const key = `sticker:${name}`;
+      const put = key === id ? [to.x, to.y] : movedNow.current[key];
+      return boxAt(node, put ? { x: put[0], y: put[1] } : readTranslate(getComputedStyle(node).translate));
+    });
+    if (!ra || !rb) return;
     const met = overlapShare(ra, rb) > COVERED;
     if (!met) {
       together.current = false;
@@ -182,9 +198,9 @@ export function PickupBoard({ children }) {
     together.current = true;
     setCaption({
       key: Date.now(),
-      left: Math.max(ra.right, rb.right) + window.scrollX + 12,
-      before: Math.min(ra.left, rb.left) + window.scrollX - 12,
-      top: (Math.min(ra.top, rb.top) + Math.max(ra.bottom, rb.bottom)) / 2 + window.scrollY,
+      left: Math.max(ra.right, rb.right) + 12,
+      before: Math.min(ra.left, rb.left) - 12,
+      top: (Math.min(ra.top, rb.top) + Math.max(ra.bottom, rb.bottom)) / 2,
     });
   }, []);
   useEffect(() => {
@@ -197,7 +213,9 @@ export function PickupBoard({ children }) {
   // waiting for a second click, whichever item they belong to. A gesture
   // the board lets begin calls both off (`calm`), so neither fires while
   // something is in hand: the settling item is left at rest with its resting
-  // easing back, and the photo is not opened.
+  // easing back, and the photo is not opened. An open asked for while
+  // something is already in hand, which no new gesture will call off, looks
+  // at the board again when its wait is over.
   const later = useMemo(() => {
     let settling = null;
     let opening = null;
@@ -208,8 +226,7 @@ export function PickupBoard({ children }) {
       s?.rest();
     };
     return {
-      // After `delay` ms, `restore()` and the pair's caption check; called
-      // off, `restore()` alone.
+      // After `delay` ms, or sooner if called off, `restore()`.
       settle(id, delay, restore) {
         rest();
         settling = {
@@ -218,14 +235,20 @@ export function PickupBoard({ children }) {
           timer: setTimeout(() => {
             settling = null;
             restore();
-            dropped(id);
           }, delay),
         };
       },
-      // `run()` once the wait for a second click is over.
+      // `run()` once the wait for a second click is over, unless something
+      // is in hand by then.
       open(id, run) {
         clearTimeout(opening?.timer);
-        opening = { id, timer: setTimeout(() => ((opening = null), run()), DOUBLE) };
+        opening = {
+          id,
+          timer: setTimeout(() => {
+            opening = null;
+            if (!gestures.busy) run();
+          }, DOUBLE),
+        };
       },
       calm() {
         rest();
@@ -244,7 +267,7 @@ export function PickupBoard({ children }) {
         }
       },
     };
-  }, [dropped]);
+  }, [gestures]);
   useEffect(() => () => later.calm(), [later]);
 
   // Beside the pair on the right, or on the left where the right has no room.
@@ -257,7 +280,7 @@ export function PickupBoard({ children }) {
   }, [caption]);
 
   const ids = Object.keys(moved);
-  const board = useMemo(() => ({ moved, ids, place, home, later, gestures, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const board = useMemo(() => ({ moved, ids, place, home, dropped, later, gestures, fits: fits.current }), [moved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tidy = (e) => {
     setMoved({});
@@ -546,6 +569,7 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       node.style.transition = still ? "none" : DROP;
       node.style.translate = `${to.x}px ${to.y}px`;
       board.place(id, to.x, to.y);
+      board.dropped(id, to);
       board.later.settle(id, still ? 0 : SETTLED, () => {
         if (el.current) el.current.style.transition = reduced() ? "none" : REST;
       });
@@ -565,8 +589,16 @@ export function Movable({ id, kind, depth = 0, onOpen, className = "", style, ch
       e.stopPropagation();
       return;
     }
-    // A key's click (detail 0) and a photo that has not moved open at once.
-    // A moved photo waits a moment for a second click, which sends it home.
+    // A pointer's click on a photo while something is in hand (another
+    // pointer holds it: a finger on a sticker, the mouse on a photo) does
+    // nothing. A key's click (detail 0) is not a pointer's.
+    if (kind === "photo" && e.detail !== 0 && board.gestures.busy) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    // A key's click and a photo that has not moved open at once. A moved
+    // photo waits a moment for a second click, which sends it home.
     if (kind !== "photo" || !at || e.detail === 0) return;
     e.preventDefault();
     e.stopPropagation();

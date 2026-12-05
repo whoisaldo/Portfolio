@@ -243,9 +243,11 @@ html.is-holding * { cursor: grabbing !important; }
 }
 
 /* The caption beside the Claude and OpenAI stickers left on top of each
-   other: there for a moment, then it fades. */
+   other: it comes up as the sticker lands, is there for a moment, then
+   fades. */
 @keyframes pair-caption {
-  0%, 85% { opacity: 1; }
+  0% { opacity: 0; }
+  10%, 85% { opacity: 1; }
   100% { opacity: 0; }
 }
 .pair-caption { animation: pair-caption 2500ms ease-in forwards; }
