@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
-  MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage,
+  LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage,
   main, monitorStats, productStats, refuseEmptied, saveAvatars, searchAll, summarize, validate, writeSnapshot,
 } from "../scripts/github-snapshot.mjs";
 
@@ -414,6 +414,28 @@ test("avatars are saved from GitHub's avatar host only; a failed download keeps 
   }
 });
 
+// A made-up GraphQL answer for the contribution calendar: `weeks` weeks from
+// `from` (a Sunday), the last one `last` days long, each day's count from
+// `n(i)` for the i-th day. Levels follow the count the way GitHub's do.
+function calendarAnswer({ from = "2025-11-30", weeks = 53, last = 7, n = (i) => (i % 3 === 0 ? 0 : i % 7) } = {}) {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  let i = 0;
+  const level = (c) => LEVELS[c === 0 ? 0 : Math.min(4, Math.ceil(c / 2))];
+  const out = Array.from({ length: weeks }, (_, w) => ({
+    contributionDays: Array.from({ length: w === weeks - 1 ? last : 7 }, () => {
+      const date = new Date(start + i * 86_400_000).toISOString().slice(0, 10);
+      const contributionCount = n(i++);
+      return { date, contributionCount, contributionLevel: level(contributionCount) };
+    }),
+  }));
+  const total = out.flatMap((w) => w.contributionDays).reduce((s, d) => s + d.contributionCount, 0);
+  return { data: { user: { contributionsCollection: { contributionCalendar: { totalContributions: total, weeks: out } } } } };
+}
+
+// The answer's days, to change one in place.
+const daysOf = (answer) => answer.data.user.contributionsCollection.contributionCalendar.weeks.flatMap((w) => w.contributionDays);
+const calendarOf = (answer) => answer.data.user.contributionsCollection.contributionCalendar;
+
 // The whole run against a made-up GitHub. `over` replaces the answer for a
 // path, or gives a function that answers by the query, such as the page;
 // every repository, owner and number is made up.
@@ -426,6 +448,7 @@ function fakeGitHub(over = {}) {
     [`/repos/${MONITOR_REPO}/releases`]: [{ id: 9, tag_name: "v0.3.6", draft: false, assets: [{ download_count: 40 }] }],
     [`/repos/${MONITOR_REPO}/releases/latest`]: { id: 9, tag_name: "v0.3.6", published_at: "2026-11-25T00:00:00Z", html_url: "https://github.com/x/y/releases/tag/v0.3.6" },
     ...Object.fromEntries(PRODUCT_REPOS.filter((n) => n !== MONITOR_REPO).map((n, i) => [`/repos/${n}`, repo(n, 20 + i)])),
+    "/graphql": calendarAnswer(),
     ...over,
   };
   const fetch = async (url) => {
@@ -571,4 +594,110 @@ test("a complete answer over two release pages, with product names in another ca
   assert.deepEqual(snap.products.map((p) => p.repo), [upper, ...PRODUCT_REPOS.slice(1)]);
   assert.equal(said.length, 1);
   assert.match(said[0], /101 releases, 240 downloads; 3 products/);
+});
+
+test("a complete calendar is written as dates, a total, and each day's count and level", async () => {
+  const answer = calendarAnswer({ last: 6, n: (i) => (i === 3 ? 12 : i % 5) });
+  const { text, said } = await runMain(fakeGitHub({ "/graphql": answer }), previous);
+  const { calendar } = JSON.parse(text);
+  const days = daysOf(answer);
+  assert.equal(days.length, 370);
+  assert.equal(calendar.from, "2025-11-30");
+  assert.equal(calendar.to, days.at(-1).date);
+  assert.equal(calendar.total, days.reduce((s, d) => s + d.contributionCount, 0));
+  assert.equal(calendar.counts, days.map((d) => d.contributionCount).join(","));
+  assert.equal(calendar.levels, days.map((d) => LEVELS.indexOf(d.contributionLevel)).join(""));
+  assert.match(said.join("\n"), new RegExp(`${calendar.total} contributions in the last year`));
+});
+
+test("a calendar of 54 weeks, which a year that starts on a Saturday spans, is whole", () => {
+  const cal = calendarFrom(calendarAnswer({ from: "2025-12-07", weeks: 54, last: 1 }));
+  assert.equal(cal.counts.split(",").length, 372);
+  assert.equal(cal.levels.length, 372);
+});
+
+const CAL = "/graphql";
+
+test("a calendar that failed, or did not answer, keeps the old file", async () => {
+  await keepsOld({ [CAL]: () => new Response('{"message":"quiet-harbour broke"}', { status: 502 }) }, "contribution calendar: HTTP 502", "quiet-harbour");
+  await keepsOld({ [CAL]: '{"data":{"user":{"contributionsCollection":{"contributionCalendar":{"quiet-harbour"' }, "contribution calendar: unreadable answer", "quiet-harbour");
+  const errors = { data: null, errors: [{ message: "Could not resolve to a User with the login of quiet-harbour" }] };
+  await keepsOld({ [CAL]: errors }, "contribution calendar: incomplete answer", "quiet-harbour");
+  await keepsOld({ [CAL]: { ...calendarAnswer(), errors: [{ message: "quiet-harbour timed out" }] } }, "contribution calendar: incomplete answer", "quiet-harbour");
+  await keepsOld({ [CAL]: {} }, "contribution calendar: incomplete answer", "quiet-harbour");
+});
+
+test("a calendar short of a year, or with a week cut short, keeps the old file", async () => {
+  await keepsOld({ [CAL]: calendarAnswer({ weeks: 52 }) }, "contribution calendar: not a year of weeks", "quiet");
+  await keepsOld({ [CAL]: calendarAnswer({ weeks: 55, last: 1 }) }, "contribution calendar: not a year of weeks", "quiet");
+  const cut = calendarAnswer();
+  calendarOf(cut).weeks[20].contributionDays.pop();
+  await keepsOld({ [CAL]: cut }, "contribution calendar: not a year of weeks", "quiet");
+  const empty = calendarAnswer();
+  calendarOf(empty).weeks[52].contributionDays = [];
+  await keepsOld({ [CAL]: empty }, "contribution calendar: not a year of weeks", "quiet");
+  // 53 weeks from a Sunday with one day in the last: 365 days, a day short.
+  await keepsOld({ [CAL]: calendarAnswer({ last: 1 }) }, "contribution calendar: not a year of days", "quiet");
+});
+
+test("dates with a gap, a repeat, out of order, not from a Sunday or not real days keep the old file", async () => {
+  const change = (edit) => {
+    const answer = calendarAnswer();
+    edit(daysOf(answer));
+    return answer;
+  };
+  const order = "contribution calendar: dates out of order";
+  await keepsOld({ [CAL]: change((d) => (d[100].date = d[101].date)) }, order, "quiet");
+  await keepsOld({ [CAL]: change((d) => (d[200].date = "2026-06-29")) }, order, "quiet");
+  await keepsOld({ [CAL]: change((d) => ([d[40].date, d[41].date] = [d[41].date, d[40].date])) }, order, "quiet");
+  await keepsOld({ [CAL]: calendarAnswer({ from: "2025-12-01" }) }, order, "quiet");
+  const notDay = "contribution calendar: a date that is not a day";
+  await keepsOld({ [CAL]: change((d) => (d[90].date = "2026-02-30")) }, notDay, "quiet");
+  await keepsOld({ [CAL]: change((d) => (d[90].date = "quiet-harbour")) }, notDay, "quiet-harbour");
+  await keepsOld({ [CAL]: change((d) => (d[90].date = 20260228)) }, notDay, "quiet");
+  const missing = calendarAnswer();
+  calendarOf(missing).weeks[12].contributionDays[6] = null;
+  await keepsOld({ [CAL]: missing }, notDay, "quiet");
+});
+
+test("a count that is not a whole number of zero or more keeps the old file", async () => {
+  for (const bad of [2.5, -1, "4", null, undefined]) {
+    const answer = calendarAnswer();
+    const d = daysOf(answer)[77];
+    d.contributionCount = bad;
+    d.contributionLevel = "FIRST_QUARTILE";
+    await keepsOld({ [CAL]: answer }, "contribution calendar: a count that is not a whole number", "quiet");
+  }
+});
+
+test("a level GitHub does not name, or one that disagrees with its count, keeps the old file", async () => {
+  for (const [count, level] of [[3, "FIFTH_QUARTILE"], [3, "quiet-harbour"], [3, null], [3, "NONE"], [0, "FIRST_QUARTILE"]]) {
+    const answer = calendarAnswer({ n: () => 1 });
+    Object.assign(daysOf(answer)[150], { contributionCount: count, contributionLevel: level });
+    // Keep the total right, so only the level is wrong.
+    calendarOf(answer).totalContributions = daysOf(answer).reduce((s, d) => s + d.contributionCount, 0);
+    await keepsOld({ [CAL]: answer }, "contribution calendar: an unknown level", "quiet-harbour");
+  }
+});
+
+test("a total that is not the sum of the days keeps the old file", async () => {
+  for (const total of [calendarOf(calendarAnswer()).totalContributions + 1, -1, 1.5, "1", null]) {
+    const answer = calendarAnswer();
+    calendarOf(answer).totalContributions = total;
+    await keepsOld({ [CAL]: answer }, "contribution calendar: a total that is not the sum of its days", "quiet");
+  }
+});
+
+// scripts/check-sensitive.py's phone pattern, as JavaScript.
+const PHONE = /(?<![\w.])(?:\+\d{1,3}[\s.-]*)?(?:\(\d{3}\)|\d{3})[\s.-]*\d{3}[\s.-]\d{4}(?![\w.])|tel:\+?\d[\d().-]*/i;
+
+test("a calendar of busy days written to the file never reads as a phone number", async () => {
+  // Three- and four-digit counts side by side, the shape a number would have.
+  const busy = [617, 555, 1234, 212, 867, 5309, 0, 1, 4004, 999];
+  const { text } = await runMain(fakeGitHub({ [CAL]: calendarAnswer({ n: (i) => busy[i % busy.length] }) }), previous);
+  assert.ok(JSON.parse(text).calendar.counts.includes("617,555,1234"));
+  assert.ok(!PHONE.test(text));
+  // The pattern does catch the same digits with spaces, so the test can
+  // fail. Joined here so this file has no such run in it either.
+  assert.ok(PHONE.test(busy.slice(0, 3).join(" ")));
 });

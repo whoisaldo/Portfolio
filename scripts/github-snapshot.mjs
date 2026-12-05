@@ -1,10 +1,11 @@
 // scripts/github-snapshot.mjs: refresh src/data/github.json from the GitHub API.
 //
-// Three things on the site are counts that change on their own: the pull
+// Four things on the site are counts that change on their own: the pull
 // requests Ali has had merged into other people's projects, Eternal
-// Monitor's stars, forks, releases and downloads, and the stars of each
-// product on the homepage. This asks GitHub for all of them and writes them
-// to one JSON file that the site imports. The file is committed, so a local
+// Monitor's stars, forks, releases and downloads, the stars of each product
+// on the homepage, and his contribution calendar for the last year. This
+// asks GitHub for all of them and writes them to one JSON file that the site
+// imports. The file is committed, so a local
 // build, a fork or a build during a GitHub outage uses the last snapshot.
 //
 // It also saves the avatar of each contributed repository's owner into
@@ -13,9 +14,15 @@
 // that does not decode whole, keeps the copy already there, and a missing
 // one only means a row shows no picture.
 //
+// The calendar is counts and dates only: how many contributions each day,
+// and GitHub's own level for it. It names no repository. GitHub fills it in
+// for whoever asks, so the deploy's token, which is not Ali, can get other
+// numbers than his own token would: run by hand, this writes his view.
+//
 // It never fails a build. On any error it leaves the file as it is, prints a
 // warning and exits 0. An answer that leaves out one of the products, or
-// Eternal Monitor's latest release, is an error like any other: the file is
+// Eternal Monitor's latest release, or a calendar that is not a whole year of
+// well-formed days, is an error like any other: the file is
 // replaced only by a snapshot with everything in it. deploy.yml runs it before `npm run build`, on every
 // push and once a day.
 //
@@ -264,6 +271,79 @@ export function refuseEmptied(snapshot, previous) {
   return snapshot;
 }
 
+// GitHub's levels for a day, weakest first. A day's place in this list is
+// the digit the snapshot keeps for it.
+export const LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"];
+
+export const CALENDAR_QUERY =
+  "query($login: String!) { user(login: $login) { contributionsCollection { contributionCalendar { " +
+  "totalContributions weeks { contributionDays { date contributionCount contributionLevel } } } } } }";
+
+const DAY_MS = 86_400_000;
+/** Midnight UTC of a YYYY-MM-DD date, or NaN for anything that is not a real
+ *  day written that way (2026-02-30 included). */
+function dayTime(date) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  const t = Date.parse(`${date}T00:00:00Z`);
+  return Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== date ? NaN : t;
+}
+
+/**
+ * The contribution calendar, from the GraphQL answer, in the snapshot's
+ * form: the first and last date, the total, each day's count joined by
+ * commas and each day's level as one digit, day by day from the first.
+ * Commas, not spaces: a run of counts must never read as a phone number to
+ * scripts/check-sensitive.py.
+ *
+ * Refused unless it is a whole year as GitHub draws one: 53 or 54 weeks
+ * from a Sunday, every week but the last seven days, 366 to 373 days that
+ * follow each other with no gap or repeat, each count a whole number of
+ * zero or more, each level one GitHub names (and "none" exactly when the
+ * count is zero), and a total that is the sum of the days.
+ */
+export function calendarFrom(answer) {
+  const refuse = (why) => new SnapshotError(`contribution calendar: ${why}`);
+  const cal = answer?.data?.user?.contributionsCollection?.contributionCalendar;
+  if (!cal || typeof cal !== "object" || answer.errors) throw refuse("incomplete answer");
+  const { weeks } = cal;
+  if (!Array.isArray(weeks) || weeks.length < 53 || weeks.length > 54) throw refuse("not a year of weeks");
+  const days = [];
+  weeks.forEach((week, i) => {
+    const list = week?.contributionDays;
+    const full = i < weeks.length - 1;
+    if (!Array.isArray(list) || list.length < 1 || list.length > 7 || (full && list.length !== 7)) {
+      throw refuse("not a year of weeks");
+    }
+    days.push(...list);
+  });
+  if (days.length < 366 || days.length > 373) throw refuse("not a year of days");
+  const counts = [];
+  const levels = [];
+  let previous = NaN;
+  for (const day of days) {
+    const t = dayTime(day?.date);
+    if (Number.isNaN(t)) throw refuse("a date that is not a day");
+    if (counts.length === 0 ? new Date(t).getUTCDay() !== 0 : t - previous !== DAY_MS) {
+      throw refuse("dates out of order");
+    }
+    previous = t;
+    if (!count(day.contributionCount)) throw refuse("a count that is not a whole number");
+    const level = LEVELS.indexOf(day.contributionLevel);
+    if (level < 0 || (level === 0) !== (day.contributionCount === 0)) throw refuse("an unknown level");
+    counts.push(day.contributionCount);
+    levels.push(level);
+  }
+  const sum = counts.reduce((s, n) => s + n, 0);
+  if (!count(cal.totalContributions) || cal.totalContributions !== sum) throw refuse("a total that is not the sum of its days");
+  return {
+    from: days[0].date,
+    to: days.at(-1).date,
+    total: sum,
+    counts: counts.join(","),
+    levels: levels.join(""),
+  };
+}
+
 /** Writes the file whole or not at all: to a neighbour first, then renamed
  *  over the old one, so a write that fails partway leaves the old file. */
 export function writeSnapshot(file, snapshot) {
@@ -408,15 +488,18 @@ function readPrevious(file) {
 }
 
 // `label` never carries a contributed repository's name, and neither a
-// network error's text nor a parser's is passed on; see the top.
-async function get(path, token, label) {
+// network error's text nor a parser's is passed on; see the top. With
+// `body`, a POST of it as JSON, which is how GraphQL is asked.
+async function get(path, token, label, body) {
   let res;
   try {
     res = await fetch(`${API}${path}`, {
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
       headers: {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "portfolio-github-snapshot",
+        ...(body ? { "Content-Type": "application/json" } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       signal: AbortSignal.timeout(20000),
@@ -465,6 +548,10 @@ async function fetchSnapshot(token) {
   }
   const products = allProducts(answers);
 
+  const calendar = calendarFrom(
+    await get("/graphql", token, "contribution calendar", { query: CALENDAR_QUERY, variables: { login: AUTHOR } }),
+  );
+
   const contributions = summarize(items, repos);
   const snapshot = validate({
     updated: new Date().toISOString().slice(0, 10),
@@ -472,6 +559,7 @@ async function fetchSnapshot(token) {
     contributions,
     eternalMonitor,
     products,
+    calendar,
   });
   return { snapshot, owners: avatarOwners(contributions, repos) };
 }
@@ -488,7 +576,8 @@ export async function main(file = OUT, avatars = AVATARS) {
     console.log(
       `github-snapshot: ${prs} merged pull requests in ${snapshot.contributions.length} repositories; ` +
         `Eternal Monitor ${m.stars} stars, ${m.releases} releases, ${m.downloads} downloads; ` +
-        `${snapshot.products.length} products; ${pictures} of ${owners.length} avatars saved`,
+        `${snapshot.products.length} products; ${snapshot.calendar.total} contributions in the last year; ` +
+        `${pictures} of ${owners.length} avatars saved`,
     );
   } catch (err) {
     const why = err instanceof SnapshotError ? err.message : "unexpected error";
