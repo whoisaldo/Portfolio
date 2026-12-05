@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
-  CALENDAR_QUERY, CLAWTRATE_REPO, LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, calendarRange, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar, keptStarTotal, nextLink, reposAll, starTotalFrom,
+  CALENDAR_QUERY, CLAWTRATE_REPO, LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, calendarRange, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar, keptNotes, keptStarTotal, nextLink, reposAll, starTotalFrom,
   main, monitorStats, productStats, refuseEmptied, saveAvatars, searchAll, summarize, validate, writeSnapshot,
 } from "../scripts/github-snapshot.mjs";
 import { readCalendar } from "../src/front/github-year.js";
@@ -1279,4 +1279,74 @@ test("the release addresses written are GitHub's, built from the repository and 
   assert.equal(claw.latest.url, `https://github.com/${CLAWTRATE_REPO}/releases/tag/v1`);
   assert.ok(claw.changes.every((c) => c.url === claw.latest.url));
   await keepsNotes({ [CLAW_RELEASES]: [{ ...away, tag_name: "v1/../../harbour-gull" }] }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
+});
+
+test("a Link header's rel=next is read quoted or not, and one that names a next page it gives no address for is refused", () => {
+  const api = "https://api.github.com/repositories/1/releases";
+  assert.equal(nextLink(`<${api}?page=2>; rel=next`), `${api}?page=2`);
+  assert.equal(nextLink(`<${api}?page=2>; REL=Next, <${api}?page=5>; rel=last`), `${api}?page=2`);
+  assert.equal(nextLink(`<${api}?page=1>; rel=prev, <${api}?page=1>; rel=first`), null);
+  for (const header of [`<>; rel="next"`, `${api}?page=2; rel="next"`, `<${api}?page=2>; rel='next'`, `<${api}?page=2>; title="next"`]) {
+    assert.throws(() => nextLink(header), (err) => err instanceof SnapshotError && err.message === "a next page that cannot be read", header);
+  }
+});
+
+// Clawtrate's first page, naming its second as `link` does.
+const pagedBy = (link, second) => (q) =>
+  q.get("page") === "2" ? second() : new Response(JSON.stringify(firstPage), { status: 200, headers: { link } });
+const PAGE_TWO = `https://api.github.com${CLAW_RELEASES}?per_page=100&page=2`;
+
+test("an unquoted rel=next is followed, so page one alone never stands for the list", async () => {
+  // The review's case: page one was taken whole and the saved notes replaced.
+  const gh = fakeGitHub({ [CLAW_RELEASES]: pagedBy(`<${PAGE_TWO}>; rel=next`, () => secondPage) });
+  const claw = notesOf(JSON.parse((await runMain(gh, previous)).text), CLAWTRATE_REPO);
+  assert.equal(gh.asked.filter((p) => p === CLAW_RELEASES).length, 2);
+  assert.deepEqual(claw.changes.map((c) => c.text), ["Same usable change", "Older change one", "Older change two"]);
+  await keepsNotes({ [CLAW_RELEASES]: pagedBy(`<${PAGE_TWO}>; rel=next`, () => new Response("{}", { status: 502 })) }, CLAWTRATE_REPO, "Clawtrate releases: HTTP 502", "harbour-gull");
+});
+
+test("a Link header that names a next page in a form that cannot be read keeps the saved notes and writes the rest", async () => {
+  await keepsNotes({ [CLAW_RELEASES]: pagedBy(`${PAGE_TWO}; rel="next"`, () => secondPage) }, CLAWTRATE_REPO, "Clawtrate releases: a next page that cannot be read", "harbour-gull");
+  await keepsNotes({ [CLAW_RELEASES]: pagedBy(`<${PAGE_TWO}>; rel='next'`, () => secondPage) }, CLAWTRATE_REPO, "Clawtrate releases: a next page that cannot be read", "harbour-gull");
+});
+
+test("one release id on two pages under two tags, or a publish time that is not a whole ISO time, keeps the saved notes", async () => {
+  const ided = firstPage.map((r, i) => ({ ...r, id: 5000 + i }));
+  const renamed = [{ ...secondPage[0], id: 5003 }];
+  const gh = (second) => ({ [CLAW_RELEASES]: (q) => (q.get("page") === "2" ? second : new Response(JSON.stringify(ided), { status: 200, headers: { link: NEXT } })) });
+  await keepsNotes(gh(renamed), CLAWTRATE_REPO, "Clawtrate releases: the same release listed twice", "harbour-gull");
+  await keepsNotes({ [CLAW_RELEASES]: [{ ...clawRelease(1, ["One"]), published_at: "2026-12-05Tbogus", name: "harbour-gull" }, clawRelease(2, ["Two"])] }, CLAWTRATE_REPO, "Clawtrate releases: incomplete answer", "harbour-gull");
+  const fine = await runMain(fakeGitHub(gh([{ ...secondPage[0], id: 6000 }])), previous);
+  assert.equal(notesOf(JSON.parse(fine.text), CLAWTRATE_REPO).changes.length, 3);
+});
+
+test("a failed fetch keeps each saved change that passes today's rules and leaves out the rest", async () => {
+  const saved = savedNotes[CLAWTRATE_REPO];
+  const good = saved.changes[0];
+  // The review's case: one valid note and one with //example.invalid/guide.
+  const changes = [good, { ...good, text: "See //example.invalid/guide" }, { ...good, text: "A second saved change", date: "2026-11-01T00:00:00Z" }];
+  const file = `${JSON.stringify({ products: PRODUCT_REPOS.map((repo) => ({ repo, stars: 1, ...savedNotes[repo], ...(repo === CLAWTRATE_REPO ? { changes } : {}) })) })}\n`;
+  const { text, said } = await runMain(fakeGitHub({ [CLAW_RELEASES]: () => new Response("{}", { status: 502 }) }), file);
+  const claw = notesOf(JSON.parse(text), CLAWTRATE_REPO);
+  assert.deepEqual({ latest: claw.latest, changes: claw.changes }, { latest: saved.latest, changes: [good] });
+  assert.equal(said[1], "github-snapshot: warning: Clawtrate releases: HTTP 502; kept the last release notes in src/data/github.json");
+});
+
+test("a saved latest release whose date is not a day is not written again: the page would not be able to read it", async () => {
+  // The review's case: 2026-12-05T12:00:00Z passed a check of its first ten characters.
+  const bad = { ...savedNotes[CLAWTRATE_REPO], latest: { ...savedNotes[CLAWTRATE_REPO].latest, date: "2026-11-01T12:00:00Z" } };
+  const file = `${JSON.stringify({ products: PRODUCT_REPOS.map((repo) => ({ repo, stars: 1, ...(repo === CLAWTRATE_REPO ? bad : savedNotes[repo]) })) })}\n`;
+  const { text, said } = await runMain(fakeGitHub({ [CLAW_RELEASES]: () => new Response("{}", { status: 502 }) }), file);
+  const claw = notesOf(JSON.parse(text), CLAWTRATE_REPO);
+  assert.ok(!("latest" in claw) && !("changes" in claw));
+  assert.equal(said[1], "github-snapshot: warning: Clawtrate releases: HTTP 502; wrote no release notes, since the last snapshot had none");
+});
+
+test("the committed snapshot's release notes pass the saved check whole", () => {
+  const committed = JSON.parse(readFileSync(new URL("../src/data/github.json", import.meta.url), "utf8"));
+  for (const repo of [CLAWTRATE_REPO, MONITOR_REPO]) {
+    const { latest, changes } = notesOf(committed, repo);
+    assert.ok(changes.length > 0, repo);
+    assert.deepEqual(keptNotes(committed, repo), { latest, changes }, repo);
+  }
 });

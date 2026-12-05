@@ -437,15 +437,18 @@ export function keptCalendar(previous) {
 /**
  * The next page's address from a response's Link header, or null when it
  * names none: GitHub lists the pages of a list there, and the last page is
- * the one without rel="next".
+ * the one without rel="next". Its rel is read quoted or not, in any case. A
+ * header that mentions next but gives no address this can read for it is
+ * refused: taken for the last page, it would end the list early.
  */
 export function nextLink(header) {
   if (typeof header !== "string") return null;
   for (const part of header.split(",")) {
     const m = /^\s*<([^>]+)>(.*)$/.exec(part);
-    const rel = m && /;\s*rel="([^"]*)"/.exec(m[2]);
-    if (rel && rel[1].split(/\s+/).includes("next")) return m[1];
+    const rel = m && /;\s*rel\s*=\s*(?:"([^"]*)"|([^\s;",]+))/i.exec(m[2]);
+    if (rel && (rel[1] ?? rel[2]).toLowerCase().split(/\s+/).includes("next")) return m[1];
   }
+  if (/\bnext\b/i.test(header)) throw new SnapshotError("a next page that cannot be read");
   return null;
 }
 
@@ -546,9 +549,11 @@ export function keptStarTotal(previous) {
 export const MAX_CHANGES = 8;
 const MAX_ITEM = 260;
 // What leaves an item out, wherever it is in the item as the notes give it:
-// an address with any scheme, one that starts with // or www., an email
-// address, or any control character, a tab included.
-const UNSAFE = /[a-z][a-z0-9+.-]*:\/\/|(?:^|[\s(<[])\/\/[\w-]+\.[\w-]|\bwww\.\S|[^\s@]+@[^\s@]+\.[^\s@]+|[\0-\x1f\x7f-\x9f]/i;
+// an address with any scheme, one that starts with // and a host, with a dot
+// or without (//localhost), one that starts with www., an email address, or
+// any control character, a tab included.
+const CONTROL = /[\0-\x1f\x7f-\x9f]/;
+const UNSAFE = /[a-z][a-z0-9+.-]*:\/\/|(?<![\w/])\/\/[^\s/]|\bwww\.\S|[^\s@]+@[^\s@]+\.[^\s@]+|[\0-\x1f\x7f-\x9f]/i;
 // A pull request number at the end of a Clawtrate item, " (#1848)".
 const PULL_REF = /\s*\(#\d+\)\s*$/;
 
@@ -578,6 +583,7 @@ const savedText = (text) =>
  * short. An underscore inside a word, as in h264_nvenc, stays.
  */
 export function plainItem(raw, { pullRef = false } = {}) {
+  // null: an item listItems has already left out.
   if (typeof raw !== "string" || UNSAFE.test(raw)) return null;
   let text = pullRef ? raw.replace(PULL_REF, "") : raw;
   for (let before = null; before !== text; ) {
@@ -605,17 +611,21 @@ function linesOf(body) {
 }
 
 /** The list items among `lines`, each with the indented lines that continue
- *  it. Any other line ends an item. */
+ *  it. Any other line ends an item. An item with a control character on any
+ *  of its lines, as the notes give them, is null, so it is left out: the
+ *  check runs before the mark, the indent and the line ends are taken away,
+ *  which could take the character with them. */
 function listItems(lines) {
   const items = [];
   let open = false;
   for (const line of lines) {
     const m = ITEM.exec(line);
     if (m) {
-      items.push(m[1]);
+      items.push(CONTROL.test(line) ? null : m[1]);
       open = true;
     } else if (open && /^\s+\S/.test(line)) {
-      items[items.length - 1] += ` ${line.trim()}`;
+      const i = items.length - 1;
+      items[i] = items[i] === null || CONTROL.test(line) ? null : `${items[i]} ${line.trim()}`;
     } else {
       open = false;
     }
@@ -654,7 +664,17 @@ export function clawtrateItems(body) {
   return listItems(list);
 }
 
-const isDay = (iso) => typeof iso === "string" && !Number.isNaN(dayTime(day(iso)));
+/** True only for a day written YYYY-MM-DD that is a real day: a saved date,
+ *  which the page formats as it is. */
+const isDay = (date) => !Number.isNaN(dayTime(date));
+/** True only for a whole ISO time in UTC, as GitHub writes one, on a real day
+ *  and at a real time: 2026-12-05T12:00:00Z, with or without fractions of a
+ *  second. Its first ten characters are then its day. */
+const isTime = (iso) =>
+  typeof iso === "string" &&
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(iso) &&
+  isDay(iso.slice(0, 10)) &&
+  !Number.isNaN(Date.parse(iso));
 // A tag the page may name and link: letters, digits, dot, underscore, hyphen
 // and plus, and not a bare "." or "..".
 const PLAIN_TAG = /^(?!\.{1,2}$)[A-Za-z0-9._+-]+$/;
@@ -666,8 +686,8 @@ export const releasesUrl = (repo) => `https://github.com/${repo}/releases`;
 export const releaseUrl = (repo, tag) => `${releasesUrl(repo)}/tag/${encodeURIComponent(tag)}`;
 
 /** True only for a release with everything its notes are read from: a plain
- *  tag, yes-or-no answers for draft and prerelease, a date when it is
- *  published, and notes, or null for none. */
+ *  tag, yes-or-no answers for draft and prerelease, a whole ISO time when it
+ *  is published, and notes, or null for none. */
 const wholeNoteRelease = (r) =>
   Boolean(r) &&
   typeof r === "object" &&
@@ -675,7 +695,7 @@ const wholeNoteRelease = (r) =>
   PLAIN_TAG.test(r.tag_name) &&
   typeof r.draft === "boolean" &&
   typeof r.prerelease === "boolean" &&
-  (r.draft || isDay(r.published_at)) &&
+  (r.draft || isTime(r.published_at)) &&
   (typeof r.body === "string" || r.body === null);
 
 const latestOf = (repo, r, label) => ({ tag: r.tag_name, label, date: day(r.published_at), url: releaseUrl(repo, r.tag_name), prerelease: r.prerelease });
@@ -708,15 +728,18 @@ export function monitorNotes(latest) {
 
 /** Clawtrate's newest release and the changes in its newest releases, from
  *  every page of its releases. Refused unless every release is whole and
- *  listed once, and one is published. Ordered by the day each was
- *  published, not by the list's own order, which is not that. Its label is
- *  the tag without a leading "v". */
+ *  listed once, by its tag and by its id, and one is published. An id, where
+ *  the answer gives one, must be a whole number. Ordered by the time
+ *  each was published, not by the list's own order, which is not that. Its
+ *  label is the tag without a leading "v". */
 export function clawtrateNotes(releases) {
-  if (!Array.isArray(releases) || !releases.every(wholeNoteRelease)) {
+  if (!Array.isArray(releases) || !releases.every((r) => wholeNoteRelease(r) && (r.id === undefined || Number.isInteger(r.id)))) {
     throw new SnapshotError("Clawtrate releases: incomplete answer");
   }
-  // Pages that shift while they are read can repeat a release.
-  if (new Set(releases.map((r) => r.tag_name)).size !== releases.length) {
+  // Pages that shift while they are read can repeat a release, under its own
+  // tag or, renamed in between, under another.
+  const ids = releases.filter((r) => r.id !== undefined).map((r) => r.id);
+  if (new Set(releases.map((r) => r.tag_name)).size !== releases.length || new Set(ids).size !== ids.length) {
     throw new SnapshotError("Clawtrate releases: the same release listed twice");
   }
   const published = releases.filter((r) => !r.draft).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
@@ -728,28 +751,27 @@ export function clawtrateNotes(releases) {
 }
 
 /** The latest release and changes a saved snapshot holds for `repo`, to
- *  write again when new ones cannot be had, or undefined when it holds none
- *  in the snapshot's form. They are checked for that form only and kept as
- *  they were saved, never cleaned again; only their own fields are kept. */
+ *  write again when new ones cannot be had, or undefined when its latest
+ *  release is not in the snapshot's form. Each change is judged on its own:
+ *  one in that form is kept, one that is not (by today's rules) is left out,
+ *  as is a text met before, and the rest stay, up to MAX_CHANGES. They are
+ *  checked for that form only and kept as they were saved, never cleaned
+ *  again; only their own fields are kept. A date must be a real day written
+ *  YYYY-MM-DD, as the page reads it. */
 export function keptNotes(previous, repo) {
   const saved = Array.isArray(previous?.products) ? previous.products.find((p) => typeof p?.repo === "string" && p.repo.toLowerCase() === repo.toLowerCase()) : null;
   const l = saved?.latest;
   const c = saved?.changes;
   const tagged = (x, tag) => typeof tag === "string" && PLAIN_TAG.test(tag) && x.url === releaseUrl(repo, tag);
-  const whole =
-    l &&
-    typeof l === "object" &&
-    tagged(l, l.tag) &&
-    typeof l.label === "string" &&
-    isDay(l.date) &&
-    typeof l.prerelease === "boolean" &&
-    Array.isArray(c) &&
-    c.length <= MAX_CHANGES &&
-    c.every((x) => x && typeof x === "object" && savedText(x.text) && isDay(x.date) && tagged(x, x.tag));
+  const whole = l && typeof l === "object" && tagged(l, l.tag) && typeof l.label === "string" && isDay(l.date) && typeof l.prerelease === "boolean";
   if (!whole) return undefined;
+  const texts = new Set();
+  const kept = (Array.isArray(c) ? c : []).filter(
+    (x) => x && typeof x === "object" && savedText(x.text) && isDay(x.date) && tagged(x, x.tag) && !texts.has(x.text) && texts.add(x.text),
+  );
   return {
     latest: { tag: l.tag, label: l.label, date: l.date, url: l.url, prerelease: l.prerelease },
-    changes: c.map(({ text, date, tag, url }) => ({ text, date, tag, url })),
+    changes: kept.slice(0, MAX_CHANGES).map(({ text, date, tag, url }) => ({ text, date, tag, url })),
   };
 }
 
@@ -934,7 +956,11 @@ async function get(path, token, label, body) {
 /** One page of a list, and the address of the next from its Link header. */
 async function getPage(url, token, label) {
   const { json, link } = await request(url, token, label);
-  return { body: json, next: nextLink(link) };
+  try {
+    return { body: json, next: nextLink(link) };
+  } catch (err) {
+    throw new SnapshotError(`${label}: ${err.message}`);
+  }
 }
 
 async function fetchSnapshot(token, previous, now, env) {

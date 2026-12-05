@@ -210,14 +210,17 @@ test("saved notes are kept only in the snapshot's form, and only their own field
   assert.deepEqual(keptNotes(saved, MONITOR_REPO), notes);
   assert.equal(keptNotes(saved, CLAWTRATE_REPO), undefined);
   assert.equal(keptNotes(null, MONITOR_REPO), undefined);
+  // A saved change not in that form is left out on its own (see below).
   const broken = (change) => ({ products: [{ repo: MONITOR_REPO, ...notes, changes: [change] }] });
-  assert.equal(keptNotes(broken({ ...notes.changes[0], text: "See https://example.com" }), MONITOR_REPO), undefined);
-  assert.equal(keptNotes(broken({ ...notes.changes[0], text: "A tab\there" }), MONITOR_REPO), undefined);
-  assert.equal(keptNotes(broken({ ...notes.changes[0], url: "https://example.com/x" }), MONITOR_REPO), undefined);
-  assert.equal(keptNotes(broken({ ...notes.changes[0], url: `https://github.com/${MONITOR_REPO}/releases/tag/v9.1.0/../../x` }), MONITOR_REPO), undefined);
-  assert.equal(keptNotes(broken({ ...notes.changes[0], date: "soon" }), MONITOR_REPO), undefined);
-  const tooMany = { products: [{ repo: MONITOR_REPO, ...notes, changes: Array(MAX_CHANGES + 1).fill(notes.changes[0]) }] };
-  assert.equal(keptNotes(tooMany, MONITOR_REPO), undefined);
+  for (const change of [
+    { ...notes.changes[0], text: "See https://example.com" },
+    { ...notes.changes[0], text: "A tab\there" },
+    { ...notes.changes[0], url: "https://example.com/x" },
+    { ...notes.changes[0], url: `https://github.com/${MONITOR_REPO}/releases/tag/v9.1.0/../../x` },
+    { ...notes.changes[0], date: "soon" },
+  ]) {
+    assert.deepEqual(keptNotes(broken(change), MONITOR_REPO), { latest: notes.latest, changes: [] }, JSON.stringify(change));
+  }
 });
 
 test("saved notes are kept as they were saved, never cleaned into something else", () => {
@@ -227,4 +230,61 @@ test("saved notes are kept as they were saved, never cleaned into something else
     const saved = { products: [{ repo: CLAWTRATE_REPO, ...notes, changes: [{ ...notes.changes[0], text }] }] };
     assert.equal(keptNotes(saved, CLAWTRATE_REPO)?.changes[0].text, text, text);
   }
+});
+
+test("a control character on any line of an item, as the notes give it, leaves the item out before anything is trimmed", () => {
+  // The review's cases: trimming took the form feed at an item's start, and
+  // the tab and form feed of a line that continues one, before the check.
+  const body = clawNotes("\fLeading form feed", "Continuation with control\n  \tstill accepted\f", "Clean item", "Clean item that\n  goes on");
+  assert.deepEqual(clawtrateNotes([{ ...claw(1, "2026-12-05T01:00:00Z", []), body }]).changes.map((c) => c.text), ["Clean item", "Clean item that goes on"]);
+  const monitor = "## What's new in v1\n\n- \u000bA vertical tab first\n-\tA tab after the mark\n- Fine\n";
+  assert.deepEqual(monitorNotes(monitorRelease({ body: monitor })).changes.map((c) => c.text), ["Fine"]);
+});
+
+test("an address that starts with // leaves the item out whatever its host, with or without a dot", () => {
+  for (const item of ["Use //localhost/guide", "See (//intranet/x)", "At //[::1]:8080/", "Open \"//buildbox/share\"", "//localhost first"]) {
+    assert.equal(plainItem(item), null, item);
+  }
+  assert.equal(plainItem("A comment like // this stays"), "A comment like // this stays");
+  assert.equal(plainItem("Read and/or write"), "Read and/or write");
+});
+
+test("a Clawtrate listing with one release id twice, or a publish time that is not a whole ISO time, is refused", () => {
+  const one = { ...claw(1, "2026-12-05T01:00:00Z", ["One"]), id: 101 };
+  const two = { ...claw(2, "2026-12-05T02:00:00Z", ["Two"]), id: 102 };
+  assert.equal(clawtrateNotes([one, two]).latest.tag, "v9.0.0-beta.2");
+  // The review's case: the same release, renamed between two pages.
+  assert.throws(() => clawtrateNotes([one, { ...two, id: 101 }]), /Clawtrate releases: the same release listed twice/);
+  assert.throws(() => clawtrateNotes([one, { ...two, id: "102" }]), /Clawtrate releases: incomplete answer/);
+  for (const published_at of ["2026-12-05Tbogus", "2026-12-05", "2026-12-05T25:00:00Z", "2026-02-30T01:00:00Z", "2026-12-05T01:00:00", "2026-12-05T01:00:00+01:00"]) {
+    assert.throws(() => clawtrateNotes([one, { ...two, published_at }]), /Clawtrate releases: incomplete answer/, published_at);
+  }
+  assert.equal(clawtrateNotes([{ ...two, published_at: "2026-12-05T02:00:00.123Z" }]).latest.date, "2026-12-05");
+  assert.throws(() => monitorNotes(monitorRelease({ published_at: "2026-11-25Tbogus" })), /Eternal Monitor release notes: incomplete answer/);
+});
+
+test("a saved date is kept only as YYYY-MM-DD and a real day", () => {
+  const notes = clawtrateNotes([claw(1, "2026-12-05T01:00:00Z", ["One"])]);
+  const saved = (latest, changes = notes.changes) => ({ products: [{ repo: CLAWTRATE_REPO, latest, changes }] });
+  assert.deepEqual(keptNotes(saved(notes.latest), CLAWTRATE_REPO), notes);
+  // The review's case: a whole time where the day should be.
+  for (const date of ["2026-12-05T12:00:00Z", "2026-12-05 ", "2026-02-30", "2026-12-5", 20261205]) {
+    assert.equal(keptNotes(saved({ ...notes.latest, date }), CLAWTRATE_REPO), undefined, String(date));
+    assert.deepEqual(keptNotes(saved(notes.latest, [{ ...notes.changes[0], date }]), CLAWTRATE_REPO)?.changes, [], String(date));
+  }
+});
+
+test("saved changes are judged one by one: the valid ones are kept, the others left out, and all of it goes only with the latest release", () => {
+  const notes = clawtrateNotes([claw(1, "2026-12-05T01:00:00Z", ["One", "Two", "Three"])]);
+  const [a, b, c] = notes.changes;
+  const saved = (changes, latest = notes.latest) => ({ products: [{ repo: CLAWTRATE_REPO, latest, changes }] });
+  // The review's case: one note that passes beside one today's rules leave out.
+  assert.deepEqual(keptNotes(saved([a, { ...b, text: "See //example.invalid/guide" }, c]), CLAWTRATE_REPO), { latest: notes.latest, changes: [a, c] });
+  assert.deepEqual(keptNotes(saved([a, null, { ...b, url: "https://example.invalid/x" }, { ...c, text: "A tab\there" }]), CLAWTRATE_REPO).changes, [a]);
+  const many = Array.from({ length: MAX_CHANGES + 3 }, (_, i) => ({ ...a, text: `Change ${i}` }));
+  assert.deepEqual(keptNotes(saved(many), CLAWTRATE_REPO).changes, many.slice(0, MAX_CHANGES));
+  assert.deepEqual(keptNotes(saved([a, b, a, c]), CLAWTRATE_REPO).changes, [a, b, c]);
+  assert.deepEqual(keptNotes(saved("not a list"), CLAWTRATE_REPO), { latest: notes.latest, changes: [] });
+  assert.equal(keptNotes(saved([a, b, c], { ...notes.latest, url: "https://example.invalid/x" }), CLAWTRATE_REPO), undefined);
+  assert.equal(keptNotes(saved([a, b, c], null), CLAWTRATE_REPO), undefined);
 });
