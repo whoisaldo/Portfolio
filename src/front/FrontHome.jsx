@@ -34,6 +34,7 @@ import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
 import ProductPreview from "./ProductPreview";
+import StickerSection from "./StickerSection";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 import { hello } from "./hello";
 import AskBox from "./AskBox";
@@ -41,8 +42,9 @@ import AskBox from "./AskBox";
 const LATEST = 5;
 const resume = `${import.meta.env.BASE_URL}resume.pdf`;
 
-// The question box (AskBox.jsx, its answer in a chunk of its own), only on a
-// build that names the stats service it asks.
+// The stats service behind the question box (AskBox.jsx, its answer in a
+// chunk of its own) and "Leave a sticker"; a build that does not name it has
+// neither section.
 const SITE_API = (import.meta.env.VITE_SITE_API || "").replace(/\/+$/, "");
 
 const projects = built
@@ -701,6 +703,8 @@ export default function FrontHome() {
               </div>
             </Link>
           </section>
+
+          {SITE_API && <StickerSection api={SITE_API} />}
         </main>
 
         <FrontFooter />
