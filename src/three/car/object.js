@@ -35,15 +35,17 @@ const unavailable = (kind) => Object.assign(new Error(cars[kind].unavailable), {
 // car that is not available rejects at once and fetches nothing.
 //
 // `within` (ms) is the homepage garage's: a car that has not come that long
-// after it was asked for is a failed load for that caller. A download the
-// garage started and nobody else waits for is then dropped, so the next ask
-// makes a fresh request; one the playground waits on as well runs on for it
-// as it always has. Without `within` nothing here changes.
-export function preloadCar(kind = "s4", { within } = {}) {
+// after it was asked for is a failed load for that caller, and so is one
+// still on its way when the caller's `signal` aborts (the garage is left).
+// A download the garage started and nobody else waits for is then dropped
+// and forgotten, so the next ask makes a fresh request; one the playground
+// waits on as well runs on for it as it always has. Without `within`
+// nothing here changes.
+export function preloadCar(kind = "s4", { within, signal } = {}) {
   if (cars[kind].unavailable) return Promise.reject(unavailable(kind));
   if (within !== undefined) {
     if (!pending[kind]) startOwned(kind);
-    return arriveWithin(kind, pending[kind], within);
+    return arriveWithin(kind, pending[kind], within, signal);
   }
   if (owned[kind] && owned[kind].promise === pending[kind]) owned[kind].held = true;
   if (!pending[kind]) {
@@ -132,9 +134,9 @@ async function fetchModel(url, loader, { signal, priority = "auto", onChunk }) {
 }
 
 // `promise` for one caller with a deadline: rejected `ms` after the ask if
-// it has not settled, and the download dropped if it is the garage's and no
-// one else is waiting.
-function arriveWithin(kind, promise, ms) {
+// it has not settled, or when `signal` aborts before it has. Either way the
+// download is dropped if it is the garage's and no one else is waiting.
+function arriveWithin(kind, promise, ms, signal) {
   const entry = owned[kind]?.promise === promise ? owned[kind] : null;
   if (entry) entry.waiting++;
   return new Promise((resolve, reject) => {
@@ -143,15 +145,28 @@ function arriveWithin(kind, promise, ms) {
       if (settled) return false;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", left);
       if (entry) entry.waiting--;
       return true;
     };
-    const timer = setTimeout(() => {
+    // Forgotten as well as aborted: one whose bytes all came but whose
+    // parse never ends has nothing left to abort.
+    const giveUp = (error) => {
       if (!settle()) return;
-      const error = Object.assign(new Error(`The Audi ${kind.toUpperCase()} did not arrive within ${ms / 1000} s.`), { code: "load-late" });
-      if (entry && !entry.held && entry.waiting === 0) entry.controller.abort(error);
+      if (entry && !entry.held && entry.waiting === 0) {
+        entry.controller.abort(error);
+        if (pending[kind] === promise) pending[kind] = null;
+        if (owned[kind] === entry) owned[kind] = null;
+      }
       reject(error);
-    }, ms);
+    };
+    const timer = setTimeout(
+      () => giveUp(Object.assign(new Error(`The Audi ${kind.toUpperCase()} did not arrive within ${ms / 1000} s.`), { code: "load-late" })),
+      ms,
+    );
+    const left = () => giveUp(Object.assign(new Error(`The Audi ${kind.toUpperCase()} was no longer waited for.`), { code: "load-left" }));
+    if (signal?.aborted) left();
+    else signal?.addEventListener("abort", left, { once: true });
     promise.then(
       (value) => settle() && resolve(value),
       (error) => settle() && reject(error),
