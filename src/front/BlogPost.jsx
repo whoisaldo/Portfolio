@@ -20,7 +20,8 @@ import { ArrowLeft } from "lucide-react";
 import { marked } from "marked";
 import { profile, links } from "../data/profile";
 import { findPost, formatDate } from "./posts";
-import { COLUMN, useTitle } from "./lib";
+import { COLUMN, useStaticCopyGone, useTitle } from "./lib";
+import { keepStaticMedia } from "../lib/static-copy";
 import { FollowOnX, FrontFooter, FrontHeader } from "./parts";
 import { embeds } from "./embeds";
 import MagazinePost from "./MagazinePost";
@@ -31,6 +32,7 @@ export default function BlogPost() {
   const { slug } = useParams();
   const post = findPost(slug);
   useTitle(post ? `${post.title} · ${profile.name}` : `Writing · ${profile.name}`);
+  useStaticCopyGone();
 
   if (!post) {
     return (
@@ -86,8 +88,14 @@ export function PostPage({ post, back, share, marker, rewrite, inside, editing }
   const [slots, setSlots] = useState([]);
   // Before paint, so an embed never flashes in after the text around it.
   // Again when the text comes back after editing.
+  //
+  // A video or audio the served copy holds takes the place of React's here,
+  // so one the reader started plays on (src/lib/static-copy.js). This runs
+  // before BlogPost's useStaticCopyGone takes the copy away, in the same
+  // commit: a child's layout effects run before its parent's.
   const reading = !editing;
   useLayoutEffect(() => {
+    if (body.current) keepStaticMedia(body.current);
     setSlots(body.current ? [...body.current.querySelectorAll("[data-embed]")] : []);
   }, [html, reading]);
 
