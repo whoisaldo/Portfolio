@@ -152,7 +152,7 @@ export default function Garage() {
           garage-view.js): the ring and the reflection come down past it
           from high up. Added together while they cross, the same picture
           twice is that picture, so the fade cannot be seen. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 isolate h-[110%] sm:h-[121%] xl:h-[134%]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 isolate h-[110%] sm:h-[121%] xl:h-[148%]">
         {stage !== "live" && (
           <picture>
             <source media="(min-width: 1280px)" srcSet={posters.wide.src} width={posters.wide.width} height={posters.wide.height} />

@@ -127,10 +127,15 @@ async function poster(port, { name, width, touch }) {
     const { info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
     if (info.width !== shot.width) throw new Error(`${name}: the canvas came back ${info.width} wide, not ${shot.width}.`);
     let webp;
-    for (const quality of [82, 76, 70, 64, 58, 52, 46, 40]) {
-      webp = await sharp(png).webp({ quality, alphaQuality: 90, effort: 6, smartSubsample: true }).toBuffer();
-      if (webp.length <= LIMIT) break;
-    }
+    // The best colour that fits, then the edges' alpha a little coarser.
+    search: for (const alphaQuality of [90, 70, 50])
+      for (const quality of [82, 76, 70, 64, 58, 52, 46, 40, 34]) {
+        webp = await sharp(png).webp({ quality, alphaQuality, effort: 6, smartSubsample: true }).toBuffer();
+        if (webp.length <= LIMIT) {
+          console.log(`${name}: quality ${quality}, alpha ${alphaQuality}`);
+          break search;
+        }
+      }
     if (webp.length > LIMIT) throw new Error(`${name}: ${webp.length} bytes even at the lowest quality.`);
     await writeFile(new URL(`src/assets/front/garage/${name}.webp`, root), webp);
     console.log(`${name}: ${shot.width} x ${shot.height}, ${webp.length} bytes, on ${gpu}`);

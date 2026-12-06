@@ -5,7 +5,7 @@ import column from "../assets/front/garage/column.webp";
 import phone from "../assets/front/garage/phone.webp";
 
 export const posters = {
-  wide: { src: wide, width: 2304, height: 1072 },
+  wide: { src: wide, width: 2304, height: 1184 },
   column: { src: column, width: 1248, height: 850 },
   phone: { src: phone, width: 1278, height: 938 },
 };

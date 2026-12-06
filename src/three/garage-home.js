@@ -1,13 +1,14 @@
 // src/three/garage-home.js: Ali's S4 and S6 on the homepage.
 //
 // The two cars side by side on the page itself (src/front/Garage.jsx is the
-// stage), in a studio made in code the way the door's car has one
-// (door-car.js): a near-black room, a big soft panel overhead, two long thin
-// strips high on the front left and right for the shoulder lines, and a weak
-// volt strip low behind them that leaves a trace along the sills. Nothing
-// else is drawn: no floor, only the cars' reflection under them fading out
-// 0.9 m down, a soft shadow where each stands and the volt ring round both.
-// The canvas is clear everywhere else, so the page shows through.
+// stage), glossy, in a studio made in code the way the door's car has one
+// (door-car.js, and studio() below): a near-black room, a big soft panel
+// overhead, two thin strips high in front, a long band behind that draws a
+// line down each shoulder, a weak fill low in front for the grilles and
+// bumpers, and a trace of volt along the sills. Nothing else is drawn: no floor, only the cars'
+// reflection under them fading out 0.9 m down, a soft shadow where each
+// stands and the volt ring round both. The canvas is clear everywhere else,
+// so the page shows through.
 //
 // Both cars come from the one cached download each (src/three/car/object.js),
 // as the playground's garage takes them, with what a shut hood hides left
@@ -20,7 +21,7 @@ import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { preloadCar, createObject } from "./car/object.js";
 import { slim } from "./car/slim.js";
-import { VIEW, blinkLevel, cameraAt, fit, layoutFor, placement, shiftFor, FOOTPRINT } from "../front/garage-view.js";
+import { LAYOUTS, VIEW, blinkLevel, cameraAt, fit, layoutFor, placement, shiftFor, FOOTPRINT } from "../front/garage-view.js";
 
 const VOLT = 0xfcee0a;
 // The reflection under the cars: how strong where a car meets the ground,
@@ -38,14 +39,18 @@ const GLOW = { rest: 0.4, full: 1, restSize: 0.3, fullSize: 0.85 };
 const HEAD = 0xeaf4ff;
 const TAIL = 0xff2a14;
 // The S6's lamps lit at rest: its daytime strips and its tail lamps. Its low
-// beams come on only at full; its head unit is in the cabin, not a lamp.
+// beams come on only at full.
 const S6_REST = /DRL_LED|tail_/;
-const NOT_LAMPS = /head_unit_screen/;
-// What the glass hides: the S4's is opaque, so its cabin is never seen. The
-// S6's is tinted, not black, and its cabin stays.
-const HIDDEN = /^chassis_interior/;
+// What the glass hides, now that it is dark on both cars: their cabins.
+const HIDDEN = /^chassis_interior|^cabin$/;
+const GLASS = /tinted_glass|window_glass_tint/;
+// The paint, glossier than the models have it so the strips read as lines:
+// the S4's darker metallic grey a little more than the S6's Quartz Gray,
+// whose bonnet is modelled in flatter facets that a mirror would show.
+const PAINT = { S4_metallic_grey: 0.08, S6_Quartz_Gray_paint: 0.14 };
 
-/** The studio, rendered once into an environment map. */
+/** The studio, rendered once into an environment map. Paint and glass are
+ *  mostly what they reflect, so this is the light. */
 function studio(renderer) {
   const env = new THREE.Scene();
   const disposables = [];
@@ -57,15 +62,27 @@ function studio(renderer) {
     env.add(mesh);
     disposables.push(geometry, material);
   };
+  // A near-black room with one big soft panel overhead, which the bonnets
+  // and roofs give back.
   add(new THREE.BoxGeometry(40, 16, 40), 0x040406, 1, [0, 6, 0], [0, 0, 0]);
-  // The room's floor a little above its walls. A flank seen from this low
-  // gives back the floor beside the car, and on a black one the S4's doors
-  // went black too; on this they are the grey they are.
-  add(new THREE.PlaneGeometry(40, 40), 0xffffff, 0.06, [0, -1.95, 0], [-Math.PI / 2, 0, 0]);
   add(new THREE.PlaneGeometry(9, 6), 0xffffff, 2.2, [0, 7, 0], [Math.PI / 2, 0, 0]);
+  // Two long thin strips high on the front left and right.
   add(new THREE.PlaneGeometry(12, 0.4), 0xffffff, 1.8, [-8, 4.2, 7], [0, -Math.PI / 4, 0]);
   add(new THREE.PlaneGeometry(12, 0.4), 0xffffff, 1.5, [8, 4.2, 7], [0, Math.PI / 4, 0]);
-  add(new THREE.PlaneGeometry(14, 0.35), VOLT, 0.5, [0, 0.45, -10], [0, 0, 0]);
+  // The flanks facing the lens at rest give back what is behind the cars
+  // and to the left: their doors a little below the horizon, which stays
+  // black, and their shoulders, which curve up through some 6 to 26
+  // degrees along the car, above it. One long band over just that height
+  // draws each shoulder as one unbroken line, front wing to rear quarter.
+  add(new THREE.PlaneGeometry(30, 4.6), 0xffffff, 2.5, [-3, 4.4, -12], [0, 0, 0]);
+  // A soft wide fill low in front, behind where the camera rests, weak
+  // beside the panel: it brings the grille frames, the bumpers and the
+  // bonnets' leading edges out of the page.
+  const rest = THREE.MathUtils.degToRad(VIEW.azimuth);
+  add(new THREE.PlaneGeometry(16, 2.5), 0xffffff, 0.45, [-Math.sin(rest) * 12, 1.2, Math.cos(rest) * 12], [0, -rest, 0]);
+  // The volt, weak, thin and well below the horizon behind, where only the
+  // sills, which lean in, look: a trace of it along them and nowhere else.
+  add(new THREE.PlaneGeometry(14, 0.3), VOLT, 0.15, [0, -2.1, -6], [0, 0, 0]);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const texture = pmrem.fromScene(env, 0.035).texture;
   pmrem.dispose();
@@ -85,6 +102,8 @@ const groundShader = (reflect) => ({
     tDiffuse: { value: null },
     textureMatrix: { value: new THREE.Matrix4() },
     uMirror: { value: MIRROR },
+    uTexel: { value: new THREE.Vector2(1 / 512, 1 / 512) },
+    uMirrorMax: { value: 0.06 },
     uRing: { value: 1 },
     uCarA: { value: new THREE.Vector4() },
     uCarB: { value: new THREE.Vector4() },
@@ -105,6 +124,8 @@ const groundShader = (reflect) => ({
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float uMirror;
+    uniform vec2 uTexel;
+    uniform float uMirrorMax;
     uniform float uRing;
     uniform vec4 uCarA;
     uniform vec4 uCarB;
@@ -128,7 +149,18 @@ const groundShader = (reflect) => ({
     void main() {
       vec4 col = vec4(0.0, 0.0, 0.0, max(shadowOf(uCarA, uHalfA), shadowOf(uCarB, uHalfB)));
       #ifdef REFLECT
-        vec4 r = texture2DProj(tDiffuse, vUv);
+        // Softened over a few texels, and no texel brighter than uMirrorMax:
+        // a chrome tip or a spoke catching the panel would otherwise lie on
+        // the ground as a lone bright spot.
+        vec2 at = vUv.xy / vUv.w;
+        vec4 r = vec4(0.0);
+        for (int i = -1; i <= 1; i++)
+          for (int j = -1; j <= 1; j++) {
+            vec4 t = texture2D(tDiffuse, at + vec2(float(i), float(j)) * uTexel * 1.5);
+            float l = dot(t.rgb, vec3(0.2126, 0.7152, 0.0722));
+            t.rgb *= min(1.0, uMirrorMax * t.a / max(l, 1e-5));
+            r += t / 9.0;
+          }
         if (r.a > 0.001) {
           vec3 c = r.rgb / r.a;
           #ifdef TONE_MAPPING
@@ -277,18 +309,12 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
   const scene = new THREE.Scene();
   const environment = studio(renderer);
   scene.environment = environment;
-  // Paint is mostly what it reflects, and the room is dark: this much of
-  // it puts the doors facing the lens between a fifth and a third of white.
-  scene.environmentIntensity = 2.5;
+  scene.environmentIntensity = 2;
   const camera = new THREE.PerspectiveCamera(VIEW.fov, 1, 0.1, 200);
   // Layer 1 is the picture, layer 0 the reflection: the ground is in the
   // picture alone, and so is whatever on the cars is too high to show in
   // the reflection.
   camera.layers.set(1);
-  const key = new THREE.DirectionalLight(0xffffff, 1.6);
-  key.position.set(-4, 7, 5);
-  key.layers.enableAll();
-  scene.add(key);
 
   const where = placement();
   const mirror = { value: 0 };
@@ -333,6 +359,7 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
   let height = 0;
   let canvasHeight = 0;
   let distance = 10;
+  let layout = "wide";
   const lastView = { azimuth: NaN, elevation: NaN };
   let lastAngle = Math.round(control.angle);
 
@@ -373,8 +400,9 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
     const eye = cameraAt(view.azimuth, view.elevation, distance);
     camera.position.set(...eye);
     camera.lookAt(0, VIEW.lookY, 0);
-    const shift = shiftFor(view.azimuth, view.elevation, distance, width / height);
-    camera.setViewOffset(width, height, 0, (-shift * height) / 2, width, canvasHeight);
+    const shift = shiftFor(view.azimuth, view.elevation, distance, width / height, LAYOUTS[layout].groundAt);
+    // Up the stage by `shift` is the view window moved down by as much.
+    camera.setViewOffset(width, height, 0, (shift * height) / 2, width, canvasHeight);
     setGlows();
   };
 
@@ -431,10 +459,14 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
     canvasHeight = ch;
     renderer.setSize(w, ch, false);
     camera.aspect = w / h;
-    distance = fit(layoutFor(window.innerWidth), w, h, where.ring);
+    layout = layoutFor(window.innerWidth);
+    distance = fit(layout, w, h, where.ring);
     if (!coarse) {
       const ratio = renderer.getPixelRatio();
-      ground.getRenderTarget().setSize(Math.round((w * ratio) / 2), Math.round((ch * ratio) / 2));
+      const rw = Math.round((w * ratio) / 2);
+      const rh = Math.round((ch * ratio) / 2);
+      ground.getRenderTarget().setSize(rw, rh);
+      gu.uTexel.value.set(1 / rw, 1 / rh);
     }
     dirty = true;
     wake();
@@ -466,9 +498,26 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
       if (HIDDEN.test(o.name)) hidden.push(o);
     });
     for (const o of hidden) o.removeFromParent();
+    // The glass dark and opaque, with a faint even sheen: its own share of
+    // the room (an envMap of its own, or the scene's intensity would rule
+    // it), rough enough that the overhead panel does not sit in it as a
+    // shape, and drawn just in front of the black surround the models keep
+    // behind it, which would otherwise show through in patches.
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x06080a, roughness: 0.3, metalness: 0, envMap: environment, envMapIntensity: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+    glass.name = "garage_glass";
+    owned.push(glass);
+    car.traverse((o) => {
+      if (!o.isMesh) return;
+      if (GLASS.test(o.material.name)) o.material = glass;
+      else if (PAINT[o.material.name.replace(/\.\d+$/, "")] !== undefined) o.material.roughness = PAINT[o.material.name.replace(/\.\d+$/, "")];
+    });
     const { geometries, material } = slim(car);
     owned.push(...geometries);
-    if (material) owned.push(material);
+    if (material) {
+      owned.push(material);
+      // A clear coat that mirrors: the strips as lines, not glows.
+      material.clearcoatRoughness = 0.04;
+    }
     car.updateMatrixWorld(true);
     const box3 = new THREE.Box3();
     const meshes = [];
@@ -495,7 +544,7 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
           m.userData.garageMirror = true;
           fadeInMirror(m, mirror);
         }
-        const lamp = (m.emissive?.getHex() > 0 || m.emissiveMap) && !NOT_LAMPS.test(m.name);
+        const lamp = m.emissive?.getHex() > 0 || m.emissiveMap;
         if (lamp && !lamps[kind].some((l) => l.material === m)) lamps[kind].push({ material: m, base: m.emissiveIntensity, rest: kind === "s4" || S6_REST.test(m.name) });
       }
     }

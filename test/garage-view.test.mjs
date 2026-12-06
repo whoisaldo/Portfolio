@@ -18,6 +18,7 @@ import {
   createControl,
   drift,
   driftWeight,
+  flung,
   fit,
   isClick,
   layoutFor,
@@ -98,29 +99,31 @@ test("the box is the layout's: 72rem by 400 from 1280, the column at 16:9, the s
   assert.deepEqual(boxFor(390), { layout: "phone", width: 390, height: 260 });
 });
 
-test("the ring spans 70% of the wide stage and 96% of the narrow ones", () => {
+test("the ring spans 84% of the wide stage and 96% of the narrow ones", () => {
   const { ring } = placement();
   for (const vw of [1920, 1440, 1280, 1000, 834, 640, 639, 390, 320]) {
     const { layout, width, height } = boxFor(vw);
     const d = fit(layout, width, height);
-    assert.ok(near(ringSpan(ring, d, width / height), layout === "wide" ? 0.7 : 0.96, 1e-4), `${vw}`);
+    assert.ok(near(ringSpan(ring, d, width / height), layout === "wide" ? 0.84 : 0.96, 1e-4), `${vw}`);
   }
   // The same picture at any size of one layout: the distance follows the
   // shape, not the pixels.
   assert.ok(near(fit("phone", 320, 320 / 1.5), fit("phone", 639, 639 / 1.5), 1e-6));
 });
 
-test("the ground under the look-at point sits 62% down the stage, at any angle and tilt", () => {
-  const { layout, width, height } = boxFor(1440);
-  const distance = fit(layout, width, height);
-  for (const [azimuth, elevation] of [
-    [VIEW.azimuth, VIEW.elevation],
-    [118, 3],
-    [208, 22],
-  ]) {
-    const [x, y] = onStage([0, 0, 0], { azimuth, elevation, distance, width, height });
-    assert.ok(near(x, width / 2, 1e-6));
-    assert.ok(near(y, height * 0.62, 1e-6));
+test("the ground under the look-at point sits 58% down the wide stage and 62% down the others, at any angle and tilt", () => {
+  for (const vw of [1440, 834, 390]) {
+    const { layout, width, height } = boxFor(vw);
+    const distance = fit(layout, width, height);
+    for (const [azimuth, elevation] of [
+      [VIEW.azimuth, VIEW.elevation],
+      [118, 3],
+      [208, 22],
+    ]) {
+      const [x, y] = onStage([0, 0, 0], { layout, azimuth, elevation, distance, width, height });
+      assert.ok(near(x, width / 2, 1e-6));
+      assert.ok(near(y, height * (layout === "wide" ? 0.58 : 0.62), 1e-6), `${vw} ${azimuth} ${elevation}`);
+    }
   }
 });
 
@@ -230,6 +233,20 @@ test("let go mid-drag, it coasts on, halving its speed every 0.4 s, and stops", 
   assert.ok(DRAG.halfLife * Math.log2(DRAG.maxSpeed / DRAG.stopSpeed) < 3);
 });
 
+test("a fling goes by the clock: the same angle at the same moment whatever the frames", () => {
+  const fling = (frame) => {
+    const c = createControl();
+    c.down(0, 0, 0);
+    for (let t = 16, x = 10; t <= 160; t += 16, x += 10) c.move(x, 0, t);
+    c.up(100, 0, 162);
+    for (let t = 162 + frame; t < 1200; t += frame) c.view(t);
+    return c.view(1200).azimuth;
+  };
+  assert.ok(near(fling(16), fling(250), 1e-9));
+  assert.ok(near(flung(100, 0).travel, 0));
+  assert.equal(flung(DRAG.stopSpeed, 0).over, true);
+});
+
 test("the drift is 5 degrees either way over 26 s, from where the view rests", () => {
   assert.equal(drift(0), 0);
   assert.ok(near(drift(6.5), 5));
@@ -263,6 +280,8 @@ test("Left and Right turn 15 degrees over 250ms, Home goes back to rest", () => 
   // From wherever the drift had it.
   const a0 = c.view(1000).azimuth;
   c.key(1, 1000);
+  // The slider says where a key is taking it at once.
+  assert.ok(near(c.angle, a0 + 15));
   assert.ok(c.view(1125).azimuth > a0 && c.view(1125).azimuth < a0 + 15);
   assert.ok(near(c.view(1250).azimuth, a0 + 15));
   // Two quick presses go two steps from where the first was going.

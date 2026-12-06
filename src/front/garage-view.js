@@ -33,8 +33,6 @@ export const VIEW = {
   maxElevation: 22,
   fov: 22,
   lookY: 0.62,
-  // Where the ground under the look-at point sits, down the stage.
-  groundAt: 0.62,
 };
 
 /** A footprint's corners on the ground, turned `yaw` degrees and set at
@@ -126,10 +124,10 @@ function project(p, eye, aspect) {
 }
 
 /** How far the picture is moved up the stage (in normalised device units)
- *  so the ground under the look-at point sits at VIEW.groundAt. */
-export function shiftFor(azimuth, elevation, distance, aspect) {
+ *  so the ground under the look-at point sits `groundAt` of the way down. */
+export function shiftFor(azimuth, elevation, distance, aspect, groundAt) {
   const [, y] = project([0, 0, 0], cameraAt(azimuth, elevation, distance), aspect);
-  return 1 - 2 * VIEW.groundAt - y;
+  return 1 - 2 * groundAt - y;
 }
 
 const ringPoints = (radius, n = 360) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * 2 * Math.PI) * radius, 0, Math.sin((i / n) * 2 * Math.PI) * radius]);
@@ -160,11 +158,12 @@ export function distanceFor(radius, aspect, share) {
 }
 
 // The stage's three layouts (the page's breakpoints): how wide the ring is
-// in each, and the box's shape, which CSS sets (src/front/Garage.jsx).
+// in each, how far down the stage the ground under the look-at point sits,
+// and the box's shape, which CSS sets (src/front/Garage.jsx).
 export const LAYOUTS = {
-  wide: { min: 1280, share: 0.7 },
-  column: { min: 640, share: 0.96, aspect: 16 / 9 },
-  phone: { min: 0, share: 0.96, aspect: 3 / 2 },
+  wide: { min: 1280, share: 0.84, groundAt: 0.58 },
+  column: { min: 640, share: 0.96, groundAt: 0.62, aspect: 16 / 9 },
+  phone: { min: 0, share: 0.96, groundAt: 0.62, aspect: 3 / 2 },
 };
 
 export function layoutFor(viewportWidth) {
@@ -194,14 +193,14 @@ export function fit(layout, width, height, radius = placement().ring) {
 
 // How far below the box the canvas reaches, as a share of the box's
 // height. Looked at from 22 degrees up the ring's near side and the
-// reflection come down past the box's bottom (in the wide layout, a third
-// of its height), and a canvas cut off at the box would show its edge
+// reflection come down past the box's bottom (in the wide layout, nearly
+// half its height), and a canvas cut off at the box would show its edge
 // there. The canvas is taller instead; what it draws past the box is the
 // ring and the reflection's tail, over the caption's line and the gap
 // under it. Nothing is drawn above the box at any angle. The CSS has these
 // as the canvas's height (src/front/Garage.jsx); the tests hold them to
 // bleedFor.
-export const BLEED = { wide: 0.34, column: 0.21, phone: 0.1 };
+export const BLEED = { wide: 0.48, column: 0.21, phone: 0.1 };
 
 /** What reaches lowest on the stage for any angle and tilt, as a share of
  *  the box's height below its bottom: each car's box down to its
@@ -220,7 +219,7 @@ export function bleedFor(layout) {
   let bottom = 0;
   for (let elevation = VIEW.minElevation; elevation <= VIEW.maxElevation; elevation += 0.5)
     for (let azimuth = 0; azimuth < 360; azimuth += 3)
-      for (const q of points) bottom = Math.max(bottom, onStage(q, { azimuth, elevation, distance, width, height })[1]);
+      for (const q of points) bottom = Math.max(bottom, onStage(q, { layout, azimuth, elevation, distance, width, height })[1]);
   return bottom / height - 1;
 }
 
@@ -268,6 +267,16 @@ export function dragged(start, dx, dy, { tilt = true } = {}) {
 
 /** A fling's speed (degrees a second) `dt` seconds later. */
 export const coast = (speed, dt) => speed * 0.5 ** (dt / DRAG.halfLife);
+
+/** How far a fling at `speed` has carried the view `dt` seconds later,
+ *  and the second it is over (its speed down to DRAG.stopSpeed). By the
+ *  clock, so a slow frame does not slow it down. */
+export function flung(speed, dt) {
+  const H = DRAG.halfLife;
+  const end = Math.abs(speed) > DRAG.stopSpeed ? H * Math.log2(Math.abs(speed) / DRAG.stopSpeed) : 0;
+  const t = Math.min(dt, end);
+  return { travel: ((speed * H) / Math.LN2) * (1 - 0.5 ** (t / H)), over: dt >= end };
+}
 
 /** The speed of the last stretch of a drag, in degrees a second, from the
  *  pointer's [ms, x] samples: over the 150ms before its last move. */
@@ -317,14 +326,14 @@ export function keyEase(ms) {
 export function createControl({ reduced = false } = {}) {
   let azimuth = VIEW.azimuth;
   let elevation = VIEW.elevation;
-  let speed = 0;
+  // A fling: when it was let go, how fast and from where.
+  let fling = null;
   // The drift runs from `driftFrom` (null until start(), and while held).
   // After a drag or a key it waits and eases back in from `released`.
   let driftFrom = null;
   let released = null;
   let press = null;
   let turn = null;
-  let last = 0;
 
   const offset = (t) => {
     if (driftFrom === null) return 0;
@@ -332,12 +341,21 @@ export function createControl({ reduced = false } = {}) {
     const since = (t - released) / 1000;
     return drift(Math.max(0, since - DRAG.driftAfter), driftWeight(since));
   };
-  // Fold the drift into the angle and stop it, for something to move from.
+  const coastTo = (t) => {
+    const { travel, over } = flung(fling.speed, (t - fling.t) / 1000);
+    azimuth = fling.from + travel;
+    if (over) fling = null;
+  };
+  // Fold the drift into the angle and stop it and any fling, for something
+  // to move from.
   const hold = (t) => {
+    if (fling) {
+      coastTo(t);
+      fling = null;
+    }
     azimuth += offset(t);
     driftFrom = null;
     released = null;
-    speed = 0;
   };
   const resume = (t) => {
     if (reduced) return;
@@ -347,7 +365,7 @@ export function createControl({ reduced = false } = {}) {
 
   return {
     get angle() {
-      return azimuth;
+      return turn ? turn.to.azimuth : azimuth;
     },
     get held() {
       return press !== null;
@@ -355,7 +373,6 @@ export function createControl({ reduced = false } = {}) {
     /** The drift starts here, from the angle the view is at, unless the
      *  reader has it in hand. */
     start(t) {
-      last = t;
       if (reduced || press || turn || driftFrom !== null) return;
       driftFrom = t;
     },
@@ -390,7 +407,8 @@ export function createControl({ reduced = false } = {}) {
         elevation = p.from.elevation;
         return click;
       }
-      speed = reduced ? 0 : releaseSpeed(p.samples, t);
+      const speed = reduced ? 0 : releaseSpeed(p.samples, t);
+      if (speed) fling = { t, speed, from: azimuth };
       resume(t);
       return false;
     },
@@ -415,8 +433,6 @@ export function createControl({ reduced = false } = {}) {
     },
     /** Where to look from at `t`, and whether anything is still moving. */
     view(t) {
-      const dt = Math.max(0, Math.min(0.1, (t - last) / 1000));
-      last = t;
       if (turn) {
         const k = keyEase(t - turn.t);
         azimuth = turn.from.azimuth + (turn.to.azimuth - turn.from.azimuth) * k;
@@ -425,15 +441,11 @@ export function createControl({ reduced = false } = {}) {
         // The drift waits for the turn to end.
         if (!reduced) released = t;
       }
-      if (speed && !press) {
-        azimuth += speed * dt;
-        speed = coast(speed, dt);
-        if (Math.abs(speed) < DRAG.stopSpeed) speed = 0;
-      }
+      if (fling) coastTo(t);
       return {
         azimuth: azimuth + offset(t),
         elevation,
-        moving: driftFrom !== null || speed !== 0 || turn !== null,
+        moving: driftFrom !== null || fling !== null || turn !== null,
       };
     },
   };
@@ -477,13 +489,13 @@ function norm(a) {
   return [a[0] / l, a[1] / l, a[2] / l];
 }
 
-/** Where a world point lands on a box `width` by `height` for the view
- *  `azimuth`, `elevation` from `distance`, in pixels from its top left,
- *  with the vertical shift. For the tests and the check of what fits. */
-export function onStage(p, { azimuth, elevation, distance, width, height }) {
+/** Where a world point lands on a box `width` by `height` in `layout` for
+ *  the view `azimuth`, `elevation` from `distance`, in pixels from its top
+ *  left, with the vertical shift. For the tests and the check of what fits. */
+export function onStage(p, { layout, azimuth, elevation, distance, width, height }) {
   const aspect = width / height;
   const eye = cameraAt(azimuth, elevation, distance);
   const [x, y] = project(p, eye, aspect);
-  const yy = y + shiftFor(azimuth, elevation, distance, aspect);
+  const yy = y + shiftFor(azimuth, elevation, distance, aspect, LAYOUTS[layout].groundAt);
   return [((x + 1) / 2) * width, ((1 - yy) / 2) * height];
 }
