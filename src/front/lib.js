@@ -10,6 +10,11 @@ export const handle = "@" + links.x.split("/").pop();
 // spread across a wide screen.
 export const COLUMN = "mx-auto w-full max-w-2xl px-5 sm:px-6";
 
+// The frame of a project or role page: room for a large picture and a side
+// rail beside a column of reading. The reading itself keeps about the same
+// measure as COLUMN.
+export const WIDE = "mx-auto w-full max-w-6xl px-5 sm:px-8";
+
 export function useTitle(title) {
   useEffect(() => {
     document.title = title;

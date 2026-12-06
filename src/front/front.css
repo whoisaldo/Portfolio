@@ -149,3 +149,158 @@ html:has(dialog[open]) {
    eddies comparison is a 4:3 stage and 60px of controls
    (embeds/eddies-compare.css). */
 .post-body [data-embed="eddies-compare"]:empty { padding-bottom: calc(75% + 60px); }
+
+/* A project or role page (src/front/WorkPage.jsx). Five sizes and no
+   others: the title, a section's title (and a number in the facts, which
+   shares it), the lede (and a heading inside a section, which shares it),
+   the body (.prose-dark) and small text (Tailwind's text-sm). Each steps
+   clearly away from the next, at both widths. */
+.work-title {
+  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  /* 40px, down to 32px on the narrowest phones so a one-word name such as
+     EternalExchange still fits the column. */
+  font-size: clamp(2rem, 10vw, 2.5rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #eceae4;
+  text-wrap: balance;
+}
+.work-h2,
+.work-value {
+  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: #eceae4;
+  text-wrap: balance;
+}
+.work-value { line-height: 1; }
+.work-lede {
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  color: rgb(236 234 228 / 0.92);
+}
+.work-h3 {
+  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  color: #eceae4;
+}
+/* A long title (a role's, mostly) sized to the width it has: two lines on a
+   phone at 390 and at 320, and two beside the facts on a laptop. */
+.work-title-long { font-size: clamp(1.5rem, 7.6vw, 2.5rem); line-height: 1.05; }
+@media (min-width: 1024px) {
+  .work-title { font-size: 4rem; }
+  .work-title-long { font-size: 3.25rem; }
+  .work-h2,
+  .work-value { font-size: 1.75rem; }
+  .work-lede,
+  .work-h3 { font-size: 1.375rem; }
+}
+
+/* A loop's box (src/front/Clip.jsx): the video's own shape, or on a phone
+   the part of it the loop was composed for, its centre 4:3, so the product
+   is shown large instead of the whole frame small. */
+.clip-box { aspect-ratio: var(--clip-phone); }
+@media (min-width: 640px) {
+  .clip-box { aspect-ratio: var(--clip); }
+}
+
+/* The homepage's stickers and photos, which can be picked up
+   (src/front/Pickup.jsx). Grabbable to look at, never selected as text,
+   never dragged as an image by the browser, and no long-press menu on a
+   phone. Held, the shadow deepens: a cut-out sticker's follows its outline,
+   a photo's is its box's. The lift itself is `scale`. */
+[data-movable] {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-movable] button { cursor: inherit; }
+[data-movable] img { -webkit-user-drag: none; }
+[data-movable][data-lifted] {
+  cursor: grabbing;
+  will-change: translate, rotate, scale;
+}
+[data-movable="sticker"][data-lifted] { filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.55)); }
+[data-movable="photo"][data-lifted] > span { box-shadow: 0 10px 18px rgb(0 0 0 / 0.55); }
+html.is-holding,
+html.is-holding * { cursor: grabbing !important; }
+
+/* "Put them back": fades in once something has moved. Bottom left, or on a
+   phone bottom centre, clear of the home indicator. */
+@keyframes put-back-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.put-back {
+  bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+  animation: put-back-in 150ms ease-out;
+}
+
+/* The caption beside the Claude and OpenAI stickers left on top of each
+   other: it comes up as the sticker lands, is there for a moment, then
+   fades. */
+@keyframes pair-caption {
+  0% { opacity: 0; }
+  10%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.pair-caption { animation: pair-caption 2500ms ease-in forwards; }
+
+/* The line under the name (src/front/Cities.jsx): the route between the two
+   cities, a hairline, and the packet on it, a 3px volt square that runs
+   from the first city to the second in 1.2s once every 7s, fades where it
+   lands and is back at the start to wait. With reduced motion it sits still
+   at the middle. */
+.route {
+  position: relative;
+  display: block;
+  width: 2.5rem;
+  height: 1px;
+  background: #24242a;
+}
+.packet {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 3px;
+  height: 3px;
+  background: #fcee0a;
+  animation: packet 7s infinite;
+}
+@keyframes packet {
+  0% { translate: 0 0; opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  17% { translate: calc(2.5rem - 3px) 0; opacity: 1; }
+  20% { translate: calc(2.5rem - 3px) 0; opacity: 0; }
+  21% { translate: 0 0; opacity: 0; }
+  25%, 100% { translate: 0 0; opacity: 1; }
+}
+/* Held for the typed easter egg's own run. */
+.packet.packet-held { animation: none; }
+
+/* "failed over to us-west-2", after the line, or under it on a phone. Out of
+   the flow, so nothing moves when it comes and goes. */
+.failover-label {
+  position: absolute;
+  left: 100%;
+  margin-left: 0.75rem;
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+  pointer-events: none;
+}
+.failover-label.is-shown { opacity: 1; transition-duration: 150ms; }
+@media (max-width: 639px) {
+  .failover-label { left: 0; top: 100%; margin: 0.25rem 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .put-back,
+  .pair-caption { animation: none; }
+  .packet { animation: none; translate: calc(1.25rem - 1.5px) 0; }
+  .failover-label { transition: none; }
+}

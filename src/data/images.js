@@ -129,33 +129,149 @@ import SignatureCuts_SignatureCutsWebView_thumb from "../assets/SignatureCuts/Si
 import SignatureCuts_SignatureCutsPhoneView_890avif from "../assets/SignatureCuts/SignatureCutsPhoneView-1600.avif";
 import SignatureCuts_SignatureCutsPhoneView_890webp from "../assets/SignatureCuts/SignatureCutsPhoneView-1600.webp";
 import SignatureCuts_SignatureCutsPhoneView_thumb from "../assets/SignatureCuts/SignatureCutsPhoneView-320.webp";
-import EternalRichPresence_EternalRichPresenceWebLanding_1600avif from "../assets/EternalRichPresence/EternalRichPresenceWebLanding-1600.avif";
-import EternalRichPresence_EternalRichPresenceWebLanding_1600webp from "../assets/EternalRichPresence/EternalRichPresenceWebLanding-1600.webp";
-import EternalRichPresence_EternalRichPresenceWebLanding_thumb from "../assets/EternalRichPresence/EternalRichPresenceWebLanding-320.webp";
-import EternalRichPresence_EternalRichPresenceWebFeatures_1600avif from "../assets/EternalRichPresence/EternalRichPresenceWebFeatures-1600.avif";
-import EternalRichPresence_EternalRichPresenceWebFeatures_1600webp from "../assets/EternalRichPresence/EternalRichPresenceWebFeatures-1600.webp";
-import EternalRichPresence_EternalRichPresenceWebFeatures_thumb from "../assets/EternalRichPresence/EternalRichPresenceWebFeatures-320.webp";
-import EternalRichPresence_EternalRichPresenceWebSetup_1600avif from "../assets/EternalRichPresence/EternalRichPresenceWebSetup-1600.avif";
-import EternalRichPresence_EternalRichPresenceWebSetup_1600webp from "../assets/EternalRichPresence/EternalRichPresenceWebSetup-1600.webp";
-import EternalRichPresence_EternalRichPresenceWebSetup_thumb from "../assets/EternalRichPresence/EternalRichPresenceWebSetup-320.webp";
 import EternalRichPresence_EternalRichPresenceDiscordProfileView_759avif from "../assets/EternalRichPresence/EternalRichPresenceDiscordProfileView-1600.avif";
 import EternalRichPresence_EternalRichPresenceDiscordProfileView_759webp from "../assets/EternalRichPresence/EternalRichPresenceDiscordProfileView-1600.webp";
 import EternalRichPresence_EternalRichPresenceDiscordProfileView_thumb from "../assets/EternalRichPresence/EternalRichPresenceDiscordProfileView-320.webp";
+import EternalRichPresence_EternalRichPresenceDiscordCard_718avif from "../assets/EternalRichPresence/EternalRichPresenceDiscordCard-1600.avif";
+import EternalRichPresence_EternalRichPresenceDiscordCard_718webp from "../assets/EternalRichPresence/EternalRichPresenceDiscordCard-1600.webp";
+import EternalRichPresence_EternalRichPresenceDiscordCard_thumb from "../assets/EternalRichPresence/EternalRichPresenceDiscordCard-320.webp";
 import EternalRichPresence_EternalRichPresenceTerminal_758avif from "../assets/EternalRichPresence/EternalRichPresenceTerminal-1600.avif";
 import EternalRichPresence_EternalRichPresenceTerminal_758webp from "../assets/EternalRichPresence/EternalRichPresenceTerminal-1600.webp";
 import EternalRichPresence_EternalRichPresenceTerminal_thumb from "../assets/EternalRichPresence/EternalRichPresenceTerminal-320.webp";
-import EternalMonitor_EternalMonitorWebLanding_1600avif from "../assets/EternalMonitor/EternalMonitorWebLanding-1600.avif";
-import EternalMonitor_EternalMonitorWebLanding_1600webp from "../assets/EternalMonitor/EternalMonitorWebLanding-1600.webp";
-import EternalMonitor_EternalMonitorWebLanding_thumb from "../assets/EternalMonitor/EternalMonitorWebLanding-320.webp";
-import EternalMonitor_EternalMonitorWebFeatures_1600avif from "../assets/EternalMonitor/EternalMonitorWebFeatures-1600.avif";
-import EternalMonitor_EternalMonitorWebFeatures_1600webp from "../assets/EternalMonitor/EternalMonitorWebFeatures-1600.webp";
-import EternalMonitor_EternalMonitorWebFeatures_thumb from "../assets/EternalMonitor/EternalMonitorWebFeatures-320.webp";
-import EternalMonitor_EternalMonitorPCView_895avif from "../assets/EternalMonitor/EternalMonitorPCView-1600.avif";
-import EternalMonitor_EternalMonitorPCView_895webp from "../assets/EternalMonitor/EternalMonitorPCView-1600.webp";
-import EternalMonitor_EternalMonitorPCView_thumb from "../assets/EternalMonitor/EternalMonitorPCView-320.webp";
-import EternalMonitor_EternalMonitorIpadView_1352avif from "../assets/EternalMonitor/EternalMonitorIpadView-1600.avif";
-import EternalMonitor_EternalMonitorIpadView_1352webp from "../assets/EternalMonitor/EternalMonitorIpadView-1600.webp";
-import EternalMonitor_EternalMonitorIpadView_thumb from "../assets/EternalMonitor/EternalMonitorIpadView-320.webp";
+import EternalRichPresence_EternalRichPresenceSite2026_1600avif from "../assets/EternalRichPresence/EternalRichPresenceSite2026-1600.avif";
+import EternalRichPresence_EternalRichPresenceSite2026_1600webp from "../assets/EternalRichPresence/EternalRichPresenceSite2026-1600.webp";
+import EternalRichPresence_EternalRichPresenceSite2026_thumb from "../assets/EternalRichPresence/EternalRichPresenceSite2026-320.webp";
+import EternalRichPresence_EternalRichPresenceSetup2026_1600avif from "../assets/EternalRichPresence/EternalRichPresenceSetup2026-1600.avif";
+import EternalRichPresence_EternalRichPresenceSetup2026_1600webp from "../assets/EternalRichPresence/EternalRichPresenceSetup2026-1600.webp";
+import EternalRichPresence_EternalRichPresenceSetup2026_thumb from "../assets/EternalRichPresence/EternalRichPresenceSetup2026-320.webp";
+import EternalMonitor_HeroPoster_1280avif from "../assets/EternalMonitor/HeroPoster-1280.avif";
+import EternalMonitor_HeroPoster_1920avif from "../assets/EternalMonitor/HeroPoster-1920.avif";
+import EternalMonitor_HeroPoster_1280webp from "../assets/EternalMonitor/HeroPoster-1280.webp";
+import EternalMonitor_HeroPoster_1920webp from "../assets/EternalMonitor/HeroPoster-1920.webp";
+import EternalMonitor_HeroPoster_thumb from "../assets/EternalMonitor/HeroPoster-320.webp";
+import EternalMonitor_StreamSecondScreenInline_1288avif from "../assets/EternalMonitor/StreamSecondScreenInline-1600.avif";
+import EternalMonitor_StreamSecondScreenInline_1288webp from "../assets/EternalMonitor/StreamSecondScreenInline-1600.webp";
+import EternalMonitor_StreamSecondScreenInline_thumb from "../assets/EternalMonitor/StreamSecondScreenInline-320.webp";
+import EternalMonitor_SettingsResolutionInline_1288avif from "../assets/EternalMonitor/SettingsResolutionInline-1600.avif";
+import EternalMonitor_SettingsResolutionInline_1288webp from "../assets/EternalMonitor/SettingsResolutionInline-1600.webp";
+import EternalMonitor_SettingsResolutionInline_thumb from "../assets/EternalMonitor/SettingsResolutionInline-320.webp";
+import EternalMonitor_PerformanceInline_1288avif from "../assets/EternalMonitor/PerformanceInline-1600.avif";
+import EternalMonitor_PerformanceInline_1288webp from "../assets/EternalMonitor/PerformanceInline-1600.webp";
+import EternalMonitor_PerformanceInline_thumb from "../assets/EternalMonitor/PerformanceInline-320.webp";
+import EternalMonitor_PairingQrInline_756avif from "../assets/EternalMonitor/PairingQrInline-1600.avif";
+import EternalMonitor_PairingQrInline_756webp from "../assets/EternalMonitor/PairingQrInline-1600.webp";
+import EternalMonitor_PairingQrInline_thumb from "../assets/EternalMonitor/PairingQrInline-320.webp";
+import EternalMonitor_IpadConnectInline_1200avif from "../assets/EternalMonitor/IpadConnectInline-1600.avif";
+import EternalMonitor_IpadConnectInline_1200webp from "../assets/EternalMonitor/IpadConnectInline-1600.webp";
+import EternalMonitor_IpadConnectInline_thumb from "../assets/EternalMonitor/IpadConnectInline-320.webp";
+import EternalMonitor_IpadSettingsPictureInline_1224avif from "../assets/EternalMonitor/IpadSettingsPictureInline-1600.avif";
+import EternalMonitor_IpadSettingsPictureInline_1224webp from "../assets/EternalMonitor/IpadSettingsPictureInline-1600.webp";
+import EternalMonitor_IpadSettingsPictureInline_thumb from "../assets/EternalMonitor/IpadSettingsPictureInline-320.webp";
+import EternalMonitor_IpadDrawingModeInline_1224avif from "../assets/EternalMonitor/IpadDrawingModeInline-1600.avif";
+import EternalMonitor_IpadDrawingModeInline_1224webp from "../assets/EternalMonitor/IpadDrawingModeInline-1600.webp";
+import EternalMonitor_IpadDrawingModeInline_thumb from "../assets/EternalMonitor/IpadDrawingModeInline-320.webp";
+import EternalMonitor_StreamSecondScreen_1280avif from "../assets/EternalMonitor/StreamSecondScreen-1280.avif";
+import EternalMonitor_StreamSecondScreen_1800avif from "../assets/EternalMonitor/StreamSecondScreen-2560.avif";
+import EternalMonitor_StreamSecondScreen_1280webp from "../assets/EternalMonitor/StreamSecondScreen-1280.webp";
+import EternalMonitor_StreamSecondScreen_1800webp from "../assets/EternalMonitor/StreamSecondScreen-2560.webp";
+import EternalMonitor_StreamSecondScreen_thumb from "../assets/EternalMonitor/StreamSecondScreen-320.webp";
+import EternalMonitor_SettingsResolution_1280avif from "../assets/EternalMonitor/SettingsResolution-1280.avif";
+import EternalMonitor_SettingsResolution_1800avif from "../assets/EternalMonitor/SettingsResolution-2560.avif";
+import EternalMonitor_SettingsResolution_1280webp from "../assets/EternalMonitor/SettingsResolution-1280.webp";
+import EternalMonitor_SettingsResolution_1800webp from "../assets/EternalMonitor/SettingsResolution-2560.webp";
+import EternalMonitor_SettingsResolution_thumb from "../assets/EternalMonitor/SettingsResolution-320.webp";
+import EternalMonitor_Performance_1280avif from "../assets/EternalMonitor/Performance-1280.avif";
+import EternalMonitor_Performance_1800avif from "../assets/EternalMonitor/Performance-2560.avif";
+import EternalMonitor_Performance_1280webp from "../assets/EternalMonitor/Performance-1280.webp";
+import EternalMonitor_Performance_1800webp from "../assets/EternalMonitor/Performance-2560.webp";
+import EternalMonitor_Performance_thumb from "../assets/EternalMonitor/Performance-320.webp";
+import EternalMonitor_PairingQr_1280avif from "../assets/EternalMonitor/PairingQr-1280.avif";
+import EternalMonitor_PairingQr_2080avif from "../assets/EternalMonitor/PairingQr-2560.avif";
+import EternalMonitor_PairingQr_1280webp from "../assets/EternalMonitor/PairingQr-1280.webp";
+import EternalMonitor_PairingQr_2080webp from "../assets/EternalMonitor/PairingQr-2560.webp";
+import EternalMonitor_PairingQr_thumb from "../assets/EternalMonitor/PairingQr-320.webp";
+import EternalMonitor_IpadConnectFramed_1280avif from "../assets/EternalMonitor/IpadConnectFramed-1280.avif";
+import EternalMonitor_IpadConnectFramed_2516avif from "../assets/EternalMonitor/IpadConnectFramed-2560.avif";
+import EternalMonitor_IpadConnectFramed_1280webp from "../assets/EternalMonitor/IpadConnectFramed-1280.webp";
+import EternalMonitor_IpadConnectFramed_2516webp from "../assets/EternalMonitor/IpadConnectFramed-2560.webp";
+import EternalMonitor_IpadConnectFramed_thumb from "../assets/EternalMonitor/IpadConnectFramed-320.webp";
+import EternalMonitor_IpadSettingsPictureFramed_1280avif from "../assets/EternalMonitor/IpadSettingsPictureFramed-1280.avif";
+import EternalMonitor_IpadSettingsPictureFramed_2516avif from "../assets/EternalMonitor/IpadSettingsPictureFramed-2560.avif";
+import EternalMonitor_IpadSettingsPictureFramed_1280webp from "../assets/EternalMonitor/IpadSettingsPictureFramed-1280.webp";
+import EternalMonitor_IpadSettingsPictureFramed_2516webp from "../assets/EternalMonitor/IpadSettingsPictureFramed-2560.webp";
+import EternalMonitor_IpadSettingsPictureFramed_thumb from "../assets/EternalMonitor/IpadSettingsPictureFramed-320.webp";
+import EternalMonitor_IpadDrawingModeFramed_1280avif from "../assets/EternalMonitor/IpadDrawingModeFramed-1280.avif";
+import EternalMonitor_IpadDrawingModeFramed_2516avif from "../assets/EternalMonitor/IpadDrawingModeFramed-2560.avif";
+import EternalMonitor_IpadDrawingModeFramed_1280webp from "../assets/EternalMonitor/IpadDrawingModeFramed-1280.webp";
+import EternalMonitor_IpadDrawingModeFramed_2516webp from "../assets/EternalMonitor/IpadDrawingModeFramed-2560.webp";
+import EternalMonitor_IpadDrawingModeFramed_thumb from "../assets/EternalMonitor/IpadDrawingModeFramed-320.webp";
+import Clawtrate_HeroPoster_1280avif from "../assets/Clawtrate/HeroPoster-1280.avif";
+import Clawtrate_HeroPoster_1920avif from "../assets/Clawtrate/HeroPoster-1920.avif";
+import Clawtrate_HeroPoster_1280webp from "../assets/Clawtrate/HeroPoster-1280.webp";
+import Clawtrate_HeroPoster_1920webp from "../assets/Clawtrate/HeroPoster-1920.webp";
+import Clawtrate_HeroPoster_thumb from "../assets/Clawtrate/HeroPoster-320.webp";
+import Clawtrate_ComputerInline_1228avif from "../assets/Clawtrate/ComputerInline-1600.avif";
+import Clawtrate_ComputerInline_1228webp from "../assets/Clawtrate/ComputerInline-1600.webp";
+import Clawtrate_ComputerInline_thumb from "../assets/Clawtrate/ComputerInline-320.webp";
+import Clawtrate_FixInline_1135avif from "../assets/Clawtrate/FixInline-1600.avif";
+import Clawtrate_FixInline_1135webp from "../assets/Clawtrate/FixInline-1600.webp";
+import Clawtrate_FixInline_thumb from "../assets/Clawtrate/FixInline-320.webp";
+import Clawtrate_HandoffInline_1130avif from "../assets/Clawtrate/HandoffInline-1600.avif";
+import Clawtrate_HandoffInline_1130webp from "../assets/Clawtrate/HandoffInline-1600.webp";
+import Clawtrate_HandoffInline_thumb from "../assets/Clawtrate/HandoffInline-320.webp";
+import Clawtrate_MessagedInline_1320avif from "../assets/Clawtrate/MessagedInline-1600.avif";
+import Clawtrate_MessagedInline_1320webp from "../assets/Clawtrate/MessagedInline-1600.webp";
+import Clawtrate_MessagedInline_thumb from "../assets/Clawtrate/MessagedInline-320.webp";
+import Clawtrate_ChartInline_1408avif from "../assets/Clawtrate/ChartInline-1600.avif";
+import Clawtrate_ChartInline_1408webp from "../assets/Clawtrate/ChartInline-1600.webp";
+import Clawtrate_ChartInline_thumb from "../assets/Clawtrate/ChartInline-320.webp";
+import Clawtrate_RoutinesInline_1460avif from "../assets/Clawtrate/RoutinesInline-1600.avif";
+import Clawtrate_RoutinesInline_1460webp from "../assets/Clawtrate/RoutinesInline-1600.webp";
+import Clawtrate_RoutinesInline_thumb from "../assets/Clawtrate/RoutinesInline-320.webp";
+import Clawtrate_BudgetInline_1094avif from "../assets/Clawtrate/BudgetInline-1600.avif";
+import Clawtrate_BudgetInline_1094webp from "../assets/Clawtrate/BudgetInline-1600.webp";
+import Clawtrate_BudgetInline_thumb from "../assets/Clawtrate/BudgetInline-320.webp";
+import Clawtrate_Computer_1280avif from "../assets/Clawtrate/Computer-1280.avif";
+import Clawtrate_Computer_2880avif from "../assets/Clawtrate/Computer-2880.avif";
+import Clawtrate_Computer_1280webp from "../assets/Clawtrate/Computer-1280.webp";
+import Clawtrate_Computer_2880webp from "../assets/Clawtrate/Computer-2880.webp";
+import Clawtrate_Computer_thumb from "../assets/Clawtrate/Computer-320.webp";
+import Clawtrate_Fix_1280avif from "../assets/Clawtrate/Fix-1280.avif";
+import Clawtrate_Fix_2880avif from "../assets/Clawtrate/Fix-2880.avif";
+import Clawtrate_Fix_1280webp from "../assets/Clawtrate/Fix-1280.webp";
+import Clawtrate_Fix_2880webp from "../assets/Clawtrate/Fix-2880.webp";
+import Clawtrate_Fix_thumb from "../assets/Clawtrate/Fix-320.webp";
+import Clawtrate_Handoff_1280avif from "../assets/Clawtrate/Handoff-1280.avif";
+import Clawtrate_Handoff_2880avif from "../assets/Clawtrate/Handoff-2880.avif";
+import Clawtrate_Handoff_1280webp from "../assets/Clawtrate/Handoff-1280.webp";
+import Clawtrate_Handoff_2880webp from "../assets/Clawtrate/Handoff-2880.webp";
+import Clawtrate_Handoff_thumb from "../assets/Clawtrate/Handoff-320.webp";
+import Clawtrate_Messaged_1280avif from "../assets/Clawtrate/Messaged-1280.avif";
+import Clawtrate_Messaged_2880avif from "../assets/Clawtrate/Messaged-2880.avif";
+import Clawtrate_Messaged_1280webp from "../assets/Clawtrate/Messaged-1280.webp";
+import Clawtrate_Messaged_2880webp from "../assets/Clawtrate/Messaged-2880.webp";
+import Clawtrate_Messaged_thumb from "../assets/Clawtrate/Messaged-320.webp";
+import Clawtrate_Chart_1280avif from "../assets/Clawtrate/Chart-1280.avif";
+import Clawtrate_Chart_2880avif from "../assets/Clawtrate/Chart-2880.avif";
+import Clawtrate_Chart_1280webp from "../assets/Clawtrate/Chart-1280.webp";
+import Clawtrate_Chart_2880webp from "../assets/Clawtrate/Chart-2880.webp";
+import Clawtrate_Chart_thumb from "../assets/Clawtrate/Chart-320.webp";
+import Clawtrate_Routines_1280avif from "../assets/Clawtrate/Routines-1280.avif";
+import Clawtrate_Routines_2880avif from "../assets/Clawtrate/Routines-2880.avif";
+import Clawtrate_Routines_1280webp from "../assets/Clawtrate/Routines-1280.webp";
+import Clawtrate_Routines_2880webp from "../assets/Clawtrate/Routines-2880.webp";
+import Clawtrate_Routines_thumb from "../assets/Clawtrate/Routines-320.webp";
+import Clawtrate_Budget_1280avif from "../assets/Clawtrate/Budget-1280.avif";
+import Clawtrate_Budget_2880avif from "../assets/Clawtrate/Budget-2880.avif";
+import Clawtrate_Budget_1280webp from "../assets/Clawtrate/Budget-1280.webp";
+import Clawtrate_Budget_2880webp from "../assets/Clawtrate/Budget-2880.webp";
+import Clawtrate_Budget_thumb from "../assets/Clawtrate/Budget-320.webp";
+import Products_ClawtrateLogo_256avif from "../assets/Products/ClawtrateLogo-256.avif";
+import Products_ClawtrateLogo_256webp from "../assets/Products/ClawtrateLogo-256.webp";
+import Products_ClawtrateLogo_thumb from "../assets/Products/ClawtrateLogo-320.webp";
+import Products_EternalMonitorIcon_256avif from "../assets/Products/EternalMonitorIcon-256.avif";
+import Products_EternalMonitorIcon_256webp from "../assets/Products/EternalMonitorIcon-256.webp";
+import Products_EternalMonitorIcon_thumb from "../assets/Products/EternalMonitorIcon-320.webp";
 import Facial_FacialRecognitionFrontPage_1600avif from "../assets/Facial/FacialRecognitionFrontPage-1600.avif";
 import Facial_FacialRecognitionFrontPage_1600webp from "../assets/Facial/FacialRecognitionFrontPage-1600.webp";
 import Facial_FacialRecognitionFrontPage_thumb from "../assets/Facial/FacialRecognitionFrontPage-320.webp";
@@ -475,36 +591,6 @@ export const images = {
     lqip: lqip["SignatureCuts/SignatureCutsPhoneView"],
     lqipKey: "SignatureCuts/SignatureCutsPhoneView",
   },
-  "EternalRichPresence/EternalRichPresenceWebLanding": {
-    src: EternalRichPresence_EternalRichPresenceWebLanding_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: EternalRichPresence_EternalRichPresenceWebLanding_1600avif },
-    webp: { 1600: EternalRichPresence_EternalRichPresenceWebLanding_1600webp },
-    thumb: EternalRichPresence_EternalRichPresenceWebLanding_thumb,
-    lqip: lqip["EternalRichPresence/EternalRichPresenceWebLanding"],
-    lqipKey: "EternalRichPresence/EternalRichPresenceWebLanding",
-  },
-  "EternalRichPresence/EternalRichPresenceWebFeatures": {
-    src: EternalRichPresence_EternalRichPresenceWebFeatures_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: EternalRichPresence_EternalRichPresenceWebFeatures_1600avif },
-    webp: { 1600: EternalRichPresence_EternalRichPresenceWebFeatures_1600webp },
-    thumb: EternalRichPresence_EternalRichPresenceWebFeatures_thumb,
-    lqip: lqip["EternalRichPresence/EternalRichPresenceWebFeatures"],
-    lqipKey: "EternalRichPresence/EternalRichPresenceWebFeatures",
-  },
-  "EternalRichPresence/EternalRichPresenceWebSetup": {
-    src: EternalRichPresence_EternalRichPresenceWebSetup_1600webp,
-    width: 1600,
-    height: 1000,
-    avif: { 1600: EternalRichPresence_EternalRichPresenceWebSetup_1600avif },
-    webp: { 1600: EternalRichPresence_EternalRichPresenceWebSetup_1600webp },
-    thumb: EternalRichPresence_EternalRichPresenceWebSetup_thumb,
-    lqip: lqip["EternalRichPresence/EternalRichPresenceWebSetup"],
-    lqipKey: "EternalRichPresence/EternalRichPresenceWebSetup",
-  },
   "EternalRichPresence/EternalRichPresenceDiscordProfileView": {
     src: EternalRichPresence_EternalRichPresenceDiscordProfileView_759webp,
     width: 759,
@@ -514,6 +600,16 @@ export const images = {
     thumb: EternalRichPresence_EternalRichPresenceDiscordProfileView_thumb,
     lqip: lqip["EternalRichPresence/EternalRichPresenceDiscordProfileView"],
     lqipKey: "EternalRichPresence/EternalRichPresenceDiscordProfileView",
+  },
+  "EternalRichPresence/EternalRichPresenceDiscordCard": {
+    src: EternalRichPresence_EternalRichPresenceDiscordCard_718webp,
+    width: 718,
+    height: 212,
+    avif: { 718: EternalRichPresence_EternalRichPresenceDiscordCard_718avif },
+    webp: { 718: EternalRichPresence_EternalRichPresenceDiscordCard_718webp },
+    thumb: EternalRichPresence_EternalRichPresenceDiscordCard_thumb,
+    lqip: lqip["EternalRichPresence/EternalRichPresenceDiscordCard"],
+    lqipKey: "EternalRichPresence/EternalRichPresenceDiscordCard",
   },
   "EternalRichPresence/EternalRichPresenceTerminal": {
     src: EternalRichPresence_EternalRichPresenceTerminal_758webp,
@@ -525,45 +621,345 @@ export const images = {
     lqip: lqip["EternalRichPresence/EternalRichPresenceTerminal"],
     lqipKey: "EternalRichPresence/EternalRichPresenceTerminal",
   },
-  "EternalMonitor/EternalMonitorWebLanding": {
-    src: EternalMonitor_EternalMonitorWebLanding_1600webp,
+  "EternalRichPresence/EternalRichPresenceSite2026": {
+    src: EternalRichPresence_EternalRichPresenceSite2026_1600webp,
     width: 1600,
     height: 1000,
-    avif: { 1600: EternalMonitor_EternalMonitorWebLanding_1600avif },
-    webp: { 1600: EternalMonitor_EternalMonitorWebLanding_1600webp },
-    thumb: EternalMonitor_EternalMonitorWebLanding_thumb,
-    lqip: lqip["EternalMonitor/EternalMonitorWebLanding"],
-    lqipKey: "EternalMonitor/EternalMonitorWebLanding",
+    avif: { 1600: EternalRichPresence_EternalRichPresenceSite2026_1600avif },
+    webp: { 1600: EternalRichPresence_EternalRichPresenceSite2026_1600webp },
+    thumb: EternalRichPresence_EternalRichPresenceSite2026_thumb,
+    lqip: lqip["EternalRichPresence/EternalRichPresenceSite2026"],
+    lqipKey: "EternalRichPresence/EternalRichPresenceSite2026",
   },
-  "EternalMonitor/EternalMonitorWebFeatures": {
-    src: EternalMonitor_EternalMonitorWebFeatures_1600webp,
+  "EternalRichPresence/EternalRichPresenceSetup2026": {
+    src: EternalRichPresence_EternalRichPresenceSetup2026_1600webp,
     width: 1600,
     height: 1000,
-    avif: { 1600: EternalMonitor_EternalMonitorWebFeatures_1600avif },
-    webp: { 1600: EternalMonitor_EternalMonitorWebFeatures_1600webp },
-    thumb: EternalMonitor_EternalMonitorWebFeatures_thumb,
-    lqip: lqip["EternalMonitor/EternalMonitorWebFeatures"],
-    lqipKey: "EternalMonitor/EternalMonitorWebFeatures",
+    avif: { 1600: EternalRichPresence_EternalRichPresenceSetup2026_1600avif },
+    webp: { 1600: EternalRichPresence_EternalRichPresenceSetup2026_1600webp },
+    thumb: EternalRichPresence_EternalRichPresenceSetup2026_thumb,
+    lqip: lqip["EternalRichPresence/EternalRichPresenceSetup2026"],
+    lqipKey: "EternalRichPresence/EternalRichPresenceSetup2026",
   },
-  "EternalMonitor/EternalMonitorPCView": {
-    src: EternalMonitor_EternalMonitorPCView_895webp,
-    width: 895,
-    height: 596,
-    avif: { 895: EternalMonitor_EternalMonitorPCView_895avif },
-    webp: { 895: EternalMonitor_EternalMonitorPCView_895webp },
-    thumb: EternalMonitor_EternalMonitorPCView_thumb,
-    lqip: lqip["EternalMonitor/EternalMonitorPCView"],
-    lqipKey: "EternalMonitor/EternalMonitorPCView",
+  "EternalMonitor/HeroPoster": {
+    src: EternalMonitor_HeroPoster_1920webp,
+    width: 1920,
+    height: 1200,
+    avif: { 1280: EternalMonitor_HeroPoster_1280avif, 1920: EternalMonitor_HeroPoster_1920avif },
+    webp: { 1280: EternalMonitor_HeroPoster_1280webp, 1920: EternalMonitor_HeroPoster_1920webp },
+    thumb: EternalMonitor_HeroPoster_thumb,
+    lqip: lqip["EternalMonitor/HeroPoster"],
+    lqipKey: "EternalMonitor/HeroPoster",
   },
-  "EternalMonitor/EternalMonitorIpadView": {
-    src: EternalMonitor_EternalMonitorIpadView_1352webp,
-    width: 1352,
-    height: 1878,
-    avif: { 1352: EternalMonitor_EternalMonitorIpadView_1352avif },
-    webp: { 1352: EternalMonitor_EternalMonitorIpadView_1352webp },
-    thumb: EternalMonitor_EternalMonitorIpadView_thumb,
-    lqip: lqip["EternalMonitor/EternalMonitorIpadView"],
-    lqipKey: "EternalMonitor/EternalMonitorIpadView",
+  "EternalMonitor/StreamSecondScreenInline": {
+    src: EternalMonitor_StreamSecondScreenInline_1288webp,
+    width: 1288,
+    height: 684,
+    avif: { 1288: EternalMonitor_StreamSecondScreenInline_1288avif },
+    webp: { 1288: EternalMonitor_StreamSecondScreenInline_1288webp },
+    thumb: EternalMonitor_StreamSecondScreenInline_thumb,
+    lqip: lqip["EternalMonitor/StreamSecondScreenInline"],
+    lqipKey: "EternalMonitor/StreamSecondScreenInline",
+  },
+  "EternalMonitor/SettingsResolutionInline": {
+    src: EternalMonitor_SettingsResolutionInline_1288webp,
+    width: 1288,
+    height: 990,
+    avif: { 1288: EternalMonitor_SettingsResolutionInline_1288avif },
+    webp: { 1288: EternalMonitor_SettingsResolutionInline_1288webp },
+    thumb: EternalMonitor_SettingsResolutionInline_thumb,
+    lqip: lqip["EternalMonitor/SettingsResolutionInline"],
+    lqipKey: "EternalMonitor/SettingsResolutionInline",
+  },
+  "EternalMonitor/PerformanceInline": {
+    src: EternalMonitor_PerformanceInline_1288webp,
+    width: 1288,
+    height: 1184,
+    avif: { 1288: EternalMonitor_PerformanceInline_1288avif },
+    webp: { 1288: EternalMonitor_PerformanceInline_1288webp },
+    thumb: EternalMonitor_PerformanceInline_thumb,
+    lqip: lqip["EternalMonitor/PerformanceInline"],
+    lqipKey: "EternalMonitor/PerformanceInline",
+  },
+  "EternalMonitor/PairingQrInline": {
+    src: EternalMonitor_PairingQrInline_756webp,
+    width: 756,
+    height: 1061,
+    avif: { 756: EternalMonitor_PairingQrInline_756avif },
+    webp: { 756: EternalMonitor_PairingQrInline_756webp },
+    thumb: EternalMonitor_PairingQrInline_thumb,
+    lqip: lqip["EternalMonitor/PairingQrInline"],
+    lqipKey: "EternalMonitor/PairingQrInline",
+  },
+  "EternalMonitor/IpadConnectInline": {
+    src: EternalMonitor_IpadConnectInline_1200webp,
+    width: 1200,
+    height: 1503,
+    avif: { 1200: EternalMonitor_IpadConnectInline_1200avif },
+    webp: { 1200: EternalMonitor_IpadConnectInline_1200webp },
+    thumb: EternalMonitor_IpadConnectInline_thumb,
+    lqip: lqip["EternalMonitor/IpadConnectInline"],
+    lqipKey: "EternalMonitor/IpadConnectInline",
+  },
+  "EternalMonitor/IpadSettingsPictureInline": {
+    src: EternalMonitor_IpadSettingsPictureInline_1224webp,
+    width: 1224,
+    height: 1304,
+    avif: { 1224: EternalMonitor_IpadSettingsPictureInline_1224avif },
+    webp: { 1224: EternalMonitor_IpadSettingsPictureInline_1224webp },
+    thumb: EternalMonitor_IpadSettingsPictureInline_thumb,
+    lqip: lqip["EternalMonitor/IpadSettingsPictureInline"],
+    lqipKey: "EternalMonitor/IpadSettingsPictureInline",
+  },
+  "EternalMonitor/IpadDrawingModeInline": {
+    src: EternalMonitor_IpadDrawingModeInline_1224webp,
+    width: 1224,
+    height: 964,
+    avif: { 1224: EternalMonitor_IpadDrawingModeInline_1224avif },
+    webp: { 1224: EternalMonitor_IpadDrawingModeInline_1224webp },
+    thumb: EternalMonitor_IpadDrawingModeInline_thumb,
+    lqip: lqip["EternalMonitor/IpadDrawingModeInline"],
+    lqipKey: "EternalMonitor/IpadDrawingModeInline",
+  },
+  "EternalMonitor/StreamSecondScreen": {
+    src: EternalMonitor_StreamSecondScreen_1800webp,
+    width: 1800,
+    height: 1796,
+    avif: { 1280: EternalMonitor_StreamSecondScreen_1280avif, 1800: EternalMonitor_StreamSecondScreen_1800avif },
+    webp: { 1280: EternalMonitor_StreamSecondScreen_1280webp, 1800: EternalMonitor_StreamSecondScreen_1800webp },
+    thumb: EternalMonitor_StreamSecondScreen_thumb,
+    lqip: lqip["EternalMonitor/StreamSecondScreen"],
+    lqipKey: "EternalMonitor/StreamSecondScreen",
+  },
+  "EternalMonitor/SettingsResolution": {
+    src: EternalMonitor_SettingsResolution_1800webp,
+    width: 1800,
+    height: 1970,
+    avif: { 1280: EternalMonitor_SettingsResolution_1280avif, 1800: EternalMonitor_SettingsResolution_1800avif },
+    webp: { 1280: EternalMonitor_SettingsResolution_1280webp, 1800: EternalMonitor_SettingsResolution_1800webp },
+    thumb: EternalMonitor_SettingsResolution_thumb,
+    lqip: lqip["EternalMonitor/SettingsResolution"],
+    lqipKey: "EternalMonitor/SettingsResolution",
+  },
+  "EternalMonitor/Performance": {
+    src: EternalMonitor_Performance_1800webp,
+    width: 1800,
+    height: 1962,
+    avif: { 1280: EternalMonitor_Performance_1280avif, 1800: EternalMonitor_Performance_1800avif },
+    webp: { 1280: EternalMonitor_Performance_1280webp, 1800: EternalMonitor_Performance_1800webp },
+    thumb: EternalMonitor_Performance_thumb,
+    lqip: lqip["EternalMonitor/Performance"],
+    lqipKey: "EternalMonitor/Performance",
+  },
+  "EternalMonitor/PairingQr": {
+    src: EternalMonitor_PairingQr_2080webp,
+    width: 2080,
+    height: 1880,
+    avif: { 1280: EternalMonitor_PairingQr_1280avif, 2080: EternalMonitor_PairingQr_2080avif },
+    webp: { 1280: EternalMonitor_PairingQr_1280webp, 2080: EternalMonitor_PairingQr_2080webp },
+    thumb: EternalMonitor_PairingQr_thumb,
+    lqip: lqip["EternalMonitor/PairingQr"],
+    lqipKey: "EternalMonitor/PairingQr",
+  },
+  "EternalMonitor/IpadConnectFramed": {
+    src: EternalMonitor_IpadConnectFramed_2516webp,
+    width: 2516,
+    height: 1764,
+    avif: { 1280: EternalMonitor_IpadConnectFramed_1280avif, 2516: EternalMonitor_IpadConnectFramed_2516avif },
+    webp: { 1280: EternalMonitor_IpadConnectFramed_1280webp, 2516: EternalMonitor_IpadConnectFramed_2516webp },
+    thumb: EternalMonitor_IpadConnectFramed_thumb,
+    lqip: lqip["EternalMonitor/IpadConnectFramed"],
+    lqipKey: "EternalMonitor/IpadConnectFramed",
+  },
+  "EternalMonitor/IpadSettingsPictureFramed": {
+    src: EternalMonitor_IpadSettingsPictureFramed_2516webp,
+    width: 2516,
+    height: 1764,
+    avif: { 1280: EternalMonitor_IpadSettingsPictureFramed_1280avif, 2516: EternalMonitor_IpadSettingsPictureFramed_2516avif },
+    webp: { 1280: EternalMonitor_IpadSettingsPictureFramed_1280webp, 2516: EternalMonitor_IpadSettingsPictureFramed_2516webp },
+    thumb: EternalMonitor_IpadSettingsPictureFramed_thumb,
+    lqip: lqip["EternalMonitor/IpadSettingsPictureFramed"],
+    lqipKey: "EternalMonitor/IpadSettingsPictureFramed",
+  },
+  "EternalMonitor/IpadDrawingModeFramed": {
+    src: EternalMonitor_IpadDrawingModeFramed_2516webp,
+    width: 2516,
+    height: 1764,
+    avif: { 1280: EternalMonitor_IpadDrawingModeFramed_1280avif, 2516: EternalMonitor_IpadDrawingModeFramed_2516avif },
+    webp: { 1280: EternalMonitor_IpadDrawingModeFramed_1280webp, 2516: EternalMonitor_IpadDrawingModeFramed_2516webp },
+    thumb: EternalMonitor_IpadDrawingModeFramed_thumb,
+    lqip: lqip["EternalMonitor/IpadDrawingModeFramed"],
+    lqipKey: "EternalMonitor/IpadDrawingModeFramed",
+  },
+  "Clawtrate/HeroPoster": {
+    src: Clawtrate_HeroPoster_1920webp,
+    width: 1920,
+    height: 1200,
+    avif: { 1280: Clawtrate_HeroPoster_1280avif, 1920: Clawtrate_HeroPoster_1920avif },
+    webp: { 1280: Clawtrate_HeroPoster_1280webp, 1920: Clawtrate_HeroPoster_1920webp },
+    thumb: Clawtrate_HeroPoster_thumb,
+    lqip: lqip["Clawtrate/HeroPoster"],
+    lqipKey: "Clawtrate/HeroPoster",
+  },
+  "Clawtrate/ComputerInline": {
+    src: Clawtrate_ComputerInline_1228webp,
+    width: 1228,
+    height: 1346,
+    avif: { 1228: Clawtrate_ComputerInline_1228avif },
+    webp: { 1228: Clawtrate_ComputerInline_1228webp },
+    thumb: Clawtrate_ComputerInline_thumb,
+    lqip: lqip["Clawtrate/ComputerInline"],
+    lqipKey: "Clawtrate/ComputerInline",
+  },
+  "Clawtrate/FixInline": {
+    src: Clawtrate_FixInline_1135webp,
+    width: 1135,
+    height: 1150,
+    avif: { 1135: Clawtrate_FixInline_1135avif },
+    webp: { 1135: Clawtrate_FixInline_1135webp },
+    thumb: Clawtrate_FixInline_thumb,
+    lqip: lqip["Clawtrate/FixInline"],
+    lqipKey: "Clawtrate/FixInline",
+  },
+  "Clawtrate/HandoffInline": {
+    src: Clawtrate_HandoffInline_1130webp,
+    width: 1130,
+    height: 1090,
+    avif: { 1130: Clawtrate_HandoffInline_1130avif },
+    webp: { 1130: Clawtrate_HandoffInline_1130webp },
+    thumb: Clawtrate_HandoffInline_thumb,
+    lqip: lqip["Clawtrate/HandoffInline"],
+    lqipKey: "Clawtrate/HandoffInline",
+  },
+  "Clawtrate/MessagedInline": {
+    src: Clawtrate_MessagedInline_1320webp,
+    width: 1320,
+    height: 834,
+    avif: { 1320: Clawtrate_MessagedInline_1320avif },
+    webp: { 1320: Clawtrate_MessagedInline_1320webp },
+    thumb: Clawtrate_MessagedInline_thumb,
+    lqip: lqip["Clawtrate/MessagedInline"],
+    lqipKey: "Clawtrate/MessagedInline",
+  },
+  "Clawtrate/ChartInline": {
+    src: Clawtrate_ChartInline_1408webp,
+    width: 1408,
+    height: 1160,
+    avif: { 1408: Clawtrate_ChartInline_1408avif },
+    webp: { 1408: Clawtrate_ChartInline_1408webp },
+    thumb: Clawtrate_ChartInline_thumb,
+    lqip: lqip["Clawtrate/ChartInline"],
+    lqipKey: "Clawtrate/ChartInline",
+  },
+  "Clawtrate/RoutinesInline": {
+    src: Clawtrate_RoutinesInline_1460webp,
+    width: 1460,
+    height: 1210,
+    avif: { 1460: Clawtrate_RoutinesInline_1460avif },
+    webp: { 1460: Clawtrate_RoutinesInline_1460webp },
+    thumb: Clawtrate_RoutinesInline_thumb,
+    lqip: lqip["Clawtrate/RoutinesInline"],
+    lqipKey: "Clawtrate/RoutinesInline",
+  },
+  "Clawtrate/BudgetInline": {
+    src: Clawtrate_BudgetInline_1094webp,
+    width: 1094,
+    height: 1074,
+    avif: { 1094: Clawtrate_BudgetInline_1094avif },
+    webp: { 1094: Clawtrate_BudgetInline_1094webp },
+    thumb: Clawtrate_BudgetInline_thumb,
+    lqip: lqip["Clawtrate/BudgetInline"],
+    lqipKey: "Clawtrate/BudgetInline",
+  },
+  "Clawtrate/Computer": {
+    src: Clawtrate_Computer_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Computer_1280avif, 2880: Clawtrate_Computer_2880avif },
+    webp: { 1280: Clawtrate_Computer_1280webp, 2880: Clawtrate_Computer_2880webp },
+    thumb: Clawtrate_Computer_thumb,
+    lqip: lqip["Clawtrate/Computer"],
+    lqipKey: "Clawtrate/Computer",
+  },
+  "Clawtrate/Fix": {
+    src: Clawtrate_Fix_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Fix_1280avif, 2880: Clawtrate_Fix_2880avif },
+    webp: { 1280: Clawtrate_Fix_1280webp, 2880: Clawtrate_Fix_2880webp },
+    thumb: Clawtrate_Fix_thumb,
+    lqip: lqip["Clawtrate/Fix"],
+    lqipKey: "Clawtrate/Fix",
+  },
+  "Clawtrate/Handoff": {
+    src: Clawtrate_Handoff_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Handoff_1280avif, 2880: Clawtrate_Handoff_2880avif },
+    webp: { 1280: Clawtrate_Handoff_1280webp, 2880: Clawtrate_Handoff_2880webp },
+    thumb: Clawtrate_Handoff_thumb,
+    lqip: lqip["Clawtrate/Handoff"],
+    lqipKey: "Clawtrate/Handoff",
+  },
+  "Clawtrate/Messaged": {
+    src: Clawtrate_Messaged_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Messaged_1280avif, 2880: Clawtrate_Messaged_2880avif },
+    webp: { 1280: Clawtrate_Messaged_1280webp, 2880: Clawtrate_Messaged_2880webp },
+    thumb: Clawtrate_Messaged_thumb,
+    lqip: lqip["Clawtrate/Messaged"],
+    lqipKey: "Clawtrate/Messaged",
+  },
+  "Clawtrate/Chart": {
+    src: Clawtrate_Chart_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Chart_1280avif, 2880: Clawtrate_Chart_2880avif },
+    webp: { 1280: Clawtrate_Chart_1280webp, 2880: Clawtrate_Chart_2880webp },
+    thumb: Clawtrate_Chart_thumb,
+    lqip: lqip["Clawtrate/Chart"],
+    lqipKey: "Clawtrate/Chart",
+  },
+  "Clawtrate/Routines": {
+    src: Clawtrate_Routines_2880webp,
+    width: 2880,
+    height: 1800,
+    avif: { 1280: Clawtrate_Routines_1280avif, 2880: Clawtrate_Routines_2880avif },
+    webp: { 1280: Clawtrate_Routines_1280webp, 2880: Clawtrate_Routines_2880webp },
+    thumb: Clawtrate_Routines_thumb,
+    lqip: lqip["Clawtrate/Routines"],
+    lqipKey: "Clawtrate/Routines",
+  },
+  "Clawtrate/Budget": {
+    src: Clawtrate_Budget_2880webp,
+    width: 2880,
+    height: 1634,
+    avif: { 1280: Clawtrate_Budget_1280avif, 2880: Clawtrate_Budget_2880avif },
+    webp: { 1280: Clawtrate_Budget_1280webp, 2880: Clawtrate_Budget_2880webp },
+    thumb: Clawtrate_Budget_thumb,
+    lqip: lqip["Clawtrate/Budget"],
+    lqipKey: "Clawtrate/Budget",
+  },
+  "Products/ClawtrateLogo": {
+    src: Products_ClawtrateLogo_256webp,
+    width: 256,
+    height: 256,
+    avif: { 256: Products_ClawtrateLogo_256avif },
+    webp: { 256: Products_ClawtrateLogo_256webp },
+    thumb: Products_ClawtrateLogo_thumb,
+    lqip: lqip["Products/ClawtrateLogo"],
+    lqipKey: "Products/ClawtrateLogo",
+  },
+  "Products/EternalMonitorIcon": {
+    src: Products_EternalMonitorIcon_256webp,
+    width: 256,
+    height: 256,
+    avif: { 256: Products_EternalMonitorIcon_256avif },
+    webp: { 256: Products_EternalMonitorIcon_256webp },
+    thumb: Products_EternalMonitorIcon_thumb,
+    lqip: lqip["Products/EternalMonitorIcon"],
+    lqipKey: "Products/EternalMonitorIcon",
   },
   "Facial/FacialRecognitionFrontPage": {
     src: Facial_FacialRecognitionFrontPage_1600webp,

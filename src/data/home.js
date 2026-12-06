@@ -55,6 +55,12 @@ export const intro = {
     "I like to work with deeply architected systems. Most of my work tends to revolve around automating, but I usually just kinda build a solution to anything really. My favorite areas are systems, infrastructure, AI tooling and backend.",
 };
 
+// The line under his name. Under it, Boston and Seattle with their local
+// times (src/front/clock.js). profile.base stays what the rest of the site
+// reads for where he is based.
+// In two halves, which a narrow screen wraps between and never inside.
+export const headline = ["Software Engineer,", "applied AI and systems"];
+
 // Fun ones, set down the page beside the sections they go with. Ali's five
 // run top to bottom in the order he gave them; the rest sit with the section
 // they belong to. Alt text for the playground's three is life.js's and
@@ -147,15 +153,15 @@ export const timeline = [
   },
 ];
 
-// Four, chosen to cover the range: systems, a mod, a desktop tool, a product.
-// `line` is the one sentence a row shows closed; opening it shows the
-// project's own description, stack and links from projects.js, and the way
-// to its page.
+// The three products, in the order Ali gave: each a row with its logo, its
+// name, this one sentence and its stars, and the whole row a link to its
+// page (src/data/work.js), where the rest is. Each sentence fits one line of
+// the column on a laptop, so the three rows are the same height. Their
+// pages link to each other in this order too.
 export const built = [
-  { slug: "eternal-monitor", line: "Turns an iPad into a wireless second display for Windows." },
-  { slug: "eternal-exchange", line: "Equivalent-exchange alchemy for Minecraft, on Fabric." },
-  { slug: "eternal-rich-presence", line: "Puts Apple Music on your Discord profile." },
-  { slug: "exerly-fitness", line: "A fitness platform with an AI coach. Live on the web, iOS in review." },
+  { slug: "clawtrate", line: "A desktop app for your OpenClaw bots, in beta on the Mac." },
+  { slug: "eternal-monitor", line: "Turns an iPad into a second display for Windows." },
+  { slug: "eternal-rich-presence", line: "Shows your Apple Music or Spotify song on Discord." },
 ];
 
 export const playgroundCard = {

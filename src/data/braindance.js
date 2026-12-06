@@ -179,7 +179,7 @@ export const CLUES = [
     layer: "visual",
     kicker: "Gig · Live",
     title: "Sideband",
-    body: "The studio I co-founded in Boston. Four founders, six products, four of them live, and no client work. I started it so younger engineers can get mentoring for free while I keep getting better.",
+    body: "The studio I co-founded in Boston. Five founders, shipping our own software. I started it so younger engineers can get mentoring for free while I keep getting better.",
     links: [{ label: "sideband.studio", href: "https://sideband.studio" }, writeUp("sideband")],
   },
   {
@@ -209,7 +209,7 @@ export const CLUES = [
   {
     id: "eternal-monitor",
     layer: "visual",
-    kicker: "Gig · In development",
+    kicker: "Gig · Live",
     title: "Eternal Monitor",
     body: "I refused to pay $40 for an iPad second-screen app that lagged, so I wrote my own. Rust on Windows, Swift on the iPad, hardware H.264 at both ends and my own UDP protocol in between.",
     links: [{ label: "eternalmonitor.dev", href: "https://eternalmonitor.dev" }, writeUp("eternal-monitor")],

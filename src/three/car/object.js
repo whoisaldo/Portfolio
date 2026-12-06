@@ -1,4 +1,4 @@
-import { loadModelWithDeadline } from "../../world/load-deadline.js";
+import { loadModelWithDeadline, withLoadDeadline } from "../../world/load-deadline.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { s4ModelUrl } from "../../data/s4";
@@ -33,8 +33,21 @@ const unavailable = (kind) => Object.assign(new Error(cars[kind].unavailable), {
 // can be retried; each mounted scene gets its own disposable GPU resources.
 // Only the S4 reports to the city's loading bar: the S6 is the garage's. A
 // car that is not available rejects at once and fetches nothing.
-export function preloadCar(kind = "s4") {
+//
+// `within` (ms) is the homepage garage's: a car that has not come that long
+// after it was asked for is a failed load for that caller, and so is one
+// still on its way when the caller's `signal` aborts (the garage is left).
+// A download the garage started and nobody else waits for is then dropped
+// and forgotten, so the next ask makes a fresh request; one the playground
+// waits on as well runs on for it as it always has. Without `within`
+// nothing here changes.
+export function preloadCar(kind = "s4", { within, signal } = {}) {
   if (cars[kind].unavailable) return Promise.reject(unavailable(kind));
+  if (within !== undefined) {
+    if (!pending[kind]) startOwned(kind);
+    return arriveWithin(kind, pending[kind], within, signal);
+  }
+  if (owned[kind] && owned[kind].promise === pending[kind]) owned[kind].held = true;
   if (!pending[kind]) {
     const progress = kind === "s4" ? (e) => markBytes("car", e.loaded, e.total) : undefined;
     // The early S6 prefetch leaves the door's audio ahead on a slow link.
@@ -44,6 +57,121 @@ export function preloadCar(kind = "s4") {
       .catch((error) => { pending[kind] = null; throw error; });
   }
   return pending[kind];
+}
+
+// The downloads the garage started: each one's abort, how many garage
+// callers are still waiting on it, and whether a caller without a deadline
+// waits on it too.
+const owned = {};
+
+// The same request and parse as the playground's own (the S4 through a
+// fetch of its own, reporting to the city's loading bar as before; the S6
+// under the same inactivity deadline), but one the garage can drop: three's
+// FileLoader keeps a request it started in a map of its own, where a stalled
+// one would catch the next ask too.
+function startOwned(kind) {
+  const controller = new AbortController();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const url = cars[kind].url;
+  const load =
+    kind === "s6"
+      ? withLoadDeadline((signal, touch) => fetchModel(url, loader, { signal: either(signal, controller.signal), priority: "low", onChunk: touch }))
+      : fetchModel(url, loader, { signal: controller.signal, onChunk: (got, total) => markBytes("car", got, total) });
+  const entry = { controller, waiting: 0, held: false, promise: null };
+  const promise = load
+    .then((gltf) => { sources[kind] = gltf.scene; })
+    .catch((error) => {
+      if (pending[kind] === promise) pending[kind] = null;
+      throw error;
+    })
+    .finally(() => {
+      if (owned[kind] === entry) owned[kind] = null;
+    });
+  // Dropped with no one waiting, it rejects into nothing.
+  promise.catch(() => {});
+  entry.promise = promise;
+  owned[kind] = entry;
+  pending[kind] = promise;
+}
+
+// A signal that aborts when either does (AbortSignal.any is too new for
+// some of the phones that come here).
+function either(a, b) {
+  const both = new AbortController();
+  for (const s of [a, b]) {
+    if (s.aborted) both.abort(s.reason);
+    else s.addEventListener("abort", () => both.abort(s.reason), { once: true });
+  }
+  return both.signal;
+}
+
+async function fetchModel(url, loader, { signal, priority = "auto", onChunk }) {
+  const response = await fetch(url, { signal, priority });
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const total = Number(response.headers.get("X-File-Size") || response.headers.get("Content-Length")) || 0;
+  const reader = response.body.getReader();
+  const chunks = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value.byteLength) continue;
+      chunks.push(value);
+      length += value.byteLength;
+      onChunk?.(length, total);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const data = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    data.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return loader.parseAsync(data.buffer, url.slice(0, url.lastIndexOf("/") + 1));
+}
+
+// `promise` for one caller with a deadline: rejected `ms` after the ask if
+// it has not settled, or when `signal` aborts before it has. Either way the
+// download is dropped if it is the garage's and no one else is waiting.
+function arriveWithin(kind, promise, ms, signal) {
+  const entry = owned[kind]?.promise === promise ? owned[kind] : null;
+  if (entry) entry.waiting++;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const settle = () => {
+      if (settled) return false;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", left);
+      if (entry) entry.waiting--;
+      return true;
+    };
+    // Forgotten as well as aborted: one whose bytes all came but whose
+    // parse never ends has nothing left to abort.
+    const giveUp = (error) => {
+      if (!settle()) return;
+      if (entry && !entry.held && entry.waiting === 0) {
+        entry.controller.abort(error);
+        if (pending[kind] === promise) pending[kind] = null;
+        if (owned[kind] === entry) owned[kind] = null;
+      }
+      reject(error);
+    };
+    const timer = setTimeout(
+      () => giveUp(Object.assign(new Error(`The Audi ${kind.toUpperCase()} did not arrive within ${ms / 1000} s.`), { code: "load-late" })),
+      ms,
+    );
+    const left = () => giveUp(Object.assign(new Error(`The Audi ${kind.toUpperCase()} was no longer waited for.`), { code: "load-left" }));
+    if (signal?.aborted) left();
+    else signal?.addEventListener("abort", left, { once: true });
+    promise.then(
+      (value) => settle() && resolve(value),
+      (error) => settle() && reject(error),
+    );
+  });
 }
 
 // No-argument callers keep the synchronous loader contract. Inspection
