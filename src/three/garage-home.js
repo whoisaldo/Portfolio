@@ -31,6 +31,9 @@ const MIRROR = 0.42;
 const MIRROR_DEPTH = 0.9;
 // Each lamp's own strength (its model's) times this at rest and at full.
 // The S4's lit details are one dim picture, the S6's strips bright already.
+// A model that has not come this long after it was asked for is a failed
+// load: the poster stays.
+const ARRIVE_MS = 20000;
 const LAMPS = { s4: { rest: 2, full: 7 }, s6: { rest: 0.4, full: 1.6 } };
 // The lamps' own faces are a few pixels across at this size, so each lamp
 // has a soft glow over it as the door's car does (door-car.js): this
@@ -195,6 +198,16 @@ const groundShader = (reflect) => ({
   `,
 });
 
+/** A sprite's quad, as three makes the one it shares among all sprites. */
+function spriteGeometry() {
+  const geometry = new THREE.BufferGeometry();
+  const buffer = new THREE.InterleavedBuffer(new Float32Array([-0.5, -0.5, 0, 0, 0, 0.5, -0.5, 0, 1, 0, 0.5, 0.5, 0, 1, 1, -0.5, 0.5, 0, 0, 1]), 5);
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  geometry.setAttribute("position", new THREE.InterleavedBufferAttribute(buffer, 3, 0, false));
+  geometry.setAttribute("uv", new THREE.InterleavedBufferAttribute(buffer, 2, 3, false));
+  return geometry;
+}
+
 /** A soft round glow. Laid on premultiplied, as the rest of the canvas is,
  *  so the poster holds it as drawn. */
 function glowTexture() {
@@ -295,9 +308,15 @@ function lowPart(mesh) {
 export function mountGarage(canvas, box, { control, coarse = false, pixelRatio = 1, reduced = false, onReady, onFail, onAngle }) {
   let alive = true;
   let failed = false;
+  // Set once there is something to let go of.
+  let teardown = () => {};
+  // Back to the poster for good: everything this made goes now, the
+  // context with it, not when the page is left.
   const fail = () => {
     if (failed || !alive) return;
     failed = true;
+    alive = false;
+    teardown();
     onFail?.();
   };
   // Asked for directly, so a canvas that cannot have one is a quiet no
@@ -307,6 +326,14 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
     fail();
     return { click() {}, wake() {}, stop() {} };
   }
+  // A context the GPU takes is not asked back: listened for ahead of
+  // three's own listener, which would ask, the poster takes over for the
+  // rest of the visit.
+  const lost = (e) => {
+    e.stopImmediatePropagation();
+    fail();
+  };
+  canvas.addEventListener("webglcontextlost", lost);
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl });
   renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(pixelRatio);
@@ -361,6 +388,12 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
   const glowLevel = { s4: 0, s6: 0 };
   const glow = glowTexture();
   owned.push(glow);
+  // three draws every sprite from one geometry of its own, kept for the
+  // page's life, and each renderer that draws it hangs a listener on it
+  // that holds the renderer, its canvas and the page it was on. The glows
+  // have one of their own, which goes with the rest.
+  const glowGeometry = spriteGeometry();
+  owned.push(glowGeometry);
   const blinks = new Map();
   let loaded = false;
   let dirty = true;
@@ -490,6 +523,8 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
   const ro = new ResizeObserver(resize);
   ro.observe(box);
   ro.observe(canvas);
+  // The stage's own box decides whether to draw, not the canvas, which
+  // reaches below it with nothing but the reflection's end.
   const io = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     if (visible) {
@@ -497,13 +532,7 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
       wake();
     }
   });
-  io.observe(canvas);
-
-  const lost = (e) => {
-    e.preventDefault();
-    fail();
-  };
-  canvas.addEventListener("webglcontextlost", lost);
+  io.observe(box);
 
   const place = (kind, car) => {
     // Only the car: the file's scene also carries two of the modeller's
@@ -632,6 +661,7 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
         shader.fragmentShader = shader.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n\tgl_FragColor.rgb *= gl_FragColor.a;");
       };
       const sprite = new THREE.Sprite(material);
+      sprite.geometry = glowGeometry;
       sprite.layers.set(1);
       car.add(sprite);
       owned.push(sprite.material);
@@ -653,7 +683,27 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
     gu[kind === "s4" ? "uHalfA" : "uHalfB"].value.set(f.body, (f.z[1] - f.z[0]) / 2);
   };
 
-  Promise.all([preloadCar("s4"), preloadCar("s6")])
+  let down = false;
+  teardown = () => {
+    if (down) return;
+    down = true;
+    cancelAnimationFrame(raf);
+    releaseLut(renderer, scene);
+    ro.disconnect();
+    io.disconnect();
+    canvas.removeEventListener("webglcontextlost", lost);
+    for (const car of made) car.userData.dispose();
+    for (const d of owned) d.dispose();
+    ground.geometry.dispose();
+    ground.material.dispose();
+    if (!coarse) ground.dispose();
+    environment.dispose();
+    renderer.dispose();
+    // Lost already when the GPU took it.
+    if (!gl.isContextLost()) renderer.forceContextLoss();
+  };
+
+  Promise.all([preloadCar("s4", { within: ARRIVE_MS }), preloadCar("s6", { within: ARRIVE_MS })])
     .then(() => {
       if (!alive) return;
       place("s4", createObject("s4"));
@@ -692,19 +742,7 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
     wake,
     stop() {
       alive = false;
-      cancelAnimationFrame(raf);
-      releaseLut(renderer, scene);
-      ro.disconnect();
-      io.disconnect();
-      canvas.removeEventListener("webglcontextlost", lost);
-      for (const car of made) car.userData.dispose();
-      for (const d of owned) d.dispose();
-      ground.geometry.dispose();
-      ground.material.dispose();
-      if (!coarse) ground.dispose();
-      environment.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
+      teardown();
     },
   };
 }

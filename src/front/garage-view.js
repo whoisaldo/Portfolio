@@ -290,8 +290,9 @@ export function releaseSpeed(samples, now) {
   return Math.max(-DRAG.maxSpeed, Math.min(DRAG.maxSpeed, speed));
 }
 
-/** Whether a press was a click: it barely moved and lifted soon. */
-export const isClick = (dx, dy, ms) => Math.hypot(dx, dy) < DRAG.clickSlop && ms < DRAG.clickMs;
+/** Whether a press was a click: it never went further than the slop from
+ *  where it went down (`far`, in pixels) and lifted soon. */
+export const isClick = (far, ms) => far < DRAG.clickSlop && ms < DRAG.clickMs;
 
 // ---- on its own ----------------------------------------------------------
 
@@ -381,13 +382,14 @@ export function createControl({ reduced = false } = {}) {
       const before = { azimuth, driftFrom, released };
       hold(t);
       turn = null;
-      press = { x, y, t, tilt, before, from: { azimuth, elevation }, samples: [[t, x]] };
+      press = { x, y, t, tilt, before, from: { azimuth, elevation }, samples: [[t, x]], far: 0 };
     },
     /** The pointer moved; true when the view changed. */
     move(x, y, t) {
       if (!press) return false;
       const next = dragged(press.from, x - press.x, y - press.y, { tilt: press.tilt });
       press.samples.push([t, x]);
+      press.far = Math.max(press.far, Math.hypot(x - press.x, y - press.y));
       if (press.samples.length > 12) press.samples.shift();
       const changed = next.azimuth !== azimuth || next.elevation !== elevation;
       azimuth = next.azimuth;
@@ -401,7 +403,8 @@ export function createControl({ reduced = false } = {}) {
       if (!press) return false;
       const p = press;
       press = null;
-      const click = !cancel && isClick(x - p.x, y - p.y, t - p.t);
+      // As far as it ever went, so out and back again is a drag.
+      const click = !cancel && isClick(Math.max(p.far, Math.hypot(x - p.x, y - p.y)), t - p.t);
       if (cancel || click) {
         ({ azimuth, driftFrom, released } = p.before);
         elevation = p.from.elevation;

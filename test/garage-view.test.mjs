@@ -196,6 +196,22 @@ test("a touch the page takes to scroll, and a click, leave the view and its drif
   assert.ok(near(c.view(7200).azimuth, VIEW.azimuth + drift(7.2)));
 });
 
+test("a press that went further than the slop is no click, even let go where it started", () => {
+  const c = createControl({ reduced: true });
+  c.down(100, 100, 0);
+  c.move(180, 100, 60);
+  c.move(100, 100, 120);
+  assert.equal(c.up(100, 100, 160), false);
+  // Within the slop all the way, out and back, it is one.
+  c.down(100, 100, 1000);
+  c.move(105, 100, 1050);
+  c.move(100, 100, 1100);
+  assert.equal(c.up(100, 100, 1150), true);
+  // And too long a press is none.
+  c.down(100, 100, 2000);
+  assert.equal(c.up(100, 100, 2400), false);
+});
+
 test("let go mid-drag, it coasts on, halving its speed every 0.4 s, and stops", () => {
   assert.ok(near(coast(100, 0.4), 50));
   assert.ok(near(coast(100, 0.8), 25));
@@ -319,9 +335,9 @@ test("under reduced motion: no drift, no coasting, and keys turn at once", () =>
 });
 
 test("a press that barely moves and lifts soon is a click", () => {
-  assert.ok(isClick(3, 3, 150));
-  assert.ok(!isClick(6, 0, 150));
-  assert.ok(!isClick(0, 0, DRAG.clickMs));
+  assert.ok(isClick(Math.hypot(3, 3), 150));
+  assert.ok(!isClick(6, 150));
+  assert.ok(!isClick(0, DRAG.clickMs));
   const c = createControl();
   c.down(10, 10, 0);
   c.move(12, 11, 50);

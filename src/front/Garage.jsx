@@ -9,7 +9,8 @@
 // asking to save data, or if the GPU lets the canvas go, the picture is all
 // there is, and nothing says so.
 //
-// The box is the control: one slider a keyboard turns 15 degrees a press
+// Once the cars are live the box is the control: one slider a keyboard
+// turns 15 degrees a press
 // (Home goes back to rest), a mouse or a pen drags round and up and down,
 // and a finger swipes it round while an up or down swipe scrolls the page.
 // A click on a car, without a drag, blinks its lamps. The view's numbers are
@@ -122,20 +123,21 @@ export default function Garage() {
     moved();
   };
 
-  const slider =
-    stage === "off"
-      ? {}
-      : {
-          role: "slider",
-          tabIndex: 0,
-          "aria-label": "Turn the cars",
-          "aria-orientation": "horizontal",
-          "aria-valuemin": 0,
-          "aria-valuemax": 359,
-          "aria-valuenow": angle,
-          "aria-valuetext": valueText(angle),
-          onKeyDown: key,
-        };
+  // Until the cars are live the stage is only the picture: no slider, no
+  // keys, no drag (down() waits for it too).
+  const slider = live
+    ? {
+        role: "slider",
+        tabIndex: 0,
+        "aria-label": "Turn the cars",
+        "aria-orientation": "horizontal",
+        "aria-valuemin": 0,
+        "aria-valuemax": 359,
+        "aria-valuenow": angle,
+        "aria-valuetext": valueText(angle),
+        onKeyDown: key,
+      }
+    : {};
 
   return (
     <div
