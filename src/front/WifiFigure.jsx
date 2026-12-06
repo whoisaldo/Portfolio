@@ -218,8 +218,16 @@ export default function WifiFigure() {
     run.current?.setNetwork(net.loss, net.held);
   }, [ready, net]);
 
-  const choose = (preset) => setNet((n) => ({ loss: preset.loss, held: preset.held, preset: preset.name, change: n.change + 1 }));
-  const slide = (key) => (value) => setNet((n) => ({ ...n, [key]: value, preset: null, change: n.change + 1 }));
+  // The numbers start again only when a setting really changes. Pressing the
+  // preset in effect does nothing; pressing one whose settings the sliders
+  // are already at selects it and keeps the numbers.
+  const choose = (preset) =>
+    setNet((n) => {
+      if (n.preset === preset.name) return n;
+      const same = n.loss === preset.loss && n.held === preset.held;
+      return { loss: preset.loss, held: preset.held, preset: preset.name, change: n.change + (same ? 0 : 1) };
+    });
+  const slide = (key) => (value) => setNet((n) => (n[key] === value ? n : { ...n, [key]: value, preset: null, change: n.change + 1 }));
 
   return (
     <section ref={section} aria-labelledby={`${id}-title`} className="mt-24 lg:mt-32">
