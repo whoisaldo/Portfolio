@@ -30,7 +30,9 @@
 
 // `logo`, `stars`, `badge`, `pitch`, `sections` and `metrics` are what the
 // front site's page and homepage row read for the three products on the
-// homepage; a page without any of them is drawn without that part.
+// homepage; a page without any of them is drawn without that part. So is
+// `releaseNotes`, the newest changes from a product's release notes on
+// GitHub, which only Clawtrate and Eternal Monitor have.
 
 // `sideband: true` marks a project that ships under Sideband, the studio Ali
 // co-founded, and that he built: he is the main contributor in each one's
@@ -47,6 +49,7 @@ import { img } from "./images";
 // Eternal Monitor's stars, forks, releases and downloads, and every
 // product's stars, refreshed daily by scripts/github-snapshot.mjs.
 import github from "./github.json";
+import { readableNotes } from "./release-notes";
 // Eternal Rich Presence's logo is a vector, eternalrichpresence.dev's own
 // icon, so it skips the raster pipeline.
 import erpLogoSvg from "../assets/Products/eternal-rich-presence.svg";
@@ -71,6 +74,11 @@ const shortDate = (iso) =>
 const monitor = github.eternalMonitor;
 /** A product's stars from the snapshot, or null when it has none for it. */
 const starsOf = (repo) => github.products?.find((p) => p.repo.toLowerCase() === repo.toLowerCase())?.stars ?? null;
+/** A product's latest release and the newest changes in its release notes,
+ *  from the snapshot, for "Latest changes" on its page; or null when it has
+ *  none the page can read (release-notes.js). */
+const releaseNotesOf = (repo) =>
+  readableNotes(github.products?.find((x) => x.repo.toLowerCase() === repo.toLowerCase()), repo);
 /** The stars metric, or nothing, so a page without them leaves no gap. */
 const starsMetric = (repo) => {
   const stars = starsOf(repo);
@@ -546,6 +554,9 @@ export const featuredProjects = [
         body: "The Windows installer is on GitHub Releases and the iPad app is on TestFlight, not the App Store yet. The installer is not code-signed yet either, so Windows SmartScreen asks before it runs. Mirroring works on Windows 10, version 1809 or later, and on Windows 11. Extending is built for Windows 11 and only works on some Windows 10 PCs. Every tap, keystroke and Pencil stroke goes back to the PC. I have not instrumented true glass-to-glass latency, so I don't quote a number for it. MIT, and the repository lives under Sideband now.",
       },
     ],
+    // "Break the Wi-Fi" (src/front/WifiFigure.jsx), after the reading: the
+    // receiver from 0.3.4 and from 0.3.6, live on the same bad network.
+    breakTheWifi: true,
     tech: ["Rust", "SwiftUI", "DXGI", "FFmpeg", "H.264 / HEVC", "VideoToolbox", "Metal", "Opus", "tokio", "mDNS"],
     features: [
       "Extend the desktop onto the iPad, landscape or portrait, or mirror any screen",
@@ -561,6 +572,7 @@ export const featuredProjects = [
     ],
     github: monitor.url,
     live: "https://eternalmonitor.dev",
+    releaseNotes: releaseNotesOf("sidebandstudio/EternalMonitor"),
     film: emFilm,
     shots: emShots,
     // The Work deck gets each screen's whole picture, not the page's crop,
@@ -783,6 +795,7 @@ export const frontProjects = [
     ],
     github: "https://github.com/sidebandstudio/clawtrate",
     live: "https://clawtrate.dev",
+    releaseNotes: releaseNotesOf("sidebandstudio/clawtrate"),
     film: ctFilm,
     shots: ctShots,
     metrics: [

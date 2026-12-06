@@ -155,7 +155,7 @@ before(
     tmp = mkdtempSync(join(tmpdir(), "static-pages-"));
     cpSync(join(repo, "src"), join(tmp, "src"), { recursive: true });
     mkdirSync(join(tmp, "scripts"));
-    for (const f of ["static-pages.mjs", "site-files.mjs", "prerender-blog.jsx"]) cpSync(join(repo, "scripts", f), join(tmp, "scripts", f));
+    for (const f of ["static-pages.mjs", "site-files.mjs", "site-data.mjs", "prerender-blog.jsx"]) cpSync(join(repo, "scripts", f), join(tmp, "scripts", f));
     cpSync(join(repo, "package.json"), join(tmp, "package.json"));
     symlinkSync(join(repo, "node_modules"), join(tmp, "node_modules"), "dir");
     blog = join(tmp, "src", "blog");
@@ -223,6 +223,102 @@ test("an unlisted post's words are in no file but its /read/ page's title and de
       }
     }
   }
+});
+
+// The four files for assistants and the question box (site-data.mjs).
+const FOUR = ["site.json", "llms.txt", "llms-full.txt", "resume.json"];
+const locs = (dist) => [...file(dist, "sitemap.xml").matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+/** Every string in a JSON value, joined: what a reader of the file reads. */
+const strings = (v) => (typeof v === "string" ? v : Array.isArray(v) ? v.map(strings).join("\n") : v && typeof v === "object" ? Object.values(v).map(strings).join("\n") : "");
+/** Each file as words, JSON's strings unescaped, spaces collapsed. */
+const words = (dist, name) => {
+  const text = file(dist, name);
+  return (name.endsWith(".json") ? strings(JSON.parse(text)) : text).replace(/\s+/g, " ");
+};
+/** A post's sentences as its page shows them: its links' and emphasis's words,
+ *  no headings, lists or markup, the long ones only. */
+const sentences = (body) =>
+  body
+    .split(/\n\s*\n/)
+    .filter((para) => !/^\s*(#|[-*] |\d+\. |<|```|>|\|)/.test(para))
+    .map((para) => para.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim())
+    .flatMap((para) => para.split(/(?<=[.!?])\s+(?=[A-Z“"])/))
+    .filter((s) => s.length >= 30);
+
+test("the four files are built from the sitemap's pages, in its order, as the contract has them", () => {
+  for (const dist of [hidden, shown]) {
+    const site = JSON.parse(file(dist, "site.json"));
+    assert.equal(site.version, 1);
+    assert.ok(!Number.isNaN(Date.parse(site.built)) && site.built.endsWith("Z"), "built is an ISO time");
+    assert.deepEqual(Object.keys(site.site), ["name", "role", "url", "links"]);
+    assert.equal(site.site.url, SITE);
+    assert.equal(site.site.role, "Software Engineer, applied AI and systems");
+    assert.deepEqual(Object.keys(site.site.links), ["github", "x", "linkedin", "resume"]);
+    assert.deepEqual(site.pages.map((p) => `${SITE}${p.url}`), locs(dist), "every page in the sitemap, in its order, and no other");
+    assert.ok(Buffer.byteLength(file(dist, "site.json")) <= 600 * 1024);
+    for (const p of site.pages) {
+      assert.match(p.url, /^\/(?:.*\/)?$/, p.url);
+      assert.ok(["home", "project", "post", "page"].includes(p.kind), p.url);
+      assert.equal("slug" in p, p.kind === "project" || p.kind === "post", `${p.url}: a slug for projects and posts only`);
+      assert.equal("date" in p, p.kind === "post", `${p.url}: a date for posts only`);
+      if (p.date) assert.match(p.date, /^\d{4}-\d{2}-\d{2}$/);
+      for (const k of ["title", "summary", "text"]) assert.ok(typeof p[k] === "string" && p[k].length > 0, `${p.url}: ${k}`);
+    }
+    assert.equal(site.pages[0].kind, "home");
+    assert.equal(site.pages[0].summary, "The home page.", "the homepage's own description");
+    const post = site.pages.find((p) => p.url === "/blog/harbour-lights/");
+    assert.deepEqual([post.kind, post.slug, post.title, post.date, post.summary], ["post", "harbour-lights", "Harbour Lights", "2026-03-01", "A ledger of the lamps along the quay."]);
+    assert.ok(post.text.includes("The keeper lit the first lamp at dusk and walked the quay end to end.\n\nThe second lamp\nIt burned until the tide turned."));
+    assert.ok(site.pages.find((p) => p.url === "/work/eternal-monitor/").text.includes("Why I built it"));
+
+    // llms.txt: one link a page, and the three files under More.
+    const llms = file(dist, "llms.txt");
+    assert.ok(llms.startsWith("# Ali Younes\n\n> Software Engineer, applied AI and systems. "));
+    const sections = [...llms.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    assert.deepEqual(sections, ["Projects", "Writing", "More"]);
+    const linked = [...llms.matchAll(/^- \[[^\]]+\]\(([^)]+)\): \S/gm)].map((m) => m[1]);
+    assert.deepEqual(linked.slice(0, -3).sort(), locs(dist).sort());
+    assert.deepEqual(linked.slice(-3), [`${SITE}/llms-full.txt`, `${SITE}/site.json`, `${SITE}/resume.json`]);
+
+    // llms-full.txt: every page's title, address and text.
+    const full = file(dist, "llms-full.txt");
+    for (const p of site.pages) assert.ok(full.includes(`# ${p.title}\n\nURL: ${SITE}${p.url}\n\n${p.text}\n`), p.url);
+
+    // resume.json: the JSON Resume schema, no date but the site's words.
+    const resume = JSON.parse(file(dist, "resume.json"));
+    assert.deepEqual(Object.keys(resume), ["$schema", "basics", "work", "education", "projects"]);
+    assert.equal(resume.basics.label, site.site.role);
+    assert.doesNotMatch(file(dist, "resume.json"), /"(?:startDate|endDate)"/);
+    assert.deepEqual(resume.projects.map((p) => p.url), site.pages.filter((p) => p.kind === "project").map((p) => `${SITE}${p.url}`));
+  }
+});
+
+test("an unlisted post, the published essay among them, is in none of the four: no title, slug, summary or sentence", () => {
+  const essay = unlisted.find((p) => p.slug === "ai-can-write-the-fix");
+  assert.ok(essay, "the real essay is read from src/blog and is unlisted");
+  assert.ok(sentences(essay.body).length > 30, "its sentences, to look for");
+  for (const name of FOUR) {
+    const text = words(hidden, name);
+    for (const { slug, meta, body } of unlisted) {
+      for (const w of [slug, meta.title, meta.summary, ...sentences(body)]) assert.ok(!text.includes(w), `${slug}: "${w.slice(0, 60)}" is in ${name}`);
+    }
+  }
+});
+
+test("the day the unlisted line comes out, the post is in site.json, llms.txt and llms-full.txt", () => {
+  const site = JSON.parse(file(shown, "site.json"));
+  for (const { slug, meta, body } of unlisted) {
+    const page = site.pages.find((p) => p.url === `/blog/${slug}/`);
+    assert.ok(page, `${slug}: a page in site.json`);
+    assert.deepEqual([page.kind, page.slug, page.title, page.date, page.summary], ["post", slug, meta.title, meta.date, meta.summary]);
+    const said = sentences(body);
+    const text = page.text.replace(/\s+/g, " ");
+    assert.deepEqual(said.filter((w) => !text.includes(w)), [], `${slug}: every sentence in its text`);
+    assert.ok(file(shown, "llms.txt").includes(`- [${meta.title}](${SITE}/blog/${slug}/): ${meta.summary}`), `${slug}: in llms.txt`);
+    assert.ok(words(shown, "llms-full.txt").includes(said[0]), `${slug}: in llms-full.txt`);
+  }
+  // The homepage lists the newest posts, so its text names the essay too.
+  assert.ok(site.pages[0].text.includes("AI Can Write the Fix. You Still Have to Own It."));
 });
 
 test("a standalone post gets a bare page at /read/ that asks not to be indexed, and nothing else", () => {

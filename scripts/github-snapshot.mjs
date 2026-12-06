@@ -48,6 +48,21 @@
 // are read to the end. Only the sum and how many repositories it covers go
 // into the file; no name from those lists is kept or printed.
 //
+// Clawtrate's and Eternal Monitor's release notes are a third exception, one
+// for each product. Each product in the file carries its latest release
+// (`latest`) and up to eight changes from the notes (`changes`), for the
+// "Latest changes" part of its page. A product whose releases cannot be read
+// whole keeps the `latest` and `changes` the saved file has, or none, with a
+// warning, and the rest is written as usual. Eternal Monitor's come from its
+// latest stable release, the one its numbers already read: the items under
+// "## What's new in <version>", up to "### Known issues". Clawtrate ships
+// only betas, several a day, so its come from every page of its releases,
+// newest first: the items under a line reading "What's new:", without their
+// pull request number, each text once. Only an item that reads as plain text
+// goes in (plainItem): no address, no email address, no control character,
+// nothing over 260 characters. Every address the page links is built here
+// from the repository's name and a plain tag, never taken from an answer.
+//
 // Only public repositories go in. The search asks for `is:public`, and every
 // repository it names is looked up again and dropped unless the API says it
 // is public. The file, this script's output and its warnings never name a
@@ -69,6 +84,7 @@ export const OWN_USER = "whoisaldo";
 export const OWN_ORG = "sidebandstudio";
 export const OWN_OWNERS = [OWN_USER, OWN_ORG];
 export const MONITOR_REPO = "sidebandstudio/EternalMonitor";
+export const CLAWTRATE_REPO = "sidebandstudio/clawtrate";
 // Merged pull requests that are not contributions to someone else's project.
 export const SKIP_REPOS = [
   // Adds his own site to a list of portfolios.
@@ -78,7 +94,7 @@ export const SKIP_REPOS = [
   "Alitleis123/neu-academic-calendar-ics",
 ];
 // The products on the homepage, whose stars it shows, in its order.
-export const PRODUCT_REPOS = ["sidebandstudio/clawtrate", MONITOR_REPO, "sidebandstudio/Eternal-Rich-Presence"];
+export const PRODUCT_REPOS = [CLAWTRATE_REPO, MONITOR_REPO, "sidebandstudio/Eternal-Rich-Presence"];
 
 const OUT = fileURLToPath(new URL("../src/data/github.json", import.meta.url));
 const AVATARS = fileURLToPath(new URL("../src/assets/front/avatars/", import.meta.url));
@@ -421,15 +437,18 @@ export function keptCalendar(previous) {
 /**
  * The next page's address from a response's Link header, or null when it
  * names none: GitHub lists the pages of a list there, and the last page is
- * the one without rel="next".
+ * the one without rel="next". Its rel is read quoted or not, in any case. A
+ * header that mentions next but gives no address this can read for it is
+ * refused: taken for the last page, it would end the list early.
  */
 export function nextLink(header) {
   if (typeof header !== "string") return null;
   for (const part of header.split(",")) {
     const m = /^\s*<([^>]+)>(.*)$/.exec(part);
-    const rel = m && /;\s*rel="([^"]*)"/.exec(m[2]);
-    if (rel && rel[1].split(/\s+/).includes("next")) return m[1];
+    const rel = m && /;\s*rel\s*=\s*(?:"([^"]*)"|([^\s;",]+))/i.exec(m[2]);
+    if (rel && (rel[1] ?? rel[2]).toLowerCase().split(/\s+/).includes("next")) return m[1];
   }
+  if (/\bnext\b/i.test(header)) throw new SnapshotError("a next page that cannot be read");
   return null;
 }
 
@@ -447,18 +466,24 @@ const MAX_PAGES = 1000;
  * or never ends, and a total without them would be wrong.
  */
 export async function reposAll(first, page) {
-  const repos = [];
+  return listAll(first, page, "star total");
+}
+
+/** Every entry of a list read by its Link header, as reposAll reads one,
+ *  with `label` naming the list in an error. */
+export async function listAll(first, page, label) {
+  const entries = [];
   const seen = new Set();
   for (let url = first; url; ) {
-    if (!url.startsWith(`${API}/`)) throw new SnapshotError("star total: a next page somewhere else");
-    if (seen.has(url) || seen.size >= MAX_PAGES) throw new SnapshotError("star total: a list that does not end");
+    if (!url.startsWith(`${API}/`)) throw new SnapshotError(`${label}: a next page somewhere else`);
+    if (seen.has(url) || seen.size >= MAX_PAGES) throw new SnapshotError(`${label}: a list that does not end`);
     seen.add(url);
     const { body, next } = await page(url);
-    if (!Array.isArray(body)) throw new SnapshotError("star total: incomplete answer");
-    repos.push(...body);
+    if (!Array.isArray(body)) throw new SnapshotError(`${label}: incomplete answer`);
+    entries.push(...body);
     url = next;
   }
-  return repos;
+  return entries;
 }
 
 // The visibilities GitHub gives a repository. Anything else, an empty one
@@ -518,6 +543,236 @@ export function keptStarTotal(previous) {
   const t = previous?.starTotal;
   if (!t || typeof t !== "object" || !count(t.total) || !Number.isInteger(t.repositories) || t.repositories < 1) return undefined;
   return { total: t.total, repositories: t.repositories };
+}
+
+// How many changes a product keeps, and how long one may be.
+export const MAX_CHANGES = 8;
+const MAX_ITEM = 260;
+// What leaves an item out, wherever it is in the item as the notes give it:
+// an address with any scheme, one that starts with // and a host, with a dot
+// or without (//localhost), one that starts with www., an email address, or
+// any control character, a tab included.
+const CONTROL = /[\0-\x1f\x7f-\x9f]/;
+const UNSAFE = /[a-z][a-z0-9+.-]*:\/\/|(?<![\w/])\/\/[^\s/]|\bwww\.\S|[^\s@]+@[^\s@]+\.[^\s@]+|[\0-\x1f\x7f-\x9f]/i;
+// A pull request number at the end of a Clawtrate item, " (#1848)".
+const PULL_REF = /\s*\(#\d+\)\s*$/;
+
+/** One pass of the clean-up: a link becomes its words, backticks and the
+ *  marks of emphasis go, runs of space become one. */
+const cleanOnce = (text) =>
+  text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/`+/g, "")
+    .replace(/(^|[^\w*])(\*{1,3}|_{1,3})(?=\S)/g, "$1")
+    .replace(/(?<=\S)(\*{1,3}|_{1,3})(?=$|[^\w*])/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** True for text in a saved change's shape: what plainItem gives. */
+const savedText = (text) =>
+  typeof text === "string" && text.length <= MAX_ITEM && /[\p{L}\p{N}]/u.test(text) && !UNSAFE.test(text);
+
+/**
+ * One list item of a note as plain text, or null when it does not read as
+ * plain text. The item is judged first, as the notes give it, before anything
+ * is taken out of it: one with an address, an email address or a control
+ * character anywhere in it is left out (UNSAFE). Then, with `pullRef`, the
+ * pull request number at its end goes, and it is cleaned (cleanOnce) until
+ * cleaning changes nothing, so cleaning its own result gives it back. Last,
+ * one over 260 characters, or with no letter or digit, is left out, not cut
+ * short. An underscore inside a word, as in h264_nvenc, stays.
+ */
+export function plainItem(raw, { pullRef = false } = {}) {
+  // null: an item listItems has already left out.
+  if (typeof raw !== "string" || UNSAFE.test(raw)) return null;
+  let text = pullRef ? raw.replace(PULL_REF, "") : raw;
+  for (let before = null; before !== text; ) {
+    before = text;
+    text = cleanOnce(text);
+  }
+  return savedText(text) ? text : null;
+}
+
+const ITEM = /^\s*(?:[-*+]|\d{1,3}[.)])\s+(\S.*)$/;
+
+/** A note's lines, with every line of a fenced code block, its fences
+ *  included, replaced by one that is neither an item nor a continuation. */
+function linesOf(body) {
+  let fenced = false;
+  return String(body ?? "")
+    .split(/\r?\n/)
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) {
+        fenced = !fenced;
+        return "```";
+      }
+      return fenced ? "```" : line;
+    });
+}
+
+/** The list items among `lines`, each with the indented lines that continue
+ *  it. Any other line ends an item. An item with a control character on any
+ *  of its lines, as the notes give them, is null, so it is left out: the
+ *  check runs before the mark, the indent and the line ends are taken away,
+ *  which could take the character with them. */
+function listItems(lines) {
+  const items = [];
+  let open = false;
+  for (const line of lines) {
+    const m = ITEM.exec(line);
+    if (m) {
+      items.push(CONTROL.test(line) ? null : m[1]);
+      open = true;
+    } else if (open && /^\s+\S/.test(line)) {
+      const i = items.length - 1;
+      items[i] = items[i] === null || CONTROL.test(line) ? null : `${items[i]} ${line.trim()}`;
+    } else {
+      open = false;
+    }
+  }
+  return items;
+}
+
+/** Eternal Monitor's notes: the items under "## What's new in <version>", in
+ *  order, up to a "### Known issues" heading, the next heading of that level
+ *  or above, or the end. None without that heading. */
+export function monitorItems(body) {
+  const lines = linesOf(body);
+  const start = lines.findIndex((l) => /^##\s+What['’]s new in\s/i.test(l.trimStart()));
+  if (start < 0) return [];
+  const section = [];
+  for (const line of lines.slice(start + 1)) {
+    const l = line.trimStart();
+    if (/^#{1,2}\s/.test(l) || /^###\s+Known issues\s*#*\s*$/i.test(l)) break;
+    section.push(line);
+  }
+  return listItems(section);
+}
+
+/** Clawtrate's notes: the list after a line reading exactly "What's new:",
+ *  each item as the notes give it, its pull request number still on (see
+ *  plainItem). None without that line. */
+export function clawtrateItems(body) {
+  const lines = linesOf(body);
+  const start = lines.findIndex((l) => l.trim() === "What's new:");
+  if (start < 0) return [];
+  const list = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() !== "" && !ITEM.test(line) && !(list.length && /^\s+\S/.test(line))) break;
+    list.push(line);
+  }
+  return listItems(list);
+}
+
+/** True only for a day written YYYY-MM-DD that is a real day: a saved date,
+ *  which the page formats as it is. */
+const isDay = (date) => !Number.isNaN(dayTime(date));
+/** True only for a whole ISO time in UTC, as GitHub writes one, on a real day
+ *  and at a real time: 2026-12-05T12:00:00Z, with or without fractions of a
+ *  second. Its first ten characters are then its day. */
+const isTime = (iso) =>
+  typeof iso === "string" &&
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(iso) &&
+  isDay(iso.slice(0, 10)) &&
+  !Number.isNaN(Date.parse(iso));
+// A tag the page may name and link: letters, digits, dot, underscore, hyphen
+// and plus, and not a bare "." or "..".
+const PLAIN_TAG = /^(?!\.{1,2}$)[A-Za-z0-9._+-]+$/;
+
+/** Every release of `repo` on GitHub. Built from the name this file holds,
+ *  never from an address in an answer. */
+export const releasesUrl = (repo) => `https://github.com/${repo}/releases`;
+/** One release of `repo`, by a tag that passed PLAIN_TAG. */
+export const releaseUrl = (repo, tag) => `${releasesUrl(repo)}/tag/${encodeURIComponent(tag)}`;
+
+/** True only for a release with everything its notes are read from: a plain
+ *  tag, yes-or-no answers for draft and prerelease, a whole ISO time when it
+ *  is published, and notes, or null for none. */
+const wholeNoteRelease = (r) =>
+  Boolean(r) &&
+  typeof r === "object" &&
+  typeof r.tag_name === "string" &&
+  PLAIN_TAG.test(r.tag_name) &&
+  typeof r.draft === "boolean" &&
+  typeof r.prerelease === "boolean" &&
+  (r.draft || isTime(r.published_at)) &&
+  (typeof r.body === "string" || r.body === null);
+
+const latestOf = (repo, r, label) => ({ tag: r.tag_name, label, date: day(r.published_at), url: releaseUrl(repo, r.tag_name), prerelease: r.prerelease });
+
+/** Changes from [release, its items] pairs, newest release first: each item
+ *  that reads as plain text, each text once, at most MAX_CHANGES. */
+function changesOf(repo, pairs, options) {
+  const changes = [];
+  const seen = new Set();
+  for (const [r, items] of pairs) {
+    for (const item of items) {
+      const text = plainItem(item, options);
+      if (!text || seen.has(text)) continue;
+      seen.add(text);
+      changes.push({ text, date: day(r.published_at), tag: r.tag_name, url: releaseUrl(repo, r.tag_name) });
+      if (changes.length === MAX_CHANGES) return changes;
+    }
+  }
+  return changes;
+}
+
+/** Eternal Monitor's latest stable release and its changes, from the answer
+ *  monitorStats has already checked is in its list. */
+export function monitorNotes(latest) {
+  if (!wholeNoteRelease(latest) || latest.draft || latest.prerelease) {
+    throw new SnapshotError("Eternal Monitor release notes: incomplete answer");
+  }
+  return { latest: latestOf(MONITOR_REPO, latest, latest.tag_name), changes: changesOf(MONITOR_REPO, [[latest, monitorItems(latest.body)]]) };
+}
+
+/** Clawtrate's newest release and the changes in its newest releases, from
+ *  every page of its releases. Refused unless every release is whole and
+ *  listed once, by its tag and by its id, and one is published. An id, where
+ *  the answer gives one, must be a whole number. Ordered by the time
+ *  each was published, not by the list's own order, which is not that. Its
+ *  label is the tag without a leading "v". */
+export function clawtrateNotes(releases) {
+  if (!Array.isArray(releases) || !releases.every((r) => wholeNoteRelease(r) && (r.id === undefined || Number.isInteger(r.id)))) {
+    throw new SnapshotError("Clawtrate releases: incomplete answer");
+  }
+  // Pages that shift while they are read can repeat a release, under its own
+  // tag or, renamed in between, under another.
+  const ids = releases.filter((r) => r.id !== undefined).map((r) => r.id);
+  if (new Set(releases.map((r) => r.tag_name)).size !== releases.length || new Set(ids).size !== ids.length) {
+    throw new SnapshotError("Clawtrate releases: the same release listed twice");
+  }
+  const published = releases.filter((r) => !r.draft).sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  if (published.length === 0) throw new SnapshotError("Clawtrate releases: no published release");
+  return {
+    latest: latestOf(CLAWTRATE_REPO, published[0], published[0].tag_name.replace(/^v/, "")),
+    changes: changesOf(CLAWTRATE_REPO, published.map((r) => [r, clawtrateItems(r.body)]), { pullRef: true }),
+  };
+}
+
+/** The latest release and changes a saved snapshot holds for `repo`, to
+ *  write again when new ones cannot be had, or undefined when its latest
+ *  release is not in the snapshot's form. Each change is judged on its own:
+ *  one in that form is kept, one that is not (by today's rules) is left out,
+ *  as is a text met before, and the rest stay, up to MAX_CHANGES. They are
+ *  checked for that form only and kept as they were saved, never cleaned
+ *  again; only their own fields are kept. A date must be a real day written
+ *  YYYY-MM-DD, as the page reads it. */
+export function keptNotes(previous, repo) {
+  const saved = Array.isArray(previous?.products) ? previous.products.find((p) => typeof p?.repo === "string" && p.repo.toLowerCase() === repo.toLowerCase()) : null;
+  const l = saved?.latest;
+  const c = saved?.changes;
+  const tagged = (x, tag) => typeof tag === "string" && PLAIN_TAG.test(tag) && x.url === releaseUrl(repo, tag);
+  const whole = l && typeof l === "object" && tagged(l, l.tag) && typeof l.label === "string" && isDay(l.date) && typeof l.prerelease === "boolean";
+  if (!whole) return undefined;
+  const texts = new Set();
+  const kept = (Array.isArray(c) ? c : []).filter(
+    (x) => x && typeof x === "object" && savedText(x.text) && isDay(x.date) && tagged(x, x.tag) && !texts.has(x.text) && texts.add(x.text),
+  );
+  return {
+    latest: { tag: l.tag, label: l.label, date: l.date, url: l.url, prerelease: l.prerelease },
+    changes: kept.slice(0, MAX_CHANGES).map(({ text, date, tag, url }) => ({ text, date, tag, url })),
+  };
 }
 
 /** Writes the file whole or not at all: to a neighbour first, then renamed
@@ -701,7 +956,11 @@ async function get(path, token, label, body) {
 /** One page of a list, and the address of the next from its Link header. */
 async function getPage(url, token, label) {
   const { json, link } = await request(url, token, label);
-  return { body: json, next: nextLink(link) };
+  try {
+    return { body: json, next: nextLink(link) };
+  } catch (err) {
+    throw new SnapshotError(`${label}: ${err.message}`);
+  }
 }
 
 async function fetchSnapshot(token, previous, now, env) {
@@ -735,7 +994,26 @@ async function fetchSnapshot(token, previous, now, env) {
   for (const name of PRODUCT_REPOS) {
     answers.push(name === MONITOR_REPO ? monitor : await get(`/repos/${name}`, token, "product repository"));
   }
-  const products = allProducts(answers);
+  // Each product's release notes, each on its own: see the top.
+  const notes = {};
+  const notesWarnings = [];
+  for (const [name, read] of [
+    [
+      CLAWTRATE_REPO,
+      async () =>
+        clawtrateNotes(await listAll(`${API}/repos/${CLAWTRATE_REPO}/releases?per_page=100`, (url) => getPage(url, token, "Clawtrate releases"), "Clawtrate releases")),
+    ],
+    [MONITOR_REPO, async () => monitorNotes(latest)],
+  ]) {
+    try {
+      notes[name] = await read();
+    } catch (err) {
+      notesWarnings.push({ name, why: err instanceof SnapshotError ? err.message : "release notes: unexpected error" });
+      notes[name] = keptNotes(previous, name);
+    }
+  }
+  // allProducts answers in PRODUCT_REPOS's order.
+  const products = allProducts(answers).map((p, i) => ({ ...p, ...notes[PRODUCT_REPOS[i]] }));
 
   // Last, and on its own: see the top.
   let calendar;
@@ -776,14 +1054,14 @@ async function fetchSnapshot(token, previous, now, env) {
     ...(calendar ? { calendar } : {}),
     ...(starTotal ? { starTotal } : {}),
   });
-  return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning, starWarning };
+  return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning, starWarning, notesWarnings };
 }
 
 export async function main(file = OUT, avatars = AVATARS, now = new Date(), env = process.env) {
   const token = env.GH_TOKEN || env.GITHUB_TOKEN || "";
   try {
     const previous = readPrevious(file);
-    const { snapshot, owners, calendarWarning, starWarning } = await fetchSnapshot(token, previous, now, env);
+    const { snapshot, owners, calendarWarning, starWarning, notesWarnings } = await fetchSnapshot(token, previous, now, env);
     refuseEmptied(snapshot, previous);
     writeSnapshot(file, snapshot);
     const pictures = await saveAvatars(avatars, owners, downloadAvatar);
@@ -795,8 +1073,15 @@ export async function main(file = OUT, avatars = AVATARS, now = new Date(), env 
         `${snapshot.products.length} products; ` +
         `${snapshot.calendar ? `${snapshot.calendar.total} contributions in the last year` : "no calendar"}; ` +
         `${snapshot.starTotal ? `${snapshot.starTotal.total} stars on ${snapshot.starTotal.repositories} repositories` : "no star total"}; ` +
+        `${snapshot.products.reduce((s, p) => s + (p.changes?.length ?? 0), 0)} changes from release notes; ` +
         `${pictures} of ${owners.length} avatars saved`,
     );
+    for (const { name, why } of notesWarnings) {
+      const kept = snapshot.products.find((p) => p.repo.toLowerCase() === name.toLowerCase())?.latest
+        ? "kept the last release notes in src/data/github.json"
+        : "wrote no release notes, since the last snapshot had none";
+      console.warn(`github-snapshot: warning: ${why}; ${kept}`);
+    }
     if (calendarWarning) {
       const kept = snapshot.calendar ? "kept the last calendar in src/data/github.json" : "wrote no calendar, since the last snapshot had none";
       console.warn(`github-snapshot: warning: ${calendarWarning}; ${kept}`);

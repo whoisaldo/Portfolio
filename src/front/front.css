@@ -209,6 +209,97 @@ html:has(dialog[open]) {
   .clip-box { aspect-ratio: var(--clip); }
 }
 
+/* "Break the Wi-Fi" (src/front/WifiFigure.jsx). An iPad's screen is a small
+   desktop drawn in its own units, a hundredth of the screen's width, so it
+   scales like a picture from a laptop to a 320px phone. */
+.wifi-screen {
+  container-type: inline-size;
+  background: radial-gradient(120% 90% at 20% 10%, #23232b 0%, #121216 55%, #08080a 100%);
+}
+.wifi-window {
+  position: absolute;
+  left: 6%;
+  top: 24%;
+  width: 46%;
+  height: 52%;
+  border-radius: 1.4cqw;
+  background: #1c1c22;
+  box-shadow: 0 1.6cqw 4cqw rgb(0 0 0 / 0.5);
+  overflow: hidden;
+  will-change: transform;
+}
+.wifi-window-bar { height: 11%; background: #2c2c34; }
+.wifi-window-text { margin: 7% 8%; display: grid; gap: 1.7cqw; }
+.wifi-window-text > span { height: 1.5cqw; border-radius: 1cqw; background: rgb(236 234 228 / 0.16); }
+.wifi-pointer { position: absolute; left: 42%; top: 1.2%; width: 5.5cqw; height: auto; }
+.wifi-clock {
+  position: absolute;
+  right: 3.5%;
+  top: 3%;
+  font-size: max(4.4cqw, 8px);
+  line-height: 1;
+  color: rgb(236 234 228 / 0.86);
+  font-variant-numeric: tabular-nums;
+}
+.wifi-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  translate: -50% 0;
+  white-space: nowrap;
+  padding: 1.6cqw 3.4cqw;
+  border-radius: 99px;
+  font-size: max(4.2cqw, 7.5px);
+  line-height: 1;
+  color: #eceae4;
+  background: rgb(10 10 12 / 0.82);
+  border: 1px solid rgb(236 234 228 / 0.18);
+}
+
+/* The three numbers under an iPad: one above the other, and side by side
+   only where a third of the column holds the widest they reach in a long
+   run ("9999 of 9999"). They never wrap, so the mat never grows. */
+.wifi-side { container-type: inline-size; }
+.wifi-numbers { display: grid; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 27rem) {
+  .wifi-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Its sliders: real range inputs, the thumb and the filled part of the track
+   volt (--fill is how far it is filled). */
+.wifi-range {
+  --fill: 50%;
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.wifi-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, #fcee0a var(--fill), #24242a var(--fill));
+}
+.wifi-range::-moz-range-track { height: 4px; background: #24242a; }
+.wifi-range::-moz-range-progress { height: 4px; background: #fcee0a; }
+.wifi-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: #fcee0a;
+}
+.wifi-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: #fcee0a;
+}
+
 /* The homepage's stickers and photos, which can be picked up
    (src/front/Pickup.jsx). Grabbable to look at, never selected as text,
    never dragged as an image by the browser, and no long-press menu on a
@@ -298,9 +389,18 @@ html.is-holding * { cursor: grabbing !important; }
   .failover-label { left: 0; top: 100%; margin: 0.25rem 0 0; }
 }
 
+/* A sticker just put on the lid of "Leave a sticker"
+   (src/front/StickerBoard.jsx) lands with a small slap. */
+@keyframes lid-slap {
+  from { scale: 1.25; }
+  to { scale: 1; }
+}
+.lid-slap { animation: lid-slap 180ms ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
   .put-back,
-  .pair-caption { animation: none; }
+  .pair-caption,
+  .lid-slap { animation: none; }
   .packet { animation: none; translate: calc(1.25rem - 1.5px) 0; }
   .failover-label { transition: none; }
 }

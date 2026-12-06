@@ -33,12 +33,20 @@ import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
+import ProductPreview from "./ProductPreview";
+import StickerSection from "./StickerSection";
 import Garage from "./Garage";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
 import { hello } from "./hello";
+import AskBox from "./AskBox";
 
 const LATEST = 5;
 const resume = `${import.meta.env.BASE_URL}resume.pdf`;
+
+// The stats service behind the question box (AskBox.jsx, its answer in a
+// chunk of its own) and "Leave a sticker"; a build that does not name it has
+// neither section.
+const SITE_API = (import.meta.env.VITE_SITE_API || "").replace(/\/+$/, "");
 
 const projects = built
   .map((b) => ({ ...[...featuredProjects, ...frontProjects].find((p) => p.slug === b.slug), line: b.line }))
@@ -305,7 +313,7 @@ function Stars({ n, className = "" }) {
 function ProductRow({ project }) {
   const hasStars = Number.isInteger(project.stars);
   return (
-    <li className="border-b border-ink-line last:border-b-0">
+    <li data-preview={project.slug} className="border-b border-ink-line last:border-b-0">
       <Link to={`/work/${project.slug}`} className={`group/row -mx-3 ${row} ${rowHover}`}>
         <span className={tile} aria-hidden="true">
           {project.logo && <Picture sources={project.logo} alt="" sizes="48px" loading="lazy" className="size-full object-contain" />}
@@ -511,6 +519,7 @@ export default function FrontHome() {
   // --py on <main>, for the margin's Floats. Once a frame at most, and only
   // for a mouse or trackpad and a reader who has not asked for less motion.
   const stage = useRef(null);
+  const builtList = useRef(null);
   useEffect(() => {
     const el = stage.current;
     if (!window.matchMedia("(pointer: fine)").matches) return;
@@ -598,9 +607,18 @@ export default function FrontHome() {
             <Scatter items={SCATTER.intro} className="mt-12" />
           </section>
 
-          {/* Second, straight under the intro: writing is half of what this
-              page is for, and down between Experience and the projects it was
-              the easiest thing on it to miss. */}
+          {SITE_API && (
+            <section aria-labelledby="ask" className="relative mt-16 xl:mt-20">
+              <SectionLabel id="ask">
+                Ask
+              </SectionLabel>
+              <AskBox api={SITE_API} />
+            </section>
+          )}
+
+          {/* Straight under the intro and the question box: writing is half
+              of what this page is for, and down between Experience and the
+              projects it was the easiest thing on it to miss. */}
           <section aria-labelledby="writing" className="relative mt-16 xl:mt-20">
             <SectionLabel
               id="writing"
@@ -628,11 +646,13 @@ export default function FrontHome() {
 
           <section aria-labelledby="built" className="relative mt-16">
             <SectionLabel id="built">Things I’ve built</SectionLabel>
-            <ul className="mt-2">
+            <ul ref={builtList} className="mt-2">
               {projects.map((project) => (
                 <ProductRow key={project.slug} project={project} />
               ))}
             </ul>
+            {/* The hovered or focused product, running, in the margin. */}
+            <ProductPreview list={builtList} projects={projects} />
 
             <Scatter items={SCATTER.built} className="mt-12" />
           </section>
@@ -705,6 +725,8 @@ export default function FrontHome() {
               </div>
             </Link>
           </section>
+
+          {SITE_API && <StickerSection api={SITE_API} />}
         </main>
 
         <FrontFooter />

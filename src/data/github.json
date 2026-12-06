@@ -67,7 +67,7 @@
     {
       "repo": "pingdotgg/t3code",
       "url": "https://github.com/pingdotgg/t3code",
-      "stars": 89787,
+      "stars": 90138,
       "merged": 7,
       "pulls": [
         {
@@ -117,7 +117,7 @@
     {
       "repo": "openclaw/openclaw",
       "url": "https://github.com/openclaw/openclaw",
-      "stars": 395661,
+      "stars": 395684,
       "merged": 1,
       "pulls": [
         {
@@ -135,7 +135,7 @@
     "stars": 189,
     "forks": 15,
     "releases": 21,
-    "downloads": 4908,
+    "downloads": 4956,
     "latest": {
       "tag": "v0.3.6",
       "date": "2026-11-25",
@@ -146,12 +146,96 @@
     {
       "repo": "sidebandstudio/clawtrate",
       "url": "https://github.com/sidebandstudio/clawtrate",
-      "stars": 5
+      "stars": 41,
+      "latest": {
+        "tag": "v0.1.1-beta.20261205.13",
+        "label": "0.1.1-beta.20261205.13",
+        "date": "2026-12-05",
+        "url": "https://github.com/sidebandstudio/clawtrate/releases/tag/v0.1.1-beta.20261205.13",
+        "prerelease": true
+      },
+      "changes": [
+        {
+          "text": "General settings now explain what each control changes, including notifications and the turn time limit.",
+          "date": "2026-12-05",
+          "tag": "v0.1.1-beta.20261205.13",
+          "url": "https://github.com/sidebandstudio/clawtrate/releases/tag/v0.1.1-beta.20261205.13"
+        },
+        {
+          "text": "Usage settings show how much of each provider limit you have used and when it resets.",
+          "date": "2026-12-05",
+          "tag": "v0.1.1-beta.20261205.13",
+          "url": "https://github.com/sidebandstudio/clawtrate/releases/tag/v0.1.1-beta.20261205.13"
+        },
+        {
+          "text": "A question that needs an answer stays open",
+          "date": "2026-12-05",
+          "tag": "v0.1.1-beta.20261205.12",
+          "url": "https://github.com/sidebandstudio/clawtrate/releases/tag/v0.1.1-beta.20261205.12"
+        },
+        {
+          "text": "Use your existing Claude plan when setting up your first bot, creating another bot, or connecting a bot to an account.",
+          "date": "2026-12-05",
+          "tag": "v0.1.1-beta.20261205.11",
+          "url": "https://github.com/sidebandstudio/clawtrate/releases/tag/v0.1.1-beta.20261205.11"
+        },
+        {
+          "text": "Settings › Updates groups update information into cards. You can open Credits and licenses from that page.",
+          "date": "2026-12-05",
+          "tag": "v0.1.1-beta.20261205.10",
+          "url": "https://github.com/sidebandstudio/clawtrate/releases/tag/v0.1.1-beta.20261205.10"
+        },
+        {
+          "text": "If your gateway can’t start T3 Code sign-in, Clawtrate tells you which address to check on the gateway’s computer.",
+          "date": "2026-12-05",
+          "tag": "v0.1.1-beta.20261205.9",
+          "url": "https://github.com/sidebandstudio/clawtrate/releases/tag/v0.1.1-beta.20261205.9"
+        },
+        {
+          "text": "Run one bot on your Claude plan through Claude Code on this Mac",
+          "date": "2026-12-05",
+          "tag": "v0.1.1-beta.20261205.8",
+          "url": "https://github.com/sidebandstudio/clawtrate/releases/tag/v0.1.1-beta.20261205.8"
+        },
+        {
+          "text": "When a reply ends early, you can read the unfinished draft as text. Drafts for X now count links, emoji and punctuation more accurately.",
+          "date": "2026-12-05",
+          "tag": "v0.1.1-beta.20261205.7",
+          "url": "https://github.com/sidebandstudio/clawtrate/releases/tag/v0.1.1-beta.20261205.7"
+        }
+      ]
     },
     {
       "repo": "sidebandstudio/EternalMonitor",
       "url": "https://github.com/sidebandstudio/EternalMonitor",
-      "stars": 189
+      "stars": 189,
+      "latest": {
+        "tag": "v0.3.6",
+        "label": "v0.3.6",
+        "date": "2026-11-25",
+        "url": "https://github.com/sidebandstudio/EternalMonitor/releases/tag/v0.3.6",
+        "prerelease": false
+      },
+      "changes": [
+        {
+          "text": "Portrait for the second screen: Settings > Display > Orientation makes it a tall screen, for a chat or a long page with the iPad held upright. Mirroring a screen turned to Portrait in Windows now shows a picture instead of none.",
+          "date": "2026-11-25",
+          "tag": "v0.3.6",
+          "url": "https://github.com/sidebandstudio/EternalMonitor/releases/tag/v0.3.6"
+        },
+        {
+          "text": "Automatic diagnostics go to EternalMonitor's new support address. Update both apps so we keep receiving reports when something goes wrong.",
+          "date": "2026-11-25",
+          "tag": "v0.3.6",
+          "url": "https://github.com/sidebandstudio/EternalMonitor/releases/tag/v0.3.6"
+        },
+        {
+          "text": "Routine log lines stay on your device. The apps send warnings, errors, crash reports and a short summary of each session and connection attempt. The privacy policy lists what is sent.",
+          "date": "2026-11-25",
+          "tag": "v0.3.6",
+          "url": "https://github.com/sidebandstudio/EternalMonitor/releases/tag/v0.3.6"
+        }
+      ]
     },
     {
       "repo": "sidebandstudio/Eternal-Rich-Presence",
@@ -167,7 +251,7 @@
     "levels": "00000011000000110000010001000000000000010010100100100010100000000000100000000000000010101010000101111000000011011100111111111111111111110100010100001100000001100101110010101010110111100111000000001001011101110010001110001001000000000001000111101100000010000000001100111111101111111111011111111111111111111111112112113211111212111112122111111133211111124211112122232221221"
   },
   "starTotal": {
-    "total": 223,
+    "total": 259,
     "repositories": 41
   }
 }

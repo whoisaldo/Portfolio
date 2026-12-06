@@ -1,5 +1,7 @@
 // scripts/prerender-blog.jsx: the blog's pages as their components draw them,
-// for scripts/static-pages.mjs to put in the HTML it serves.
+// for scripts/static-pages.mjs to put in the HTML it serves. And the homepage
+// and the work pages the same way, for their text only (site-data.mjs): they
+// are served without a copy.
 //
 // The same BlogIndex and BlogPost the site runs, from the same posts, through
 // the same marked, so a reader without JavaScript gets the text the page
@@ -15,6 +17,8 @@ import { renderToString } from "react-dom/server";
 import { Route, Routes, StaticRouter } from "react-router-dom";
 import BlogIndex from "../src/front/BlogIndex";
 import BlogPost from "../src/front/BlogPost";
+import FrontHome from "../src/front/FrontHome";
+import WorkPage from "../src/front/WorkPage";
 
 // Which posts there are, for static-pages.mjs, from the module these pages
 // read them from, so the build and the site cannot disagree on which are
@@ -42,8 +46,10 @@ const page = (location) =>
     <StaticRouter location={location}>
       <div className="min-h-dvh bg-ink font-sans text-bone">
         <Routes>
+          <Route path="/" element={<FrontHome />} />
           <Route path="/blog" element={<BlogIndex />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
+          <Route path="/work/:slug" element={<WorkPage />} />
         </Routes>
       </div>
     </StaticRouter>,
@@ -62,5 +68,31 @@ export function renderPost(slug, theme = null) {
   } finally {
     if (own) Object.defineProperty(globalThis, "localStorage", own);
     else delete globalThis.localStorage;
+  }
+}
+
+export const renderWork = (slug) => page(`/work/${slug}/`);
+
+// The homepage reads the window's width as it first draws, for where the
+// things in its margins go (Pickup.jsx), and the tab's storage, for a city
+// order typed earlier (Cities.jsx). Here it is a laptop's window with
+// nothing stored, for the render only.
+export function renderHome() {
+  const own = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      innerWidth: 1440,
+      sessionStorage: { getItem: () => null },
+      // No media query matches here: nothing drawn only for a kind of
+      // pointer or a preference is in the page's text.
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    },
+  });
+  try {
+    return page("/");
+  } finally {
+    if (own) Object.defineProperty(globalThis, "window", own);
+    else delete globalThis.window;
   }
 }
