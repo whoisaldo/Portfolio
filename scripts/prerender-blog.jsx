@@ -81,7 +81,13 @@ export function renderHome() {
   const own = Object.getOwnPropertyDescriptor(globalThis, "window");
   Object.defineProperty(globalThis, "window", {
     configurable: true,
-    value: { innerWidth: 1440, sessionStorage: { getItem: () => null } },
+    value: {
+      innerWidth: 1440,
+      sessionStorage: { getItem: () => null },
+      // No media query matches here: nothing drawn only for a kind of
+      // pointer or a preference is in the page's text.
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    },
   });
   try {
     return page("/");
