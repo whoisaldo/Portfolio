@@ -152,7 +152,11 @@ export default function Cities({ className = "" }) {
 
   return (
     <p className={`text-sm ${className}`}>
-      <span className="sr-only">{said}</span>
+      {/* Kept out of the page's text for assistants (data-nosnippet,
+          scripts/site-data.mjs), where the times would be the build's. */}
+      <span className="sr-only" data-nosnippet="">
+        {said}
+      </span>
       <span aria-hidden="true" className="relative inline-flex items-baseline gap-2 whitespace-nowrap sm:gap-3">
         {city(order[0])}
         <span className="route self-center">

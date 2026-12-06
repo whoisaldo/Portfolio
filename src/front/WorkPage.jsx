@@ -625,7 +625,7 @@ export default function WorkPage() {
       <FrontHeader wide />
       <main className={`${WIDE} pb-24`}>
         <article>
-          <div className="pt-6 sm:pt-14">
+          <div className="pt-6 sm:pt-14" data-nosnippet="">
             <Link to="/" className={backLink}>
               <ArrowLeft className="size-3.5" aria-hidden="true" /> Home
             </Link>

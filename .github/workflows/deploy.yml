@@ -43,6 +43,9 @@ jobs:
           # comments from. Unset, the private blog says it isn't set up here.
           # See src/front/private/api.js.
           VITE_COMMENTS_API: https://stats.aliyounes.dev
+          # The stats service the homepage's question box asks (POST /ask).
+          # Unset, the homepage has no question box. See src/front/Ask.jsx.
+          VITE_SITE_API: https://stats.aliyounes.dev
       - run: cp dist/index.html dist/404.html     # SPA refresh fix
       # The braindance gets a real page, so a link to it is not a 404.
       - run: mkdir -p dist/braindance && cp dist/index.html dist/braindance/index.html

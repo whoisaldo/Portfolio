@@ -128,7 +128,7 @@ export function PostList({ posts, base = "/blog" }) {
                 <time dateTime={post.date}>{formatDate(post.date)}</time> · {post.minutes} min read
               </p>
               <p className="mt-3 text-pretty text-muted">{post.summary}</p>
-              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-volt">
+              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-volt" data-nosnippet="">
                 Read
                 <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
               </span>
