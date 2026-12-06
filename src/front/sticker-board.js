@@ -53,18 +53,26 @@ export function lidPoint(px, py, box) {
   };
 }
 
+// How far outside the lid's edge a point still counts as on it: Chrome
+// gives a click in whole pixels, so one on a border that starts part way
+// through a pixel can arrive just above or left of it.
+const SLACK = 0.5;
+
 /** Whether the point (px, py) is on the lid: inside its rounded shape,
- *  border included. `box` is the lid's border box, `radius` its corners'
- *  radius, cut to fit as the browser does. */
+ *  border included, or within half a pixel outside it. `box` is the lid's
+ *  border box, `radius` its corners' radius, cut to fit as the browser
+ *  does. */
 export function onLid(px, py, box, radius) {
-  const right = box.left + box.width;
-  const bottom = box.top + box.height;
-  if (px < box.left || px > right || py < box.top || py > bottom) return false;
-  const r = Math.max(0, Math.min(radius, box.width / 2, box.height / 2));
+  const left = box.left - SLACK;
+  const top = box.top - SLACK;
+  const right = box.left + box.width + SLACK;
+  const bottom = box.top + box.height + SLACK;
+  if (px < left || px > right || py < top || py > bottom) return false;
+  const r = Math.max(0, Math.min(radius, box.width / 2, box.height / 2)) + SLACK;
   // The nearest point of the box shrunk by the radius: within the radius
   // of it, the point is inside the curve.
-  const dx = px - Math.min(right - r, Math.max(box.left + r, px));
-  const dy = py - Math.min(bottom - r, Math.max(box.top + r, py));
+  const dx = px - Math.min(right - r, Math.max(left + r, px));
+  const dy = py - Math.min(bottom - r, Math.max(top + r, py));
   return dx * dx + dy * dy <= r * r;
 }
 
@@ -87,19 +95,28 @@ export function randomSpot(random = Math.random) {
 
 const inRange = (n, lo, hi) => typeof n === "number" && Number.isFinite(n) && n >= lo && n <= hi;
 
-/** One sticker from the backend, or null if it is not one. */
+/** One sticker from the backend, or null if it is not one: it needs an
+ *  id, a known kind, its numbers in range and a time that parses. */
 function readSticker(s) {
   if (!s || typeof s !== "object" || typeof s.id !== "string" || !s.id || !KINDS.includes(s.kind)) return null;
   if (!inRange(s.x, LO, HI) || !inRange(s.y, LO, HI) || !inRange(s.r, -15, 15)) return null;
-  return { id: s.id, kind: s.kind, x: s.x, y: s.y, r: s.r, at: typeof s.at === "string" ? s.at : "" };
+  if (typeof s.at !== "string" || Number.isNaN(Date.parse(s.at))) return null;
+  return { id: s.id, kind: s.kind, x: s.x, y: s.y, r: s.r, at: s.at };
 }
 
 /** GET /stickers's body as { stickers, total }, the newest sixty stickers
  *  in the order they are drawn; null when it is not the contract's shape.
- *  A sticker that is not one is left out. */
+ *  A sticker that is not one is left out, and an id is kept once. */
 export function readBoard(body) {
   if (!body || !Array.isArray(body.stickers) || !Number.isInteger(body.total) || body.total < 0) return null;
-  return { stickers: latest(ordered(body.stickers.map(readSticker).filter(Boolean))), total: body.total };
+  return { stickers: latest(unique(ordered(body.stickers.map(readSticker).filter(Boolean)))), total: body.total };
+}
+
+/** `stickers` (oldest first) with each id kept once, at its last, newest
+ *  record. */
+export function unique(stickers) {
+  const last = new Map(stickers.map((s, i) => [s.id, i]));
+  return stickers.length === last.size ? stickers : stickers.filter((s, i) => last.get(s.id) === i);
 }
 
 /** The newest sixty of `stickers`, oldest first: what the lid shows. */
@@ -124,15 +141,16 @@ export function ordered(stickers) {
 
 /**
  * What a POST /stickers answer means: `keep`, whether the sticker stays on
- * the lid; `closed`, whether the sheet is done for today; and the line
- * under it. `status` is 0 when no answer came at all.
+ * the lid, and then `sticker`, the backend's record of it; `closed`,
+ * whether the sheet is done for today; and the line under it. `status` is 0 when no answer came at all.
  */
 export function afterPost(status, body) {
   const left = body?.left;
   // A 201 is a save only with the contract's sticker and count in it.
-  if (status === 201 && readSticker(body?.sticker) && Number.isInteger(left) && left >= 0) {
-    if (left === 0) return { keep: true, closed: true, line: LAST_LINE };
-    return { keep: true, closed: false, line: `Stuck. ${left} more today.` };
+  const sticker = status === 201 ? readSticker(body?.sticker) : null;
+  if (sticker && Number.isInteger(left) && left >= 0) {
+    if (left === 0) return { keep: true, closed: true, line: LAST_LINE, sticker };
+    return { keep: true, closed: false, line: `Stuck. ${left} more today.`, sticker };
   }
   if (status === 429) {
     const said = typeof body?.error === "string" ? body.error.trim() : "";

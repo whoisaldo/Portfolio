@@ -2,7 +2,7 @@
 // a sticker" (src/front/sticker-board.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FIRST_LINE, KINDS, MOST, OFFLINE_LINE, ON_LID, afterPost, drawnAt, latest, lidPoint, onLid, ordered, randomSpot, readBoard, tiltOf } from "../src/front/sticker-board.js";
+import { FIRST_LINE, KINDS, MOST, OFFLINE_LINE, ON_LID, afterPost, drawnAt, latest, lidPoint, onLid, ordered, randomSpot, readBoard, tiltOf, unique } from "../src/front/sticker-board.js";
 
 const lid = { left: 100, top: 2000, width: 640, height: 400 };
 
@@ -84,7 +84,12 @@ test("the board is read as the contract's shape, and anything else is nothing", 
     assert.equal(readBoard(body), null, JSON.stringify(body));
   }
   // A sticker that is not one is left out, the rest kept.
+  const { at: _, ...timeless } = good;
   const bad = [
+    timeless,
+    { ...good, at: "" },
+    { ...good, at: "tomorrow" },
+    { ...good, at: 17 },
     { ...good, kind: "rocket" },
     { ...good, x: 0.01 },
     { ...good, y: 1 },
@@ -106,9 +111,9 @@ const FAILED = { keep: false, closed: false, line: "That didn't stick. Try again
 test("the line under the sheet says what each answer meant", () => {
   assert.equal(FIRST_LINE, "Pick a sticker and put it on the lid. It stays for everyone.");
   assert.equal(OFFLINE_LINE, "The sticker board is offline right now.");
-  assert.deepEqual(afterPost(201, { sticker: saved, left: 2 }), { keep: true, closed: false, line: "Stuck. 2 more today." });
-  assert.deepEqual(afterPost(201, { sticker: saved, left: 1 }), { keep: true, closed: false, line: "Stuck. 1 more today." });
-  assert.deepEqual(afterPost(201, { sticker: saved, left: 0 }), { keep: true, closed: true, line: "That's your three for today." });
+  assert.deepEqual(afterPost(201, { sticker: saved, left: 2 }), { keep: true, closed: false, line: "Stuck. 2 more today.", sticker: saved });
+  assert.deepEqual(afterPost(201, { sticker: saved, left: 1 }), { keep: true, closed: false, line: "Stuck. 1 more today.", sticker: saved });
+  assert.deepEqual(afterPost(201, { sticker: saved, left: 0 }), { keep: true, closed: true, line: "That's your three for today.", sticker: saved });
   const said = "You have placed three stickers today.";
   assert.deepEqual(afterPost(429, { error: said, left: 0 }), { keep: false, closed: true, line: said });
   for (const status of [0, 400, 403, 500, 503]) assert.deepEqual(afterPost(status, { error: "Something." }), FAILED);
@@ -131,6 +136,13 @@ test("a 201 counts only with a sticker in the contract's shape and a whole left 
     { sticker: { ...saved, r: 16 }, left: 2 },
     { sticker: { ...saved, id: { toString: "no" } }, left: 2 },
     { sticker: { ...saved, id: undefined }, left: 2 },
+    // The contract's sticker carries a time.
+    { sticker: { ...saved, at: undefined }, left: 2 },
+    { sticker: { ...saved, at: null }, left: 2 },
+    { sticker: { ...saved, at: "" }, left: 2 },
+    { sticker: { ...saved, at: "tomorrow" }, left: 2 },
+    { sticker: { ...saved, at: 17 }, left: 2 },
+    { sticker: { ...saved, at: {} }, left: 2 },
   ]) {
     assert.deepEqual(afterPost(201, body), FAILED, JSON.stringify(body));
   }
@@ -149,6 +161,26 @@ test("a 429 without a sentence says that's your three, and the backend's sentenc
   assert.equal(afterPost(429, { error: "<b>no</b>", left: 0 }).line, "<b>no</b>");
 });
 
+test("an id is kept once, its newest record, when the board is read and when a placement comes back", () => {
+  const at = (i) => new Date(Date.UTC(2026, 11, 5) + i * 1000).toISOString();
+  const rec = (id, i, kind = KINDS[i % 10]) => ({ id, kind, x: 0.5, y: 0.5, r: 0, at: at(i) });
+  // Sixty records, fifty-nine of them one id: two stickers.
+  const sixty = [rec("a", 0), ...Array.from({ length: 59 }, (_, i) => rec("b", i + 1))];
+  const read = readBoard({ stickers: sixty, total: 60 });
+  assert.deepEqual(read.stickers.map((s) => [s.id, s.at]), [["a", at(0)], ["b", at(59)]]);
+  // Out of order, still the newest record of each.
+  assert.deepEqual(readBoard({ stickers: [...sixty].reverse(), total: 60 }).stickers.map((s) => [s.id, s.at]), [["a", at(0)], ["b", at(59)]]);
+  // Kept once before the newest sixty are taken: sixty distinct stickers
+  // survive even with duplicates among a longer list.
+  const long = [...Array.from({ length: 80 }, (_, i) => rec(`s${i}`, i)), ...Array.from({ length: 20 }, (_, i) => rec(`s${79 - i}`, 80 + i))];
+  const kept = readBoard({ stickers: long, total: 100 }).stickers;
+  assert.equal(kept.length, 60);
+  assert.equal(new Set(kept.map((s) => s.id)).size, 60);
+  // A placement coming back with an id already on the lid: the older one leaves.
+  assert.deepEqual(unique([rec("a", 0), rec("b", 1), rec("c", 2), rec("b", 3)]).map((s) => s.id), ["a", "c", "b"]);
+  assert.deepEqual(unique([rec("a", 0)]).map((s) => s.id), ["a"]);
+});
+
 test("the board keeps only the newest sixty, and a placement past sixty makes the oldest leave", () => {
   assert.equal(MOST, 60);
   const many = Array.from({ length: 1507 }, (_, i) => ({ id: `s${i}`, kind: KINDS[i % 10], x: 0.5, y: 0.5, r: 0, at: new Date(Date.UTC(2026, 11, 5) + i * 1000).toISOString() }));
@@ -164,17 +196,20 @@ test("the board keeps only the newest sixty, and a placement past sixty makes th
   assert.deepEqual(latest(read.stickers.slice(0, 5)), read.stickers.slice(0, 5));
 });
 
-test("a point is on the lid exactly when it is inside its rounded shape, border included", () => {
-  const box = { left: 100, top: 200, width: 624, height: 390 };
+test("a point is on the lid exactly when it is inside its rounded shape, border included, give or take half a pixel outward", () => {
+  const box = { left: 100, top: 200.28, width: 624, height: 390 };
   const r = 20;
   // The middle, the edges themselves, and just inside the border.
-  for (const [x, y] of [[412, 395], [100, 395], [724, 395], [412, 200], [412, 590], [100.25, 395], [110, 395]]) assert.ok(onLid(x, y, box, r), `${x},${y}`);
-  // Outside the box.
-  for (const [x, y] of [[99.75, 395], [724.5, 395], [412, 199.5], [412, 591]]) assert.ok(!onLid(x, y, box, r), `${x},${y}`);
+  for (const [x, y] of [[412, 395], [100, 395], [724, 395], [412, 200.28], [412, 590.28], [100.25, 395], [110, 395]]) assert.ok(onLid(x, y, box, r), `${x},${y}`);
+  // Up to half a pixel outside, as Chrome gives a click on the border in
+  // whole pixels: the top border's click at 200 when it starts at 200.28.
+  for (const [x, y] of [[412, 200], [99.5, 395], [724.5, 395], [412, 199.78], [412, 590.78]]) assert.ok(onLid(x, y, box, r), `${x},${y}`);
+  // Further out.
+  for (const [x, y] of [[99.4, 395], [724.6, 395], [412, 199.7], [412, 591]]) assert.ok(!onLid(x, y, box, r), `${x},${y}`);
   // The corners' cutouts: inside the box, outside the curve.
-  for (const [x, y] of [[102, 202], [722, 202], [102, 588], [722, 588], [104, 204]]) assert.ok(!onLid(x, y, box, r), `${x},${y}`);
+  for (const [x, y] of [[102, 202.28], [722, 202.28], [102, 588.28], [722, 588.28], [104, 204.28], [100, 200.28]]) assert.ok(!onLid(x, y, box, r), `${x},${y}`);
   // Inside the curve, and where the curve meets the straight edges.
-  for (const [x, y] of [[106, 206], [120, 200], [100, 220], [704, 590], [724, 570]]) assert.ok(onLid(x, y, box, r), `${x},${y}`);
+  for (const [x, y] of [[106, 206.28], [120, 200.28], [100, 220.28], [704, 590.28], [724, 570.28]]) assert.ok(onLid(x, y, box, r), `${x},${y}`);
   // A radius larger than half the box is the browser's: cut to fit.
   assert.ok(onLid(150, 250, { left: 100, top: 200, width: 100, height: 100 }, 999));
   assert.ok(!onLid(106, 206, { left: 100, top: 200, width: 100, height: 100 }, 999));

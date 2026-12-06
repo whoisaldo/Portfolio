@@ -24,7 +24,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LidSticker } from "./LidStickers";
 import { Foot, Lid, Tray } from "./StickerSection";
-import { FIRST_LINE, KINDS, NAMES, OFFLINE_LINE, afterPost, drawnAt, latest, lidPoint, onLid, randomSpot, readBoard, tiltOf } from "./sticker-board";
+import { FIRST_LINE, KINDS, NAMES, OFFLINE_LINE, afterPost, drawnAt, latest, lidPoint, onLid, randomSpot, readBoard, tiltOf, unique } from "./sticker-board";
 
 // How far a pressed mouse moves before the press is a drag, and how long a
 // copy let go off the lid takes to fly back.
@@ -42,9 +42,10 @@ function insideOf(el) {
   return { left: r.left + l, top: r.top + t, width: r.width - l - rt, height: r.height - t - b };
 }
 
-/** Whether (x, y) is on the lid `el`: inside its rounded shape, border
- *  included. */
+/** Whether (x, y) is on the lid `el`: inside the window, and inside the
+ *  lid's rounded shape, border included. */
 function over(el, x, y) {
+  if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
   const r = el.getBoundingClientRect();
   return onLid(x, y, { left: r.left, top: r.top, width: r.width, height: r.height }, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
 }
@@ -66,6 +67,9 @@ export default function StickerBoard({ api, onTotal }) {
   const copy = useRef(null);
   const press = useRef(null);
   const swallow = useRef(false);
+  const swallowing = useRef(0);
+  // Whether the board is still on the page, for an answer that comes after.
+  const alive = useRef(true);
   const flight = useRef(0);
 
   const usable = status === "ready" && !busy;
@@ -101,20 +105,24 @@ export default function StickerBoard({ api, onTotal }) {
     const at = press.current?.at;
     if (carry && at && copy.current) copy.current.style.translate = `${at.x}px ${at.y}px`;
   }, [carry]);
-  // Leaving the page mid-carry, undo what the carry set up.
-  useEffect(
-    () => () => {
+  // Leaving the page mid-carry, undo what the carry set up, and let no
+  // answer or timer that comes after touch the board.
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
       clearTimeout(flight.current);
+      clearTimeout(swallowing.current);
       if (press.current?.carrying) document.documentElement.classList.remove("is-holding");
       press.current = null;
-    },
-    [],
-  );
+    };
+  }, []);
 
   /** Puts `kind` on the lid at `at` ({ x, y }) and tells the backend. */
   const place = (kind, at) => {
     if (!usable) return;
-    const sticker = { id: `new-${Date.now()}`, kind, x: at.x, y: at.y, r: tiltOf(), fresh: true };
+    const key = `new-${Date.now()}`;
+    const sticker = { id: key, key, kind, x: at.x, y: at.y, r: tiltOf(), fresh: true };
     setStickers((s) => [...s, sticker]);
     setSelected(null);
     setBusy(true);
@@ -122,11 +130,13 @@ export default function StickerBoard({ api, onTotal }) {
       .then(async (res) => ({ status: res.status, body: await res.json().catch(() => null) }))
       .catch(() => ({ status: 0, body: null }))
       .then(({ status, body }) => {
+        if (!alive.current) return;
         const out = afterPost(status, body);
-        // Past sixty, the oldest leaves.
+        // It takes the backend's id, so an older record with that id
+        // leaves; past sixty, the oldest leaves.
         if (out.keep) {
           setTotal((t) => t + 1);
-          setStickers(latest);
+          setStickers((s) => latest(unique(s.map((t) => (t === sticker ? { ...t, id: out.sticker.id } : t)))));
         } else setStickers((s) => s.filter((t) => t !== sticker));
         if (out.closed) setStatus("closed");
         setLine(out.line);
@@ -171,7 +181,8 @@ export default function StickerBoard({ api, onTotal }) {
     document.documentElement.classList.remove("is-holding");
     // The click that follows a drag is not a selection.
     swallow.current = true;
-    setTimeout(() => (swallow.current = false));
+    clearTimeout(swallowing.current);
+    swallowing.current = setTimeout(() => (swallow.current = false));
     // Where the copy's centre is let go, which is where it would land.
     if (e.type === "pointerup" && over(lid.current, p.at.x, p.at.y)) {
       setCarry(null);
@@ -232,7 +243,7 @@ export default function StickerBoard({ api, onTotal }) {
           const at = drawnAt(s);
           return (
             <span
-              key={s.id}
+              key={s.key ?? s.id}
               className={`absolute w-[13%] sm:w-[11%] ${s.fresh ? "lid-slap" : ""}`}
               style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%`, translate: "-50% -50%", rotate: `${s.r}deg` }}
               data-lid-sticker={s.kind}
