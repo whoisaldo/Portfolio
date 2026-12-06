@@ -683,10 +683,14 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
     gu[kind === "s4" ? "uHalfA" : "uHalfB"].value.set(f.body, (f.z[1] - f.z[0]) / 2);
   };
 
+  // Teardown stops waiting for a car still on its way, so a download nobody
+  // else wants ends with the Garage.
+  const leaving = new AbortController();
   let down = false;
   teardown = () => {
     if (down) return;
     down = true;
+    leaving.abort();
     cancelAnimationFrame(raf);
     releaseLut(renderer, scene);
     ro.disconnect();
@@ -703,7 +707,7 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
     if (!gl.isContextLost()) renderer.forceContextLoss();
   };
 
-  Promise.all([preloadCar("s4", { within: ARRIVE_MS }), preloadCar("s6", { within: ARRIVE_MS })])
+  Promise.all(["s4", "s6"].map((kind) => preloadCar(kind, { within: ARRIVE_MS, signal: leaving.signal })))
     .then(() => {
       if (!alive) return;
       place("s4", createObject("s4"));
