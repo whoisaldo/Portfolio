@@ -28,6 +28,7 @@ import { BrandIcon } from "./icons";
 import { FrontFooter, FrontHeader, StudioLine } from "./parts";
 import Lightbox from "./Lightbox";
 import Clip from "./Clip";
+import WifiFigure from "./WifiFigure";
 import { cropsOnly, wideShots } from "./shot-rows";
 
 const backLink =
@@ -741,6 +742,8 @@ export default function WorkPage() {
               </aside>
             )}
           </div>
+
+          {entry.breakTheWifi && <WifiFigure key={slug} />}
 
           {(rest.length > 0 || tall.length > 0) && (
             <section aria-labelledby="screens" className="mt-24 lg:mt-32">
