@@ -14,8 +14,8 @@ test("a freeze is a gap of more than 100 ms between two pictures shown, however 
   // Late but moving: every picture is shown 300 ms after it was captured,
   // 50 ms after the one before. No freeze.
   for (let i = 0; i < 20; i++) advanceSide(side, frame(i + 1, i * 50, 300 + i * 50, { keyframe: i === 0 }), ms(300 + i * 50));
-  // From the start to the first picture, 300 ms with nothing on the screen.
-  assert.equal(side.tally.longest, ms(300));
+  // The 300 ms before the first picture are a wait, not a freeze.
+  assert.equal(side.tally.longest, 0);
   side.tally = newTally(side.now);
   for (let i = 20; i < 40; i++) advanceSide(side, frame(i + 1, i * 50, 300 + i * 50), ms(300 + i * 50));
   assert.equal(side.tally.longest, 0);
@@ -98,11 +98,55 @@ test("the numbers start again from a new tally, and count only frames captured s
   assert.deepEqual(numbersOf(side), { longest: "1.1 s", over: "1", keyframes: "1 of 1" });
 });
 
+test("before its first picture a side has no freeze and does not say it is restoring, however long the wait", () => {
+  const side = newSide();
+  // Frames are lost for 1.5 s, as at Worst before 0.3.4 gets its first
+  // keyframe through; then the first picture.
+  advanceSide(side, [...frame(1, 0, 400, { keyframe: true, shown: false }), ...frame(2, 17, 400, { shown: false })], ms(1500));
+  assert.deepEqual(numbersOf(side), { longest: "0.0 s", over: "0", keyframes: "0 of 1" });
+  assert.equal(isRestoring(side), false);
+  // A change of settings before it does not start one either.
+  side.tally = newTally(side.now);
+  advanceSide(side, [], ms(2700));
+  assert.deepEqual(numbersOf(side), { longest: "0.0 s", over: "0", keyframes: "0 of 0" });
+  assert.equal(isRestoring(side), false);
+  // The first picture opens the first gap.
+  advanceSide(side, frame(61, 2600, 2700, { keyframe: true }), ms(2800));
+  assert.deepEqual(numbersOf(side), { longest: "0.0 s", over: "0", keyframes: "1 of 1" });
+  advanceSide(side, [], ms(3801));
+  assert.deepEqual(numbersOf(side), { longest: "1.1 s", over: "1", keyframes: "1 of 1" });
+  assert.equal(isRestoring(side), true);
+});
+
+test("the pill and the freezes over a second agree: neither at exactly a second, both just past it", () => {
+  const side = newSide();
+  advanceSide(side, frame(1, 0, 0, { keyframe: true }), ms(1000));
+  assert.equal(isRestoring(side), false);
+  assert.equal(numbersOf(side).over, "0");
+  advanceSide(side, [], ms(1000) + 1);
+  assert.equal(isRestoring(side), true);
+  assert.equal(numbersOf(side).over, "1");
+});
+
+test("a change of settings while the pill shows takes it away with the count, until the new gap passes a second", () => {
+  const side = newSide();
+  advanceSide(side, frame(1, 0, 0, { keyframe: true }), ms(1500));
+  assert.equal(isRestoring(side), true);
+  side.tally = newTally(side.now);
+  assert.equal(isRestoring(side), false);
+  assert.equal(numbersOf(side).over, "0");
+  advanceSide(side, [], ms(2500));
+  assert.equal(isRestoring(side), false);
+  advanceSide(side, [], ms(2500) + 1);
+  assert.equal(isRestoring(side), true);
+  assert.equal(numbersOf(side).over, "1");
+});
+
 test("the iPad says it is restoring the picture once nothing new has shown for a second", () => {
   const side = newSide();
-  advanceSide(side, frame(1, 0, 4, { keyframe: true }), ms(1003));
+  advanceSide(side, frame(1, 0, 4, { keyframe: true }), ms(1004));
   assert.equal(isRestoring(side), false);
-  advanceSide(side, [], ms(1004));
+  advanceSide(side, [], ms(1004) + 1);
   assert.equal(isRestoring(side), true);
   advanceSide(side, frame(2, 900, 1100), ms(1100));
   assert.equal(isRestoring(side), false);

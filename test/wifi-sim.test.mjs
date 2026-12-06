@@ -12,7 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { engineFrom } from "../src/front/wifi-engine.js";
-import { PRESETS, advanceSide, newSide } from "../src/front/wifi-model.js";
+import { PRESETS, advanceSide, newSide, openGap } from "../src/front/wifi-model.js";
 
 const SECONDS = 120;
 const load = async (name) => engineFrom(await readFile(new URL(`../src/assets/wifi-sim/${name}.wasm`, import.meta.url)));
@@ -22,22 +22,29 @@ const engines = { before: await load("before"), after: await load("after") };
 function run(engine, seed, loss, held) {
   engine.start(seed, loss, held);
   const side = newSide();
+  let first = null;
   for (let f = 1; f <= SECONDS * 60; f++) {
     const t = Math.round((f * 1e6) / 60);
-    advanceSide(side, engine.advance(t), t);
+    const settled = engine.advance(t);
+    for (let i = 4; first === null && i < settled.length; i += 5) if (settled[i]) first = settled[i - 1];
+    advanceSide(side, settled, t);
   }
   const { tally } = side;
-  return { whole: tally.whole, keyframes: tally.keyframes, longest: tally.longest / 1e6, over: tally.over, open: side.now - side.shownAt, totals: engine.totals() };
+  return { whole: tally.whole, keyframes: tally.keyframes, longest: tally.longest / 1e6, over: tally.over, first, open: openGap(side), totals: engine.totals() };
 }
 
 const row = (r) => `${r.whole} of ${r.keyframes}, longest ${r.longest.toFixed(2)} s, ${r.over} over 1 s`;
 
 /** The figure's longest freeze is the project's own measure: the longest
- *  time between two frames shown. The engine counts a gap when it closes;
- *  the figure also counts the one still open at the end. */
+ *  time between two frames shown. The engine counts a gap when it closes,
+ *  and counts the wait for the first frame as one; the figure also counts
+ *  the gap still open at the end, and not that wait. So they agree unless
+ *  the wait was the longest the engine saw, and then the figure's is
+ *  shorter than the wait. */
 function sameLongest(r, what) {
   const gap = Math.max(r.totals[4], r.open);
-  assert.equal(r.longest, gap > 100_000 ? gap / 1e6 : 0, what);
+  if (r.first < gap) assert.equal(r.longest, gap > 100_000 ? gap / 1e6 : 0, what);
+  else assert.ok(r.longest * 1e6 <= r.first, `${what}: ${r.longest} s, the first picture at ${r.first} us`);
 }
 
 test("with the project's own random stream, each engine repeats what the project recorded", () => {

@@ -12,8 +12,9 @@
 export const FREEZE = 100_000;
 /** The middle number counts freezes longer than this. */
 export const LONG_FREEZE = 1_000_000;
-/** With nothing new shown for this long, the iPad says it is restoring. */
-export const RESTORING_AFTER = 1_000_000;
+/** With nothing new shown for longer than this, the iPad says it is
+ *  restoring: the moment the open gap counts as a freeze over a second. */
+export const RESTORING_AFTER = LONG_FREEZE;
 /** The window glides across the screen and back once in this long. */
 export const GLIDE = 4_000_000;
 
@@ -25,9 +26,10 @@ export const PRESETS = [
 ];
 export const START = PRESETS[2];
 
-/** A side before its first frame: the screen shows the moment it started. */
+/** A side before its first frame: the screen shows the moment it started,
+ *  and `shownAt`, when the picture on it was shown, is null until one is. */
 export function newSide(now = 0) {
-  return { now, captured: now, shownAt: now, frames: [], tally: newTally(now) };
+  return { now, captured: now, shownAt: null, frames: [], tally: newTally(now) };
 }
 
 /**
@@ -45,10 +47,11 @@ export function newTally(since) {
  * way (`settled`, the engine's numbers, in order). A freeze is the gap
  * between two pictures shown one after the other, in the simulated time they
  * were shown, when it is longer than 100 ms; the gap still open counts at its
- * length so far. Gaps are measured exactly at the moments frames arrive, so
- * the numbers do not depend on how often the page draws. A gap open when the
- * tally started counts from then, and frames captured before it are not
- * counted in it. Frames older than `keep` are let go.
+ * length so far. The wait for the first picture is not a gap. Gaps are
+ * measured exactly at the moments frames arrive, so the numbers do not
+ * depend on how often the page draws. A gap open when the tally started
+ * counts from then, and frames captured before it are not counted in it.
+ * Frames older than `keep` are let go.
  */
 export function advanceSide(side, settled, until, keep = 6_000_000) {
   for (let i = 0; i + 4 < settled.length; i += 5) {
@@ -59,7 +62,7 @@ export function advanceSide(side, settled, until, keep = 6_000_000) {
       side.tally.keyframes += keyframe;
       side.tally.whole += keyframe & shown;
     }
-    if (shown && captured >= side.captured) {
+    if (shown && (side.shownAt === null || captured >= side.captured)) {
       // A new picture: the gap before it closes.
       side.captured = captured;
       side.shownAt = known;
@@ -79,7 +82,7 @@ function pass(side, t) {
   if (t <= side.now) return;
   side.now = t;
   const { tally } = side;
-  const gap = t - Math.max(side.shownAt, tally.since);
+  const gap = openGap(side);
   if (gap > FREEZE) tally.longest = Math.max(tally.longest, gap);
   if (gap > LONG_FREEZE && !tally.counted) {
     tally.over += 1;
@@ -87,9 +90,17 @@ function pass(side, t) {
   }
 }
 
-/** True once nothing new has been shown for a second. */
+/** How long the gap open now is, counted since the tally started: from the
+ *  last picture shown, or from the change of settings if that came later.
+ *  Nothing before the first picture. */
+export function openGap(side) {
+  return side.shownAt === null ? 0 : side.now - Math.max(side.shownAt, side.tally.since);
+}
+
+/** True once the open gap is longer than a second, as long as it is counted
+ *  as a freeze over a second. */
 export function isRestoring(side) {
-  return side.now - side.shownAt >= RESTORING_AFTER;
+  return openGap(side) > RESTORING_AFTER;
 }
 
 /** The three numbers as the figure writes them. The longest freeze is cut
