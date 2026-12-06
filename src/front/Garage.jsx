@@ -14,7 +14,7 @@
 // and a finger swipes it round while an up or down swipe scrolls the page.
 // A click on a car, without a drag, blinks its lamps. The view's numbers are
 // src/front/garage-view.js.
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { posters } from "../data/garage-posters";
 import { createControl, valueText, wrapDegrees, VIEW } from "./garage-view";
 

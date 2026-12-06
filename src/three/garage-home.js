@@ -2,7 +2,7 @@
 //
 // The two cars side by side on the page itself (src/front/Garage.jsx is the
 // stage), glossy, in a studio made in code the way the door's car has one
-// (door-car.js, and studio() below): a near-black room, a big soft panel
+// (door-car.js, and studio() below): a dim grey room, a big soft panel
 // overhead, two thin strips high in front, a long band behind that draws a
 // line down each shoulder, a weak fill low in front for the grilles and
 // bumpers, and a trace of volt along the sills. Nothing else is drawn: no floor, only the cars'
@@ -21,6 +21,7 @@ import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { preloadCar, createObject } from "./car/object.js";
 import { slim } from "./car/slim.js";
+import { mergeMeshes } from "../world/merge.js";
 import { LAYOUTS, VIEW, blinkLevel, cameraAt, fit, layoutFor, placement, shiftFor, FOOTPRINT } from "../front/garage-view.js";
 
 const VOLT = 0xfcee0a;
@@ -44,10 +45,18 @@ const S6_REST = /DRL_LED|tail_/;
 // What the glass hides, now that it is dark on both cars: their cabins.
 const HIDDEN = /^chassis_interior|^cabin$/;
 const GLASS = /tinted_glass|window_glass_tint/;
+// The grilles' honeycombs, the S4's three and the S6's main and lower one.
+const GRILLE = /^(honeycomb_(central|left|right)|grille_divider_rib|intake_pocket_mesh_l)$/;
 // The paint, glossier than the models have it so the strips read as lines:
 // the S4's darker metallic grey a little more than the S6's Quartz Gray,
 // whose bonnet is modelled in flatter facets that a mirror would show.
 const PAINT = { S4_metallic_grey: 0.08, S6_Quartz_Gray_paint: 0.14 };
+// The S6's bonnet is a few hundred large faces whose normals cannot carry a
+// sharp reflection: as glossy as the rest, the panel overhead breaks up on
+// it into angular patches. Softer, it is one smooth gradient.
+const SATIN = { opening_hood: 0.3 };
+// The room's grey (linear), a little under 2.5% of white.
+const ROOM = 0.022;
 
 /** The studio, rendered once into an environment map. Paint and glass are
  *  mostly what they reflect, so this is the light. */
@@ -62,16 +71,18 @@ function studio(renderer) {
     env.add(mesh);
     disposables.push(geometry, material);
   };
-  // A near-black room with one big soft panel overhead, which the bonnets
-  // and roofs give back.
-  add(new THREE.BoxGeometry(40, 16, 40), 0x040406, 1, [0, 6, 0], [0, 0, 0]);
+  // A dim grey all round, even and far off, for the paint to show its
+  // colour by: each grey keeps its own share of it, so the S4 reads dark
+  // and the S6 lighter. Not a floor or a panel, which would light one side.
+  add(new THREE.BoxGeometry(40, 16, 40), new THREE.Color().setScalar(ROOM), 1, [0, 6, 0], [0, 0, 0]);
+  // One big soft panel overhead, which the bonnets and roofs give back.
   add(new THREE.PlaneGeometry(9, 6), 0xffffff, 2.2, [0, 7, 0], [Math.PI / 2, 0, 0]);
   // Two long thin strips high on the front left and right.
   add(new THREE.PlaneGeometry(12, 0.4), 0xffffff, 1.8, [-8, 4.2, 7], [0, -Math.PI / 4, 0]);
   add(new THREE.PlaneGeometry(12, 0.4), 0xffffff, 1.5, [8, 4.2, 7], [0, Math.PI / 4, 0]);
   // The flanks facing the lens at rest give back what is behind the cars
-  // and to the left: their doors a little below the horizon, which stays
-  // black, and their shoulders, which curve up through some 6 to 26
+  // and to the left: their doors a little below the horizon, which is
+  // the room's grey, and their shoulders, which curve up through some 6 to 26
   // degrees along the car, above it. One long band over just that height
   // draws each shoulder as one unbroken line, front wing to rear quarter.
   add(new THREE.PlaneGeometry(30, 4.6), 0xffffff, 2.5, [-3, 4.4, -12], [0, 0, 0]);
@@ -291,7 +302,7 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
   };
   // Asked for directly, so a canvas that cannot have one is a quiet no
   // rather than three's console error.
-  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, stencil: false, powerPreference: "high-performance" });
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, stencil: true, powerPreference: "high-performance" });
   if (!gl) {
     fail();
     return { click() {}, wake() {}, stop() {} };
@@ -375,8 +386,9 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
   const forward = new THREE.Vector3();
   const lamp = new THREE.Vector3();
   const sight = new THREE.Vector3();
+  const facingNormal = new THREE.Vector3();
   const setGlows = () => {
-    for (const { sprite, car, kind, front, at } of glows) {
+    for (const { sprite, car, kind, front, at, normal } of glows) {
       const level = glowLevel[kind];
       // Moved toward the lens along its own line of sight, where it lands
       // on the same spot but clear of the car's own corner; anything well
@@ -385,7 +397,11 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
       sight.subVectors(camera.position, lamp).normalize();
       sprite.position.copy(car.worldToLocal(lamp.addScaledVector(sight, 0.8)));
       forward.set(0, 0, front ? 1 : -1).applyQuaternion(car.quaternion);
-      const facing = THREE.MathUtils.smoothstep(forward.dot(sight.setY(0).normalize()), 0, 0.6);
+      // As much as the lamp faces the lens: its own faces' mean normal, and
+      // the car's end it is on. A lamp round the corner from the lens is
+      // not in view, and neither is its glow.
+      const own = THREE.MathUtils.smoothstep(facingNormal.copy(normal).applyQuaternion(car.quaternion).dot(sight), 0.05, 0.4);
+      const facing = own * THREE.MathUtils.smoothstep(forward.dot(sight.setY(0).normalize()), 0, 0.6);
       sprite.material.opacity = level < 0 ? 0 : facing * THREE.MathUtils.lerp(GLOW.rest, GLOW.full, level);
       sprite.scale.setScalar(THREE.MathUtils.lerp(GLOW.restSize, GLOW.fullSize, Math.max(0, level)));
     }
@@ -503,16 +519,43 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
     // it), rough enough that the overhead panel does not sit in it as a
     // shape, and drawn just in front of the black surround the models keep
     // behind it, which would otherwise show through in patches.
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0x06080a, roughness: 0.3, metalness: 0, envMap: environment, envMapIntensity: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x06080a, roughness: 0.3, metalness: 0, envMap: environment, envMapIntensity: 0.08, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
     glass.name = "garage_glass";
     owned.push(glass);
     car.traverse((o) => {
       if (!o.isMesh) return;
       if (GLASS.test(o.material.name)) o.material = glass;
-      else if (PAINT[o.material.name.replace(/\.\d+$/, "")] !== undefined) o.material.roughness = PAINT[o.material.name.replace(/\.\d+$/, "")];
+      else if (PAINT[o.material.name.replace(/\.\d+$/, "")] !== undefined) {
+        o.material.roughness = PAINT[o.material.name.replace(/\.\d+$/, "")];
+        if (SATIN[o.name] !== undefined) {
+          o.material = o.material.clone();
+          o.material.roughness = SATIN[o.name];
+          owned.push(o.material);
+        }
+      }
     });
+    // The honeycombs out of the paint's one draw, as one mesh on a black of
+    // their own that takes little of the room (its own envMap, as the
+    // glass's): the merged paint gives every uncoated part the whole room,
+    // which on a honeycomb's thousand small faces reads as a pale mesh.
+    car.updateMatrixWorld(true);
+    const combs = [];
+    car.traverse((o) => {
+      if (o.isMesh && GRILLE.test(o.name)) combs.push(o);
+    });
+    let comb = null;
+    if (combs.length) {
+      const black = new THREE.MeshPhysicalMaterial({ color: 0x050607, roughness: 0.5, metalness: 0, envMap: environment, envMapIntensity: 0.25, side: THREE.DoubleSide });
+      black.name = "garage_grille";
+      owned.push(black);
+      const geometry = mergeMeshes(combs, car, ["position", "normal"]);
+      owned.push(geometry);
+      comb = new THREE.Mesh(geometry, black);
+      for (const o of combs) o.removeFromParent();
+    }
     const { geometries, material } = slim(car);
     owned.push(...geometries);
+    if (comb) car.add(comb);
     if (material) {
       owned.push(material);
       // A clear coat that mirrors: the strips as lines, not glows.
@@ -551,21 +594,38 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
     // A glow on each lamp: the middle of the lit parts at each corner.
     const corners = new Map();
     const v = new THREE.Vector3();
+    const nv = new THREE.Vector3();
+    const nm = new THREE.Matrix3();
     for (const { material } of lamps[kind])
       car.traverse((o) => {
         if (!o.isMesh || o.material !== material || !o.layers.isEnabled(1)) return;
         const pos = o.geometry.attributes.position;
+        const normals = o.geometry.attributes.normal;
+        nm.getNormalMatrix(o.matrixWorld);
         for (let i = 0; i < pos.count; i++) {
           v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
           const key = `${v.z > 0 ? "f" : "r"}${v.x > 0 ? "l" : "r"}`;
-          if (!corners.has(key)) corners.set(key, { sum: new THREE.Vector3(), n: 0 });
+          if (!corners.has(key)) corners.set(key, { sum: new THREE.Vector3(), normal: new THREE.Vector3(), n: 0 });
           corners.get(key).sum.add(v);
+          if (normals) corners.get(key).normal.add(nv.fromBufferAttribute(normals, i).applyNormalMatrix(nm));
           corners.get(key).n++;
         }
       });
-    for (const [key, { sum, n }] of corners) {
+    // Each car marks its own pixels in the stencil, and a glow is drawn only
+    // on its car's: never past the silhouette, nor over the other car.
+    const mark = kind === "s4" ? 1 : 2;
+    car.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [].concat(o.material)) {
+        m.stencilWrite = true;
+        m.stencilRef = mark;
+        m.stencilFunc = THREE.AlwaysStencilFunc;
+        m.stencilZPass = THREE.ReplaceStencilOp;
+      }
+    });
+    for (const [key, { sum, normal, n }] of corners) {
       const front = key[0] === "f";
-      const material = new THREE.SpriteMaterial({ map: glow, color: front ? HEAD : TAIL, transparent: true, premultipliedAlpha: true, depthWrite: false });
+      const material = new THREE.SpriteMaterial({ map: glow, color: front ? HEAD : TAIL, transparent: true, premultipliedAlpha: true, depthWrite: false, stencilWrite: true, stencilRef: mark, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.KeepStencilOp });
       // three's sprites leave the colour as it is; the blend wants it
       // multiplied by the glow's alpha.
       material.onBeforeCompile = (shader) => {
@@ -575,7 +635,7 @@ export function mountGarage(canvas, box, { control, coarse = false, pixelRatio =
       sprite.layers.set(1);
       car.add(sprite);
       owned.push(sprite.material);
-      glows.push({ sprite, car, kind, front, at: sum.divideScalar(n) });
+      glows.push({ sprite, car, kind, front, at: sum.divideScalar(n), normal: normal.normalize() });
     }
     const { x, z, yaw } = where[kind];
     car.position.set(x, 0, z);
