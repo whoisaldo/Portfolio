@@ -23,8 +23,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LidSticker } from "./LidStickers";
-import { Lid, Tray, lineClass } from "./StickerSection";
-import { FIRST_LINE, KINDS, NAMES, OFFLINE_LINE, afterPost, drawnAt, lidPoint, randomSpot, readBoard, tiltOf } from "./sticker-board";
+import { Foot, Lid, Tray } from "./StickerSection";
+import { FIRST_LINE, KINDS, NAMES, OFFLINE_LINE, afterPost, drawnAt, latest, lidPoint, onLid, randomSpot, readBoard, tiltOf } from "./sticker-board";
 
 // How far a pressed mouse moves before the press is a drag, and how long a
 // copy let go off the lid takes to fly back.
@@ -32,13 +32,22 @@ const SLOP = 4;
 const BACK = 150;
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The lid's inside box, where the stickers' fractions are measured. */
+/** The lid's inside box, where the stickers' fractions are measured: its
+ *  box less its border, in the same fractional pixels as the pointer at
+ *  any zoom. */
 function insideOf(el) {
   const r = el.getBoundingClientRect();
-  return { left: r.left + el.clientLeft, top: r.top + el.clientTop, width: el.clientWidth, height: el.clientHeight };
+  const cs = getComputedStyle(el);
+  const [t, rt, b, l] = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(parseFloat);
+  return { left: r.left + l, top: r.top + t, width: r.width - l - rt, height: r.height - t - b };
 }
 
-const over = (x, y, b) => x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height;
+/** Whether (x, y) is on the lid `el`: inside its rounded shape, border
+ *  included. */
+function over(el, x, y) {
+  const r = el.getBoundingClientRect();
+  return onLid(x, y, { left: r.left, top: r.top, width: r.width, height: r.height }, parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
+}
 
 export default function StickerBoard({ api, onTotal }) {
   // "loading", "ready", "offline", or "closed" once this visitor is done
@@ -92,7 +101,15 @@ export default function StickerBoard({ api, onTotal }) {
     const at = press.current?.at;
     if (carry && at && copy.current) copy.current.style.translate = `${at.x}px ${at.y}px`;
   }, [carry]);
-  useEffect(() => () => clearTimeout(flight.current), []);
+  // Leaving the page mid-carry, undo what the carry set up.
+  useEffect(
+    () => () => {
+      clearTimeout(flight.current);
+      if (press.current?.carrying) document.documentElement.classList.remove("is-holding");
+      press.current = null;
+    },
+    [],
+  );
 
   /** Puts `kind` on the lid at `at` ({ x, y }) and tells the backend. */
   const place = (kind, at) => {
@@ -106,8 +123,11 @@ export default function StickerBoard({ api, onTotal }) {
       .catch(() => ({ status: 0, body: null }))
       .then(({ status, body }) => {
         const out = afterPost(status, body);
-        if (out.keep) setTotal((t) => t + 1);
-        else setStickers((s) => s.filter((t) => t !== sticker));
+        // Past sixty, the oldest leaves.
+        if (out.keep) {
+          setTotal((t) => t + 1);
+          setStickers(latest);
+        } else setStickers((s) => s.filter((t) => t !== sticker));
         if (out.closed) setStatus("closed");
         setLine(out.line);
         setBusy(false);
@@ -147,14 +167,15 @@ export default function StickerBoard({ api, onTotal }) {
     if (!p || e.pointerId !== p.id) return;
     press.current = null;
     if (!p.carrying) return;
+    if (e.type === "pointerup") p.at = { x: p.home.x + e.clientX - p.x0, y: p.home.y + e.clientY - p.y0 };
     document.documentElement.classList.remove("is-holding");
     // The click that follows a drag is not a selection.
     swallow.current = true;
     setTimeout(() => (swallow.current = false));
-    const box = insideOf(lid.current);
-    if (e.type === "pointerup" && over(e.clientX, e.clientY, box)) {
+    // Where the copy's centre is let go, which is where it would land.
+    if (e.type === "pointerup" && over(lid.current, p.at.x, p.at.y)) {
       setCarry(null);
-      place(p.kind, lidPoint(p.at.x, p.at.y, box));
+      place(p.kind, lidPoint(p.at.x, p.at.y, insideOf(lid.current)));
       return;
     }
     const el = copy.current;
@@ -185,7 +206,7 @@ export default function StickerBoard({ api, onTotal }) {
   };
 
   const tapLid = (e) => {
-    if (selected && usable) place(selected, lidPoint(e.clientX, e.clientY, insideOf(lid.current)));
+    if (selected && usable && over(lid.current, e.clientX, e.clientY)) place(selected, lidPoint(e.clientX, e.clientY, insideOf(lid.current)));
   };
 
   const putOn = () => {
@@ -194,7 +215,9 @@ export default function StickerBoard({ api, onTotal }) {
   };
 
   // Until the board is known, or when it cannot be, the lid is only a lid.
-  const n = stickers.length;
+  // While one is in flight with sixty on, the oldest is already off.
+  const shown = latest(stickers);
+  const n = shown.length;
   const known = status === "ready" || status === "closed";
   return (
     <>
@@ -205,7 +228,7 @@ export default function StickerBoard({ api, onTotal }) {
         onClick={tapLid}
         className={selected && usable ? "cursor-pointer" : ""}
       >
-        {stickers.map((s) => {
+        {shown.map((s) => {
           const at = drawnAt(s);
           return (
             <span
@@ -244,19 +267,7 @@ export default function StickerBoard({ api, onTotal }) {
         ))}
       </Tray>
 
-      {selected && (
-        <button
-          type="button"
-          onClick={putOn}
-          disabled={!usable}
-          className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-volt transition-colors duration-150 hover:text-bone disabled:text-dim"
-        >
-          Put it on the lid
-        </button>
-      )}
-      <p className={lineClass} aria-live="polite">
-        {line}
-      </p>
+      <Foot line={line} live shown={!!selected} disabled={!selected || !usable} onPut={putOn} />
 
       {/* The copy in hand: the outer span is where the pointer has it, the
           inner one the sticker, centred on that point, larger and tilted. */}

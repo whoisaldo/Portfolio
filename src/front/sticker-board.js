@@ -30,13 +30,15 @@ const LO = 0.05;
 const HI = 0.95;
 export const ON_LID = { x: [0.08, 0.92], y: [0.12, 0.88] };
 const TILT = 12;
+// The most the lid ever shows, the newest; GET /stickers sends no more.
+export const MOST = 60;
+// How much of a sentence from the backend is shown.
+const SAID = 160;
 
 export const FIRST_LINE = "Pick a sticker and put it on the lid. It stays for everyone.";
 export const OFFLINE_LINE = "The sticker board is offline right now.";
 const FAILED_LINE = "That didn't stick. Try again.";
 const LAST_LINE = "That's your three for today.";
-// A 429 that does not say why, which the contract never sends.
-const LIMIT_LINE = "No more stickers today.";
 
 const clamp = (n, [lo, hi]) => Math.min(hi, Math.max(lo, n));
 const round = (n) => Math.round(n * 10000) / 10000;
@@ -49,6 +51,21 @@ export function lidPoint(px, py, box) {
     x: round(clamp((px - box.left) / box.width, ON_LID.x)),
     y: round(clamp((py - box.top) / box.height, ON_LID.y)),
   };
+}
+
+/** Whether the point (px, py) is on the lid: inside its rounded shape,
+ *  border included. `box` is the lid's border box, `radius` its corners'
+ *  radius, cut to fit as the browser does. */
+export function onLid(px, py, box, radius) {
+  const right = box.left + box.width;
+  const bottom = box.top + box.height;
+  if (px < box.left || px > right || py < box.top || py > bottom) return false;
+  const r = Math.max(0, Math.min(radius, box.width / 2, box.height / 2));
+  // The nearest point of the box shrunk by the radius: within the radius
+  // of it, the point is inside the curve.
+  const dx = px - Math.min(right - r, Math.max(box.left + r, px));
+  const dy = py - Math.min(bottom - r, Math.max(box.top + r, py));
+  return dx * dx + dy * dy <= r * r;
 }
 
 /** Where a sticker is drawn: its own place, or the nearest point in ON_LID
@@ -72,17 +89,22 @@ const inRange = (n, lo, hi) => typeof n === "number" && Number.isFinite(n) && n 
 
 /** One sticker from the backend, or null if it is not one. */
 function readSticker(s) {
-  if (!s || typeof s !== "object" || !KINDS.includes(s.kind)) return null;
+  if (!s || typeof s !== "object" || typeof s.id !== "string" || !s.id || !KINDS.includes(s.kind)) return null;
   if (!inRange(s.x, LO, HI) || !inRange(s.y, LO, HI) || !inRange(s.r, -15, 15)) return null;
-  return { id: String(s.id), kind: s.kind, x: s.x, y: s.y, r: s.r, at: typeof s.at === "string" ? s.at : "" };
+  return { id: s.id, kind: s.kind, x: s.x, y: s.y, r: s.r, at: typeof s.at === "string" ? s.at : "" };
 }
 
-/** GET /stickers's body as { stickers, total }, the stickers in the order
- *  they are drawn; null when it is not the contract's shape. A sticker that
- *  is not one is left out. */
+/** GET /stickers's body as { stickers, total }, the newest sixty stickers
+ *  in the order they are drawn; null when it is not the contract's shape.
+ *  A sticker that is not one is left out. */
 export function readBoard(body) {
   if (!body || !Array.isArray(body.stickers) || !Number.isInteger(body.total) || body.total < 0) return null;
-  return { stickers: ordered(body.stickers.map(readSticker).filter(Boolean)), total: body.total };
+  return { stickers: latest(ordered(body.stickers.map(readSticker).filter(Boolean))), total: body.total };
+}
+
+/** The newest sixty of `stickers`, oldest first: what the lid shows. */
+export function latest(stickers) {
+  return stickers.length > MOST ? stickers.slice(-MOST) : stickers;
 }
 
 /** The stickers oldest first, the way they were placed, so a newer one is
@@ -106,15 +128,16 @@ export function ordered(stickers) {
  * under it. `status` is 0 when no answer came at all.
  */
 export function afterPost(status, body) {
-  if (status === 201) {
-    const left = body?.left;
-    if (!Number.isInteger(left)) return { keep: true, closed: false, line: "Stuck." };
-    if (left <= 0) return { keep: true, closed: true, line: LAST_LINE };
+  const left = body?.left;
+  // A 201 is a save only with the contract's sticker and count in it.
+  if (status === 201 && readSticker(body?.sticker) && Number.isInteger(left) && left >= 0) {
+    if (left === 0) return { keep: true, closed: true, line: LAST_LINE };
     return { keep: true, closed: false, line: `Stuck. ${left} more today.` };
   }
   if (status === 429) {
-    const said = typeof body?.error === "string" && body.error.trim() ? body.error.trim() : LIMIT_LINE;
-    return { keep: false, closed: true, line: said };
+    const said = typeof body?.error === "string" ? body.error.trim() : "";
+    // Its first 160 characters, counted whole, not as UTF-16 halves.
+    return { keep: false, closed: true, line: said ? [...said].slice(0, SAID).join("") : LAST_LINE };
   }
   return { keep: false, closed: false, line: FAILED_LINE };
 }

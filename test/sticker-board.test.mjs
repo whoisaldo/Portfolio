@@ -2,7 +2,7 @@
 // a sticker" (src/front/sticker-board.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FIRST_LINE, KINDS, OFFLINE_LINE, ON_LID, afterPost, drawnAt, lidPoint, ordered, randomSpot, readBoard, tiltOf } from "../src/front/sticker-board.js";
+import { FIRST_LINE, KINDS, MOST, OFFLINE_LINE, ON_LID, afterPost, drawnAt, latest, lidPoint, onLid, ordered, randomSpot, readBoard, tiltOf } from "../src/front/sticker-board.js";
 
 const lid = { left: 100, top: 2000, width: 640, height: 400 };
 
@@ -100,17 +100,82 @@ test("every kind is one of the contract's ten", () => {
   assert.deepEqual(KINDS, ["lgtm", "ship-it", "works", "hello", "ok", "star", "heart", "coffee", "cars", "wave"]);
 });
 
+const saved = { id: "5f0c", kind: "heart", x: 0.4, y: 0.6, r: -7, at: "2026-12-05T10:00:00Z" };
+const FAILED = { keep: false, closed: false, line: "That didn't stick. Try again." };
+
 test("the line under the sheet says what each answer meant", () => {
   assert.equal(FIRST_LINE, "Pick a sticker and put it on the lid. It stays for everyone.");
   assert.equal(OFFLINE_LINE, "The sticker board is offline right now.");
-  assert.deepEqual(afterPost(201, { sticker: {}, left: 2 }), { keep: true, closed: false, line: "Stuck. 2 more today." });
-  assert.deepEqual(afterPost(201, { sticker: {}, left: 1 }), { keep: true, closed: false, line: "Stuck. 1 more today." });
-  assert.deepEqual(afterPost(201, { sticker: {}, left: 0 }), { keep: true, closed: true, line: "That's your three for today." });
-  assert.deepEqual(afterPost(201, null), { keep: true, closed: false, line: "Stuck." });
+  assert.deepEqual(afterPost(201, { sticker: saved, left: 2 }), { keep: true, closed: false, line: "Stuck. 2 more today." });
+  assert.deepEqual(afterPost(201, { sticker: saved, left: 1 }), { keep: true, closed: false, line: "Stuck. 1 more today." });
+  assert.deepEqual(afterPost(201, { sticker: saved, left: 0 }), { keep: true, closed: true, line: "That's your three for today." });
   const said = "You have placed three stickers today.";
   assert.deepEqual(afterPost(429, { error: said, left: 0 }), { keep: false, closed: true, line: said });
-  assert.deepEqual(afterPost(429, null), { keep: false, closed: true, line: "No more stickers today." });
-  for (const status of [0, 400, 403, 500, 503]) {
-    assert.deepEqual(afterPost(status, { error: "Something." }), { keep: false, closed: false, line: "That didn't stick. Try again." });
+  for (const status of [0, 400, 403, 500, 503]) assert.deepEqual(afterPost(status, { error: "Something." }), FAILED);
+});
+
+test("a 201 counts only with a sticker in the contract's shape and a whole left of zero or more", () => {
+  for (const body of [
+    null,
+    {},
+    "x",
+    { left: 2 },
+    { sticker: saved },
+    { sticker: {}, left: 2 },
+    { sticker: saved, left: -1 },
+    { sticker: saved, left: 1.5 },
+    { sticker: saved, left: "2" },
+    { sticker: { ...saved, kind: "rocket" }, left: 2 },
+    { sticker: { ...saved, x: 0.01 }, left: 2 },
+    { sticker: { ...saved, y: "0.5" }, left: 2 },
+    { sticker: { ...saved, r: 16 }, left: 2 },
+    { sticker: { ...saved, id: { toString: "no" } }, left: 2 },
+    { sticker: { ...saved, id: undefined }, left: 2 },
+  ]) {
+    assert.deepEqual(afterPost(201, body), FAILED, JSON.stringify(body));
   }
+});
+
+test("a 429 without a sentence says that's your three, and the backend's sentence is at most 160 characters", () => {
+  const three = { keep: false, closed: true, line: "That's your three for today." };
+  for (const body of [null, {}, { error: "" }, { error: "   " }, { error: 7 }, { left: 0 }]) assert.deepEqual(afterPost(429, body), three, JSON.stringify(body));
+  const long = "x".repeat(400);
+  assert.equal(afterPost(429, { error: long, left: 0 }).line, "x".repeat(160));
+  // Characters, not UTF-16 halves: an emoji at the cut is kept whole or left out.
+  const line = afterPost(429, { error: `${"a".repeat(159)}😀😀`, left: 0 }).line;
+  assert.equal([...line].length, 160);
+  assert.ok(line.endsWith("😀"));
+  // Shown as text: the sentence is passed on as it is, markup and all.
+  assert.equal(afterPost(429, { error: "<b>no</b>", left: 0 }).line, "<b>no</b>");
+});
+
+test("the board keeps only the newest sixty, and a placement past sixty makes the oldest leave", () => {
+  assert.equal(MOST, 60);
+  const many = Array.from({ length: 1507 }, (_, i) => ({ id: `s${i}`, kind: KINDS[i % 10], x: 0.5, y: 0.5, r: 0, at: new Date(Date.UTC(2026, 11, 5) + i * 1000).toISOString() }));
+  const read = readBoard({ stickers: many, total: 1507 });
+  assert.equal(read.stickers.length, 60);
+  assert.equal(read.stickers[0].id, "s1447");
+  assert.equal(read.stickers.at(-1).id, "s1506");
+  assert.equal(read.total, 1507);
+  // Out of order, still the newest sixty, oldest first.
+  const shuffled = [...many].reverse();
+  assert.deepEqual(readBoard({ stickers: shuffled, total: 1507 }).stickers.map((s) => s.id), read.stickers.map((s) => s.id));
+  assert.deepEqual(latest([...read.stickers, { id: "new" }]).map((s) => s.id), [...read.stickers.slice(1).map((s) => s.id), "new"]);
+  assert.deepEqual(latest(read.stickers.slice(0, 5)), read.stickers.slice(0, 5));
+});
+
+test("a point is on the lid exactly when it is inside its rounded shape, border included", () => {
+  const box = { left: 100, top: 200, width: 624, height: 390 };
+  const r = 20;
+  // The middle, the edges themselves, and just inside the border.
+  for (const [x, y] of [[412, 395], [100, 395], [724, 395], [412, 200], [412, 590], [100.25, 395], [110, 395]]) assert.ok(onLid(x, y, box, r), `${x},${y}`);
+  // Outside the box.
+  for (const [x, y] of [[99.75, 395], [724.5, 395], [412, 199.5], [412, 591]]) assert.ok(!onLid(x, y, box, r), `${x},${y}`);
+  // The corners' cutouts: inside the box, outside the curve.
+  for (const [x, y] of [[102, 202], [722, 202], [102, 588], [722, 588], [104, 204]]) assert.ok(!onLid(x, y, box, r), `${x},${y}`);
+  // Inside the curve, and where the curve meets the straight edges.
+  for (const [x, y] of [[106, 206], [120, 200], [100, 220], [704, 590], [724, 570]]) assert.ok(onLid(x, y, box, r), `${x},${y}`);
+  // A radius larger than half the box is the browser's: cut to fit.
+  assert.ok(onLid(150, 250, { left: 100, top: 200, width: 100, height: 100 }, 999));
+  assert.ok(!onLid(106, 206, { left: 100, top: 200, width: 100, height: 100 }, 999));
 });

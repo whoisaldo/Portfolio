@@ -56,7 +56,29 @@ export function Tray({ className = "", children, ...props }) {
   );
 }
 
-export const lineClass = "mt-3 text-pretty text-sm text-dim";
+/** What is under the tray: the line, and the button that puts a selected
+ *  sticker on. Both keep their room in every state, so the section is one
+ *  height whatever happens: the line two lines tall on a phone and one
+ *  from 640px, wrapped anywhere and cut with an ellipsis past that; the
+ *  button on a row of its own under it on a phone, at its right end from
+ *  640px, and invisible, so neither focused nor pressed, until `shown`. */
+export function Foot({ line, live = false, shown = false, disabled = true, onPut }) {
+  return (
+    <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:gap-4">
+      <p className="line-clamp-2 h-10 min-w-0 text-pretty text-sm text-dim [overflow-wrap:anywhere] sm:line-clamp-1 sm:h-5 sm:flex-1" aria-live={live ? "polite" : undefined}>
+        {line}
+      </p>
+      <button
+        type="button"
+        onClick={onPut}
+        disabled={disabled}
+        className={`inline-flex min-h-11 shrink-0 items-center self-start text-sm font-semibold text-volt transition-colors duration-150 hover:text-bone disabled:text-dim sm:self-auto ${shown ? "" : "invisible"}`}
+      >
+        Put it on the lid
+      </button>
+    </div>
+  );
+}
 
 /** The section before its code is in: the lid with only its logo, the
  *  tray's ten places and the line. */
@@ -69,7 +91,7 @@ function BoardFrame({ line = FIRST_LINE, dim = false }) {
           <span key={i} className="size-11" />
         ))}
       </Tray>
-      <p className={lineClass}>{line}</p>
+      <Foot line={line} />
     </>
   );
 }
