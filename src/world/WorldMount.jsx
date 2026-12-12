@@ -154,7 +154,7 @@ export default function WorldMount() {
             },
           });
           setWorld(world);
-          await world.warm();
+          await world.warm({ intro: !reduced && !!document.documentElement.dataset.gated });
           if (alive && stage.context !== "lost") setStage({ [key]: "ready", context: "ok" });
         })
         .catch((err) => {
@@ -189,8 +189,7 @@ export default function WorldMount() {
 
   // A reader sent back to the door gets a clean city: dispose everything
   // and build again from the cached chunk and model while the door is up. A
-  // replay from the footer or the Konami code keeps the city it has, because
-  // the intro opens on the city's own voxel moon from its first frame;
+  // replay from the footer or the Konami code keeps the city it has.
   // beginIntro puts the car back on its mark and drops the route and the
   // shot the page left the city on.
   useEffect(() => {

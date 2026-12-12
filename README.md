@@ -16,10 +16,10 @@ The site's analytics and private blog backend lives in a separate private reposi
 - Framer Motion for entrances and micro-interactions
 - Cyberpunk 2077 / Edgerunners visual direction: Chakra Petch for display,
   Barlow for prose, JetBrains Mono for data
-- A Cyberpunk: Edgerunners fan film for Playground. Lucy's reflection
-  leads into a voxel moon, a flight down the avenue and a drift in Ali's S4.
-  Six coloured afterimages follow the car through the intersection. The
-  camera eases into the portfolio's live hero shot.
+- A Cyberpunk: Edgerunners fan film for Playground. A reflection in Lucy's
+  eye cuts to David taking off in the rain. Six coloured afterimages trail
+  his sprint and reappear as Ali's S4 drifts through the intersection.
+  The camera eases into the portfolio's live hero shot.
 - A live Night City behind the page (`src/world/`): vanilla three.js and one
   pmndrs `postprocessing` pass, a Blender-built kit plus procedural far
   towers, a camera shot per section, and Ali's S4 driving the road between
@@ -99,7 +99,7 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
   (8 projects, 7 roles)
 - `src/components/` and `src/sections/` the page sections
 - `src/components/EntryGate.jsx` and `src/components/intro/` draw the
-  responsive title screen and rain. `src/components/IntroCinematic.jsx`
+  title screen, animated panels and running cels. `src/components/IntroCinematic.jsx`
   directs the cut, `src/lib/intro-clock.js` synchronises frames to the
   music, and `src/world/intro-camera.js` and `src/world/sandevistan.js`
   frame the chase and draw the car's afterimages
@@ -149,7 +149,7 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
 - `src/lib/` scroll behaviour, the analytics beacon, and the audio:
   `audio.js` (the context and the volume), `ambient.js` (the track, its
   clock, the analyser), `cues.js` (the song timeline), `intro-sfx.js`
-  (wind, starter, engine and tyres), `ui-sfx.js` (the blips) and
+  (implant, rain, wind, starter, engine and tyres), `ui-sfx.js` (the blips) and
   `reactive.js` (the `--bass` and `--level` variables)
 - `src/three/drift/` the drift path, parking curve, rig, lamps, beams,
   smoke and trails
@@ -157,7 +157,7 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
   The Blender source, reference decisions and rebuild instructions are in
   `design/audi-s4/README.md`. `npm run check:s4` validates its wheel rig.
 - `src/assets/Intro/` holds the painted title screens, lettering, character
-  close-ups, moon and chase art. See `design/night-city/REFERENCES.md`
+  close-ups, Sandevistan and chase art. See `design/night-city/REFERENCES.md`
   for the shot order, timing and fallbacks
 - `public/audio/ambient.m4a` background track, prefetched while the door is
   up and played only after the reader clicks through it
@@ -175,11 +175,11 @@ deploy writes it a page that forwards to `/` with its query string, and
 anything under it forwards the same way.
 
 `/playground` opens on Night City. The first visit in a tab and links
-from the homepage play the full 18.9 seconds. Direct repeat visits get
+from the homepage play the full 35 seconds. Direct repeat visits get
 the 6.75-second cut. Choose `?intro=full`, `?intro=short` or `?intro=off`
 to override that choice. Reduced motion always enters without the film.
-With the city unavailable, the 6.75-second illustrated version needs no
-WebGL. The title screen and the film both offer sound and skip controls.
+Both cuts work without WebGL. A drawn car chase takes over when the
+live city is unavailable. The title and film have sound and skip controls.
 Escape returns from the title screen to the homepage or skips a playing
 film. Back from a work detail restores the previous scroll position.
 

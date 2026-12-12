@@ -35,7 +35,6 @@ import { createCrowd } from "./crowd.js";
 import { figuresAhead } from "./crowd-people.js";
 import { createSteam } from "./steam.js";
 import { createSearchlights } from "./searchlights.js";
-import { createVoxelMoon, moonPhase, preloadVoxelMoon } from "./voxel-moon.js";
 import { markLoaded } from "./progress.js";
 import { createMirror, deckShare, DECK_Y } from "./mirror.js";
 import { createPost } from "./post.js";
@@ -55,8 +54,8 @@ import { cars as carModels, preloadCar } from "../three/car/object.js";
 import { getGarageView } from "../lib/garage3d.js";
 import { getEnv } from "../lib/env.js";
 import { getLevels } from "../lib/ambient.js";
-import { introCamera, moonTime } from "./intro-camera.js";
-import { CITY_IN, DROP, HANDOFF, REVEAL } from "../lib/cues.js";
+import { introCamera } from "./intro-camera.js";
+import { CITY_IN, DROP, HANDOFF, IGNITION, REVEAL } from "../lib/cues.js";
 import { towers as TOWERS, SHOTS, GARAGE_STATIONS, GARAGE_TIMELINE } from "../data/world.js";
 import { garageScrollFor } from "./scroll-stage.js";
 import { scrollToY } from "../lib/scroll.js";
@@ -74,19 +73,9 @@ let carLanded = false;
 export async function preloadWorld(tier) {
   // Each marked as it lands, for the door's list (src/world/progress.js).
   const step = (key, p) => p.then((v) => (markLoaded(key), v));
-  // The voxel moon is the one piece the city can do without: a missing
-  // Earth picture leaves the intro on its painted moon, not the site on its
-  // poster.
-  // (load: the S4's model and Earth's picture are asked for with the rest
-  // and marked as they land, but not waited for here: the city's build
-  // starts on its core and waits for the car where the car is made, in
-  // createWorldScene, and the moon for its picture in createVoxelMoon. On a
-  // phone the S4's 2 MB land 0.7 s after the core, and the core is built in
-  // that time. A car that fails fails the build there, as it failed this.
-  // With the tier, the moon's shapes are worked out while the core is still
-  // coming, not on the city's own time.)
+  // Start the build on the core while the S4 downloads. createWorldScene
+  // waits for the model just before adding the car.
   step("car", preloadCar()).then(() => (carLanded = true), () => null);
-  step("voxel", preloadVoxelMoon(tier)).catch(() => null);
   // (load: and the traffic's models, a model a task while the files are
   // still coming; what is not made by then is made with the traffic, as
   // before. traffic.js makeTrafficAhead.)
@@ -276,9 +265,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let cover = null;
   let crowd = null;
   let steam = null;
-  let moon = null;
-  // (load: the voxel moon on its way; `moon` once it is ready to draw.)
-  let moonMade = null;
   // (load: what compileFor asked the GPU for as the city was finished.)
   let early = null;
   let mirror =quality.reflection ? createMirror(renderer, { size: quality.reflection, layers: [REFLECT_LAYER, MIRROR_LAYER] }) : null;
@@ -358,22 +344,13 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // else to build: an empty frame through it, the city's pass held back,
     // onto the canvas nobody sees yet. The first real frame built them, and
     // waited for them behind the city's.)
-    post.view("only");
-    post.render(0);
-    post.view(null);
+    post.prepare();
     // (load: the GPU's process starts building the city's programs now,
     // while the people are placed and the koi made; warm compiles what is
     // added after this and waits for all of it.)
     early = compileFor([scene], post.composer.inputBuffer);
     early.programs.push(...glassPrograms());
     const koiMade = createKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // (load: the voxel moon is made alongside, as it was, but the city's
-    // first frame does not wait for it: only the intro shows it, and warm
-    // finishes it after that frame, before the city is ready.)
-    moonMade = createVoxelMoon(renderer, shared, { tier }).catch((err) => {
-      if (import.meta.env.DEV) console.warn("[world] no voxel moon; the intro keeps its painted one", err);
-      return null;
-    });
     // (load: and the city's light, baked on a worker meanwhile; city.js.)
     return Promise.all([koiMade, car.ready, c.light.ready]).then(([k]) => {
       if (disposed) { k?.dispose(); return c; }
@@ -874,8 +851,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const times = new Float32Array(240);
   let timeIndex = 0;
 
-  // `moonView` is the intro's voxel moon (see renderCinematic): null for the
-  // city alone, "only" for the moon alone, "over" for the moon over the city.
   // `flow` is how far the city's own clock moves this frame, when that is
   // not the frame's time: the braindance holds it still while paused and
   // runs it backwards while rewinding (the rain, the traffic, the koi, every
@@ -926,7 +901,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       for (const node of hidden) node.visible = true;
     }
   };
-  const draw = (dt, moonView = null, flow = dt) => {
+  const draw = (dt, flow = dt) => {
     const began = performance.now();
     renderer.info.reset();
     diagnostics?.begin();
@@ -938,66 +913,62 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     applyGarageState(dt);
     camera.updateMatrixWorld();
     city?.visibility.prepare(camera);
-    if (moonView) moon.renderShadows();
-    if (moonView !== "only") {
-      rain?.update(flow, camera, env.wet);
-      rain?.setCameraVelocity(shutter.fresh ? motion.vel : ZERO);
-      bolt?.update();
-      shafts?.update(shared.uHaze.value);
-      // Searchlights: off the page, or in a directed frame that asks.
-      searchlights?.update(directed ? !!directed.searchlights : stage.view !== "page", shared.uHaze.value);
-      koi?.update(flow);
-      plazaKoi?.update();
-      traffic?.update(flow, env.traffic);
-      city?.boards.update(dt, activeBoard());
-      city?.towers.update(dt, activeTowers());
-      city?.logos.update(dt, activeTowers());
-      if (directed) {
-        // The door's position in the stage's own terms: garage index 1, the
-        // door opening over 0.16 to 0.30, the tubes struck from 0.5.
-        const g = directed.garage ?? {};
-        city?.garage.update(dt, g.tubes ? 0.55 : 0.16 + 0.14 * clamp(g.door ?? 0, 0, 1), 1);
-      } else {
-        city?.garage.update(dt, stage.position, stage.shots.findIndex((s) => s.id === "garage"));
-      }
-      // The wet road's mirror, only while a shot shows the road (`mirror`
-      // in src/data/world.js): over a flight away it fades into the baked
-      // streaks, as the adaptive pass's shed does, and once it has gone it
-      // is not drawn. How far either has taken it is k.
-      // (And it is the deck's own while the eye is up on the deck, going
-      // out and coming back in round the change of plane: mirror.js.)
-      camera.updateMatrixWorld();
-      city?.visibility.prepare(camera);
-      const roadVisible = city?.visibility.roadVisible ?? true;
-      const deck = mirror ? deckShare(camera.position) : 0;
-      const k = mirror ? 1 - (1 - Math.max(1 - roadShown(), adapt.reflectK)) * Math.abs(2 * deck - 1) : 1;
-      const mirrorY = deck > 0.5 ? DECK_Y : 0;
-      if (city) {
-        for (const r of city.roadMaterials) {
-          r.uniforms.uReflectGain.value = REFLECT_GAIN * (1 - k);
-          r.uniforms.uStreakGain.value = 0.1 + k;
-          r.uniforms.uMirrorY.value = mirrorY;
-        }
-      }
-      if (mirror && city && env.wet && k < 1 && roadVisible) {
-        city.setOccluders(!!directed && (directed.occluders ?? 1) > 0);
-        camera.updateMatrixWorld();
-        const drew = mirror.render(scene, camera, mirrorY);
-        mirrored = drew;
-        for (const r of city.roadMaterials) r.setReflection(drew ? mirror.texture : null, mirror.matrix, mirror.horizonV);
-      } else if (city) {
-        for (const r of city.roadMaterials) r.setReflection(null);
+    rain?.update(flow, camera, env.wet);
+    rain?.setCameraVelocity(shutter.fresh ? motion.vel : ZERO);
+    bolt?.update();
+    shafts?.update(shared.uHaze.value);
+    // Searchlights: off the page, or in a directed frame that asks.
+    searchlights?.update(directed ? !!directed.searchlights : stage.view !== "page", shared.uHaze.value);
+    koi?.update(flow);
+    plazaKoi?.update();
+    traffic?.update(flow, env.traffic);
+    city?.boards.update(dt, activeBoard());
+    city?.towers.update(dt, activeTowers());
+    city?.logos.update(dt, activeTowers());
+    if (directed) {
+      // The door's position in the stage's own terms: garage index 1, the
+      // door opening over 0.16 to 0.30, the tubes struck from 0.5.
+      const g = directed.garage ?? {};
+      city?.garage.update(dt, g.tubes ? 0.55 : 0.16 + 0.14 * clamp(g.door ?? 0, 0, 1), 1);
+    } else {
+      city?.garage.update(dt, stage.position, stage.shots.findIndex((s) => s.id === "garage"));
+    }
+    // The wet road's mirror, only while a shot shows the road (`mirror`
+    // in src/data/world.js): over a flight away it fades into the baked
+    // streaks, as the adaptive pass's shed does, and once it has gone it
+    // is not drawn. How far either has taken it is k.
+    // (And it is the deck's own while the eye is up on the deck, going
+    // out and coming back in round the change of plane: mirror.js.)
+    camera.updateMatrixWorld();
+    city?.visibility.prepare(camera);
+    const roadVisible = city?.visibility.roadVisible ?? true;
+    const deck = mirror ? deckShare(camera.position) : 0;
+    const k = mirror ? 1 - (1 - Math.max(1 - roadShown(), adapt.reflectK)) * Math.abs(2 * deck - 1) : 1;
+    const mirrorY = deck > 0.5 ? DECK_Y : 0;
+    if (city) {
+      for (const r of city.roadMaterials) {
+        r.uniforms.uReflectGain.value = REFLECT_GAIN * (1 - k);
+        r.uniforms.uStreakGain.value = 0.1 + k;
+        r.uniforms.uMirrorY.value = mirrorY;
       }
     }
+    if (mirror && city && env.wet && k < 1 && roadVisible) {
+      city.setOccluders(!!directed && (directed.occluders ?? 1) > 0);
+      camera.updateMatrixWorld();
+      const drew = mirror.render(scene, camera, mirrorY);
+      mirrored = drew;
+      for (const r of city.roadMaterials) r.setReflection(drew ? mirror.texture : null, mirror.matrix, mirror.horizonV);
+    } else if (city) {
+      for (const r of city.roadMaterials) r.setReflection(null);
+    }
     // No DOM measurements or glass blur while the film hides the page.
-    if (moonView === "only" || (stage.mode === "cinematic" && !directed && cineLast < HANDOFF)) post.glass.count = 0;
+    if (stage.mode === "cinematic" && !directed && cineLast < HANDOFF) post.glass.count = 0;
     else glass.update(width, height);
     // A frame the page's own loop did not pose has no shutter, and the next
     // one that does starts from it.
     post.setShutter(shutter.k, shutter.depth, shutter.fresh ? shutter.on : 0);
     if (!shutter.fresh) shutter.has = false;
     shutter.fresh = false;
-    post.view(moonView);
     // The mirror's render has just brought every matrix in the scene up to
     // date, and nothing moves between it and the city's own: that one need
     // not walk the whole scene again.
@@ -1308,7 +1279,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // Build the city, compile every material before anyone is looking, and
   // draw one frame of the hero while the canvas is still invisible, so the
   // first frame that counts has nothing left to set up.
-  const warm = async () => {
+  const warm = async ({ intro = false } = {}) => {
     await building;
     if (disposed) return;
     shots.poseOf("hero", 0, aspect, want);
@@ -1317,9 +1288,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     posed = true;
     // Compiled for the target they draw into (the composer's linear buffer),
     // or the programs made here are not the ones the frames use.
-    // (load: the crowd learns the camera it is seen through from its first
-    // draw, and the warm-up's first draw was the moon's, before the hero's:
-    // told now, so the hero's frame sorts and culls its people as it did.)
+    // Establish the hero camera for sorting and culling the crowd.
     crowd?.update(camera);
     // (load: and the people's light, whose first bake that asks for and
     // which runs a step a task, crowd-light.js: waited for, so the first
@@ -1337,8 +1306,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // camera sees buildings the hero's does not), and the first frame
     // anyone sees, the reveal or the page, should not stutter. A draw also
     // tells the city things for the next one (the traffic's lamps learn the
-    // lens, a shop's panes are dealt their trades): the first frame here was
-    // the moon's over the street, and is now the hero's.
+    // lens and the shop windows choose their trades).
     const culled = [];
     scene.traverse((o) => {
       if (o.frustumCulled) {
@@ -1346,6 +1314,15 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         o.frustumCulled = false;
       }
     });
+    // The aerial shot sees a different set of windows and signs. Upload
+    // those textures before the door opens, then restore the hero framing.
+    if (intro) {
+      introCamera(CITY_IN, aspect, want);
+      applyPose(want, false);
+      draw(0);
+      copyPose(want, pose);
+      applyPose(pose, false);
+    }
     draw(0);
     draw(0);
     for (const o of culled) o.frustumCulled = true;
@@ -1354,20 +1331,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     buildSearchlights().catch((err) => {
       if (!disposed && import.meta.env.DEV) console.warn("[world] no searchlights", err);
     });
-    // (load) The voxel moon, after the city's first frame, a little at a
-    // time between the page's frames: its programs, and hidden frames of
-    // the strike and of the reveal over the street, where the warm-up drew
-    // them before that first frame (voxel-moon.js, prepare). The city is
-    // ready (WorldMount: this resolving) only once the moon is, so the
-    // door's last tick and an intro that can open on the moon come
-    // together, as they did.
-    const m = await moonMade;
-    if (disposed) return;
-    if (m) {
-      post.setMoon(m.scene, m.camera);
-      await m.prepare(post.composer.inputBuffer, { width, height, pixelRatio: renderer.getPixelRatio() }, moonSlot);
-      if (!disposed) moon = m;
-    }
     // The hero has its first frames. Prepare the workshop next, at idle,
     // before distant districts take the shared construction buffers. Give
     // its downloads a bounded head start without awaiting car readiness.
@@ -1396,6 +1359,15 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // drawn, 5 to 12 ms on a desktop. A page drawing nothing runs it after a
   // quarter of a second; none runs while the adaptive pass is timing.
   const asks = [];
+  // Only the portfolio film needs the renderer exclusively. Keep the
+  // garage and district downloads going, but let their GPU and build
+  // jobs resume on the first free frame. Braindance has its own camera
+  // and still needs the garage built while its director is active.
+  let filming = false;
+  const releaseFilm = () => {
+    filming = false;
+    if (waiting.length && !slotArmed) arm();
+  };
   // The loading room gets the next upload without changing district order.
   const nextUpload = () => {
     const first = garageAvailable === "loading" ? asks.findIndex((entry) => entry.garage) : -1;
@@ -1426,7 +1398,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     };
     let late = 0;
     const overdue = () => {
-      if (adapt.sampling || (!garage && garageAvailable === "loading" && asks.some((entry) => entry.garage))) {
+      if (filming || adapt.sampling || (!garage && garageAvailable === "loading" && asks.some((entry) => entry.garage))) {
         late = setTimeout(overdue, 250);
         return;
       }
@@ -1454,10 +1426,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // the pass shed pixels a visitor's machine had to spare.)
   const workAllowance = () => Math.max(1, Math.min(tier === "phone" ? 6 : 8, 16.7 - recentDrawMs - 2));
   let workFrom = -Infinity;
-  // (`untimed`: the voxel moon's, which the intro may wait for, runs on.)
-  // One piece of work is let go a frame, so two at once (a district and the
-  // moon) do not take a share each: the moon's first, then in the order
-  // they asked.
+  // Share the per-frame budget between districts, prioritising a
+  // workshop the visitor is currently waiting for.
   const waiting = [];
   let slotArmed = false;
   const arm = () => {
@@ -1472,9 +1442,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         waiting.splice(0).forEach((w) => w.resolve());
         return;
       }
-      const moonFirst = waiting.findIndex((w) => w.untimed);
+      if (filming) {
+        slotArmed = false;
+        return;
+      }
       const garageFirst = garageAvailable === "loading" ? waiting.findIndex((w) => w.garage) : -1;
-      const i = moonFirst >= 0 ? moonFirst : adapt.sampling ? -1 : garageFirst >= 0 ? garageFirst : 0;
+      const i = adapt.sampling ? -1 : garageFirst >= 0 ? garageFirst : 0;
       if (i < 0) {
         next = requestAnimationFrame(go);
         late = setTimeout(go, 160);
@@ -1491,16 +1464,15 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     next = requestAnimationFrame(go);
     late = setTimeout(go, 160);
   };
-  const slot = (untimed, garage = false) => {
-    if (!(adapt.sampling && !untimed) && performance.now() - workFrom < workAllowance()) return Promise.resolve();
+  const slot = (garage = false) => {
+    if (!filming && !adapt.sampling && performance.now() - workFrom < workAllowance()) return Promise.resolve();
     return new Promise((resolve) => {
-      waiting.push({ resolve, untimed, garage });
-      if (!slotArmed) arm();
+      waiting.push({ resolve, garage });
+      if (!slotArmed && !filming) arm();
     });
   };
-  const between = async () => { if (disposed) throw cancelledBuild(); await slot(false); if (disposed) throw cancelledBuild(); };
-  const garageBetween = async () => { if (disposed) throw cancelledBuild(); await slot(false, true); if (disposed) throw cancelledBuild(); };
-  const moonSlot = async () => { if (disposed) throw cancelledBuild(); await slot(true); if (disposed) throw cancelledBuild(); };
+  const between = async () => { if (disposed) throw cancelledBuild(); await slot(); if (disposed) throw cancelledBuild(); };
+  const garageBetween = async () => { if (disposed) throw cancelledBuild(); await slot(true); if (disposed) throw cancelledBuild(); };
 
   // ---- the districts behind the core ------------------------------------------
   // Once the hero can be drawn, the rest of the city: each pack fetched in
@@ -1537,6 +1509,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (disposed) return;
         await construction.run(async () => {
         await idle();
+        await between();
         if (disposed || !city) return;
         // (load: built a few milliseconds at a time between the page's frames,
         // and put in the city in one go, once what it draws is ready to be
@@ -1722,6 +1695,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         findMod = registry.findMod;
         const fixtures = await construction.run(async () => {
           await idle();
+          await garageBetween();
           if (disposed) return {};
           if (atlas) city.garageMaterials.setBoards(boardTexture = atlas);
           packScene.updateMatrixWorld(true);
@@ -2164,31 +2138,9 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // ---- the intro -------------------------------------------------------------------
   // While the intro runs (stage.mode "cinematic") this scene's own loop rests
   // and the intro's frame loop calls renderCinematic once a frame instead, on
-  // the song clock: the voxel moon, when the intro opens here, then the
-  // drift's camera, the drift itself, the shake and the braindance glitch on
-  // the intro's cues, all on one clock.
+  // the song clock from the dive into the street through the drift.
   let cineLast = null;
   const heroTo = makePose();
-  // Where the street vanishes in the drift's frame, for this screen: the
-  // voxel moon opens onto the city from there.
-  const drift = makePose();
-  const driftCamera = new THREE.PerspectiveCamera();
-  const streetEnd = new THREE.Vector3();
-  const vanishing = new THREE.Vector2();
-  let vanishingAspect = 0;
-  const streetVanishing = () => {
-    if (Math.abs(vanishingAspect - aspect) < 1e-4) return vanishing;
-    vanishingAspect = aspect;
-    introCamera(CITY_IN, aspect, drift);
-    driftCamera.position.copy(drift.position);
-    driftCamera.lookAt(drift.target);
-    driftCamera.fov = drift.fov;
-    driftCamera.aspect = aspect;
-    driftCamera.updateProjectionMatrix();
-    driftCamera.updateMatrixWorld();
-    streetEnd.set(drift.position.x, 3, drift.position.z - 400).project(driftCamera);
-    return vanishing.set(THREE.MathUtils.clamp(streetEnd.x, -0.8, 0.8), THREE.MathUtils.clamp(streetEnd.y, -0.8, 0.8));
-  };
   const prepareIntro = () => {
     // Compile the instanced trail for the composer's linear colour target
     // before the downbeat. The optional geometry never blocks the title.
@@ -2198,6 +2150,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   };
   // Reset the pose on replay, including when returning from the garage.
   const beginIntro = () => {
+    filming = true;
     prepareIntro();
     cineLast = null;
     glitch = 0;
@@ -2207,44 +2160,45 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   /**
    * One frame of the cinematic at song second `s`. `shake` is the intro's
    * rumble in CSS pixels ({ x, y }), turned into a camera tremor here;
-   * `glitch` is the handoff's 0..1 envelope; `moon` asks for the voxel
-   * moon before the street (src/world/voxel-moon.js decides when it shows).
+   * `glitch` is the handoff's 0..1 envelope.
    */
-  const renderCinematic = (s, { shake = null, glitch: g = 0, moon: withMoon = false } = {}) => {
+  const renderCinematic = (s, { shake = null, glitch: g = 0 } = {}) => {
     if (!city || disposed) return;
     const dt = cineLast === null ? 0 : clamp(s - cineLast, 0, 0.05);
     cineLast = s;
-    const local = moonTime(s);
-    const moonView = withMoon && moon ? moonPhase(local) : null;
-    if (moonView) moon.update(local, { width, height, pixelRatio: renderer.getPixelRatio(), over: moonView === "over", vanishing: streetVanishing() });
-    if (moonView !== "only") {
-      const roll = introCamera(s, aspect, want);
-      const e = easeInOut(clamp((s - HANDOFF) / (REVEAL - HANDOFF), 0, 1));
-      if (e > 0) {
-        shots.poseOf("hero", 0, aspect, heroTo);
-        want.position.lerp(heroTo.position, e);
-        want.target.lerp(heroTo.target, e);
-        want.fov += (heroTo.fov - want.fov) * e;
-        want.shift += (heroTo.shift - want.shift) * e;
-      }
-      copyPose(pose, want);
-      applyPose(pose, false);
-      if (roll) camera.rotateZ(roll);
-      if (shake) {
-        const perPx = (camera.fov * DEG) / height;
-        camera.rotateY(-shake.x * perPx);
-        camera.rotateX(-shake.y * perPx);
-      }
-      posed = true;
-      lastPosition = stage.position;
-      car?.cinematic(s - DROP, s, dt, aspect, clamp(aspect / 1.6, 0.4, 1));
+    const roll = introCamera(s, aspect, want);
+    const e = easeInOut(clamp((s - HANDOFF) / (REVEAL - HANDOFF), 0, 1));
+    if (e > 0) {
+      shots.poseOf("hero", 0, aspect, heroTo);
+      want.position.lerp(heroTo.position, e);
+      want.target.lerp(heroTo.target, e);
+      want.fov += (heroTo.fov - want.fov) * e;
+      want.shift += (heroTo.shift - want.shift) * e;
     }
+    copyPose(pose, want);
+    applyPose(pose, false);
+    if (roll) camera.rotateZ(roll);
+    if (shake) {
+      const perPx = (camera.fov * DEG) / height;
+      camera.rotateY(-shake.x * perPx);
+      camera.rotateX(-shake.y * perPx);
+    }
+    posed = true;
+    lastPosition = stage.position;
+    car?.cinematic(s - DROP, s, dt, aspect, clamp(aspect / 1.6, 0.4, 1));
+    const ink = post.grade.uniforms.get("uInk");
+    const { smoothstep } = THREE.MathUtils;
+    ink.value = s < DROP
+      ? 0.4 + 0.52 * (1 - smoothstep(s, CITY_IN, IGNITION))
+      : 0.83 * (1 - smoothstep(s - DROP, 0.72, 2.11));
     const dose = post.grade.uniforms.get("uSandevistan");
     dose.value = s < DROP ? 0 : 1 - THREE.MathUtils.smoothstep(s - DROP, 1.56, 2.86);
     cineGlitch = g;
-    draw(dt, moonView);
+    draw(dt);
     dose.value = 0;
+    ink.value = 0;
     cineGlitch = -1;
+    if (car && s >= IGNITION && s < HANDOFF) return car.inkMarks(camera);
   };
 
   /**
@@ -2272,7 +2226,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     applyDirectedGarageState({ ...spec.garage, free: spec.free ?? spec.garage?.free });
     if (car && spec.car) car.directed(dt, spec.car);
     cineGlitch = spec.glitch ?? 0;
-    draw(dt, null, spec.flow ?? dt);
+    draw(dt, spec.flow ?? dt);
     cineGlitch = -1;
     directed = null;
   };
@@ -2292,6 +2246,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     idleUploads.dispose();
     garageAvailable = contextLost ? "lost" : "off";
     asks.splice(0).forEach((entry) => entry.run());
+    waiting.splice(0).forEach((entry) => entry.resolve());
     garagePaintBatch?.dispose(); garagePaintBatch = null;
     garageCars?.dispose();
     garageCars = null;
@@ -2321,9 +2276,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     crowd?.dispose();
     steam?.dispose();
     searchlights?.dispose();
-    // (load: the moon may still be on its way: it goes when it comes.)
-    if (moon) moon.dispose();
-    else moonMade?.then((m) => m?.dispose());
     mirror?.dispose();
     mirror = null;
     glass.dispose();
@@ -2425,7 +2377,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     };
     // `renderDirected` and `placeCamera` too, for fixed-camera review shots:
     // set `stage.mode = "cinematic"` to rest the loop, then draw any pose.
-    window.__world = { renderer, scene, camera, stats, pose, want, stage, shared, get city() { return city; }, get car() { return car; }, get moon() { return moon; }, get traffic() { return traffic; }, get crowd() { return crowd; }, get skyline() { return skyline; }, post, soundscape, dumpMirror, setQuality, renderDirected, placeCamera, strike() { storm.t = storm.next; } };
+    window.__world = { renderer, scene, camera, stats, pose, want, stage, shared, get city() { return city; }, get car() { return car; }, get traffic() { return traffic; }, get crowd() { return crowd; }, get skyline() { return skyline; }, post, soundscape, dumpMirror, setQuality, renderDirected, placeCamera, strike() { storm.t = storm.next; } };
     // The free camera and the loop driven and walked (src/world/devcam.js),
     // for the reviews; never in a production build.
     building.then(() => import("./devcam.js")).then((m) => m.attachDevcam(window.__world)).then((d) => {
@@ -2439,6 +2391,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     beginIntro,
     renderCinematic,
     endIntro() {
+      releaseFilm();
       // A skip or a deep link should land on the requested shot immediately.
       if (cineLast < REVEAL - 0.1 || stage.position > 0.01) posed = false;
     },
@@ -2522,10 +2475,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         },
         placeholders: visit.placeholders,
       };
-    },
-    /** Whether this city can draw the intro's voxel moon. */
-    get hasMoon() {
-      return Boolean(moon);
     },
     /**
      * What is under a point on the screen (x and y -1..1, y up) that Look

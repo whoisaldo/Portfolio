@@ -14,7 +14,7 @@ import { BOOT, LOAD_LABELS } from "../../data/braindance";
 
 // What each weighs, in kB (the door's own table), so the ring is honest
 // about where the time goes; a download's reported total takes over.
-const KB = { code: 440, city: 3400, car: 2040, voxel: 80, holo: 150, ads: 230, koi: 80, moon: 70, build: 1300 };
+const KB = { code: 440, city: 3400, car: 2040, holo: 150, ads: 230, koi: 80, moon: 70, build: 1300 };
 
 export default function Loading() {
   const loaded = useLoaded();

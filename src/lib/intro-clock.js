@@ -1,4 +1,7 @@
-import { CITY_IN, DAVID, DROP, KICK, LUCY, LUNAR, SHORT_START, TILES_IN, TILES_OUT, WIPE_START } from "./cues.js";
+import {
+  ALIGN, CHROME, CITY_IN, DAVID, DIVE, DROP, EXTEND, GLANCE, KICK, LINK,
+  LUCY, LUNGE, PLANT, PURSUIT, RAIL, REACH, SHARD, SHORT_START, SMILE, SPRINT, TOSS,
+} from "./cues.js";
 
 // Web Audio advances in render quanta. Use the frame timestamp for smooth
 // motion and let the track trim the error. A suspended tab can skip ahead.
@@ -16,23 +19,61 @@ export function createIntroClock(offset, timestamp) {
   };
 }
 
-// The illustrated cut needs no GPU. Both versions leave the page on the
-// same bar, so falling back never means starting the song over.
-export function frameFor(s, { illustrated, hasMoon, short }) {
-  if (illustrated) {
-    if (s < SHORT_START + 0.24) return "roof";
-    if (s < DROP) return "lucy";
-    if (s < WIPE_START) return "moon";
-    if (s < WIPE_START + 0.72) return "david";
-    return "rush";
+// The illustrated encore packs the run into the last bar.
+// The last relay resolves on the first kick. Keep the picture and its
+// sound effects in sync by using the same edit in both directions.
+const condensed = [
+  [SHORT_START, LUCY - 0.3],
+  [29.03, LUCY],
+  [29.65, PLANT],
+  [DROP, CHROME],
+  [KICK, SPRINT],
+  [32.5, EXTEND],
+  [33.04, LUNGE],
+  [33.54, CITY_IN],
+  [33.54, DAVID],
+  [34.1, DROP],
+];
+
+export function illustratedTime(s, reverse = false) {
+  const a = reverse ? 1 : 0;
+  const b = 1 - a;
+  for (let i = 1; i < condensed.length; i++) {
+    const start = condensed[i - 1];
+    const end = condensed[i];
+    if (s < end[a]) return start[b] + (s - start[a]) * (end[b] - start[b]) / (end[a] - start[a]);
   }
-  if (!short && s < LUCY) return "roof";
-  if (s < LUNAR) return "lucy";
-  if (s < (hasMoon ? TILES_IN : CITY_IN)) return "moon";
-  if (s < TILES_OUT) return "tiles";
-  if (s >= DAVID && s < DROP) return "david";
-  if (s >= DROP && s < DROP + 0.32) return "rush";
-  return "world";
+  const last = condensed.at(-1);
+  return last[b] + (s - last[a]);
+}
+
+export function frameFor(s, { illustrated, short }) {
+  const condensed = illustrated && short;
+  if (condensed) {
+    if (s < 29.03) return "roof";
+    s = illustratedTime(s);
+  }
+  if (s < RAIL) return "roof";
+  if (s < GLANCE) return "rail";
+  if (s < SMILE) return "glance";
+  if (s < TOSS) return "smile";
+  if (s < SHARD) return "toss";
+  if (s < DIVE) return "shard";
+  if (s < PURSUIT) return "dive";
+  if (s < REACH) return "pursuit";
+  if (s < LINK) return "reach";
+  if (s < ALIGN) return "link";
+  if (s < LUCY) return "align";
+  if (s < PLANT) return "lucy";
+  if (s < CHROME) return "plant";
+  if (s < SPRINT) return "chrome";
+  if (s < EXTEND) return "sprint";
+  if (s < LUNGE) return "extend";
+  if (s < CITY_IN) return "lunge";
+  if (s < DAVID) return illustrated ? "avenue" : "world";
+  if (s < DROP) return "david";
+  if (condensed || s < DROP + 0.32) return "rush";
+  return illustrated ? "drift" : "world";
 }
 
 export function impactAt(s) {
@@ -42,21 +83,4 @@ export function impactAt(s) {
   if (t < 0 || t > 0.42) return null;
   const magnitude = 9 * Math.exp(-9 * t);
   return { x: magnitude * Math.sin(68 * t), y: magnitude * Math.cos(87 * t) };
-}
-
-// Take the painting away in square steps from the sky down to the
-// couple. Each column has a fixed stagger, so no pixel can flash back
-// into view and a seek produces the same edge as normal playback.
-export function moonEdge(s, aspect) {
-  const progress = (s - TILES_IN) / (TILES_OUT - TILES_IN);
-  const columns = Math.round(32 * Math.sqrt(aspect));
-  const rows = Math.round(columns / aspect);
-  const edge = ["0 100%"];
-  for (let i = 0; i < columns; i++) {
-    const stagger = ((i * 37 + i * i * 7) % 97) / 97;
-    const row = Math.round((progress * 1.26 - stagger * 0.26) * rows);
-    const y = Math.min(100, Math.max(0, 100 * row / rows)).toFixed(2) + "%";
-    edge.push((100 * i / columns).toFixed(2) + "% " + y, (100 * (i + 1) / columns).toFixed(2) + "% " + y);
-  }
-  return "polygon(" + edge.join(",") + ",100% 100%)";
 }

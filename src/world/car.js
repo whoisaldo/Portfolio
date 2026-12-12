@@ -58,7 +58,7 @@ import { SHOTS } from "../data/world.js";
 import { createGarageLighting, fixturesFrom, GARAGE_LIGHT_LOOK, scopeCarLighting } from "./garage-lighting.js";
 import { slim } from "../three/car/slim.js";
 import { createAfterimages } from "./sandevistan.js";
-import { runUp } from "./intro-camera.js";
+import { createInkMarks, runUp } from "./intro-camera.js";
 import { IGNITION } from "../lib/cues.js";
 import { toFloat } from "./merge.js";
 
@@ -538,9 +538,12 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     }
     const k0 = 1 - Math.exp(-dt * 2);
     stageLight += ((mode === "road" || mode === "free" ? 0 : 1) - stageLight) * (dt > 0 ? k0 : 1);
-    key.intensity = 0.55 + 0.15 * stageLight + 1.15 * chase;
-    rimM.intensity = (0.55 + 0.95 * stageLight) * rims * (1 - 0.63 * chase);
-    rimC.intensity = (0.35 + 0.65 * stageLight) * rims * (1 - 0.63 * chase);
+    // The camera crosses the unlit side of the S4 at the first kick.
+    // Carry the green reflection over the doors as the car slides by.
+    const pass = chase * smoothstep(-1.65, 0.42, lastD) * (1 - smoothstep(1.53, 2.52, lastD));
+    key.intensity = 0.55 + 0.15 * stageLight + 1.15 * chase + 0.72 * pass;
+    rimM.intensity = (0.55 + 0.95 * stageLight) * rims * (1 - 0.63 * chase + 0.72 * pass);
+    rimC.intensity = (0.35 + 0.65 * stageLight) * rims * (1 - 0.63 * chase + 1.98 * pass);
     // Inside, the road's light goes and the room's takes over; the night
     // street fades to nothing at the door and the workshop's comes up from
     // there, so their reflections never show at once.
@@ -549,12 +552,12 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     // The headlamps stay lit; their pool on the floor is the road's, and in
     // the lit workshop it would lie on the concrete like fog.
     ground.material.uniforms.uLamps.value = pool * (1 - inside * (1 - GARAGE_LIGHT_LOOK.lampPool));
-    hemi.intensity = 0.5 + 1.4 * chase;
+    hemi.intensity = 0.5 + 1.4 * chase + 1.15 * pass;
     const want = probe && inside > 0.5 ? probe : envMap;
     const gain = probe && want === probe ? probeGain * (2 * inside - 1) : scene.environmentIntensity * (probe ? Math.max(0, 1 - 2 * inside) : 1);
     for (const m of reflecting) {
       m.envMap = want;
-      m.envMapIntensity = gain * (1 + 1.65 * chase);
+      m.envMapIntensity = gain * (1 + 1.65 * chase + 2.26 * pass);
     }
     if (inspection?.root.visible) {
       for (let i = 0; i < inspection.wheels.length; i++) inspection.wheels[i].rotation.x = rig.wheels[i].rotation.x;
@@ -593,6 +596,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     /** Resolves once a phone's car is simplified (at once elsewhere). */
     ready,
     prepareIntro,
+    inkMarks: createInkMarks(car, lamps, rig),
     /** The garage's rig (src/world/garage-lighting.js). */
     lighting,
     /** How far inside the garage the car is, 0..1, as of the last frame. */

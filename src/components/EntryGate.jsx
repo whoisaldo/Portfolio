@@ -20,11 +20,8 @@ import { track } from "../lib/beacon";
 import { jumpToY } from "../lib/scroll";
 import { GpuNoticeShort } from "./GpuNotice";
 import NightPoster from "./intro/NightPoster";
-import lucyPortrait from "../assets/Intro/lucy-portrait.webp";
-import lucy from "../assets/Intro/lucy.webp";
-import davidPortrait from "../assets/Intro/david-portrait.webp";
-import david from "../assets/Intro/david.webp";
-import lettering from "../assets/Intro/night-title.webp";
+import { loadCels } from "./intro/cels";
+import lettering from "../assets/Intro/night-title.svg";
 import "./intro/entrance.css";
 
 const MAX_WAIT = 9000;
@@ -35,7 +32,7 @@ const loading = () => document.documentElement.dataset.world === "on" && stage.s
 function LoadMeter() {
   const done = useLoaded();
   const bytes = useBytes();
-  const kb = { code: 440, city: 1600, car: 2040, holo: 150, ads: 230, koi: 80, moon: 70, voxel: 80 };
+  const kb = { code: 440, city: 1600, car: 2040, holo: 150, ads: 230, koi: 80, moon: 70 };
   let loaded = 0;
   let total = 1050;
   for (const key of LOAD_STEPS) {
@@ -61,12 +58,14 @@ function TitleScreen({ mode, onEnter }) {
   const [timedOut, setTimedOut] = useState(false);
   const audio = useRef(null);
   const through = useRef(false);
+  const cels = useRef(null);
+  const brake = useRef(false);
   const { status } = useStage();
   const desktop = useMediaQuery("(pointer: fine) and (min-width: 900px)");
   const accelerated = hasGpuAcceleration();
   const env = useEnv();
   const live = accelerated && env.world && status !== "failed";
-  const seconds = Math.round(REVEAL - startOfCut(live ? mode : "short"));
+  const seconds = Math.round(REVEAL - startOfCut(mode));
 
   useFocusTrap(panel, true, () => navigate("/"), { isolate: true });
   useEffect(() => {
@@ -81,16 +80,10 @@ function TitleScreen({ mode, onEnter }) {
   useEffect(() => {
     if (mode !== "off" && status === "ready") getWorld()?.prepareIntro();
   }, [mode, status]);
-  // Warm only the first close-up for the chosen cut. In the encore
-  // David arrives less than half a second after the click.
   useEffect(() => {
     if (mode === "off") return;
-    const encore = mode === "short" && live;
-    for (const src of encore ? [david, davidPortrait] : [lucy, lucyPortrait]) {
-      const image = new Image();
-      image.src = src;
-      image.decode?.().catch(() => {});
-    }
+    cels.current ??= loadCels();
+    cels.current.prepare(mode, !live);
   }, [mode, live]);
   useEffect(() => {
     if (sound) prefetchTrack();
@@ -118,7 +111,7 @@ function TitleScreen({ mode, onEnter }) {
       return;
     }
     setIntroDone(false);
-    startIntro({ mode, withSound: sound, audio: audio.current });
+    startIntro({ mode, withSound: sound, audio: audio.current, cels: cels.current });
   }, [sound, mode, timedOut, onEnter]);
 
   useEffect(() => {
@@ -143,7 +136,7 @@ function TitleScreen({ mode, onEnter }) {
       data-intro-layer=""
       data-lenis-prevent=""
     >
-      <NightPoster rain={accelerated} />
+      <NightPoster rain={accelerated} brake={brake} />
       <div className="entrance-frame">
         <div className="entrance-top">
           <span className="entrance-by"><img src="/favicon.svg" alt="" width="36" height="36" />{profile.name}</span>
@@ -154,13 +147,17 @@ function TitleScreen({ mode, onEnter }) {
         </div>
         <div className="entrance-main">
           <h1 className="entrance-title" id="night-title">
-            <img src={lettering} alt="Night City" width="960" height="640" fetchPriority="high" />
+            <img src={lettering} alt="Night City" width="1472" height="570" fetchPriority="high" />
             <span>Playground</span>
           </h1>
           <div className="entrance-actions">
             <button
               type="button"
               className="entrance-start"
+              onPointerEnter={() => { brake.current = true; }}
+              onPointerLeave={() => { brake.current = false; }}
+              onFocus={() => { brake.current = keyboard; }}
+              onBlur={() => { brake.current = false; }}
               onClick={() => { if (!waiting) enter(false); }}
               aria-disabled={waiting}
               aria-describedby="entrance-description"

@@ -4,8 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { poseAt } from "../three/drift/path.js";
 import { toFloat } from "./merge.js";
-
-const COLORS = [0x00fff2, 0x49ff24, 0xfff400, 0xff6815, 0xff0a76, 0x7142ff];
+import { TRAIL as COLORS } from "../lib/cues.js";
 
 async function silhouette(car, meshes, phone) {
   const { MeshoptSimplifier } = await import("meshoptimizer/simplifier");

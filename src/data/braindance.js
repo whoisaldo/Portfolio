@@ -46,7 +46,6 @@ export const LOAD_LABELS = {
   code: "The city's code",
   city: "Streets and towers",
   car: "The S4",
-  voxel: "The voxel moon",
   holo: "The hologram",
   ads: "The ads",
   koi: "The koi",

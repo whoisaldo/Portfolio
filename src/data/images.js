@@ -281,14 +281,6 @@ import Facial_FacialRecognitionHappy_thumb from "../assets/Facial/FacialRecognit
 import Facial_FacialRegocnitionAngryFace_1600avif from "../assets/Facial/FacialRegocnitionAngryFace-1600.avif";
 import Facial_FacialRegocnitionAngryFace_1600webp from "../assets/Facial/FacialRegocnitionAngryFace-1600.webp";
 import Facial_FacialRegocnitionAngryFace_thumb from "../assets/Facial/FacialRegocnitionAngryFace-320.webp";
-import Intro_Moon_1280avif from "../assets/Intro/Moon-1280.avif";
-import Intro_Moon_1672avif from "../assets/Intro/Moon-2048.avif";
-import Intro_Moon_1280webp from "../assets/Intro/Moon-1280.webp";
-import Intro_Moon_1672webp from "../assets/Intro/Moon-2048.webp";
-import Intro_Moon_thumb from "../assets/Intro/Moon-320.webp";
-import Intro_MoonPortrait_1024avif from "../assets/Intro/MoonPortrait-1024.avif";
-import Intro_MoonPortrait_1024webp from "../assets/Intro/MoonPortrait-1024.webp";
-import Intro_MoonPortrait_thumb from "../assets/Intro/MoonPortrait-320.webp";
 import Intro_Skyline_1280avif from "../assets/Intro/Skyline-1280.avif";
 import Intro_Skyline_1672avif from "../assets/Intro/Skyline-2048.avif";
 import Intro_Skyline_1280webp from "../assets/Intro/Skyline-1280.webp";
@@ -990,26 +982,6 @@ export const images = {
     thumb: Facial_FacialRegocnitionAngryFace_thumb,
     lqip: lqip["Facial/FacialRegocnitionAngryFace"],
     lqipKey: "Facial/FacialRegocnitionAngryFace",
-  },
-  "Intro/Moon": {
-    src: Intro_Moon_1672webp,
-    width: 1672,
-    height: 941,
-    avif: { 1280: Intro_Moon_1280avif, 1672: Intro_Moon_1672avif },
-    webp: { 1280: Intro_Moon_1280webp, 1672: Intro_Moon_1672webp },
-    thumb: Intro_Moon_thumb,
-    lqip: lqip["Intro/Moon"],
-    lqipKey: "Intro/Moon",
-  },
-  "Intro/MoonPortrait": {
-    src: Intro_MoonPortrait_1024webp,
-    width: 1024,
-    height: 1536,
-    avif: { 1024: Intro_MoonPortrait_1024avif },
-    webp: { 1024: Intro_MoonPortrait_1024webp },
-    thumb: Intro_MoonPortrait_thumb,
-    lqip: lqip["Intro/MoonPortrait"],
-    lqipKey: "Intro/MoonPortrait",
   },
   "Intro/Skyline": {
     src: Intro_Skyline_1672webp,

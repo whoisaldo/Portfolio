@@ -15,9 +15,11 @@
 // project named, which has no page of its own. The query string goes along,
 // because a tracked link (stats.aliyounes.dev, ?s=) carries its code there.
 import React, { lazy, Suspense } from "react";
+import { preload } from "react-dom";
 import { Navigate, useLocation } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { PLAYGROUND, sections } from "./data/site";
+import { PLAYGROUND, atPlayground, sections } from "./data/site";
+import { currentCover } from "./components/intro/cover";
 
 const App = lazy(() => import("./App.jsx"));
 const Front = lazy(() => import("./front/Front.jsx"));
@@ -40,6 +42,10 @@ const isWorkIndex = (pathname) => pathname.replace(/\/+$/, "") === "/work";
 export default function Root() {
   const { pathname, search, hash, key } = useLocation();
   const front = isFront(pathname);
+  // Start the painting before the lazy shell can request the 3D city.
+  if (atPlayground(pathname) && typeof window !== "undefined") {
+    preload(currentCover(), { as: "image", fetchPriority: "high" });
+  }
 
   if (isRecruiters(pathname) || isWorkIndex(pathname)) {
     return <Navigate to={`/${search}`} replace />;

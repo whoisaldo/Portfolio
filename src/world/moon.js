@@ -1,14 +1,7 @@
 // src/world/moon.js: the moon over the Contact shot.
 //
-// A bookend. The intro opens on a moon built of voxels, two figures on its
-// surface with their backs to us and Earth rising. The page ends looking
-// back up at one from the city: the same moon, a pale disc of square cells
-// with its seas and craters, lit from the upper left so a sliver of it is in
-// shadow, and on its upper rim the two of them, sitting, small against the
-// glow it throws into the wet air. A picture of the intro's moon on a disc
-// read as a porthole pinned to the sky; this is a moon. Only the Contact
-// camera looks south-east, where it hangs, so it is a reveal and not a
-// fixture.
+// Two silhouettes sit on the rim of the disc above the city. The
+// Contact camera is the only one looking south-east towards them.
 //
 // The painted still (design/night-city-garage/textures/moon.jpg) is still
 // loaded here for the garage's monitor (src/world/garage.js).

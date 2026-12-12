@@ -880,7 +880,7 @@ await checkAsync("the idle head start reuses the attempted S6 load even after a 
   assert.equal(requests, 1); assert.equal(streamed, true);
 });
 
-await checkAsync("garage uploads and frame slots precede districts while the moon stays first", async () => {
+await checkAsync("after the intro the garage precedes the districts, which resume in order", async () => {
   const source = readFileSync("src/world/world-scene.js", "utf8");
   const from = source.indexOf("  const asks = [];");
   const to = source.indexOf("  // ---- the districts", from);
@@ -891,14 +891,23 @@ await checkAsync("garage uploads and frame slots precede districts while the moo
     requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; }, cancelAnimationFrame() {},
     setTimeout: (fn, ms) => { if (ms === 0) fn(); return 1; }, clearTimeout() {},
   };
-  const q = runInNewContext(`${source.slice(from, to)}\n({ queueUpload, nextUpload, slot });`, context);
+  const q = runInNewContext(`${source.slice(from, to)}\n({ queueUpload, nextUpload, slot, releaseFilm, begin: () => { filming = true; } });`, context);
   const uploads = [q.queueUpload(() => order.push("district upload")), q.queueUpload(() => order.push("garage upload"), true)];
   q.nextUpload().run(); q.nextUpload().run(); await Promise.all(uploads);
   assert.deepEqual(order, ["garage upload", "district upload"]);
-  const slots = [q.slot(false).then(() => order.push("district slot")), q.slot(false, true).then(() => order.push("garage slot")), q.slot(true).then(() => order.push("moon slot"))];
+  q.begin();
+  const slots = [
+    q.slot().then(() => order.push("first district")),
+    q.slot(true).then(() => order.push("garage slot")),
+    q.slot().then(() => order.push("second district")),
+  ];
+  await Promise.resolve();
+  assert.equal(frames.length, 0, "a queued district must not take a frame during the chase");
+  assert.equal(order.length, 2);
+  q.releaseFilm();
   for (let i = 0; i < 3; i++) { frames.shift()(); await Promise.resolve(); }
   await Promise.all(slots);
-  assert.deepEqual(order.slice(2), ["moon slot", "garage slot", "district slot"]);
+  assert.deepEqual(order.slice(2), ["garage slot", "first district", "second district"]);
 });
 
 // A reduced-motion cold entry can briefly run before the still-page cover

@@ -1,0 +1,168 @@
+import {
+  ALIGN,
+  CITY_IN,
+  EXTEND,
+  HANDOFF,
+  IGNITION,
+  LUCY,
+  PURSUIT,
+  RAIL,
+  REACH,
+  SPRINT,
+  TOSS,
+  TRAIL,
+} from "../../lib/cues.js";
+import { exposures, ready } from "./ink.js";
+import { loadCels } from "./cels.js";
+import { activation, footfall } from "./activation.js";
+import { leap, overStreet, rush } from "./chase.js";
+import { avenue, drift } from "./drive.js";
+import { portraits } from "./portraits.js";
+import { imprint, liveInk } from "./reflections.js";
+import { freefall } from "./fall.js";
+import { orbit, promise } from "./rendezvous.js";
+import { spread } from "./spread.js";
+import { passengers } from "./passengers.js";
+import { shatter, toss } from "./shard.js";
+import { rail, roof } from "./rail.js";
+import { runCycle } from "./runner.js";
+import { extension, sprint } from "./sprint.js";
+
+function loaded(images, shot) {
+  switch (shot) {
+    case "rail":
+      return ready(images.rails) && ready(images.ncart);
+    case "reach":
+      return ready(images.hands) && ready(images.margins);
+    case "link":
+      return ready(images.dive) && ready(images.plunge);
+    case "align":
+      return ready(images.promise);
+    case "dive":
+      return ready(images.dive);
+    case "pursuit":
+      return ready(images.plunge);
+    case "toss":
+      return ready(images.hands);
+    case "glance":
+      return ready(images.turn);
+    case "smile":
+      return ready(images.windowLight);
+    case "lucy":
+      return ready(images.lucy) || ready(images.lucyFace);
+    case "david":
+      return ready(images.david) || ready(images.davidFace);
+    case "rush":
+      return ready(images.rush) || ready(images.rushTall);
+    case "plant":
+      return ready(images.plant);
+    case "chrome":
+      return ready(images.chrome);
+    case "extend":
+      return ready(images.stride);
+    case "lunge":
+      return ready(images.leap);
+    default:
+      return true;
+  }
+}
+
+// Stop compositing entirely on clean stretches of the drive.
+function clean(shot, s) {
+  return (
+    (shot === "roof" && s >= RAIL) || (shot === "world" && ((s > CITY_IN + 1.18 && s < IGNITION) || s >= HANDOFF + 0.06))
+  );
+}
+
+const panels = {
+  roof,
+  rail,
+  glance: (film, s) => passengers(film, s, true),
+  smile: (film, s) => passengers(film, s, false),
+  toss,
+  shard: shatter,
+  dive: (film, s) => freefall(film, s, false),
+  pursuit: (film, s) => freefall(film, s, true),
+  reach: spread,
+  link: orbit,
+  align: promise,
+  lucy: (film, s) => portraits(film, s, false),
+  plant: footfall,
+  chrome: activation,
+  sprint,
+  extend: extension,
+  lunge: leap,
+  david: (film, s) => portraits(film, s, true),
+  rush,
+  avenue,
+  drift,
+  world: (film, s) => {
+    liveInk(film, s);
+    overStreet(film, s);
+  },
+};
+
+export function createManga(canvas, { mode, illustrated, cels }) {
+  const g = canvas.getContext("2d");
+  if (!g) return null;
+  const full = mode === "full" || illustrated;
+  const preload = cels ?? loadCels();
+  preload.prepare(mode, illustrated);
+  const film = { g, images: preload.images, illustrated, condensed: illustrated && mode === "short" };
+  const pixels = illustrated ? 960000 : 2100000;
+  let visible = full ? "roof" : "world";
+  let last;
+  let leftTrain = false;
+  let leftSprint = false;
+  const resize = () => {
+    const width = Math.max(canvas.clientWidth, 1);
+    const height = Math.max(canvas.clientHeight, 1);
+    const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(pixels / (width * height)));
+    film.w = canvas.width = Math.round(width * scale);
+    film.h = canvas.height = Math.round(height * scale);
+    film.portrait = width < height * 0.88;
+    film.bleed = canvas.offsetTop * scale;
+    preload.fit(film.portrait);
+    last = null;
+  };
+  resize();
+  return {
+    resize,
+    draw(shot, s, marks) {
+      film.marks = marks;
+      // The development player allows scrubbing back to any drawing.
+      if (import.meta.env.PROD && full) {
+        if (!leftTrain && s >= LUCY) {
+          preload.leaveTrain(illustrated);
+          leftTrain = true;
+        }
+        if (!leftSprint && s >= CITY_IN) {
+          preload.leaveSprint();
+          leftSprint = true;
+        }
+      }
+      // Spread twelve cel rasterisations over the earlier shots. The
+      // manual seek path can also build any missing pose on first use.
+      if (full && (mode === "short" || s >= SPRINT - 3.5) && s < EXTEND) {
+        film.cycle ??= runCycle(illustrated ? 720 : film.w);
+        if (s < SPRINT) film.cycle.warm();
+      } else film.cycle = null;
+      if (s >= ALIGN) film.poses = null;
+      if (s >= TOSS) film.cast = null;
+      if ((s >= PURSUIT && s < REACH) || (s >= SPRINT && s < CITY_IN) || shot === "drift") film.expose ??= exposures(TRAIL);
+      else film.expose = null;
+
+      // Hold the previous panel if a picture is late. No network wait
+      // can change the song clock or postpone the handoff.
+      if (!loaded(film.images, shot)) return visible;
+      const frame = clean(shot, s) ? -1 : Math.floor(s * (illustrated ? 30 : 48));
+      if (visible === shot && last === frame) return visible;
+      visible = shot;
+      last = frame;
+      g.clearRect(0, 0, film.w, film.h);
+      if (frame >= 0) panels[shot](film, s);
+      if (shot === "world" || shot === "drift") imprint(film, s);
+      return visible;
+    },
+  };
+}

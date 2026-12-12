@@ -17,7 +17,7 @@ import { atPlayground, PLAYGROUND } from "../data/site";
 import { soundEnabled, unlockAudio } from "./audio";
 import { stopAmbient } from "./ambient";
 
-const SEEN_KEY = "aly.intro.v2";
+const SEEN_KEY = "aly.intro.v4";
 
 /** Fired by the gate when the reader is through the door. */
 export const INTRO_START = "aly:intro-start";
@@ -51,6 +51,7 @@ export function useIntroDone() {
  *   mode      "full" | "short"
  *   withSound the initial sound choice
  *   audio     context resume promise started by the gesture, or null
+ *   cels      the images already requested by the title screen
  *   greeting  an override for the credit (the Konami code uses this)
  */
 export function startIntro(detail) {

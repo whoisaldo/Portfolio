@@ -1,23 +1,26 @@
 import React, { useEffect, useRef } from "react";
 import { usePrefersReducedMotion } from "../../hooks";
-import wide from "../../assets/Intro/night-wide.webp";
-import square from "../../assets/Intro/night-square.webp";
-import portrait from "../../assets/Intro/night-portrait.webp";
+import { overpass } from "./overpass";
+import { covers, defaultCover } from "./cover";
 
 // One inexpensive rain pass over the painted street. Drops fall through
 // three depths. Only drops that land on the near road make ripples.
-function Rain() {
+function Rain({ plate, brake }) {
   const canvas = useRef(null);
   useEffect(() => {
     const el = canvas.current;
     const ctx = el.getContext("2d");
     if (!ctx) return;
-    let width, height, drops;
+    const picture = plate.current;
+    let width, height, drops, details;
     const resize = () => {
       width = el.clientWidth;
       height = el.clientHeight;
-      el.width = width;
-      el.height = height;
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.6, Math.sqrt(2000000 / (width * height)));
+      el.width = Math.round(width * ratio);
+      el.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      details = overpass(picture);
       drops = Array.from({ length: Math.min(560, Math.ceil(width * height / 2900)) }, () => ({
         x: Math.random() * 1.2, y: Math.random(), z: Math.random(), floor: 0.86 + Math.random() * 0.16,
       }));
@@ -26,12 +29,18 @@ function Rain() {
     resize();
     let raf;
     let last = 0;
+    let held = 0;
+    let time = 0;
     const draw = (stamp) => {
       raf = requestAnimationFrame(draw);
       if (stamp - last < 1000 / 36) return;
       const dt = Math.min(0.06, (stamp - last) / 1000);
       last = stamp;
+      time += dt;
+      held += ((brake?.current ? 1 : 0) - held) * (1 - Math.exp(-dt * 14));
       ctx.clearRect(0, 0, width, height);
+      ctx.globalAlpha = 1;
+      details?.(ctx, time, held);
       for (const d of drops) {
         const z = d.z;
         const speed = (500 + 1020 * z) / height;
@@ -66,25 +75,27 @@ function Rain() {
     visibility();
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("resize", resize);
+    picture.addEventListener("load", resize);
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("resize", resize);
+      picture.removeEventListener("load", resize);
     };
-  }, []);
+  }, [plate, brake]);
   return <canvas ref={canvas} />;
 }
 
-export default function NightPoster({ rain = false }) {
+export default function NightPoster({ rain = false, brake }) {
+  const plate = useRef(null);
   const reduced = usePrefersReducedMotion();
   return (
     <div className="night-poster" aria-hidden="true">
       <picture>
-        <source media="(max-aspect-ratio: 3/5)" srcSet={portrait} />
-        <source media="(max-aspect-ratio: 5/4)" srcSet={square} />
-        <img src={wide} alt="" fetchPriority="high" />
+        {covers.map(({ media, src }) => <source key={media} media={media} srcSet={src} />)}
+        <img ref={plate} src={defaultCover} alt="" decoding="async" fetchPriority="high" />
       </picture>
-      {rain && !reduced && <Rain />}
+      {rain && !reduced && <Rain plate={plate} brake={brake} />}
     </div>
   );
 }

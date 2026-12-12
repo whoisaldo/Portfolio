@@ -7,26 +7,21 @@ import { INTRO_START, markIntroSeen, setIntroDone, useReplayIntro } from "../lib
 import { runningContext, setSoundEnabled, unlockAudio } from "../lib/audio";
 import { getLevels, isTrackPlaying, setDuck, songTime, startAmbient, stopAmbient } from "../lib/ambient";
 import { cancelIntroSfx, scheduleIntroSfx } from "../lib/intro-sfx";
-import { createIntroClock, frameFor, impactAt, moonEdge } from "../lib/intro-clock";
-import { CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, HERO_IN, INTRO_GAIN, REVEAL, TILES_IN, startOfCut } from "../lib/cues";
+import { createIntroClock, frameFor, illustratedTime, impactAt } from "../lib/intro-clock";
+import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, HERO_IN, INTRO_GAIN, REVEAL, startOfCut } from "../lib/cues";
 import { getWorld, setStage, stage } from "../world/stage";
 import { track } from "../lib/beacon";
 import NightPoster from "./intro/NightPoster";
-import lucy from "../assets/Intro/lucy.webp";
-import david from "../assets/Intro/david.webp";
-import lucyPortrait from "../assets/Intro/lucy-portrait.webp";
-import davidPortrait from "../assets/Intro/david-portrait.webp";
-import rushPortrait from "../assets/Intro/rush-portrait.webp";
-import rush from "../assets/Intro/rush.webp";
-import moon from "../assets/Intro/Moon-2048.webp";
-import moonPortrait from "../assets/Intro/MoonPortrait-1024.webp";
+import { createManga } from "./intro/manga";
 
 function Film({ run, close }) {
-  const { world, withSound, illustrated, hasMoon, mode } = run;
+  const { world, withSound, illustrated, mode } = run;
+  const short = mode === "short";
+  const condensed = illustrated && short;
   const screen = useRef(null);
   const progress = useRef(null);
   const seconds = useRef(null);
-  const painting = useRef(null);
+  const art = useRef(null);
   const frameTime = useRef(startOfCut(mode));
   const [audio, setAudio] = useState(withSound ? run.audio : null);
   const ended = useRef(false);
@@ -65,9 +60,9 @@ function Film({ run, close }) {
         return;
       }
       const ac = runningContext();
-      if (ac && !illustrated) {
+      if (ac) {
         const origin = ac.currentTime - (songTime() ?? frameTime.current);
-        scheduleIntroSfx((cue) => origin + cue);
+        scheduleIntroSfx((cue) => origin + (condensed ? illustratedTime(cue, true) : cue), condensed);
       }
     });
     return () => {
@@ -75,25 +70,25 @@ function Film({ run, close }) {
       cancelIntroSfx();
       if (runningContext()) setDuck(CRUISE_GAIN, DUCK_SECONDS);
     };
-  }, [audio, illustrated]);
+  }, [audio, condensed]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     const el = screen.current;
     const base = startOfCut(mode);
-    const cut = { illustrated, hasMoon, short: mode === "short" };
+    const cut = { illustrated, short };
+    const revealAt = illustrated ? REVEAL - 0.75 : HERO_IN;
+    const manga = createManga(art.current, run);
+    if (!manga) return finish();
     const clock = createIntroClock(base, performance.now());
     let s = base;
     let active = true;
     let raf;
     let lastSecond;
     let override;
+    let held = false;
     let revealed = false;
-    let streetDrawn = false;
     let driftDrawn = false;
-    let aspect = window.innerWidth / window.innerHeight;
-    const resize = () => { aspect = window.innerWidth / window.innerHeight; };
-    window.addEventListener("resize", resize);
     setStage({ mode: "cinematic" });
     root.dataset.intro = "true";
     if (world) {
@@ -108,8 +103,8 @@ function Film({ run, close }) {
       s = override ? override(stamp) : clock(stamp, song);
       if (s >= REVEAL) return finish();
       frameTime.current = s;
-      if (revealed !== (s >= HERO_IN)) {
-        revealed = s >= HERO_IN;
+      if (revealed !== (s >= revealAt)) {
+        revealed = s >= revealAt;
         setIntroDone(revealed);
         if (world) {
           root.dataset.introWorld = revealed ? "reveal" : "true";
@@ -119,27 +114,21 @@ function Film({ run, close }) {
       }
 
       const shot = frameFor(s, cut);
-      // Upload street textures under the painting and the first trail
-      // buffers under the close-up. Both occur after the ink has settled,
-      // giving the GPU time to finish before the next visible cut.
+      let marks;
+      // Warm the trail geometry under David's close-up. The street
+      // textures were already uploaded under the title screen.
       if (world) {
-        if (!streetDrawn && shot === "moon" && s >= TILES_IN - 0.5) {
-          world.renderCinematic(s);
-          streetDrawn = true;
-        } else if (!driftDrawn && shot === "david" && s >= DAVID + 0.32) {
+        if (!driftDrawn && shot === "david" && s >= DAVID + 0.32) {
           world.renderCinematic(DROP);
           driftDrawn = true;
-        } else if (shot === "world" || shot === "tiles" || (shot === "rush" && s >= DROP + 0.05)) {
-          world.renderCinematic(s, { moon: hasMoon, shake: impactAt(s) });
+        } else if (shot === "lunge" && s > CITY_IN - 0.15) {
+          world.renderCinematic(CITY_IN);
+        } else if (shot === "world" || (shot === "rush" && s >= DROP + 0.05)) {
+          marks = world.renderCinematic(s, { shake: impactAt(s) });
         }
       }
-      if (el.dataset.cut !== shot) {
-        if (el.dataset.cut === "tiles") painting.current.style.clipPath = "";
-        el.dataset.cut = shot;
-      }
-      if (shot === "tiles") {
-        painting.current.style.clipPath = moonEdge(s, aspect);
-      }
+      const visible = manga.draw(shot, condensed ? illustratedTime(s) : s, marks);
+      if (el.dataset.cut !== visible) el.dataset.cut = visible;
 
       const left = Math.ceil(REVEAL - s);
       if (lastSecond !== left) {
@@ -148,12 +137,17 @@ function Film({ run, close }) {
       }
       progress.current.style.transform = "scaleX(" + (s - base) / (REVEAL - base) + ")";
       if (revealed) {
-        const p = Math.max(0, (s - HERO_IN) / (REVEAL - HERO_IN));
+        const p = Math.max(0, (s - revealAt) / (REVEAL - revealAt));
         const t = p * p * (3 - 2 * p);
         el.style.opacity = 1 - t;
       }
-      raf = requestAnimationFrame(frame);
+      if (!held) raf = requestAnimationFrame(frame);
     };
+    const resize = () => {
+      manga.resize();
+      if (held) frame(performance.now());
+    };
+    window.addEventListener("resize", resize);
     // Also draw the first frame synchronously, before the title screen
     // leaves. On the short cut that frame is already on the boulevard.
     frame(performance.now());
@@ -165,6 +159,7 @@ function Film({ run, close }) {
         path: () => illustrated ? "illustrated" : "world",
         seek: (to, hold = false) => {
           const origin = performance.now();
+          held = hold;
           override = (stamp) => hold ? to : to + (stamp - origin) / 1000;
           cancelAnimationFrame(raf);
           frame(origin);
@@ -183,7 +178,7 @@ function Film({ run, close }) {
       setStage({ mode: "stage" });
       if (import.meta.env.DEV) delete window.__intro;
     };
-  }, [world, illustrated, hasMoon, mode, finish]);
+  }, [run, world, illustrated, condensed, short, mode, finish]);
 
   return (
     <div
@@ -206,31 +201,13 @@ function Film({ run, close }) {
       }}
     >
       <p id="film-description" className="sr-only">
-        {(mode === "full" || illustrated) && "The moon reflected in Lucy’s eye gives way to a view of Earth from the lunar surface. "}
+        {!short && "On an NCART train Lucy smiles at David and tosses a red shard into the air. They fall through the city and reach for each other. "}
+        {(!short || illustrated) && "Lucy looks up. David plants his foot in the rain. His Sandevistan lights up and he races across the rooftops in a trail of colour. "}
         David’s eyes flash green. Ali’s Audi S4 drifts through Night City, trailing six silhouettes of light.
       </p>
       <div className="film-art" aria-hidden="true">
-        {(mode !== "short" || illustrated) && (
-          <>
-            <NightPoster />
-            <div className="film-lucy">
-              <img className="film-face" src={lucyPortrait} alt="" />
-              <div className="film-eye"><img src={lucy} alt="" /></div>
-            </div>
-            <picture className="film-moon">
-              <source media="(max-aspect-ratio: 4/5)" srcSet={moonPortrait} />
-              <img ref={painting} src={moon} alt="" />
-            </picture>
-          </>
-        )}
-        <div className="film-david">
-          <img className="film-face" src={davidPortrait} alt="" />
-          <div className="film-eye"><img src={david} alt="" /></div>
-        </div>
-        <picture className="film-rush">
-          <source media="(max-aspect-ratio: 4/5)" srcSet={rushPortrait} />
-          <img src={rush} alt="" />
-        </picture>
+        {(mode !== "short" || illustrated) && <NightPoster />}
+        <canvas ref={art} />
       </div>
       <div className="film-credits">
         <span className="film-credit">{run.greeting || <>Cyberpunk: Edgerunners <i>Fan art</i></>}</span>
@@ -269,9 +246,7 @@ export default function IntroCinematic() {
       setRun({
         ...detail,
         world,
-        mode: world ? detail.mode : "short",
         illustrated: !world,
-        hasMoon: !!world?.hasMoon,
         startedAt: performance.now(),
       });
     };

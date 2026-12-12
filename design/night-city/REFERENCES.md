@@ -2,59 +2,77 @@
 
 ## Playground fan film
 
-The entrance to `/playground` is original fan art inspired by
-[Cyberpunk: Edgerunners](https://www.cyberpunk.net/en/edgerunners).
-David and Lucy sit on Ali's graphite B8.5 Audi S4 under the overpass.
-The painted roof, character inserts and impact frame use the portfolio's
-car photographs and the supplied character sheets as references. The
-white bob, yellow EMT jacket, moon, Arasaka skyline and green shift on
-acceleration connect the sequence to the show. The city kit and the
-notes from the frame study live in `design/night-city-world/`.
+The 35-second entrance to `/playground` is original
+[Cyberpunk: Edgerunners](https://www.cyberpunk.net/en/edgerunners)
+fan art. The character references supplied for David and Lucy and
+the portfolio's photos of Ali's graphite B8.5 Audi S4 informed the
+drawings. Night City, the NCART train, the yellow EMT jacket, Lucy's
+moon and David's Sandevistan tie their story to the show.
 
-`src/components/intro/NightPoster.jsx` selects one painting for wide,
-square or tall screens. The lettering is separate. Rain and ripples
-stop when the title screen closes. The same composition opens the film
-as the bars close, then the camera cuts to the moon reflected in Lucy's eye.
+`NightPoster.jsx` picks a wide, square or portrait painting. The
+lettering is a separate brush drawing in `src/assets/Intro/night-title.svg`.
+On the cover, rain falls onto the road, an AV passes overhead and a
+train crosses the overpass. Hovering over Enter city or focusing it
+from the keyboard lights the S4's brakes.
 
 ### The cut
 
-Times below are seconds in the supplied track, I Really Want to Stay at
-Your House. The source of truth is `src/lib/cues.js`.
+All times are **song seconds** in *I Really Want to Stay at Your House*.
+`src/lib/cues.js` holds these marks. The film starts 0.65 seconds into
+the track. The 6.75-second encore joins it at 28.90 seconds.
 
-| Song time | Picture |
+| Song time | Picture and sound |
 | --- | --- |
-| 16.75 | The title clears, leaving the two of them on the S4. |
-| 17.05 | Lucy in profile with the moon in her eye. |
-| 18.28 | The original lunar painting, looking back at Earth. |
-| 20.14 to 20.58 | The painting breaks away in steps, revealing the voxel set. |
-| 24.60 | The camera dives down the avenue. |
-| 26.10 | The starter turns over. A brake light, a wheel, then the headlights. |
-| 28.90 | The short cut starts here. |
-| 29.37 | David's close-up reverses Lucy's composition. |
-| 30.10 | The drums hit. Hold the impact illustration for 0.32 seconds. |
-| 30.42 | The live S4 slides across the intersection with six Sandevistan afterimages. |
-| 33.80 to 35.65 | The camera eases into the hero shot. Portfolio content fades in from 33.90. |
+| 0.65 | The cover clears and a tear in the paper reveals the guideway. |
+| 1.25 | The NCART train approaches. The sound of its motor passes from one side to the other. |
+| 3.52, 5.42 | David turns. Lucy looks back. Reflections give way to the two name cards. |
+| 7.06, 7.81 | Lucy tosses a red shard. It spins open to reveal a crescent. |
+| 8.99, 10.92 | Lucy falls through the city. David accelerates past suspended fragments of glass. |
+| 12.87 | Two black and white panels part to reveal the shard and their hands. |
+| 14.33, 15.94 | The shard chime returns as their hands meet over the skyline. They turn toward each other. |
+| 17.05 | Lucy opens her eye and the crescent resolves into the full moon. |
+| 18.28, 19.02 | A shoe hits the wet road. Five clicks travel up the implant. |
+| 20.45 | David breaks into a run. Six colours follow him across the rooftops. |
+| 22.86, 23.76 | He lunges into the foreground and bursts through the panel. |
+| 24.60 | The live camera dives down the avenue. |
+| 26.10 | The starter turns over. The tachometer climbs beside the car. |
+| 29.37 | David's eyes mirror Lucy's earlier close-up. |
+| 30.10, 30.42 | The drums hit on the drawn S4. The 3D car takes over with the same six colours. |
+| 30.85 | The first kick shakes the camera as the tyres throw up spray. |
+| 32.42 | The brush title returns above the departing car. |
+| 33.80 to 35.65 | The camera settles onto the portfolio. The content starts to appear at 33.90. |
 
-The lunar simulation has its own time scale. `moonTime` in
-`src/world/intro-camera.js` preserves the seated pose, the strike, the
-crane and the tile flip while fitting them to the shorter cut. The
-street and garage share one renderer and one S4. Its drift follows the
-original spline for 3.8 seconds after the drop before the parking curve
-takes over. `src/world/sandevistan.js` instances a simplified shell of
-the same model at six earlier poses, all in one draw.
+### Drawings and camera
+
+`src/components/intro/manga.js` draws between the letterbox bars on a
+single transparent canvas. `rail.js` projects the train's moving windows,
+`passengers.js` selects the turn drawings and `shard.js` rotates the
+shard. The two falling figures have separate paths and key poses. In
+`rendezvous.js` the hands become a shared pivot. The vertical cut turns
+the pose to use the height of a phone.
+
+`src/lib/intro-stride.js` positions the feet and solves the leg angles. `runner.js`
+inks the poses. Ground speed, contact splashes and sound cues use the
+same stride. `reflections.js` draws the lamps and water relative to the
+projected car. `src/world/sandevistan.js` instances the S4 shell at six
+earlier points on the same drift in one draw. The street and garage
+share a renderer and car.
 
 ### Fallbacks and review
 
-With no WebGL, a failed build or a wait longer than nine seconds after the
-visitor presses Enter, the illustrations play for 6.75 seconds. If only the
-voxel set is missing, the lunar painting stays up until the street is ready.
-Reduced motion suppresses the film and the rain, including for a forced
-full cut. Skip remains available while the city is loading.
+If the live city fails or takes more than nine seconds after Enter,
+the full film keeps its 35-second timing with a drawn chase. The short
+illustrated cut compresses the sprint into 6.75 seconds. Both use the
+same track. With sound off or audio still loading, a monotonic clock
+keeps the pictures moving. Skip works while the city loads and during
+playback. Reduced motion disables the rain and film, including replays.
 
-Use `/playground?intro=full`, `?intro=short` or `?intro=off`. In a development
-build, start the film, then call `window.__intro.seek(31.5, true)` for a
-held frame. Pass false to play from that cue. The debug seek controls the
-picture. Review audio timing at normal speed from the title screen.
+Use `/playground?intro=full`, `?intro=short` or `?intro=off`. In a
+development build, start the film and call `window.__intro.seek(31.5, true)`
+for a held frame. Pass false to resume from that cue. Seek controls the
+picture. Check audio from the title at normal speed. Run
+`node --test test/intro.test.mjs` for cut order, stride, timing, camera,
+projected highlights and afterimage checks.
 
 ## Portfolio backdrop
 

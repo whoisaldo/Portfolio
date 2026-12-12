@@ -10,17 +10,36 @@
 // the volume duck all import from here, so moving a cue moves everything that
 // hangs off it.
 
-// The long cut opens on the vocal pickup. The encore opens on the last
-// beat of the chase, with time for the close-up before the drums hit.
-export const SONG_START = 16.75;
+// The first cut begins just before the opening swell. The encore joins
+// the last beat of the chase with time to look up before the drums.
+export const SONG_START = 0.65;
 export const SHORT_START = 28.9;
 export const startOfCut = (mode) => mode === "short" ? SHORT_START : SONG_START;
 
+// The two synth phrases start on the train and inside the shard.
+// The hands meet during the break, before the vocal comes in.
+export const RAIL = 1.25;
+export const GLANCE = 3.52;
+export const SMILE = 5.42;
+export const TOSS = 7.06;
+export const SHARD = 7.81;
+export const DIVE = 8.99;
+export const PURSUIT = 10.92;
+export const REACH = 12.87;
+export const LINK = 14.33;
+export const ALIGN = 15.94;
 export const LUCY = 17.05;
-export const LUNAR = 18.28;
-// The painted moon breaks into the 3D set on the vocal at 20.45s.
-export const TILES_IN = 20.14;
-export const TILES_OUT = 20.58;
+export const PLANT = 18.28;
+export const CHROME = 19.02;
+// The implant fires from the base of the neck up, then the vocal
+// pickup releases the first stride. Each light has a matching relay.
+export const RELAYS = [19.28, 19.51, 19.72, 19.9, 20.06];
+export const SPRINT = 20.45;
+// Read from the newest exposure to the oldest. Shared by the running
+// drawings, the impact cut and the instanced S4 in the live scene.
+export const TRAIL = ["#00fff2", "#49ff24", "#fff400", "#ff6815", "#ff0a76", "#7142ff"];
+export const EXTEND = 22.86;
+export const LUNGE = 23.76;
 export const CITY_IN = 24.6;
 export const IGNITION = 26.1;
 export const DAVID = 29.37;

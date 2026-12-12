@@ -1,6 +1,6 @@
 .entrance,
 .night-film {
-  --paint: #ffdf00;
+  --paint: #ffec24;
   --paper: #fff;
   --asphalt: #040a10;
   --gutter: clamp(24px, 4.7vw, 108px);
@@ -14,7 +14,11 @@
   overscroll-behavior: contain;
 }
 .entrance { overflow: auto; }
-.night-poster { overflow: hidden; }
+.night-poster {
+  --focus: 81% 43%;
+  --cover: url("../../assets/Intro/night-wide-small.webp");
+  overflow: hidden;
+}
 .night-poster, .night-poster img, .night-poster canvas, .night-poster::after {
   position: absolute;
   inset: 0;
@@ -23,7 +27,13 @@
   pointer-events: none;
 }
 .entrance .night-poster { position: fixed; }
-.night-poster img { object-fit: cover; object-position: 81% 43%; }
+/* A tiny copy sits under the full-size WebP so slow decoders never
+   leave the lower half of the painting blank as the rows arrive. */
+.night-poster img {
+  object-fit: cover;
+  object-position: var(--focus);
+  background: var(--cover) var(--focus) / cover no-repeat;
+}
 .night-poster::after {
   content: "";
   background:
@@ -62,16 +72,16 @@
 .entrance-link svg:last-child { transition: transform 220ms; }
 .entrance-link:hover svg:last-child { transform: translate(2px, -2px); }
 .entrance-main {
-  width: min(39vw, 66svh);
+  width: min(46vw, 83svh);
   display: grid;
   justify-items: center;
   gap: clamp(28px, 5svh, 62px);
 }
 .entrance-title { width: 100%; text-align: center; }
-.entrance-title img { display: block; width: 100%; }
+.entrance-title img { display: block; width: 100%; height: auto; }
 .entrance-title span {
   display: block;
-  margin: 0.6em 0 0 0.62em;
+  margin: 0.7em 0 0 0.62em;
   font: 700 clamp(16px, min(1.42vw, 2.42svh), 34px)/1 "Chakra Petch", sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.62em;
@@ -145,13 +155,16 @@
   .night-poster img {
     inset: 0 0 0 auto;
     width: 182svh;
-    object-position: center 30%;
+    --focus: 50% 30%;
     mask-image: linear-gradient(to right, transparent, black 19%);
   }
   .entrance-main { margin-left: max(0px, 48vw - 93svh); }
 }
 @media (max-aspect-ratio: 5/4) {
-  .night-poster img { object-position: 62% 36%; }
+  .night-poster {
+    --focus: 62% 36%;
+    --cover: url("../../assets/Intro/night-square-small.webp");
+  }
   .night-poster::after {
     background:
       linear-gradient(135deg, rgb(1 7 24 / 84%), transparent 48%),
@@ -159,7 +172,7 @@
   }
   .entrance-frame { gap: 12px; padding-block: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom)); }
   .entrance-main { display: contents; }
-  .entrance-title { width: min(44vw, 44svh); margin: 1.5svh auto auto 0; }
+  .entrance-title { width: min(56vw, 55svh); margin: 3svh auto auto 0; }
   .entrance-title span { font-size: clamp(14px, 1.85svh, 21px); }
   .entrance-actions { margin-top: 29svh; gap: 5vw; }
   .entrance-start { gap: 1em; }
@@ -167,20 +180,22 @@
   .entrance-skip:only-child { margin: auto; }
 }
 @media (max-aspect-ratio: 3/5) {
-  .night-poster img { object-position: 50% 21%; }
-  .night-poster { height: 108%; }
+  .night-poster {
+    --focus: 50% 21%;
+    --cover: url("../../assets/Intro/night-portrait-small.webp");
+    height: 108%;
+  }
   .night-poster::after {
     background: linear-gradient(to bottom, rgb(0 0 0 / 20%), transparent 36%, transparent 65%, rgb(0 0 0 / 83%));
   }
   .entrance-frame { padding-top: max(1.4svh, env(safe-area-inset-top)); }
-  .entrance-title { width: min(56vw, 25svh); margin: 0 auto auto; }
+  .entrance-title { width: min(88vw, 41svh); margin: 1svh auto auto; }
   .entrance-title span { font-size: clamp(12px, 1.62svh, 18px); letter-spacing: 0.5em; }
   .entrance-actions { margin-top: 35svh; gap: 7vw; }
 }
 @media (min-aspect-ratio: 1/2) and (max-aspect-ratio: 3/5) {
-  .night-poster { height: 104%; }
-  .night-poster img { object-position: 50% 27%; }
-  .entrance-title { width: min(50vw, 23svh); }
+  .night-poster { height: 104%; --focus: 50% 27%; }
+  .entrance-title { width: min(83vw, 37svh); }
 }
 @media (max-width: 740px), (max-height: 520px) {
   .entrance { --gutter: 5vw; }
@@ -194,7 +209,7 @@
   .entrance-title span { font-size: 14px; }
   .entrance-main { width: min(45vw, 76svh); gap: 3.2svh; }
   .entrance-start { gap: 0.55em; }
-  .entrance-title { width: min(85%, 56svh); }
+  .entrance-title { width: min(110%, 82svh); }
   .entrance-actions { gap: 2.1vw; }
   .entrance-back span { display: none; }
   .entrance-back { min-width: 44px; justify-content: center; }
@@ -202,13 +217,13 @@
 }
 @media (orientation: landscape) and (max-height: 310px) {
   .entrance-frame { padding-block: 0; gap: 0; }
-  .entrance-title { width: min(80%, 47svh); }
+  .entrance-title { width: min(100%, 78svh); }
   .entrance-title span { margin-top: 0; }
   .entrance-main { gap: 2svh; }
 }
 @media (max-height: 680px) and (max-aspect-ratio: 3/5) {
   .entrance-frame { gap: 4px; padding-block: 6px; }
-  .entrance-title { width: 21svh; }
+  .entrance-title { width: 35svh; margin-top: 0; }
   .entrance-title span { margin-top: 0.38em; }
   .entrance-actions { gap: 5vw; }
 }
@@ -217,11 +232,11 @@
   .entrance-start { gap: .55em; }
 }
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 5/4) {
-  .night-poster img { object-position: 50% 56%; }
+  .night-poster { --focus: 50% 56%; }
   .entrance-title { margin-top: 0; }
 }
 @media (min-aspect-ratio: 5/4) and (max-aspect-ratio: 3/2) and (min-width: 741px) {
-  .entrance-main { margin-left: -1.75vw; }
+  .entrance-main { margin-left: -1.75vw; width: 44vw; }
   .entrance-actions { gap: 1.75vw; }
 }
 .entrance-foot [data-gpu-notice] { font-size: 14px; line-height: 1.25; max-width: 25ch; }
@@ -253,66 +268,20 @@ html[data-gated] [data-shell] > :not([data-intro-layer]) { visibility: hidden; }
 .night-film::after { bottom: 0; animation: iris-up 280ms ease-out both; }
 @keyframes iris-in { from { transform: translateY(-100%); } }
 @keyframes iris-up { from { transform: translateY(100%); } }
-.film-art, .film-art img {
+.film-art, .film-art canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
   pointer-events: none;
 }
-.film-art > * { visibility: hidden; }
-.film-art .film-moon img { object-position: center 68%; }
-[data-cut="roof"] .night-poster,
-[data-cut="lucy"] .film-lucy,
-[data-cut="moon"] .film-moon,
-[data-cut="tiles"] .film-moon,
-[data-cut="david"] .film-david,
-[data-cut="rush"] .film-rush { visibility: visible; }
+.film-art canvas {
+  top: var(--bar);
+  height: calc(100% - 2 * var(--bar));
+}
 .film-art .night-poster::after { background: none; }
-/* Reverse the compositions. Lucy looks into the left panel, David into
-   the right. On a narrow screen the insert cuts across the lower third. */
-.film-art .film-face { width: 41%; }
-.film-david .film-face { object-position: 92% 52%; }
-.film-lucy .film-face { left: auto; object-position: 8% 39%; }
-.film-eye {
-  --slice: polygon(0 0, 100% 0, 89% 100%, 0 100%);
-  --delay: 150ms;
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 66%;
-  background: #02040d;
-  clip-path: var(--slice);
-}
-.film-eye img { clip-path: var(--slice); transform: translateX(-0.65vw); }
-.film-david .film-eye {
-  --slice: polygon(11% 0, 100% 0, 100% 100%, 0 100%);
-  --delay: 60ms;
-  inset-inline: auto 0;
-}
-.film-david .film-eye img { transform: translateX(0.65vw); }
-[data-cut="lucy"] .film-lucy .film-eye img,
-[data-cut="david"] .film-david .film-eye img {
-  animation: ink-in 180ms var(--delay) cubic-bezier(.14,.74,.18,1) both;
-}
-@keyframes ink-in { from { clip-path: polygon(0 42%, 100% 24%, 100% 26%, 0 44%); } to { clip-path: var(--slice); } }
-@media (max-aspect-ratio: 9/10) {
-  .film-art .film-face {
-    height: 76%;
-    width: 100%;
-    object-position: center 40%;
-  }
-  .film-david .film-eye, .film-lucy .film-eye {
-    --slice: polygon(0 26%, 100% 1%, 100% 100%, 0 100%);
-    inset: auto 0 0;
-    width: 100%;
-    height: 41%;
-  }
-  .film-eye img, .film-david .film-eye img { transform: translateY(0.8svh); }
-  .film-eye img { object-position: center 48%; }
-  .film-art .film-rush img { object-position: 36% 56%; }
-}
-.night-film[data-cut]:not([data-cut="world"], [data-cut="tiles"]) .film-art { background: #030712; }
+.night-film:not([data-cut="roof"]) .night-poster { visibility: hidden; }
+.night-film:not([data-cut="world"], [data-cut="lunge"]) .film-art { background: #030712; }
 .film-credits {
   position: absolute;
   inset: auto var(--edge) 0;

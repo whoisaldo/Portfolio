@@ -1,17 +1,12 @@
 // All motion here is sampled at song time. In particular, the tracking
 // camera and the wheels use the same displacement, even after a slow frame.
+import { Vector3 } from "three";
 import { clamp, poseAt } from "../three/drift/path.js";
-import { CITY_IN, DROP, HANDOFF, IGNITION, KICK, LUNAR } from "../lib/cues.js";
+import { CITY_IN, DROP, HANDOFF, IGNITION, KICK } from "../lib/cues.js";
 
 const mix = (a, b, k) => a + (b - a) * k;
 const ramp = (a, b, t) => clamp((t - a) / (b - a), 0, 1);
 const smooth = (t) => t * t * (3 - 2 * t);
-
-// Start with the couple already seated. Keep the meteor, the crane off
-// the surface and the flip from Earth into the city on one continuous move.
-export function moonTime(s) {
-  return mix(16.75, 30.45, ramp(LUNAR, CITY_IN, s));
-}
 
 // The S4 eases off the brake, then accelerates down the boulevard. The cut
 // on David's eye bridges this stretch of road and the drift at the junction.
@@ -80,4 +75,32 @@ export function introCamera(s, aspect, out) {
     }
   }
   return roll;
+}
+
+// Project the S4 after the roll and camera shake. Reuse the vectors and
+// compute the point where the nearer rear tyre touches the wet street.
+export function createInkMarks(car, lamps, rig) {
+  const eye = new Vector3();
+  const position = new Vector3();
+  const lampsOnCar = [lamps.lampL, lamps.lampR, lamps.tailL, lamps.tailR];
+  const marks = { lights: lampsOnCar.map(() => new Vector3()), eye, tyre: null };
+  const tyre = new Vector3();
+  return (camera) => {
+    car.worldToLocal(eye.copy(camera.position));
+    for (let i = 0; i < lampsOnCar.length; i++) {
+      marks.lights[i].copy(lampsOnCar[i]).applyMatrix4(car.matrixWorld).project(camera);
+    }
+    let distance = Infinity;
+    for (const rear of rig.rears) {
+      rear.getWorldPosition(position);
+      const d = position.distanceToSquared(camera.position);
+      if (d < distance) {
+        distance = d;
+        tyre.copy(position);
+        tyre.y -= rig.radius;
+      }
+    }
+    marks.tyre = Number.isFinite(distance) ? tyre.project(camera) : null;
+    return marks;
+  };
 }
