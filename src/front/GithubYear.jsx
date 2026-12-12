@@ -10,7 +10,7 @@
 // the calendar is one image with a sentence for its alternative; the three
 // numbers above it say the same in words, so nothing rests on colour.
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { SectionLabel } from "./parts";
 import { ROW_GAP, calendarLayout, describe, formatCount, monthLabels, readCalendar, weeksOf, yearStats } from "./github-year";
 
@@ -60,7 +60,7 @@ export default function GithubYear({ calendar, starTotal, profile, linkClass }) 
         id="on-github"
         action={
           <a href={profile} target="_blank" rel="noreferrer" className={linkClass}>
-            @{handle} <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            @{handle}
           </a>
         }
       >

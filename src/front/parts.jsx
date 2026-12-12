@@ -1,7 +1,7 @@
 // src/front/parts.jsx: the pieces the homepage and the blog share.
 import React from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, Mail } from "lucide-react";
+import { ArrowRight, Mail } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { PLAYGROUND } from "../data/site";
 import { formatDate } from "./posts";
@@ -18,20 +18,20 @@ const navLink = "text-sm font-medium text-dim transition-colors duration-150 hov
  *  column, so the name lines up with everything under it. */
 export function FrontHeader({ wide = false }) {
   return (
-    <header className={`${wide ? WIDE : COLUMN} flex items-center justify-between gap-6 pt-7`}>
-      <Link to="/" className="font-display font-semibold text-bone transition-colors duration-150 hover:text-volt">
-        {profile.name}
+    <header className={`${wide ? WIDE : COLUMN} flex items-center justify-between gap-3 pt-5 sm:pt-7`}>
+      <Link to="/" aria-label={profile.name} className="flex items-center gap-3 font-display font-semibold text-bone transition-colors duration-150 hover:text-volt">
+        <img src="/favicon.svg?v=4" alt="" width="32" height="32" />
+        <span className="hidden sm:inline">{profile.name}</span>
       </Link>
-      <nav aria-label="Main" className="flex items-center gap-5 sm:gap-7">
+      <nav aria-label="Main" className="flex items-center gap-3.5 min-[380px]:gap-5 sm:gap-7">
+        <Link to="/#built" className={navLink}>Projects</Link>
+        <Link to="/#career" className={`${navLink} hidden sm:inline`}>Experience</Link>
         <NavLink to="/blog" className={({ isActive }) => `${navLink} ${isActive ? "text-bone" : ""}`}>
           Writing
         </NavLink>
-        <a href={links.x} target="_blank" rel="noreferrer" aria-label="X" className={navLink}>
-          <BrandIcon name="x" className="size-3.5" />
-        </a>
+        <Link to="/#bay" className={navLink}>Garage</Link>
         <Link to={PLAYGROUND} state={{ door: true }} className="inline-flex items-center gap-1 text-sm font-medium text-volt transition-colors duration-150 hover:text-bone">
           Playground
-          <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       </nav>
     </header>
@@ -121,6 +121,12 @@ export function PostList({ posts, base = "/blog" }) {
               ring is not clipped away. */}
           <Link to={`${base}/${post.slug}`} className="group block">
             <div className="chamfer bg-ink-raised p-5 transition-colors duration-150 group-hover:bg-ink-line/60 sm:p-6">
+              {post.slug === "night-city-final" && base === "/blog" && (
+                <div className="-mx-5 -mt-5 mb-5 overflow-hidden sm:-mx-6 sm:-mt-6">
+                  <img className="aspect-[3/1] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+                    alt="" src="/blog/night-city-final/poster.jpg" loading="lazy" />
+                </div>
+              )}
               <h3 className="font-display text-xl font-semibold leading-snug text-bone text-balance transition-colors duration-150 group-hover:text-volt">
                 {post.title}
               </h3>

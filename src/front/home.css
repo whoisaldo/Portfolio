@@ -1,0 +1,148 @@
+/* The doors, badges and headlights share the render's coordinate system. */
+.night-shift {
+  position: relative;
+  isolation: isolate;
+  background: #0d1015;
+  margin-inline: -0.45rem;
+}
+.night-shift > img { width: 100%; height: auto; }
+.night-shift::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 73%, rgb(10 10 12 / .38));
+}
+.night-shift button {
+  position: absolute;
+  inset: 0 50% 0 0;
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: background .3s;
+}
+.night-shift button + button { inset: 0 0 0 50%; }
+.night-shift button:focus-visible::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px #fcee0a; }
+.bay-badge {
+  position: absolute;
+  width: 13%;
+  left: 50%;
+  top: 26%;
+  translate: -50% -50%;
+  filter: drop-shadow(0 2px 3px #000b);
+  transition: transform .35s;
+}
+.beam {
+  position: absolute;
+  width: 23%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: .42;
+  background: radial-gradient(ellipse closest-side, #fff, #cbe9ff 6%, #77c9ff88 14%, #4089ff36 40%, transparent);
+  transition: opacity .25s;
+  pointer-events: none;
+}
+.beam::before {
+  content: "";
+  position: absolute;
+  inset: 48% -65%;
+  background: linear-gradient(90deg, transparent, #9ed9ff44 30%, #fff, #9ed9ff44 70%, transparent);
+  filter: blur(.7px);
+}
+.night-shift button:is(:hover,:focus-visible) .beam { opacity: 1; }
+.night-shift button:is(:hover,:focus-visible) .bay-badge { transform: scale(1.18); }
+.identity { margin-top: 1.25rem; }
+.profile .prose-lede { line-height: 1.48; }
+.profile .prose-dark { line-height: 1.6; }
+.ask-input { background: #39393e; }
+.ask-input:focus-within { background: #fcee0a; }
+.ask-key { display: grid; place-content: center; width: 25px; height: 25px; border: 1px solid #414145; color: #bfbfc2; }
+.ask-area .ask-input:focus-within .ask-key { opacity: 0; }
+.ask-area form li button { font-size: 13px; }
+.ask-area form li button:hover { color: #fcee0a; }
+.car-notes > div { padding-top: 1rem; border-top: 1px solid #28282d; }
+#career, #bay, #built, #writing { scroll-margin-top: 2rem; }
+
+@media (min-width: 750px) {
+  .night-shift { margin-inline: -2.25rem; }
+  .identity { margin-top: 1.5rem; }
+  .identity h1 { font-size: 3.4rem; letter-spacing: -.035em; }
+}
+@media (max-width: 639px) {
+  .profile .prose-lede { font-size: 1.12rem; }
+  .profile .prose-dark { font-size: 1rem; }
+  .profile h1 { font-size: clamp(1.9rem,8.8vw,2.4rem); letter-spacing: -.035em; }
+  .socials { column-gap: 1.2rem; row-gap: 1rem; }
+  .socials > div { flex: 1; justify-content: space-between; column-gap: .4rem; }
+  .socials > div a { font-size: 0; gap: 0; justify-content: center; width: 32px; height: 40px; }
+  .socials > div a svg { width: 18px; height: 18px; }
+  .socials > a > span { padding-inline: .8rem; }
+  .ask-area input { padding-left: 2.5rem; padding-right: 2.8rem; }
+  .ask-area input::placeholder { font-size: 14px; }
+  .answer-panel .prose-dark { font-size: 1rem; }
+  .snapshots > * { width: min(36%, 128px); }
+  .ask-area form li button { text-align: left; padding: .42rem .6rem; }
+}
+@media (max-width: 366px) {
+  .identity { column-gap: .75rem; }
+  .identity .portrait { width: 58px; height: 68px; }
+  .socials > a > span span span { display: none; }
+}
+@media (pointer: coarse) {
+  .ask-key { display: none; }
+}
+/* A dim copy of the garage lighting falls just outside the cut frame. */
+.profile::before {
+  content: "";
+  position: absolute;
+  inset: -4rem -5rem auto;
+  mask-image: linear-gradient(to right, transparent, black 15% 85%, transparent);
+  height: min(29rem, 70vw);
+  background: radial-gradient(ellipse 40% 60% at 27% 42%, #12739a32, transparent),
+              radial-gradient(ellipse 40% 60% at 73% 42%, #97821e2b, transparent);
+  pointer-events: none;
+}
+.exposure {
+  position: absolute;
+  inset: 0;
+  width: 200%;
+  height: 100%;
+  max-width: none;
+  opacity: .72;
+  transition: opacity .3s;
+}
+.night-shift button + button .exposure { left: -100%; }
+.night-shift button:is(:hover, :focus-visible) .exposure { opacity: 1; }
+.night-shift:has(:focus-visible) button:not(:focus-visible) :is(.exposure,.beam) { opacity: 0; }
+.portrait { position: relative; cursor: zoom-in; }
+.portrait img + img { opacity: 0; }
+#bay:not(:has([role="slider"])) .garage-hint { display: none; }
+.answer-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 5rem;
+  height: 2px;
+  background: #fcee0a;
+}
+.answer-panel details summary { list-style-position: inside; }
+.reading { display: inline-flex; align-items: center; gap: .65rem; }
+.reading::before { content: ""; width: 10px; height: 14px; background: #fcee0a; }
+@media (hover: hover) {
+  .night-shift:hover button:not(:hover) :is(.exposure,.beam) { opacity: .05; }
+  .portrait:hover img + img { opacity: 1; }
+}
+@media (max-width: 820px) {
+  .profile::before { inset-inline: -1rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portrait img + img { transition: opacity .24s; }
+  .night-shift button:first-of-type :is(.beam,.exposure) { animation: unlock .94s .25s backwards; }
+  .night-shift button:nth-of-type(2) :is(.beam,.exposure) { animation: unlock .94s .52s backwards; }
+  .reading::before { animation: reading 1s alternate infinite; }
+  @keyframes unlock { 0% { opacity: 0; } 24% { opacity: 1; } 55% { opacity: .14; } 69% { opacity: .9; } }
+  @keyframes reading { from { opacity: .3; transform: scaleY(.4); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .night-shift :is(.beam,.exposure,.bay-badge) { transition: none; }
+}

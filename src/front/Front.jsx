@@ -16,6 +16,8 @@ import { initBeacon, pageview } from "../lib/beacon";
 import FrontHome from "./FrontHome";
 import BlogIndex from "./BlogIndex";
 import "./front.css";
+import "./home.css";
+import "./projects.css";
 
 const BlogPost = lazy(() => import("./BlogPost"));
 const ReadPost = lazy(() => import("./ReadPost"));
@@ -35,7 +37,7 @@ const places = new Map(reloaded() ? stored() : []);
 let pending = null;
 
 export default function Front() {
-  const { pathname, key } = useLocation();
+  const { pathname, key, hash } = useLocation();
   const navigation = useNavigationType();
 
   // The playground counts its visits; so does this.
@@ -66,6 +68,13 @@ export default function Front() {
   // A new page starts at its top. Back, forward and reload go to where the
   // reader was on that entry, or its top if this shell never saw it.
   useLayoutEffect(() => {
+    if (pathname === "/" && hash && (navigation !== "POP" || !places.has(key))) {
+      const section = document.getElementById(hash.slice(1));
+      if (section) {
+        section.scrollIntoView();
+        return undefined;
+      }
+    }
     if (navigation !== "POP") {
       window.scrollTo(0, 0);
       return undefined;
@@ -86,7 +95,7 @@ export default function Front() {
     return () => {
       pending = null;
     };
-  }, [key, navigation]);
+  }, [hash, key, navigation, pathname]);
 
   return (
     <div className="min-h-dvh bg-ink font-sans text-bone">

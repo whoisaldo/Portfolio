@@ -52,6 +52,19 @@ npm run check:drift  # the intro's drift path, sample for sample against main
 scripts/check-sensitive.py dist  # no phone numbers, no emails but aldo@ and hello@sideband.studio
 ```
 
+The deployed question box uses `VITE_SITE_API`. For a local preview with
+Ollama running on loopback and `qwen3:8b` installed, build without
+`VITE_SITE_API` and generate the public page index before starting Vite.
+
+```bash
+npm run build
+node scripts/static-pages.mjs dist
+PORTFOLIO_OLLAMA_PORT=11434 npm run preview
+```
+
+The preview reads only the public pages in `dist/site.json`. If the service
+is unavailable, the question box can search that file in the browser.
+
 Asset pipelines, run only when the source images change:
 
 ```bash

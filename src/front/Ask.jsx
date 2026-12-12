@@ -3,7 +3,7 @@
 // service, each passage marked with the page it comes from, and beside the
 // answer the run's trace: what it read, the tokens, the time and the cost.
 //
-// Its own chunk, loaded with the section, under the form the homepage drew
+// Its own chunk, loaded on the first question, under the form the homepage drew
 // already (AskBox.jsx); nothing goes to the service until a question is
 // asked. One answer at a time: a new question cancels the stream before it.
 // The question is kept nowhere: not in storage, and not in the analytics
@@ -13,6 +13,7 @@
 // sends: a narrow screen breaks it anywhere rather than scroll sideways.
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { passages } from "./search";
 import { ask, asking, ended, fold, refused, traceRows } from "./ask-stream";
 
 const BREAK = "[overflow-wrap:anywhere]";
@@ -73,20 +74,44 @@ export default function Ask({ api, asked }) {
     const controller = new AbortController();
     // Only the run still current changes the box.
     const update = (step) => !controller.signal.aborted && setBox((b) => ({ ...step(b?.n === n ? b : asking(question)), n }));
+    const fallback = async () => {
+      if (controller.signal.aborted) return;
+      try {
+        const response = await fetch("/site.json", { signal: controller.signal });
+        const { pages } = await response.json();
+        const results = passages(pages, question).filter((doc) => doc.rank);
+        update((r) => ({ ...r, status: "results", results }));
+      } catch {
+        update((r) => refused(r, 0));
+      }
+    };
     ask(api, question, { signal: controller.signal, onLine: (line) => update((r) => fold(r, line)) }).then(
-      (result) => update((r) => (result.status === 200 ? ended(r) : refused(r, result.status, result.body))),
-      () => update((r) => refused(r, 0)),
+      (result) => {
+        if (result.status === 200) update(ended);
+        else if (result.status === 429) update((r) => refused(r, result.status, result.body));
+        else fallback();
+      },
+      fallback,
     );
     return () => controller.abort();
   }, [api, asked]);
 
   if (!run) return null;
+  if (run.results) return (
+    <div role="status" className="mt-6 space-y-4">
+      <p className="text-sm text-dim">AI is offline. {run.results.length ? "Here are matching pages." : "I couldn’t find a matching page."}</p>
+      {run.results.map((doc) => (
+        <div key={doc.url}>
+          <Link className="font-medium text-volt" to={doc.url}>{doc.title}</Link>
+          <p className="mt-1 line-clamp-3 text-muted">{doc.quote}</p>
+        </div>
+      ))}
+    </div>
+  );
   const streaming = run.status === "streaming";
   const title = (n) => run.sources.find((s) => s.n === n)?.title;
   return (
-    <div className="mt-8">
-      <p className="text-xs text-dim">You asked</p>
-      <p className={`mt-1 text-pretty text-bone ${BREAK}`}>{run.question}</p>
+    <div>
       <div aria-live="polite" aria-busy={streaming} className={`prose-dark mt-4 whitespace-pre-line text-pretty ${BREAK}`}>
         {run.error ?? (
           <>
@@ -98,14 +123,16 @@ export default function Ask({ api, asked }) {
                 ))}
               </React.Fragment>
             ))}
-            {streaming && run.passages.length === 0 && pending}
+            {streaming && run.passages.length === 0 && (
+              <span className="reading text-base text-muted">Reading the portfolio…</span>
+            )}
           </>
         )}
       </div>
       {!run.error && (
         <>
           {run.sources.length > 0 && (
-            <div className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+            <div className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-ink-line pt-4 text-sm">
               <span className="text-dim">Sources</span>
               <ol className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
                 {run.sources.map((s) => (
@@ -119,9 +146,12 @@ export default function Ask({ api, asked }) {
               </ol>
             </div>
           )}
-          <Trace run={run} />
+          <details className="mt-5 text-sm text-dim">
+            <summary className="cursor-pointer hover:text-volt">How this answer was generated</summary>
+            <Trace run={run} />
+          </details>
           <p className="mt-4 text-pretty text-xs text-dim">
-            Written by Claude Haiku from this site’s pages, so it can be wrong. Questions aren’t stored.
+            {api === "/_portfolio" ? "Local preview with Qwen 3." : "Written by Claude Haiku."} Answers can be wrong. Questions aren’t stored.
             {run.left !== null && ` ${run.left} left today.`}
           </p>
         </>

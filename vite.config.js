@@ -1,9 +1,10 @@
 // vite.config.js
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import previewAsk from './scripts/ask-preview.mjs'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), previewAsk()],
   base: '/', // Root base for aliyounes.dev and GitHub Pages
   server: {
     // The dev server is reached over Tailscale, as devbox1 or

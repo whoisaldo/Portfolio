@@ -17,7 +17,7 @@
 // every entry its address.
 import React, { useId, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { profile } from "../data/profile";
 import { findWork, nameOf, neighbours, RENAMED_SLUGS } from "../data/work";
 import { workPhotos } from "../data/life";
@@ -122,7 +122,7 @@ function LatestChanges({ notes }) {
       </ul>
       <div>
         <a href={all} target="_blank" rel="noreferrer" className={quietLink}>
-          All releases <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          All releases
         </a>
         <p className="mt-2 text-xs text-dim">From the release notes on GitHub, refreshed when the site deploys.</p>
       </div>
@@ -411,7 +411,7 @@ function ProjectHero({ entry }) {
       {(entry.logo || entry.badge) && (
         <div className="flex items-center gap-5">
           {entry.logo && (
-            <span className="chamfer chamfer-sm flex size-12 shrink-0 items-center justify-center bg-ink-raised p-1.5 sm:size-14 lg:size-16 lg:p-2" aria-hidden="true">
+            <span className="chamfer chamfer-sm flex size-12 shrink-0 items-center justify-center bg-ink-raised p-1 sm:size-14 lg:size-16 lg:p-1" aria-hidden="true">
               <Picture sources={entry.logo} alt="" loading="eager" sizes="64px" className="size-full object-contain" />
             </span>
           )}
@@ -428,7 +428,6 @@ function ProjectHero({ entry }) {
             <Primary href={entry.live}>
               <span className="sm:hidden">Website</span>
               <span className="hidden sm:inline">Visit {host(entry.live)}</span>
-              <ArrowUpRight className="size-4" aria-hidden="true" />
             </Primary>
           )}
           {entry.github && (
@@ -626,9 +625,9 @@ export default function WorkPage() {
       <FrontHeader wide />
       <main className={`${WIDE} pb-24`}>
         <article>
-          <div className="pt-6 sm:pt-14" data-nosnippet="">
-            <Link to="/" className={backLink}>
-              <ArrowLeft className="size-3.5" aria-hidden="true" /> Home
+          <div className="pt-6 sm:pt-9" data-nosnippet="">
+            <Link to={role ? "/#career" : "/#built"} className={backLink}>
+              <ArrowLeft className="size-3.5" aria-hidden="true" /> {role ? "Experience" : "Projects"}
             </Link>
           </div>
 
@@ -637,11 +636,11 @@ export default function WorkPage() {
               the picture under both; below that the picture comes straight
               after the way in, so a phone shows the product on its first
               screen, and the numbers follow it. */}
-          <div className="mt-6 flex flex-col sm:mt-10 lg:mt-14 lg:grid lg:grid-cols-12 lg:items-end lg:gap-x-12">
+          <div className="mt-6 flex flex-col sm:mt-8 lg:grid lg:grid-cols-12 lg:items-end lg:gap-x-12">
             <header className="order-1 lg:order-none lg:col-span-7">{role ? <RoleHero entry={entry} /> : <ProjectHero entry={entry} />}</header>
             {facts.length > 0 && <Facts items={facts} className="order-3 mt-10 lg:order-none lg:col-span-5 lg:mt-0" />}
             {film && (
-              <div className="order-2 mt-8 lg:order-none lg:col-span-12 lg:mt-16">
+              <div data-product={slug} className="case-media order-2 mt-8 lg:order-none lg:col-span-12 lg:mt-12">
                 {/* Keyed by the page and its file, so a loop never carries
                     its video, its pause or its failure to the next page. */}
                 <Clip key={`${slug}:${keyOf({ video: film })}`} video={film} alt={film.alt} title={film.title} crop={film.crop} eager sizes="(min-width: 1152px) 1064px, (min-width: 640px) 92vw, 110vw">
@@ -709,7 +708,7 @@ export default function WorkPage() {
                         {entry.live && (
                           <li>
                             <a href={entry.live} target="_blank" rel="noreferrer" className={quietLink}>
-                              {host(entry.live)} <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                              {host(entry.live)}
                             </a>
                           </li>
                         )}

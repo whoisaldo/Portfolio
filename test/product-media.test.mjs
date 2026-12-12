@@ -103,7 +103,7 @@ test("Clawtrate's asset folder holds only what the page uses", () => {
   for (const f of files) assert.ok(used.includes(`/assets/Clawtrate/${f}"`), `${f} is not used`);
 });
 
-test("the playground reads the new stills and never a video, and Eternal Rich Presence is as it was", async () => {
+test("the playground reads the new stills and never a video, and Eternal Rich Presence previews 2.0", async () => {
   const { featuredProjects } = await loadModule("/src/data/projects.js");
   const monitor = featuredProjects.find((p) => p.slug === "eternal-monitor");
   assert.equal(monitor.images.length, 8);
@@ -121,11 +121,15 @@ test("the playground reads the new stills and never a video, and Eternal Rich Pr
     for (const image of p.images ?? []) assert.doesNotMatch(String(image.src ?? image), /\.(webm|mp4)$/, p.slug);
   }
   const erp = featuredProjects.find((p) => p.slug === "eternal-rich-presence");
-  assert.equal(erp.film, undefined);
+  assert.match(erp.film.title, /2\.0 preview/);
+  assert.equal(erp.film.poster.width, erp.film.width);
+  for (const asset of [erp.film.mp4, erp.film.webm, erp.film.poster.src, erp.logo.src]) {
+    assert.ok(existsSync(ROOT + asset), asset);
+  }
   assert.deepEqual(erp.shots.map((s) => s.label), [
-    "What a friend sees on Discord",
-    "eternalrichpresence.dev",
-    "Started from source: tray up, connected to Discord, songs as they change",
-    "The setup guide on eternalrichpresence.dev",
+    "The new website · 2.0 preview",
+    "Setting up the 2.0 build",
+    "What the original beta showed on Discord",
+    "The tray app connecting to Discord",
   ]);
 });

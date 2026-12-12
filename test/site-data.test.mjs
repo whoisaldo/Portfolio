@@ -268,7 +268,7 @@ test("the homepage's text: the intro, its experience under 'Experience', its pro
   assert.ok(lines.includes("- SDE Intern, AWS CloudFormation"));
   assert.ok(lines.includes("Jun to Sep 2026"));
   const built = lines.indexOf("Things I’ve built");
-  assert.ok(built > experience);
+  assert.ok(built > 0 && built < experience);
   assert.ok(lines.includes("- Eternal Monitor"));
   assert.ok(lines.includes("Turns an iPad into a second display for Windows."));
   assert.ok(lines.indexOf("Open source") > built);

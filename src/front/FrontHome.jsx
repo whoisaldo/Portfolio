@@ -1,39 +1,28 @@
 // src/front/FrontHome.jsx: aliyounes.dev.
 //
-// Who Ali is, where he has worked, what he has written, where to find him,
-// and a door to the playground. Complete on its own: a reader, a recruiter
-// included, can learn all of that and leave without ever loading the city.
-//
-// The theme is the playground's, turned down. Same carbon ground, same bone
-// text, and volt for the things to press. What is left out is the volume: no
-// audio, no neon, and one hazard strip, on the card that leads to the place
-// where all of that lives. The motion is small: the photos and stickers in
-// the margins drift a few pixels toward the cursor, the way t3.codes's
-// floating marks do, and a photo straightens when it is pointed at. Any of
-// them can be picked up and put somewhere else (src/front/Pickup.jsx). The
-// words are src/data/home.js.
+// The pictures in the margins can be picked up, moved and opened full size.
 import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
+import { ArrowRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
 import { profile, links } from "../data/profile";
-import { featuredProjects, frontProjects } from "../data/projects";
-import { built, headline, intro, photos, playgroundCard, timeline } from "../data/home";
+import { headline, intro, photos, playgroundCard, timeline } from "../data/home";
 import { PLAYGROUND } from "../data/site";
 import portrait from "../assets/Photos/portrait-seattle-640.webp";
+import driving from "../assets/Photos/portrait-drive-640.webp";
 import neon from "../assets/front/playground-neon-1120.webp";
 import github from "../data/github.json";
 import { formatDate, posts } from "./posts";
 import { COLUMN, useTitle } from "./lib";
 import { BrandIcon } from "./icons";
 import { FollowOnX, FrontFooter, FrontHeader, PostList, SectionLabel } from "./parts";
-import Picture from "../components/Picture";
+import NightShift from "./NightShift";
 import Lightbox from "./Lightbox";
 import GithubYear from "./GithubYear";
 import { readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
-import ProductPreview from "./ProductPreview";
+import Projects from "./Projects";
 import StickerSection from "./StickerSection";
 import Garage from "./Garage";
 import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
@@ -43,14 +32,8 @@ import AskBox from "./AskBox";
 const LATEST = 5;
 const resume = `${import.meta.env.BASE_URL}resume.pdf`;
 
-// The stats service behind the question box (AskBox.jsx, its answer in a
-// chunk of its own) and "Leave a sticker"; a build that does not name it has
-// neither section.
+// The deployed site shares a service for Ask and the sticker wall.
 const SITE_API = (import.meta.env.VITE_SITE_API || "").replace(/\/+$/, "");
-
-const projects = built
-  .map((b) => ({ ...[...featuredProjects, ...frontProjects].find((p) => p.slug === b.slug), line: b.line }))
-  .filter((p) => p.title);
 
 /** The work history, one entry a company, laid out the way hadisalman.com
  *  lays out its journey: a dot on a line, the logo, the dates, the company,
@@ -100,22 +83,21 @@ function Timeline({ items }) {
   );
 }
 
-/** A name that opens its page, with an arrow to say so. */
 function WorkLink({ slug, children }) {
   return (
-    <Link to={`/work/${slug}`} className="group/work transition-colors duration-150 hover:text-volt">
+    <Link to={`/work/${slug}`} className="transition-colors duration-150 hover:text-volt">
       {children}
-      <ArrowRight
-        className="ml-1.5 inline size-3.5 align-[-0.1em] text-dim transition-[color,translate] duration-150 group-hover/work:translate-x-0.5 group-hover/work:text-volt"
-        aria-hidden="true"
-      />
     </Link>
   );
 }
 
 // Every photo on the page, in the order they appear, for the full-size view
 // to step through, and each one's name, to tell a moved one apart.
-const gallery = Object.values(photos);
+const portraitPhotos = [
+  { src: portrait, alt: "Ali in Seattle wearing headphones." },
+  { src: driving, alt: "Ali wearing sunglasses in his car." },
+];
+const gallery = [...Object.values(photos), ...portraitPhotos];
 const photoName = new Map(Object.entries(photos).map(([name, photo]) => [photo, name]));
 const OpenPhoto = createContext(() => {});
 
@@ -178,12 +160,12 @@ function Float({ className = "", ...props }) {
 // the screen. The S4 and S6 badges sit by their engine bays.
 const SCATTER = {
   intro: [
-    { photo: photos.aws, tilt: "rotate-2", place: "left-full top-28 ml-14 w-44", depth: 10 },
-    { photo: photos.amazon, tilt: "-rotate-3", place: "right-full top-64 mr-14 w-40", depth: 12 },
-    { sticker: "claude", at: ["l", 186, 6, -14], depth: 24 },
-    { sticker: "kiro", at: ["r", 196, 38, 11], depth: 18 },
-    { sticker: "openai", at: ["r", 26, 392, 8], depth: 22 },
-    { sticker: "aws", at: ["l", 14, 486, -9], depth: 16 },
+    { photo: photos.aws, tilt: "rotate-[5deg]", place: "left-full top-44 ml-14 w-44", depth: 10 },
+    { photo: photos.amazon, tilt: "-rotate-[6deg]", place: "right-full top-72 mr-14 w-40", depth: 12 },
+    { sticker: "claude", at: ["l", 138, 84, -14], depth: 24 },
+    { sticker: "kiro", at: ["r", 164, 55, 11], depth: 18 },
+    { sticker: "openai", at: ["r", 26, 464, 8], depth: 22 },
+    { sticker: "aws", at: ["l", 20, 548, -9], depth: 16 },
   ],
   writing: [
     { photo: photos.seattle, tilt: "-rotate-2", place: "right-full top-0 mr-14 w-44", depth: 12 },
@@ -308,33 +290,6 @@ function Stars({ n, className = "" }) {
   );
 }
 
-/** One product: its logo, its name, one sentence and its stars, and the
- *  whole row a link to its page. */
-function ProductRow({ project }) {
-  const hasStars = Number.isInteger(project.stars);
-  return (
-    <li data-preview={project.slug} className="border-b border-ink-line last:border-b-0">
-      <Link to={`/work/${project.slug}`} className={`group/row -mx-3 ${row} ${rowHover}`}>
-        <span className={tile} aria-hidden="true">
-          {project.logo && <Picture sources={project.logo} alt="" sizes="48px" loading="lazy" className="size-full object-contain" />}
-        </span>
-        <span className="min-w-0">
-          <span className={`block ${rowName} group-hover/row:text-volt`}>{project.title}</span>
-          <span className="mt-1 block text-pretty text-muted">{project.line}</span>
-          {hasStars && <Stars n={project.stars} className="mt-2 sm:hidden" />}
-        </span>
-        <span className="flex items-center gap-5">
-          {hasStars && <Stars n={project.stars} className="hidden w-[5.5rem] justify-end sm:inline-flex" />}
-          <ArrowRight
-            className="size-4 text-dim transition-[color,translate] duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-volt"
-            aria-hidden="true"
-          />
-        </span>
-      </Link>
-    </li>
-  );
-}
-
 /** A repository's owner, as their avatar, or their initial when there is no
  *  saved avatar. The avatar fills the tile, so one with its own dark plate
  *  is that plate, cut like every other tile, rather than a box in a box. */
@@ -456,14 +411,10 @@ function Repo({ group }) {
             className={`group/name -my-[10px] inline-block break-words py-[10px] ${rowName} hover:text-volt focus-visible:text-volt`}
           >
             <span className="text-dim transition-colors duration-150 group-hover/name:text-volt group-focus-visible/name:text-volt">{owner}/</span>
-            {/* A narrow screen wraps after the slash, and the arrow stays with the name. */}
+            {/* A narrow screen wraps after the slash, keeping the repo name intact. */}
             <wbr />
             <span className="whitespace-nowrap">
               {name}
-              <ArrowUpRight
-                className="ml-1 inline size-3.5 align-[-0.05em] text-dim transition-colors duration-150 group-hover/name:text-volt group-focus-visible/name:text-volt"
-                aria-hidden="true"
-              />
             </span>
           </a>
           <span className="mt-2 block tabular-nums text-muted">{plural(group.merged, "merged pull request", "merged pull requests")}</span>
@@ -519,7 +470,6 @@ export default function FrontHome() {
   // --py on <main>, for the margin's Floats. Once a frame at most, and only
   // for a mouse or trackpad and a reader who has not asked for less motion.
   const stage = useRef(null);
-  const builtList = useRef(null);
   useEffect(() => {
     const el = stage.current;
     if (!window.matchMedia("(pointer: fine)").matches) return;
@@ -552,24 +502,21 @@ export default function FrontHome() {
         {/* Focusable from script only, for "Put them back" to hand the focus
             back to when it goes. */}
         <main ref={stage} tabIndex={-1} className={`${COLUMN} pb-24 focus-visible:shadow-none`}>
-          <section aria-labelledby="intro" className="relative pt-16 sm:pt-24">
-            {/* The portrait beside the name and the two lines under it. Up to
-                385px wide the cities take a row of their own under both, so
-                the line, and a failover's longer one, fit. */}
-            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5">
-              <img
-                src={portrait}
-                alt={profile.name}
-                width="96"
-                height="96"
-                className="chamfer size-20 shrink-0 object-cover min-[386px]:row-span-2 sm:size-24"
-              />
-              <div className="min-w-0 min-[386px]:self-end">
+          <section aria-labelledby="intro" className="profile relative pt-6 sm:pt-8">
+            <NightShift />
+            <div className="identity relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 sm:gap-x-5">
+              <button type="button" className="portrait row-span-2 size-[76px] sm:size-[108px]"
+                aria-label="Open photos of Ali"
+                onClick={(e) => openPhoto(portraitPhotos[e.detail && matchMedia("(hover: hover)").matches ? 1 : 0])}>
+                <img src={portrait} alt="" width="108" height="108" className="chamfer size-full object-cover" />
+                <img src={driving} alt="" width="108" height="108" className="chamfer absolute inset-0 size-full object-cover" />
+              </button>
+              <div className="min-w-0 self-end">
                 <h1 id="intro" className="font-display text-4xl font-semibold leading-none text-bone text-balance sm:text-5xl">
                   {profile.name}
                 </h1>
                 {/* The two halves wrap as wholes on a narrow screen. */}
-                <p className="mt-2.5 text-muted">
+                <p className="mt-1.5 text-sm text-muted sm:text-base">
                   {headline.map((part, i) => (
                     <React.Fragment key={part}>
                       {i > 0 && " "}
@@ -578,15 +525,13 @@ export default function FrontHome() {
                   ))}
                 </p>
               </div>
-              <Cities className="col-span-2 mt-4 min-[386px]:col-span-1 min-[386px]:col-start-2 min-[386px]:mt-1.5 min-[386px]:self-start" />
+              <Cities className="col-start-2 mt-1.5 self-start" />
             </div>
 
-            <p className="prose-lede mt-10 text-pretty">{intro.lede}</p>
-            <p className="prose-dark mt-4 text-pretty">{intro.line}</p>
+            <p className="prose-lede mt-6 text-pretty">{intro.lede}</p>
+            <p className="prose-dark mt-3 text-pretty">{intro.line}</p>
 
-            {/* X on a line of its own on a phone, so the four text links wrap
-                as a group instead of one of them riding beside the button. */}
-            <div className="mt-8 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-6">
+            <div className="socials mt-6 flex flex-wrap items-center gap-5 sm:gap-6">
               <FollowOnX />
               <div className="flex flex-wrap gap-x-6 gap-y-3">
                 <a href={links.github} target="_blank" rel="noreferrer" className={textLink}>
@@ -604,21 +549,18 @@ export default function FrontHome() {
               </div>
             </div>
 
-            <Scatter items={SCATTER.intro} className="mt-12" />
+            <section aria-labelledby="ask" className="ask-area mt-9 sm:mt-10" data-nosnippet="">
+              <SectionLabel id="ask">Ask AI</SectionLabel>
+              <AskBox api={SITE_API || "/_portfolio"} />
+            </section>
+            <Scatter items={SCATTER.intro} className="snapshots mt-10" />
           </section>
 
-          {SITE_API && (
-            <section aria-labelledby="ask" className="relative mt-16 xl:mt-20">
-              <SectionLabel id="ask">
-                Ask
-              </SectionLabel>
-              <AskBox api={SITE_API} />
-            </section>
-          )}
+          <div className="relative mt-14 sm:mt-20">
+            <Projects />
+            <Scatter items={SCATTER.built} className="snapshots mt-10" />
+          </div>
 
-          {/* Straight under the intro and the question box: writing is half
-              of what this page is for, and down between Experience and the
-              projects it was the easiest thing on it to miss. */}
           <section aria-labelledby="writing" className="relative mt-16 xl:mt-20">
             <SectionLabel
               id="writing"
@@ -636,26 +578,13 @@ export default function FrontHome() {
             <Scatter items={SCATTER.writing} className="mt-12" />
           </section>
 
-          <section aria-labelledby="experience" className="relative mt-16 xl:mt-20">
+          <section id="career" aria-labelledby="experience" className="relative mt-16 xl:mt-20">
             <Scatter items={SCATTER.experience} />
             <SectionLabel id="experience">Experience</SectionLabel>
             <Timeline items={timeline} />
           </section>
 
           <Photo photo={photos.boston} wide className="mt-16" />
-
-          <section aria-labelledby="built" className="relative mt-16">
-            <SectionLabel id="built">Things I’ve built</SectionLabel>
-            <ul ref={builtList} className="mt-2">
-              {projects.map((project) => (
-                <ProductRow key={project.slug} project={project} />
-              ))}
-            </ul>
-            {/* The hovered or focused product, running, in the margin. */}
-            <ProductPreview list={builtList} projects={projects} />
-
-            <Scatter items={SCATTER.built} className="mt-12" />
-          </section>
 
           {github.contributions.length > 0 && (
             <section aria-labelledby="open-source" className="relative mt-16 xl:mt-20">
@@ -674,7 +603,7 @@ export default function FrontHome() {
           {/* The two cars, live, on the page itself (src/front/Garage.jsx).
               The link is to the playground's door, as the header's is: a
               link to its garage would not hold once the city's intro ends. */}
-          <section aria-labelledby="garage" className="relative mt-16 xl:mt-20">
+          <section id="bay" aria-labelledby="garage" className="relative mt-16 xl:mt-20">
             <SectionLabel
               id="garage"
               action={
@@ -687,9 +616,21 @@ export default function FrontHome() {
             </SectionLabel>
             <Garage />
             <p className="mt-4 text-sm text-dim">
-              My two Audis, a 2013 S4 and a 2013 S6. <span className="[@media(pointer:coarse)]:hidden">Drag to turn them.</span>
-              <span className="hidden [@media(pointer:coarse)]:inline">Swipe to turn them.</span>
+              My 2013 S4 and S6. <span className="garage-hint">Tap either car to flash its lights. <span className="[@media(pointer:coarse)]:hidden">Drag to turn them.</span>
+              <span className="hidden [@media(pointer:coarse)]:inline">Swipe to turn them.</span></span>
             </p>
+            <div className="car-notes mt-7 grid gap-6 sm:grid-cols-2">
+              <div>
+                <h3 className="font-display text-lg font-semibold">S4 <span className="text-dim">B8.5</span></h3>
+                <p className="mt-2 text-muted">I tuned the supercharged 3.0 V6 in my daily to 540 whp. That’s an RS4 bumper up front and a set of R8 wheels.</p>
+                <button type="button" className="mt-3 text-sm font-medium text-volt" onClick={() => openPhoto(photos.s4Engine)}>See the engine bay</button>
+              </div>
+              <div>
+                <h3 className="font-display text-lg font-semibold">S6 <span className="text-dim">C7</span></h3>
+                <p className="mt-2 text-muted">My 4.0 twin-turbo V8 sits a little lower thanks to Virtual Link, the suspension module I’m lead engineer on at Pinnatec.</p>
+                <Link to="/work/pinnatec-auto" className="mt-3 inline-block text-sm font-medium text-volt">How Virtual Link works</Link>
+              </div>
+            </div>
           </section>
 
           <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">

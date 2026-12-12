@@ -79,21 +79,24 @@ function studio(renderer) {
   // and the S6 lighter. Not a floor or a panel, which would light one side.
   add(new THREE.BoxGeometry(40, 16, 40), new THREE.Color().setScalar(ROOM), 1, [0, 6, 0], [0, 0, 0]);
   // One big soft panel overhead, which the bonnets and roofs give back.
-  add(new THREE.PlaneGeometry(9, 6), 0xffffff, 2.2, [0, 7, 0], [Math.PI / 2, 0, 0]);
+  add(new THREE.PlaneGeometry(9, 4), 0xe8f4ff, 1.4, [0, 7, 0], [Math.PI / 2, 0, 0]);
   // Two long thin strips high on the front left and right.
-  add(new THREE.PlaneGeometry(12, 0.4), 0xffffff, 1.8, [-8, 4.2, 7], [0, -Math.PI / 4, 0]);
-  add(new THREE.PlaneGeometry(12, 0.4), 0xffffff, 1.5, [8, 4.2, 7], [0, Math.PI / 4, 0]);
+  add(new THREE.PlaneGeometry(12, 0.65), 0x78dfff, 2.9, [-8, 4.2, 7], [0, -Math.PI / 4, 0]);
+  add(new THREE.PlaneGeometry(12, 0.65), 0xffeb71, 2.2, [8, 4.2, 7], [0, Math.PI / 4, 0]);
+  // The two banks of lights in the cover, reflected down the doors.
+  add(new THREE.PlaneGeometry(18, 1.25), 0x279bff, 2.5, [-7, 1.85, -1], [0, Math.PI / 2, 0]);
+  add(new THREE.PlaneGeometry(18, 1.25), 0xffd33f, 2.2, [7, 1.85, -1], [0, Math.PI / 2, 0]);
   // The flanks facing the lens at rest give back what is behind the cars
   // and to the left: their doors a little below the horizon, which is
   // the room's grey, and their shoulders, which curve up through some 6 to 26
   // degrees along the car, above it. One long band over just that height
   // draws each shoulder as one unbroken line, front wing to rear quarter.
-  add(new THREE.PlaneGeometry(30, 4.6), 0xffffff, 2.5, [-3, 4.4, -12], [0, 0, 0]);
+  add(new THREE.PlaneGeometry(30, 2.8), 0xe8f4ff, 1.8, [-3, 4.4, -12], [0, 0, 0]);
   // A soft wide fill low in front, behind where the camera rests, weak
   // beside the panel: it brings the grille frames, the bumpers and the
   // bonnets' leading edges out of the page.
   const rest = THREE.MathUtils.degToRad(VIEW.azimuth);
-  add(new THREE.PlaneGeometry(16, 2.5), 0xffffff, 0.45, [-Math.sin(rest) * 12, 1.2, Math.cos(rest) * 12], [0, -rest, 0]);
+  add(new THREE.PlaneGeometry(16, 2.5), 0xffffff, 0.62, [-Math.sin(rest) * 12, 1.2, Math.cos(rest) * 12], [0, -rest, 0]);
   // The volt, weak, thin and well below the horizon behind, where only the
   // sills, which lean in, look: a trace of it along them and nowhere else.
   add(new THREE.PlaneGeometry(14, 0.3), VOLT, 0.15, [0, -2.1, -6], [0, 0, 0]);
