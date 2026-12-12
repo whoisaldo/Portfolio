@@ -40,7 +40,8 @@ function hidden(el) {
 }
 // An <svg>'s tagName is in lower case.
 const skipped = (el) =>
-  SKIP.has(el.tagName.toUpperCase()) ||
+  // A heading that selects a product still names it in the text version.
+  (SKIP.has(el.tagName.toUpperCase()) && !(el.tagName === "BUTTON" && HEADING.test(el.parentElement?.tagName))) ||
   (el.tagName.toUpperCase() === "ASIDE" && el.getAttribute("aria-label") !== "Details") ||
   hidden(el) ||
   el.hasAttribute("data-nosnippet") ||

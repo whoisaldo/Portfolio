@@ -52,7 +52,7 @@ export const intro = {
   lede:
     "Hi! I’m Ali, or you can call me Aldo. I’m a fourth year studying computer science and political science at Northeastern University in Boston.",
   line:
-    "I like to work with deeply architected systems. Most of my work tends to revolve around automating, but I usually just kinda build a solution to anything really. My favorite areas are systems, infrastructure, AI tooling and backend.",
+    "At 12, I scripted Roblox games and cashed out my Robux to buy PC parts. These days I build AI tools, turn iPads into monitors and write software for the suspension on my S6.",
 };
 
 // The line under his name. Under it, Boston and Seattle with their local
@@ -153,23 +153,17 @@ export const timeline = [
   },
 ];
 
-// The three products, in the order Ali gave: each a row with its logo, its
-// name, this one sentence and its stars, and the whole row a link to its
-// page (src/data/work.js), where the rest is. Each sentence fits one line of
-// the column on a laptop, so the three rows are the same height. Their
-// pages link to each other in this order too.
+// The featured products, in the order their pages link to one another.
 export const built = [
   { slug: "clawtrate", line: "A desktop app for your OpenClaw bots, in beta on the Mac." },
   { slug: "eternal-monitor", line: "Turns an iPad into a second display for Windows." },
   { slug: "eternal-rich-presence", line: "Shows your Apple Music or Spotify song on Discord." },
 ];
 
-// The question box under the intro (src/front/Ask.jsx), shown when the
-// site is built with VITE_SITE_API: the field's placeholder and the three
-// questions a reader can press instead of typing.
+// The question box and prompts under the intro.
 export const ask = {
-  placeholder: "Ask about my work",
-  suggestions: ["What is Eternal Monitor?", "What did Ali do at AWS?", "Which of his projects are open source?"],
+  placeholder: "Ask about my work, cars or projects",
+  suggestions: ["What is Eternal Monitor?", "What did Ali do at AWS?", "What’s under the hood of the S4?"],
 };
 
 export const playgroundCard = {

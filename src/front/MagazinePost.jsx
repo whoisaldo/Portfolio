@@ -21,7 +21,7 @@
 // button, the other posts, the note and the footer.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowUpRight, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { marked } from "marked";
 import { profile, links } from "../data/profile";
 import { PLAYGROUND } from "../data/site";
@@ -114,7 +114,7 @@ export default function MagazinePost({ post, share, outro, bare = false }) {
                   Writing
                 </NavLink>
                 <Link to={PLAYGROUND} state={{ door: true }} className="mag-nav-link">
-                  Playground <ArrowUpRight className="size-3" aria-hidden="true" />
+                  Playground
                 </Link>
                 <a href={links.x} target="_blank" rel="noreferrer" aria-label="X" className="mag-nav-link">
                   <BrandIcon name="x" className="size-3.5" />

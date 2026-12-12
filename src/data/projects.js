@@ -50,9 +50,20 @@ import { img } from "./images";
 // product's stars, refreshed daily by scripts/github-snapshot.mjs.
 import github from "./github.json";
 import { readableNotes } from "./release-notes";
-// Eternal Rich Presence's logo is a vector, eternalrichpresence.dev's own
-// icon, so it skips the raster pipeline.
+import moopsMark from "../assets/Products/moops.svg";
+import sidebandMark from "../assets/Sideband/SidebandMark.png";
+import exchangeMark from "../assets/Products/eternal-exchange.svg";
+import exerlyMark from "../assets/Products/exerly.webp";
+// The 2.0 brand, demo and site captures from the project's own web build.
 import erpLogoSvg from "../assets/Products/eternal-rich-presence.svg";
+import erpWebm from "../assets/EternalRichPresence/showcase.webm";
+import erpMp4 from "../assets/EternalRichPresence/showcase.mp4";
+import erpPoster from "../assets/EternalRichPresence/PosterV2-1600.webp";
+import erpThumb from "../assets/EternalRichPresence/PosterV2-320.webp";
+import erpWeb from "../assets/EternalRichPresence/SiteV2-1600.webp";
+import erpWebThumb from "../assets/EternalRichPresence/SiteV2-320.webp";
+import erpGuide from "../assets/EternalRichPresence/SetupV2-1600.webp";
+import erpGuideThumb from "../assets/EternalRichPresence/SetupV2-320.webp";
 // The product loops, imported so each file is emitted under a name that
 // carries a hash of its contents, and a replaced clip is never served stale
 // beside a new poster. Importing one only gives its address; nothing fetches
@@ -138,16 +149,18 @@ const sigCutsPhone = img("SignatureCuts/SignatureCutsPhoneView");
 // their posters, the exact first frames, go through the image pipeline. The playground reads `images` only,
 // so it never shows a video.
 
-// Eternal Rich Presence: the Discord card and the console are the app's own
-// output; eternalrichpresence.dev as sideband.studio captured it, 2026-10-27.
-// The page leads with the activity card alone, cut from the profile capture
-// at its own pixels; the playground keeps the whole profile.
+// The beta activity and terminal are retained for comparison.
 const erpDiscord = img("EternalRichPresence/EternalRichPresenceDiscordProfileView");
 const erpCard = img("EternalRichPresence/EternalRichPresenceDiscordCard");
 const erpTerminal = img("EternalRichPresence/EternalRichPresenceTerminal");
-const erpSite = img("EternalRichPresence/EternalRichPresenceSite2026");
-const erpSetup = img("EternalRichPresence/EternalRichPresenceSetup2026");
-const erpLogo = { src: erpLogoSvg, width: 512, height: 512 };
+const erpFilm = {
+  webm: erpWebm, mp4: erpMp4, width: 1920, height: 1080,
+  poster: { src: erpPoster, thumb: erpThumb, width: 1920, height: 1080 },
+  title: "Listening together on Discord · 2.0 preview",
+  caption: "A demo of the new activity card. The 2.0 source shows the song, its progress and a Join button. The downloadable beta still shows Playing.",
+  alt: "Demo of a Discord profile listening to Party With The Boys by Don Toliver, with cover art, elapsed time and a Join button.",
+};
+const erpLogo = { src: erpLogoSvg, width: 1024, height: 1024 };
 
 // Eternal Monitor v0.3.6, made on 2026-12-04 from the tag: the Windows app
 // drawn by its own GUI test harness, the iPad app in the iOS Simulator, with
@@ -347,24 +360,24 @@ const ctShots = [
 
 const erpShots = [
   {
-    image: erpCard,
-    label: "What a friend sees on Discord",
-    alt: "A Discord activity card: Playing EternalRichPresence, Man On The Moon by Kid Cudi with its cover art, 1:21 played, and an Ask to Join button.",
+    image: { src: erpWeb, thumb: erpWebThumb, width: 1440, height: 940 },
+    label: "The new website · 2.0 preview",
+    alt: "The 2.0 site with the vinyl icon, a Windows download and a Discord activity card using the app icon as cover art.",
   },
   {
-    image: erpSite,
-    label: "eternalrichpresence.dev",
-    alt: "The eternalrichpresence.dev homepage: the headline What you're listening to, live on Discord, download and GitHub buttons, and a now playing card with Listen on Spotify and Listen Along.",
+    image: { src: erpGuide, thumb: erpGuideThumb, width: 1440, height: 940 },
+    label: "Setting up the 2.0 build",
+    alt: "The new setup guide walks through downloading the app, opening it and playing a song.",
+  },
+  {
+    image: erpCard,
+    label: "What the original beta showed on Discord",
+    alt: "Playing EternalRichPresence, Man On The Moon by Kid Cudi with cover art, 1:21 played and an Ask to Join button.",
   },
   {
     image: erpTerminal,
-    label: "Started from source: tray up, connected to Discord, songs as they change",
-    alt: "A Windows console running python main.py: the EternalRichPresence banner, then lines saying the system tray started, Discord RPC connected, and three songs now playing.",
-  },
-  {
-    image: erpSetup,
-    label: "The setup guide on eternalrichpresence.dev",
-    alt: "The setup guide page on eternalrichpresence.dev, starting with downloading and running the app.",
+    label: "The tray app connecting to Discord",
+    alt: "The Windows console shows the tray app starting, a connection to Discord and three track changes.",
   },
 ];
 
@@ -386,6 +399,7 @@ const sbAbout = img("SidebandStudio/SidebandAbout2026");
 export const featuredProjects = [
   {
     slug: "sideband",
+    logo: { src: sidebandMark, width: 192, height: 192 },
     title: "Sideband",
     tagline: "independent software studio · sideband.studio",
     why:
@@ -413,6 +427,7 @@ export const featuredProjects = [
   },
   {
     slug: "exerly-fitness",
+    logo: { src: exerlyMark, width: 192, height: 192 },
     title: "Exerly Fitness",
     tagline: "web live · native iOS in the wings · exerlyfitness.com",
     why:
@@ -451,6 +466,7 @@ export const featuredProjects = [
   },
   {
     slug: "eternal-exchange",
+    logo: { src: exchangeMark, width: 192, height: 192 },
     title: "EternalExchange",
     tagline: "equivalent-exchange alchemy for Fabric · eternalexchangemod.com",
     why:
@@ -484,6 +500,7 @@ export const featuredProjects = [
   },
   {
     slug: "moops-bookstore",
+    logo: { src: moopsMark, width: 192, height: 192 },
     title: "Moops Bookstore",
     tagline: "a calm place for your reading life · moopsbooks.com",
     why:
@@ -602,68 +619,51 @@ export const featuredProjects = [
   {
     slug: "eternal-rich-presence",
     title: "Eternal Rich Presence",
-    tagline: "Apple Music and Spotify → Discord · eternalrichpresence.dev",
+    tagline: "Apple Music and Spotify on Discord",
     why:
       "Apple Music does not talk to Discord. So I made it talk, over Discord's raw IPC named pipes.",
     accent: LIVE,
     status: "live",
     sideband: true,
     logo: erpLogo,
+    film: erpFilm,
     stars: starsOf("sidebandstudio/Eternal-Rich-Presence"),
     badge: "Beta",
     pitch: "Puts what you play in Apple Music or Spotify on your Discord profile, with cover art and Listen Along.",
     description:
       "A Windows tray app that puts what you play in Apple Music or Spotify on your Discord profile, with cover art and a Listen Along link.",
-    // Checked against sidebandstudio/Eternal-Rich-Presence (README, CHANGELOG,
-    // the source and its one release) on 2026-12-04. The downloadable beta and
-    // the current source differ, so the page keeps them apart: what the beta
-    // does is from its release notes, the source it was built from (ffe518d)
-    // and the modules inside its exe; the rest is the source today, much of it
-    // under the changelog's Unreleased.
     sections: [
       {
-        title: "The problem",
-        body: "Apple Music doesn't talk to Discord, period. And Discord's own Listen Along is Spotify-only.",
+        title: "Why I built it",
+        body: "Discord’s Listen Along only works with Spotify. I wanted a friend on Spotify to be able to join a song I was playing in Apple Music.",
       },
       {
-        title: "How it works",
-        body:
-          "A Python tray app reads Now Playing from Apple Music, through the iTunes COM interface or Windows' System Media Transport Controls, and from Spotify through its Web API once you add your own Spotify app's keys. The song goes to Discord through pypresence, with its cover art uploaded so Discord has a public address to show. Each song carries a Listen Along link with the track and the point in it, and opening the link plays that song in Spotify at the same point when it can. Windows only, because it is built on COM and WinRT.",
+        title: "Getting the song onto Discord",
+        body: "My Windows tray app reads Apple Music and iTunes through the Windows media session or iTunes COM. For Spotify it uses the Web API. It sends the song, artist and timestamps to the Discord desktop app through pypresence.",
       },
       {
-        title: "The beta you can download",
-        body:
-          "The one published release is v1.0.0-beta, from February 2026, a portable build on GitHub Releases. It comes with the app's own Discord Client ID, so Discord needs no setup. Spotify does: you add keys from your own Spotify app. It checks Apple Music before Spotify and uploads cover art to catbox, which keeps it for good. Its release notes describe an older licence, for personal use only.",
-      },
-      {
-        title: "What the source does now",
-        body:
-          "The source has moved on and reads 2.0.0, with no release yet. It is GPL-3.0 and needs Windows 10 or later. It checks Spotify first and does not show paused music as live. Cover art goes first to hosts that delete it after about 24 hours, litterbox and then 0x0, and only falls back to the permanent catbox if both fail. Two switches the beta does not have turn uploads off, to show the app's icon instead, and stop it accepting join requests for you. Its build script writes a zip and SHA-256 checksums for the next release.",
+        title: "From the beta to 2.0",
+        body: "The first beta showed Playing EternalRichPresence. The 2.0 build shows Listening to, the actual song and a progress bar. The demo above is from the new design. The GitHub download is still the beta. You can build 2.0 from source.\n\nI also changed where the artwork comes from. The app looks for a cover on Spotify or Apple first. If it has to upload a cover, the upload expires in 24 hours. You can turn the artwork off in the tray.",
       },
       {
         title: "The part I'm actually proud of",
         body:
-          "This is in the source, not the beta yet. Beside pypresence, which sends the song, the app keeps a second connection to Discord of its own to hear when a friend clicks Join. It opens Discord's IPC named pipes, \\\\.\\pipe\\discord-ipc-0 to 9, directly over ctypes and kernel32, speaks the frame protocol by hand, and subscribes to ACTIVITY_JOIN. It registers eternalrp:// and discord-{client_id}:// under HKCU, so it needs no admin rights, and catches the launch that follows.\n\n" +
+          "In 2.0, the app keeps a second connection to Discord to hear when a friend clicks Join. It opens Discord's IPC named pipes, \\\\.\\pipe\\discord-ipc-0 to 9, directly over ctypes and kernel32, speaks the frame protocol by hand, and subscribes to ACTIVITY_JOIN. It registers eternalrp:// and discord-{client_id}:// under HKCU, so it needs no admin rights, and catches the launch that follows.\n\n" +
           "The join opens the song in Spotify at the same point when it can. If Spotify has no active device or its servers fail, it asks you to try again. Otherwise it falls back to an Apple Music search. That's how an Apple Music listener and a Spotify listener end up in sync. Playing it on someone's Spotify needs Premium.",
       },
     ],
-    tech: ["Python 3.9+", "pypresence", "spotipy", "WinRT", "pywin32", "pystray", "Tkinter", "PyInstaller", "Astro"],
-    // Everything here is the source today; the beta is its own section.
-    featuresTitle: "What the source does",
+    tech: ["Python 3.11+", "pypresence", "spotipy", "WinRT", "pywin32", "pystray", "Tkinter", "PyInstaller", "Astro"],
+    featuresTitle: "In the 2.0 build",
     features: [
-      "Apple Music through iTunes COM or Windows SMTC",
-      "Spotify through its Web API, checked first when set up",
-      "Its own named-pipe connection to Discord, listening for ACTIVITY_JOIN",
-      "eternalrp:// + discord-{client_id}:// handlers for your user, no admin",
-      "Cover art on 24-hour hosts first, permanent catbox last, or off",
-      "Join requests accepted for you, unless you turn that off",
-      "Tray menu with the Listen Along link, pause, reconnect and settings",
-      "74 tests across about 4,900 lines of Python",
+      "Apple Music, iTunes and Spotify",
+      "A Discord activity with a progress bar and a Join button",
+      "An optional 24-hour upload when catalog artwork is missing",
+      "Tray controls for cover art, automatic joins and starting with Windows",
     ],
     github: "https://github.com/sidebandstudio/Eternal-Rich-Presence",
     live: "https://eternalrichpresence.dev",
     shots: erpShots,
-    images: [kaERP, erpDiscord, ...erpShots.slice(1).map((s) => s.image)],
+    images: [kaERP, erpDiscord, erpShots[0].image, erpTerminal, erpShots[1].image],
     imageLabels: ["Now Playing", "Discord Profile", "eternalrichpresence.dev", "Terminal", "Setup Guide"],
     metrics: [
       ...starsMetric("sidebandstudio/Eternal-Rich-Presence"),
@@ -671,7 +671,7 @@ export const featuredProjects = [
       { label: "Runs on", value: "Windows 10+" },
       { label: "Source license", value: "GPL-3.0" },
     ],
-    stats: { lang: "Python 3.9+", tests: "74", os: "Windows" },
+    stats: { lang: "Python 3.11+", os: "Windows", source: "GPL-3.0" },
   },
   {
     slug: "face-analytics",

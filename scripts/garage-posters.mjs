@@ -91,7 +91,7 @@ async function poster(port, { name, width, touch }) {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 2, mobile: false });
     await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     if (touch) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-    await page.send("Page.navigate", { url: `${base}/?garage-poster` });
+    await page.send("Page.navigate", { url: `${base}/?garage-poster#bay` });
     let gpu = null;
     for (let i = 0; i < 300 && !gpu; i++) {
       await sleep(200);
