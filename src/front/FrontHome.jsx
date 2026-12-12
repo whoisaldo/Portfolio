@@ -9,7 +9,7 @@ import { headline, intro, photos, playgroundCard, timeline } from "../data/home"
 import { PLAYGROUND } from "../data/site";
 import portrait from "../assets/Photos/portrait-seattle-640.webp";
 import driving from "../assets/Photos/portrait-drive-640.webp";
-import neon from "../assets/front/playground-neon-1120.webp";
+import playgroundFrame from "../assets/Intro/rush.webp";
 import github from "../data/github.json";
 import { formatDate, posts } from "./posts";
 import { COLUMN, useTitle } from "./lib";
@@ -635,22 +635,20 @@ export default function FrontHome() {
 
           <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">
             <Scatter items={SCATTER.playground} className="mb-12" />
-            {/* door: true puts the playground's door up whatever the sound
-                preference says, so this is always the way in through the
-                entrance (src/components/EntryGate.jsx). */}
+            {/* Entering from here requests the full cut on return visits too. */}
             <Link to={PLAYGROUND} state={{ door: true }} className="group block">
               <div className="chamfer overflow-hidden bg-ink-raised">
                 {/* The one hazard strip on this page, on the way into the place
                     that has the rest of them. */}
                 <div className="hazard h-1.5" aria-hidden="true" />
                 <img
-                  src={neon}
+                  src={playgroundFrame}
                   alt=""
-                  width="1120"
-                  height="560"
+                  width="1672"
+                  height="941"
                   loading="lazy"
                   decoding="async"
-                  className="aspect-[2/1] w-full object-cover opacity-75 transition-opacity duration-200 group-hover:opacity-100"
+                  className="aspect-[2/1] w-full object-cover opacity-90 transition-opacity duration-200 group-hover:opacity-100"
                 />
                 <div className="p-5 sm:p-7">
                   <p className="text-sm font-medium text-volt">{playgroundCard.label}</p>

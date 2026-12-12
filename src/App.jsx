@@ -36,7 +36,6 @@ import GpuNotice from "./components/GpuNotice";
 import ViewModes from "./components/ViewModes";
 import Home from "./routes/Home";
 import { stopAmbient } from "./lib/ambient";
-import { runningContext } from "./lib/audio";
 import { LEAVE_SECONDS } from "./lib/cues";
 import { initBeacon, pageview } from "./lib/beacon";
 import { attachUiSfx } from "./lib/ui-sfx";
@@ -73,14 +72,8 @@ export default function App() {
   // a work page unmounts this whole module, but the AudioContext is module
   // state and would keep the track playing over a page with no volume
   // control on it.
-  // The preference is left alone, so the door is still there with the sound
-  // on when the reader comes back, and a stop this side of a download in
-  // flight cancels that too. Only when sound was ever let run: stopAmbient
-  // makes a context if there is none, and a context nobody clicked for is
-  // exactly what src/lib/audio.js exists to prevent.
-  useEffect(() => () => {
-    if (runningContext()) stopAmbient({ fade: LEAVE_SECONDS });
-  }, []);
+  // Also invalidate any start still waiting for a download or decode.
+  useEffect(() => () => stopAmbient({ fade: LEAVE_SECONDS }), []);
 
   if (isBraindance(pathname)) {
     return (
@@ -126,10 +119,8 @@ function Cinematic() {
               so everything after it paints on top. */}
           <WorldMount />
 
-          {/* The door, then the intro, then the site. Both mount in the
-              shell rather than on the home page because a reader who arrives
-              on a deep link to a section is still arriving for the first
-              time. The intro runs once per tab. */}
+          {/* Deep links share the same title screen. A return visit
+              in this tab gets the shorter chase. */}
           <EntryGate />
           <IntroCinematic />
 

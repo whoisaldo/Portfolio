@@ -32,13 +32,7 @@ export default function Chrome() {
   const [sound, setSound] = useState(() => soundEnabled());
   const [volume, setVol] = useState(() => getVolume());
 
-  // Turning sound on starts the track from the drop, so the beat is the first
-  // thing heard rather than thirty seconds of arpeggio. The click itself is
-  // the user gesture browsers require before an AudioContext will leave the
-  // suspended state, so enabling and hearing are the same action and there is
-  // no way to end up with sound "on" and nothing ever audible. It does not
-  // replay the intro: that is the footer's job, and a 25-second cinematic is
-  // the wrong answer to a volume toggle.
+  // Toggle the soundtrack at the drop without replaying the film.
   const toggleSound = async () => {
     const next = !sound;
     setSound(next);

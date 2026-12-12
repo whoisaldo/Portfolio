@@ -55,7 +55,8 @@ import { cars as carModels, preloadCar } from "../three/car/object.js";
 import { getGarageView } from "../lib/garage3d.js";
 import { getEnv } from "../lib/env.js";
 import { getLevels } from "../lib/ambient.js";
-import { DROP, HANDOFF, REVEAL } from "../lib/cues.js";
+import { introCamera, moonTime } from "./intro-camera.js";
+import { CITY_IN, DROP, HANDOFF, REVEAL } from "../lib/cues.js";
 import { towers as TOWERS, SHOTS, GARAGE_STATIONS, GARAGE_TIMELINE } from "../data/world.js";
 import { garageScrollFor } from "./scroll-stage.js";
 import { scrollToY } from "../lib/scroll.js";
@@ -988,9 +989,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         for (const r of city.roadMaterials) r.setReflection(null);
       }
     }
-    // The frost behind the page's panes. The intro's moon alone has no page
-    // over it.
-    if (moonView === "only") post.glass.count = 0;
+    // No DOM measurements or glass blur while the film hides the page.
+    if (moonView === "only" || (stage.mode === "cinematic" && !directed && cineLast < HANDOFF)) post.glass.count = 0;
     else glass.update(width, height);
     // A frame the page's own loop did not pose has no shutter, and the next
     // one that does starts from it.
@@ -2168,7 +2168,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // drift's camera, the drift itself, the shake and the braindance glitch on
   // the intro's cues, all on one clock.
   let cineLast = null;
-  let moonWarmed = false;
   const heroTo = makePose();
   // Where the street vanishes in the drift's frame, for this screen: the
   // voxel moon opens onto the city from there.
@@ -2180,7 +2179,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const streetVanishing = () => {
     if (Math.abs(vanishingAspect - aspect) < 1e-4) return vanishing;
     vanishingAspect = aspect;
-    driftPose(aspect, drift);
+    introCamera(CITY_IN, aspect, drift);
     driftCamera.position.copy(drift.position);
     driftCamera.lookAt(drift.target);
     driftCamera.fov = drift.fov;
@@ -2190,16 +2189,17 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     streetEnd.set(drift.position.x, 3, drift.position.z - 400).project(driftCamera);
     return vanishing.set(THREE.MathUtils.clamp(streetEnd.x, -0.8, 0.8), THREE.MathUtils.clamp(streetEnd.y, -0.8, 0.8));
   };
-  /**
-   * The intro is about to use this scene: the car to its mark, and no
-   * route change or camera pose left over from the page it was started on
-   * (a replay keeps the city it has, so a case study's route and its shot
-   * are still in hand). Skipped before the street is drawn, the page lands
-   * on the hero rather than flying there from wherever it was.
-   */
+  const prepareIntro = () => {
+    // Compile the instanced trail for the composer's linear colour target
+    // before the downbeat. The optional geometry never blocks the title.
+    car?.prepareIntro()?.then((mesh) => {
+      if (!disposed && mesh) compileFor([mesh], post.composer.inputBuffer);
+    });
+  };
+  // Reset the pose on replay, including when returning from the garage.
   const beginIntro = () => {
+    prepareIntro();
     cineLast = null;
-    moonWarmed = false;
     glitch = 0;
     posed = false;
     car?.beginDrift();
@@ -2214,17 +2214,11 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (!city || disposed) return;
     const dt = cineLast === null ? 0 : clamp(s - cineLast, 0, 0.05);
     cineLast = s;
-    let moonView = withMoon && moon ? moonPhase(s) : null;
-    // One hidden street frame per run (see moonPhase).
-    if (moonView === "warm") {
-      moonView = moonWarmed ? "only" : "over";
-      moonWarmed = true;
-    }
-    if (moonView) moon.update(s, { width, height, pixelRatio: renderer.getPixelRatio(), over: moonView === "over", vanishing: streetVanishing() });
+    const local = moonTime(s);
+    const moonView = withMoon && moon ? moonPhase(local) : null;
+    if (moonView) moon.update(local, { width, height, pixelRatio: renderer.getPixelRatio(), over: moonView === "over", vanishing: streetVanishing() });
     if (moonView !== "only") {
-      // The drift's own camera, then, while the page arrives, a slow crane
-      // down and a tilt up into the hero's: the city opens up behind the name.
-      driftPose(aspect, want);
+      const roll = introCamera(s, aspect, want);
       const e = easeInOut(clamp((s - HANDOFF) / (REVEAL - HANDOFF), 0, 1));
       if (e > 0) {
         shots.poseOf("hero", 0, aspect, heroTo);
@@ -2235,6 +2229,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       }
       copyPose(pose, want);
       applyPose(pose, false);
+      if (roll) camera.rotateZ(roll);
       if (shake) {
         const perPx = (camera.fov * DEG) / height;
         camera.rotateY(-shake.x * perPx);
@@ -2244,8 +2239,11 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       lastPosition = stage.position;
       car?.cinematic(s - DROP, s, dt, aspect, clamp(aspect / 1.6, 0.4, 1));
     }
+    const dose = post.grade.uniforms.get("uSandevistan");
+    dose.value = s < DROP ? 0 : 1 - THREE.MathUtils.smoothstep(s - DROP, 1.56, 2.86);
     cineGlitch = g;
     draw(dt, moonView);
+    dose.value = 0;
     cineGlitch = -1;
   };
 
@@ -2437,8 +2435,13 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
 
   return {
     warm,
+    prepareIntro,
     beginIntro,
     renderCinematic,
+    endIntro() {
+      // A skip or a deep link should land on the requested shot immediately.
+      if (cineLast < REVEAL - 0.1 || stage.position > 0.01) posed = false;
+    },
     renderDirected,
     placeCamera,
     pause,

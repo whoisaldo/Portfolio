@@ -10,8 +10,8 @@
 // for.
 //
 // Two forms. The door carries the short one inside its panel (GpuNoticeShort
-// below), so the reader about to click "Enter with sound" knows before the
-// twenty-five seconds start. The toast with the Chrome path waits until the
+// below), so the reader about to click "Enter city" knows before the
+// intro starts. The toast with the Chrome path waits until the
 // site is on screen: index.css hides it while the door or the intro is up,
 // because a floating panel over the door covered the door's own way out on a
 // laptop-height viewport. Bottom centre, where nothing else lives: the sound
@@ -32,18 +32,8 @@ function seen() {
   }
 }
 
-/** The door's version: the fact and the consequence, in three lines. */
 export function GpuNoticeShort() {
-  return (
-    <div className="border-l-2 border-volt pl-4" data-gpu-notice="door">
-      <p className="mono-label text-volt">Graphics acceleration is off</p>
-      <p className="mt-1.5 text-[0.9375rem] leading-[1.6] text-muted">
-        Your browser is drawing this page without the graphics card. The
-        city is turned down for this visit and the intro will still run
-        slower than it should; where the switch lives comes after the door.
-      </p>
-    </div>
-  );
+  return <span data-gpu-notice="door">3D off · No graphics acceleration</span>;
 }
 
 export default function GpuNotice({ show }) {

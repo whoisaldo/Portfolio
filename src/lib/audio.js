@@ -1,4 +1,4 @@
-// src/lib/audio.js: the one AudioContext, the volume preference, and the door.
+// src/lib/audio.js: the one AudioContext, volume and sound preferences.
 //
 // This was boot-audio.js, and most of it was a synthesised VHS boot cue. The
 // cue went when the boot became the intro cinematic (see
@@ -31,7 +31,12 @@ export function audioContext() {
   if (ctx) return ctx;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
-  ctx = new AC();
+  try {
+    ctx = new AC();
+  } catch {
+    // Web Audio can be present but blocked by browser policy.
+    return null;
+  }
   return ctx;
 }
 
@@ -115,60 +120,6 @@ export function setSoundEnabled(on) {
   } catch {
     // Private mode, or storage disabled. The preference just does not persist.
   }
-  // Say so. The control bottom left reads this preference once, when it
-  // mounts, and it mounts under the door: without this, a reader who chose
-  // "Enter silent" was left looking at a button offering to turn sound off,
-  // and had to press it twice to get any.
+  // The volume control is already mounted under the title screen.
   window.dispatchEvent(new CustomEvent("aly:sound", { detail: { on } }));
-}
-
-// ---------------------------------------------------------------------------
-// The door
-// ---------------------------------------------------------------------------
-// Whether to show the entry gate, which is NOT the same question as whether
-// the reader has seen it before.
-//
-// A browser grants audio permission per document, not per person. Every page
-// load starts with the context suspended and needs its own gesture, so a gate
-// shown only on a first visit means every visit after that is silent unless
-// the reader hunts for the toggle. That is what shipped first and it was
-// wrong.
-//
-// So the door goes up on every load, whatever the preference says:
-//
-//   sound on (or never chosen)  -> one click is the price of audio and there
-//                                  is no way around it.
-//   sound explicitly off        -> it used to stay down for them: they had
-//                                  answered, and silence needs no gesture.
-//                                  But the door is also the loading screen,
-//                                  and without it the city's downloads and
-//                                  builds happened in front of the reader
-//                                  instead of behind a bar. Muting once was
-//                                  enough to lose it for good. Answering the
-//                                  door again is the smaller cost.
-//
-// `hasBeenAsked` survives, demoted: it no longer decides whether the door
-// appears, only how much explaining it does when it does.
-
-const ASKED_KEY = "aly.sound.asked.v1";
-
-/** Does the entry gate need to appear on this page load? Always; see above. */
-export function shouldGate() {
-  return true;
-}
-
-export function hasBeenAsked() {
-  try {
-    return localStorage.getItem(ASKED_KEY) === "1";
-  } catch {
-    return true; // No storage means no way to remember a dismissal. Do not ask.
-  }
-}
-
-export function markAsked() {
-  try {
-    localStorage.setItem(ASKED_KEY, "1");
-  } catch {
-    // Nothing to do. The prompt simply will not persist its dismissal.
-  }
 }

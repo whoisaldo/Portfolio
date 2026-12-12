@@ -11,18 +11,7 @@
 //
 // Touch gets no hover blip: on a phone `pointerover` fires on the tap itself,
 // a beat before the click, and two sounds for one gesture reads as a bug.
-//
-// glitchTick() is the one sound here that nothing clicked for, and the one
-// that ignores the sound preference: the door fires it on each glitch hit and
-// Ali asked for it on for everybody. It is 14ms at a twentieth of the hover
-// blip's gain, and the button that turns the site quiet is six inches away
-// from it on the same panel.
-//
-// It still cannot beat the browser. An AudioContext is suspended until the
-// document has seen a gesture, so on a cold load the first hits are silent
-// and the ticking starts the moment the reader touches anything at all. See
-// the unlock in EntryGate.jsx, which listens for that first gesture.
-import { audioContext, soundEnabled } from "./audio";
+import { runningContext, soundEnabled } from "./audio";
 import { ambientBus } from "./ambient";
 
 const INTERACTIVE = "a[href], button, [role='button'], input[type='range']";
@@ -30,8 +19,8 @@ const HOVER_GAP_MS = 70;
 
 function ready() {
   if (!soundEnabled()) return null;
-  const ac = audioContext();
-  if (!ac || ac.state !== "running") return null;
+  const ac = runningContext();
+  if (!ac) return null;
   const out = ambientBus();
   return out ? { ac, out } : null;
 }
@@ -66,54 +55,8 @@ export function clickBlip() {
 }
 
 /**
- * The tick on a glitch hit. Not a tone: a 14ms burst of noise through a tight
- * bandpass, which is a "tik" rather than a beep, plus one short square
- * transient under it so it has an edge on a laptop speaker.
- *
- * Does NOT go through ready(): this one ignores the sound preference on
- * purpose. It still routes through the ambient bus, so the volume slider
- * governs it like everything else, and it still cannot play while the context
- * is suspended, because nothing can.
- */
-export function glitchTick() {
-  const ac = audioContext();
-  if (!ac || ac.state !== "running") return;
-  const out = ambientBus();
-  if (!out) return;
-  const t = ac.currentTime;
-  const DURATION = 0.014;
-
-  // One mono buffer of white noise, built per hit. 14ms at 48kHz is ~672
-  // samples; caching it would save nothing and would pin a buffer to a
-  // context that may be torn down.
-  const frames = Math.max(1, Math.ceil(DURATION * ac.sampleRate));
-  const buffer = ac.createBuffer(1, frames, ac.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < frames; i++) data[i] = Math.random() * 2 - 1;
-
-  const src = ac.createBufferSource();
-  src.buffer = buffer;
-
-  const bp = ac.createBiquadFilter();
-  bp.type = "bandpass";
-  bp.frequency.setValueAtTime(2600, t);
-  bp.Q.value = 3.2;
-
-  const g = ac.createGain();
-  g.gain.setValueAtTime(0.055, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + DURATION);
-
-  src.connect(bp).connect(g).connect(out);
-  src.start(t);
-  src.stop(t + DURATION + 0.01);
-
-  blip(ac, out, { at: t, freq: 3200, duration: 0.01, gain: 0.014 });
-}
-
-/**
  * Photo mode's shutter: two clacks a hair apart, the blades opening and
- * closing, each a few milliseconds of noise through a bandpass (as the
- * glitch tick is), the second lower and softer. Through ready(), so only with
+ * closing, each a few milliseconds of noise through a bandpass, the second lower and softer. Through ready(), so only with
  * sound on.
  */
 export function shutterClick() {
@@ -152,7 +95,7 @@ export function attachUiSfx() {
   const onOver = (e) => {
     if (e.pointerType === "touch") return;
     const el = e.target?.closest?.(INTERACTIVE);
-    if (!el || el === lastTarget) return;
+    if (!el || el === lastTarget || el.closest("[data-intro-layer]")) return;
     lastTarget = el;
     const now = performance.now();
     if (now - lastHover < HOVER_GAP_MS) return;
@@ -164,7 +107,7 @@ export function attachUiSfx() {
     if (el && el === lastTarget && !el.contains(e.relatedTarget)) lastTarget = null;
   };
   const onClick = (e) => {
-    if (e.target?.closest?.(INTERACTIVE)) clickBlip();
+    if (e.target?.closest?.(INTERACTIVE) && !e.target.closest("[data-intro-layer]")) clickBlip();
   };
 
   document.addEventListener("pointerover", onOver, { passive: true });

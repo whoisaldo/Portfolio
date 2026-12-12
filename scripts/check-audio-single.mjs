@@ -159,6 +159,34 @@ await check("stop then start yields exactly one source again", async () => {
   assert.equal(live(), 1, `${live()} live sources, expected 1`);
 });
 
+await check("a late decode starts on the current film frame", async () => {
+  trackAvailable = true;
+  let clock = 16.75;
+  const pending = amb.startAmbient({ offset: () => clock });
+  clock = 18.28;
+  assert.equal(await pending, true);
+  assert.equal(amb.songTime(), clock);
+});
+
+await check("leaving while the track loads cancels the pending start", async () => {
+  trackAvailable = true;
+  const pending = amb.startAmbient();
+  amb.stopAmbient();
+  assert.equal(await pending, false);
+  assert.equal(log.sourcesStarted, 0);
+  assert.equal(log.oscillators, 0);
+});
+
+await check("reopening during a download starts only the new cut", async () => {
+  trackAvailable = true;
+  const old = amb.startAmbient({ offset: 16.75 });
+  amb.stopAmbient();
+  const replay = amb.startAmbient({ offset: 28.9 });
+  assert.deepEqual(await Promise.all([old, replay]), [false, true]);
+  assert.equal(amb.songTime(), 28.9);
+  assert.equal(log.sourcesStarted, 1);
+});
+
 await check("the synth fallback is also single-instance", async () => {
   trackAvailable = false; // no file, so startAmbient falls through to the loop
   await Promise.all([amb.startAmbient(), amb.startAmbient(), amb.startAmbient()]);

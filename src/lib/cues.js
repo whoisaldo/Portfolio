@@ -10,28 +10,20 @@
 // the volume duck all import from here, so moving a cue moves everything that
 // hangs off it.
 
-/** Where playback begins on a first visit. A new phrase of the arpeggio
- *  starts at 9.0s; starting a hair early and fading in over 0.4s avoids a
- *  click on the downbeat. */
-export const SONG_START = 8.9;
-
-/** Where playback begins on a repeat visit in the same tab: one bar of the
- *  quiet before the drums, then straight into the drift. */
+// The long cut opens on the vocal pickup. The encore opens on the last
+// beat of the chase, with time for the close-up before the drums hit.
+export const SONG_START = 16.75;
 export const SHORT_START = 28.9;
+export const startOfCut = (mode) => mode === "short" ? SHORT_START : SONG_START;
 
-/** The three lines of voice, each on a vocal or synth entry of the intro. */
-export const VOICE_AT = [16.75, 20.5, 24.6];
-
-/** The measured readout slides in on the quiet phrase after the first swell. */
-export const READOUT_AT = 12.0;
-
-/** Two falling stars over the moon, on quiet beats of the arpeggio: the
- *  plate's two streaks and the voxel moon's two meteors. */
-export const METEOR_AT = [12.0, 22.4];
-
-/** A synth swell at 26.0s. Headlights, engine, and the moon scene starts to
- *  recede. Everything between here and the drop is tension. */
+export const LUCY = 17.05;
+export const LUNAR = 18.28;
+// The painted moon breaks into the 3D set on the vocal at 20.45s.
+export const TILES_IN = 20.14;
+export const TILES_OUT = 20.58;
+export const CITY_IN = 24.6;
 export const IGNITION = 26.1;
+export const DAVID = 29.37;
 
 /** The drums enter at 30.10s. The car launches on this frame. */
 export const DROP = 30.1;
@@ -42,16 +34,11 @@ export const KICK = 30.85;
 /** The car reaches its apex and starts powering away. */
 export const WIPE_START = 31.5;
 
-/** The moon gives way to the street during the ignition swell. */
-export const CITY_IN = 27.0;
-export const CITY_READY = 30.45;
-
 /** Let the drift establish the street before any portfolio content enters. */
 export const HANDOFF = 33.8;
 export const HERO_IN = 33.9;
 
-/** The original spline continues on its existing end tangent into the
- *  street. Haze hides the car as it reaches the distant buildings. */
+/** The S4 recedes toward its curb. End the Doppler effect here. */
 export const CAR_GONE = 35.1;
 
 /** The same city is now the portfolio backdrop. Release the intro here,

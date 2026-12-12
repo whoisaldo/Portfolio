@@ -1,42 +1,73 @@
 # Night City entrance
 
-## Current version: live world
+## Playground fan film
 
-The street is no longer a picture behind the page. A live three.js city
-(`src/world/`, built in Blender by `scripts/blender/build_night_city_world.py`,
-documented in `design/night-city-world/README.md`) sits behind every section
-of `/` and `/work/:slug`, and the hero shot is that city from a low lens in
-the avenue, an eye just over the wet road with the horizon where the plate
-has it: the avenue the neon plate painted, with Kiroshi on the left, Nicola
-on the right, the holographic figure and the ARASAKA tower at the end of the
-street, the overpass, rain, steam, people under umbrellas, flying traffic
-and the wet road carrying the colour. The camera flies to a shot per section
-as the reader scrolls, and Ali's S4 drives the same road and parks in a
-garage.
+The entrance to `/playground` is original fan art inspired by
+[Cyberpunk: Edgerunners](https://www.cyberpunk.net/en/edgerunners).
+David and Lucy sit on Ali's graphite B8.5 Audi S4 under the overpass.
+The painted roof, character inserts and impact frame use the portfolio's
+car photographs and the supplied character sheets as references. The
+white bob, yellow EMT jacket, moon, Arasaka skyline and green shift on
+acceleration connect the sequence to the show. The city kit and the
+notes from the frame study live in `design/night-city-world/`.
 
-The intro plays inside it. When the city is ready as the intro starts, the
-moon is the city's own, built of voxels in its renderer
-(`src/world/voxel-moon.js`) and a function of the song second; when it has
-loaded by `CITY_IN` (27.0) the moon gives way to the live city rather than
-to the plate, the drift is the city's own car on the song clock, unchanged
-for its first 3.8 seconds and then parking at the hero's curb instead of
-fading into the haze at `CAR_GONE`, the three registration errors on the
-handoff are the city's braindance glitch pass on the same cue times, and the
-page fades in from `HANDOFF` to `REVEAL` while the drift's camera glides
-into the hero's. No cue moved.
+`src/components/intro/NightPoster.jsx` selects one painting for wide,
+square or tall screens. The lettering is separate. Rain and ripples
+stop when the title screen closes. The same composition opens the film
+as the bars close, then the camera cuts to the moon reflected in Lucy's eye.
 
-The neon plates below remain: they are the page's first paint (the poster
-the city crossfades over), the whole backdrop when the city is off (no GPU,
-reduced motion, `fx world off`, a WebGL failure), and the intro's street when
-the city is not ready in time.
+### The cut
 
-## The plate: neon avenue (poster and fallback)
+Times below are seconds in the supplied track, I Really Want to Stay at
+Your House. The source of truth is `src/lib/cues.js`.
 
-The current `neon-road-wide.png` and `neon-road-portrait.png` follow Ali's supplied neon street reference. They replace the cherry blossom setting with a dense avenue, towering holographic advertisements, wet asphalt, Kiroshi optics, Arasaka and Nicola signs. The foreground contains no baked-in car or pedestrian. The existing live S4 supplies the car. These are generated background plates, not a new live 3D city model or a literal reconstruction of a named street.
+| Song time | Picture |
+| --- | --- |
+| 16.75 | The title clears, leaving the two of them on the S4. |
+| 17.05 | Lucy in profile with the moon in her eye. |
+| 18.28 | The original lunar painting, looking back at Earth. |
+| 20.14 to 20.58 | The painting breaks away in steps, revealing the voxel set. |
+| 24.60 | The camera dives down the avenue. |
+| 26.10 | The starter turns over. A brake light, a wheel, then the headlights. |
+| 28.90 | The short cut starts here. |
+| 29.37 | David's close-up reverses Lucy's composition. |
+| 30.10 | The drums hit. Hold the impact illustration for 0.32 seconds. |
+| 30.42 | The live S4 slides across the intersection with six Sandevistan afterimages. |
+| 33.80 to 35.65 | The camera eases into the hero shot. Portfolio content fades in from 33.90. |
 
-Both the cinematic and portfolio use the same responsive WebP plate. The city camera does not cut or change framing at the handoff. The fade now runs from song time 33.8 to 35.65; the page begins appearing at 33.9. Three brief registration errors use narrow fixed image strips, scanlines and small text translation, all driven by the song clock. The drift spline remains unchanged.
+The lunar simulation has its own time scale. `moonTime` in
+`src/world/intro-camera.js` preserves the seated pose, the strike, the
+crane and the tile flip while fitting them to the shorter cut. The
+street and garage share one renderer and one S4. Its drift follows the
+original spline for 3.8 seconds after the drop before the parking curve
+takes over. `src/world/sandevistan.js` instances a simplified shell of
+the same model at six earlier poses, all in one draw.
 
-`node scripts/optimize-night-city.mjs` encodes the current neon plates.
+### Fallbacks and review
+
+With no WebGL, a failed build or a wait longer than nine seconds after the
+visitor presses Enter, the illustrations play for 6.75 seconds. If only the
+voxel set is missing, the lunar painting stays up until the street is ready.
+Reduced motion suppresses the film and the rain, including for a forced
+full cut. Skip remains available while the city is loading.
+
+Use `/playground?intro=full`, `?intro=short` or `?intro=off`. In a development
+build, start the film, then call `window.__intro.seek(31.5, true)` for a
+held frame. Pass false to play from that cue. The debug seek controls the
+picture. Review audio timing at normal speed from the title screen.
+
+## Portfolio backdrop
+
+The avenue in `src/world/` is a live three.js scene built from the
+Blender kit described in `design/night-city-world/README.md`. Kiroshi
+sits on the left, Nicola on the right and the Arasaka tower at the far
+end of the street. Each section has a camera shot. Ali's S4 follows the
+road between them.
+
+`neon-road-wide.png` and `neon-road-portrait.png` supply the underlying
+portfolio backdrop before the world loads, when graphics acceleration
+is unavailable or when the visitor selects reduced motion or `fx world off`.
+Run `node scripts/optimize-night-city.mjs` to encode these plates.
 
 ## Archived version: Cherry Blossom Market, Japantown
 

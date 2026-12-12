@@ -57,6 +57,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { SHOTS } from "../data/world.js";
 import { createGarageLighting, fixturesFrom, GARAGE_LIGHT_LOOK, scopeCarLighting } from "./garage-lighting.js";
 import { slim } from "../three/car/slim.js";
+import { createAfterimages } from "./sandevistan.js";
+import { runUp } from "./intro-camera.js";
+import { IGNITION } from "../lib/cues.js";
 import { toFloat } from "./merge.js";
 
 const FOLLOW = 4; // 1/s: how closely the car follows its goal
@@ -253,7 +256,7 @@ function nightEnvironment() {
  * each wheel) simplified in place with meshoptimizer, every part's outline
  * locked so no seam opens, to within 4 mm. The city's car is seen from five
  * metres to a hundred on a phone; the garage's viewer keeps the whole model.
- * The simplifier is its own chunk, fetched only on a phone.
+ * The intro also uses this simplifier for its afterimages.
  */
 async function lighten(car) {
   const { MeshoptSimplifier } = await import("meshoptimizer/simplifier");
@@ -284,6 +287,14 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   // What is drawn as the road's car, hidden while the garage's stands in.
   const roadMeshes = [];
   car.traverse((o) => o.isMesh && roadMeshes.push(o));
+  // The chase adds a simplified shell. Leave the city, the garage and
+  // Braindance independent of its download and geometry preparation.
+  let echoes = null;
+  const prepareIntro = () => {
+    if (reduced || echoes) return;
+    echoes = createAfterimages(scene, car, roadMeshes, tier === "phone");
+    return echoes.ready;
+  };
   const ready = tier === "phone"
     ? lighten(car).catch((err) => {
         if (import.meta.env.DEV) console.warn("[world] the phone's car keeps every triangle", err);
@@ -349,6 +360,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   const b = light.bounds;
   const _spill = new THREE.Color();
   const _sky = new THREE.Color(0x8fb4ff);
+  const moonLight = new THREE.Color(0xd2e8ff);
   const spillAt = (x, z, out) => {
     const u = clamp((x - b.x) * b.z, 0, 1);
     const v = clamp((z - b.y) * b.w, 0, 1);
@@ -506,13 +518,29 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       setLamps();
     }
   };
+  const runMark = {};
   const finish = (now, dt) => {
     answer(dt);
+    // The chase cameras are close to the paint. The street's broad pink
+    // light can wash out the tyres and leave the body floating above it.
+    const chase = mode === "drift" ? 1 - smoothstep(2.8, 3.8, lastD) : 0;
+    ground.material.uniforms.uGlowOn.value = 0.35 - 0.32 * chase;
+    shadow.strength.value = 1 + 0.83 * chase;
+    for (const m of lamps.heads) {
+      m.uniforms.uNear.value.set(6 - 5.6 * chase, 16 - 12.2 * chase);
+      m.uniforms.uSize.value = 0.825 - 0.42 * chase;
+      m.uniforms.uLift.value = 0.5 - 0.29 * chase;
+    }
+    for (const m of lamps.tails) {
+      m.uniforms.uNear.value.set(6 - 5.95 * chase, 16 - 13.9 * chase);
+      m.uniforms.uSize.value = 0.44 - 0.16 * chase;
+      m.uniforms.uLift.value = 0.5 - 0.32 * chase;
+    }
     const k0 = 1 - Math.exp(-dt * 2);
     stageLight += ((mode === "road" || mode === "free" ? 0 : 1) - stageLight) * (dt > 0 ? k0 : 1);
-    key.intensity = 0.55 + 0.15 * stageLight;
-    rimM.intensity = (0.55 + 0.95 * stageLight) * rims;
-    rimC.intensity = (0.35 + 0.65 * stageLight) * rims;
+    key.intensity = 0.55 + 0.15 * stageLight + 1.15 * chase;
+    rimM.intensity = (0.55 + 0.95 * stageLight) * rims * (1 - 0.63 * chase);
+    rimC.intensity = (0.35 + 0.65 * stageLight) * rims * (1 - 0.63 * chase);
     // Inside, the road's light goes and the room's takes over; the night
     // street fades to nothing at the door and the workshop's comes up from
     // there, so their reflections never show at once.
@@ -521,12 +549,12 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     // The headlamps stay lit; their pool on the floor is the road's, and in
     // the lit workshop it would lie on the concrete like fog.
     ground.material.uniforms.uLamps.value = pool * (1 - inside * (1 - GARAGE_LIGHT_LOOK.lampPool));
-    hemi.intensity = 0.5;
+    hemi.intensity = 0.5 + 1.4 * chase;
     const want = probe && inside > 0.5 ? probe : envMap;
     const gain = probe && want === probe ? probeGain * (2 * inside - 1) : scene.environmentIntensity * (probe ? Math.max(0, 1 - 2 * inside) : 1);
     for (const m of reflecting) {
       m.envMap = want;
-      m.envMapIntensity = gain;
+      m.envMapIntensity = gain * (1 + 1.65 * chase);
     }
     if (inspection?.root.visible) {
       for (let i = 0; i < inspection.wheels.length; i++) inspection.wheels[i].rotation.x = rig.wheels[i].rotation.x;
@@ -539,7 +567,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     spillAt(car.position.x, car.position.z, _spill);
     const k = 1 - Math.exp(-dt * 3);
     _sky.lerp(_spill.multiplyScalar(2.2).addScalar(0.04), k || 1);
-    hemi.color.copy(_sky);
+    hemi.color.copy(_sky).lerp(moonLight, 0.83 * chase);
     drift.update(now);
   };
 
@@ -564,6 +592,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     car,
     /** Resolves once a phone's car is simplified (at once elsewhere). */
     ready,
+    prepareIntro,
     /** The garage's rig (src/world/garage-lighting.js). */
     lighting,
     /** How far inside the garage the car is, 0..1, as of the last frame. */
@@ -645,6 +674,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       held = departing && Boolean(hold?.({ mode: "road", cut: jump }));
       if (held) want = u;
       if (mode === "drift") {
+        if (echoes) echoes.hide();
         // The intro let go. If the drift itself was cut short, there is no
         // parking to finish: the car is simply at the curb.
         if (lastD >= PARK_FROM && park) {
@@ -816,11 +846,17 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
      */
     cinematic(d, now, dt, aspect, xScale) {
       mode = "drift";
+      if ((lastD < 0 && d >= 0) || d < lastD || d - lastD > 0.3) drift.reset();
       lastD = d;
+      if (echoes) echoes.update(d, xScale);
       if (!park || park.xScale !== xScale || park.aspect !== aspect) planPark(xScale, aspect);
-      // On screen from where the drift has always started drawing it.
-      car.visible = d > -0.4;
-      if (d <= PARK_FROM) {
+      car.visible = now >= IGNITION;
+      if (d < 0) {
+        const start = runUp(now, runMark);
+        drift.place(start, d, dt);
+        brake = smoothstep(IGNITION, IGNITION + 0.12, now) * (1 - smoothstep(IGNITION + 0.55, IGNITION + 0.78, now));
+        reverse = 0;
+      } else if (d <= PARK_FROM) {
         const pose = poseAt(d, xScale);
         const { spin } = drift.place(pose, d, dt);
         car.updateMatrixWorld(true);
@@ -845,6 +881,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       slimmed.material?.dispose();
       standIn.geometry.dispose();
       standIn.material.dispose();
+      if (echoes) echoes.dispose();
       shadow.dispose();
       lamps.dispose();
       ground.dispose();

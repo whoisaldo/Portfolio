@@ -1,14 +1,13 @@
 // src/world/progress.js: what the city has loaded so far, for the door.
 //
 // A reader who clicks through the door before the city is ready waits there
-// for it (src/components/EntryGate.jsx), looking at this list. So each key is
+// for it (src/components/EntryGate.jsx). Each key is
 // a real download, marked when it finishes: load.js marks the city's code,
 // world-scene.js's preloadWorld each of its assets. Nothing here is timed or
 // guessed. The step after these, the city built and its shaders compiled, is
 // the stage's status turning "ready" (src/world/stage.js). The big downloads
 // also report their bytes as they arrive (markBytes), so the door's loading
-// screen moves with them rather than waiting for each to finish; keys outside
-// LOAD_STEPS ("doorCar", "garage", "music") are the door's own.
+// screen moves with them rather than waiting for each to finish.
 import { useSyncExternalStore } from "react";
 
 export const LOAD_STEPS = ["code", "city", "car", "voxel", "holo", "ads", "koi", "moon"];

@@ -14,20 +14,16 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { atPlayground, PLAYGROUND } from "../data/site";
-import { shouldGate, soundEnabled, unlockAudio } from "./audio";
-import { startAmbient, stopAmbient } from "./ambient";
-import { loadDrift } from "./drift";
-import { INTRO_GAIN, SONG_START } from "./cues";
+import { soundEnabled, unlockAudio } from "./audio";
+import { stopAmbient } from "./ambient";
 
-const SEEN_KEY = "aly.intro.v1";
+const SEEN_KEY = "aly.intro.v2";
 
 /** Fired by the gate when the reader is through the door. */
 export const INTRO_START = "aly:intro-start";
 
-// Done from the start only when the door is not going to open, so there is
-// nothing to wait for and the hero should simply animate in. In a browser it
-// opens on every load (see shouldGate in ./audio), so that is a server render.
-let done = typeof window === "undefined" ? true : !shouldGate();
+// In the browser the title screen opens on every fresh load.
+let done = typeof window === "undefined";
 const subs = new Set();
 
 export function introDone() {
@@ -53,15 +49,16 @@ export function useIntroDone() {
 /**
  * Start the cinematic. `detail`:
  *   mode      "full" | "short"
- *   withSound whether the track is expected to be playing
- *   greeting  an override for the closing line (the Konami code uses this)
+ *   withSound the initial sound choice
+ *   audio     context resume promise started by the gesture, or null
+ *   greeting  an override for the credit (the Konami code uses this)
  */
 export function startIntro(detail) {
   window.dispatchEvent(new CustomEvent(INTRO_START, { detail }));
 }
 
 /**
- * Run the full version again, from the footer or the Konami code.
+ * Run the full version again from the console or the Konami code.
  *
  * Restarts the track from the intro's start point when sound is on. Both
  * callers are user gestures, so the context is allowed to resume here; if the
@@ -69,14 +66,11 @@ export function startIntro(detail) {
  */
 export function replayIntro(extra = {}) {
   const withSound = soundEnabled();
-  loadDrift().catch(() => {});
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   setIntroDone(false);
   window.scrollTo({ top: 0, behavior: "instant" });
-  if (withSound) {
-    stopAmbient();
-    unlockAudio().then(() => startAmbient({ offset: SONG_START, gain: INTRO_GAIN, fade: 0.25 }));
-  }
-  startIntro({ mode: "full", withSound, replay: true, ...extra });
+  if (withSound) stopAmbient();
+  startIntro({ mode: "full", withSound, audio: withSound ? unlockAudio() : null, replay: true, ...extra });
 }
 
 /** Fired to put the door back up after the reader is already inside. */
@@ -146,17 +140,17 @@ export function markIntroSeen() {
  *   ?intro=off    none. Straight in, music at the drop.
  *   ?intro=full   the whole thing, even on a repeat visit
  *   ?intro=short  the drift only
- *   (nothing)     full on the first visit in this tab, short after that
+ *   (nothing)     full from home or for the first visit in this tab, short after
  *
- * Reduced motion always means "off": a 25-second choreography is exactly the
+ * Reduced motion always means "off": a full-screen camera flight is exactly the
  * kind of thing that preference exists to decline.
  */
-export function introModeForThisLoad() {
+export function introModeForThisLoad(fromHome = false) {
   if (typeof window === "undefined") return "off";
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "off";
   const param = new URLSearchParams(window.location.search).get("intro");
   if (param === "off" || param === "full" || param === "short") return param;
-  return hasSeenIntro() ? "short" : "full";
+  return !fromHome && hasSeenIntro() ? "short" : "full";
 }
 
 // The place the reader left the playground from for a work page (src/front/):

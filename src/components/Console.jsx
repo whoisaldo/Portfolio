@@ -72,6 +72,7 @@ export default function Console() {
 
   useEffect(() => {
     const onKey = (e) => {
+      if (document.documentElement.matches("[data-gated], [data-intro]")) return;
       if (e.key !== "`" && e.key !== "~") return;
       // Never steal the key from someone typing, including from the console's
       // own input once it is open, where a backtick is just a character.

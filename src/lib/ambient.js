@@ -315,56 +315,24 @@ export function getLevels() {
 // scripts/check-audio-single.mjs needs to import this file to test it.
 const TRACK_URL = (import.meta.env?.BASE_URL || "/") + "audio/ambient.m4a";
 
-/**
- * Fetch the track's bytes without playing them. Called by the gate the moment
- * it appears, so the seconds a reader spends reading the door are the seconds
- * the 3.8 MB download needs, and the click that follows starts the song
- * inside a few hundred milliseconds instead of after a spinner.
- *
- * Needs no gesture: a fetch is not an AudioContext.
- */
-/** Forget the fetched and decoded track. For a replaced file, and for the
- *  test harness, which needs each case to start cold. */
+/** Forget the fetched and decoded track for a cold start. */
 export function forgetTrack() {
   prefetched = null;
   decodedTrack = null;
 }
 
-export function prefetchTrack(onProgress) {
-  if (!prefetched) {
-    prefetched = fetch(TRACK_URL)
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const total = Number(res.headers.get("content-length")) || 0;
-        if (!onProgress || !total || !res.body) return res.arrayBuffer();
-        // Read as it arrives, for the door's loading screen to follow.
-        const reader = res.body.getReader();
-        const chunks = [];
-        let got = 0;
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          got += value.length;
-          onProgress(Math.min(got, total), total);
-        }
-        const out = new Uint8Array(got);
-        let at = 0;
-        for (const c of chunks) {
-          out.set(c, at);
-          at += c.length;
-        }
-        return out.buffer;
-      })
-      .catch(() => null);
-  }
+/** Warm the file while the title screen is up, without creating an audio context. */
+export function prefetchTrack() {
+  prefetched ??= fetch(TRACK_URL)
+    .then((res) => res.ok ? res.arrayBuffer() : null)
+    .catch(() => null);
   return prefetched;
 }
 
 /**
  * Start playing. Must be called from, or after, a user gesture.
  *
- *   offset  seconds into the file to start from
+ *   offset  seconds into the file, or a function sampled after decoding
  *   gain    the duck multiplier to start at (INTRO_GAIN or CRUISE_GAIN)
  *   fade    fade-in time constant, seconds
  *
@@ -387,14 +355,19 @@ export function startAmbient(opts = {}) {
   // playing yet while the fetch is in flight. The latch has to cover the whole
   // async span, not just its endpoints.
   if (!starting) {
-    starting = (async () => {
+    const pending = (async () => {
       const seq = stopSeq;
       if (await playFile(TRACK_URL, opts)) return true;
       // Nothing to fall back to if the reason there is no file is that the
       // reader left while it was loading.
       if (seq !== stopSeq) return false;
       return startSynth(opts);
-    })().finally(() => { starting = null; });
+    })().finally(() => {
+      // A replay may already have started while the cancelled request
+      // was decoding. Only release our own slot.
+      if (starting === pending) starting = null;
+    });
+    starting = pending;
   }
   return starting;
 }
@@ -436,9 +409,10 @@ function startSynth({ gain = 1 } = {}) {
  * both at once. Any stop, including the one inside playFile(), cuts it first.
  */
 export function stopAmbient({ fade = 0 } = {}) {
-  const ac = audioContext();
+  const ac = master && audioContext();
   const was = isPlaying();
   stopSeq += 1;
+  starting = null;
   // Already leaving, and nothing new has started since: let the tail finish.
   // Two route changes inside the plain version should not chop the fade the
   // first one began.
@@ -525,10 +499,12 @@ export async function playFile(url, { loop = true, offset = 0, gain = 1, fade = 
   master.gain.setValueAtTime(0.0001, ac.currentTime);
   master.gain.setTargetAtTime(getVolume(), ac.currentTime, fade);
 
-  fileOffset = offset;
+  // A slow network can finish decoding several shots into the intro.
+  // Join the frame currently on screen so the drop still hits the drift.
+  fileOffset = typeof offset === "function" ? offset() : offset;
   fileStartedAt = ac.currentTime;
   fileDuration = buffer.duration || 0;
-  fileSource.start(0, offset);
+  fileSource.start(0, fileOffset);
   announce(true);
   return true;
 }

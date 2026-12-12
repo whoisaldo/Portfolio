@@ -1,33 +1,9 @@
-// src/world/voxel-moon.js: the moon the intro opens on, built of voxels.
+// The lunar set. intro-camera.js maps the new cut onto the original
+// local timeline, starting with the two figures already seated. The
+// painting breaks away to reveal this set. The meteor lands, the camera
+// cranes off the island and Earth's tiles turn over to reveal the street.
 //
-// The intro's first eighteen seconds were a painting: two figures on the
-// moon with their backs to us, Earth enormous over them (src/assets/Intro/
-// Moon.png). When the live city is ready as the intro starts, the city's own
-// renderer draws that moon instead, cut to the song, and the painting stays
-// as the poster and the fallback. In song seconds:
-//
-//    8.9  black. The two figures print in from the ground up and the moon
-//         builds itself out from under them, column by column, lit as it
-//         lands, while the camera booms back off the ground and Earth
-//         assembles overhead.
-//   12.0  a falling star; the camera comes to rest out to the left at 13.4,
-//         then arcs in behind the figures.
-//   16.75 it settles on the painting's own framing for the three cards and
-//         pushes in, slowly. He glances across at her. At 22.4 a second star
-//         comes down in the big crater on the right (on the track's onset at
-//         23.1): a flash, rock thrown up in the low gravity, both of them
-//         turning to look, the camera knocked.
-//   24.3  the camera cranes out and down to the side: the ground is an
-//         island, floating, and its rim is crumbling away into the black.
-//   25.6  it lifts off toward Earth, rock turning to signal on the way (dark,
-//         edged in the city's cyan and pink); at the swell the camera tilts
-//         up and goes with it, down to the lights on Earth's night side,
-//         where the signal lands in rings.
-//   28.9  the bar before the drums: Earth's tiles flip over a ring at a time,
-//         one ring to a beat, from the point where the street vanishes, and
-//         the city is behind them on the drop.
-//
-// Everything here is a function of the song second, so a seek lands on the
+// Everything here is a function of local time, so a seek lands on the
 // same frame every time. It is all instanced cubes, about 69,000 on a
 // desktop in about thirty draws (27,000 on a phone), each drawn as the
 // three faces its viewer can see: the island's columns and the loose
@@ -42,11 +18,14 @@
 // earth.webp) and drawn again in a dozen flat colours.
 import * as THREE from "three";
 import { worldEarthUrl } from "../data/world-assets.js";
-import { CITY_READY, IGNITION, METEOR_AT, SHORT_START, SONG_START, VOICE_AT } from "../lib/cues.js";
+// The moon's local clock. Its simulations, shader uniforms and camera all
+// share these markers. The director maps the shorter cut onto this clock.
+const SONG_START = 8.9;
+const METEOR_AT = [12.0, 22.4];
 
 const DEG = Math.PI / 180;
 
-// ---- the timeline, in song seconds ------------------------------------------
+// ---- the timeline, in local seconds ------------------------------------------
 // Where the track gives one, a move starts on a measured onset (read off
 // public/audio/ambient.m4a like the cues): the strike's 23.10, the crane's
 // 24.30, the swell's attack at 25.98, and the three beats of the bar before
@@ -56,30 +35,22 @@ const T = {
   ground: SONG_START + 0.25,
   earth: SONG_START + 0.7,
   turn: 13.4,
-  still: VOICE_AT[0],
+  still: 16.75,
   strike: METEOR_AT[1] + 0.7,
-  rise: VOICE_AT[2] - 0.3,
-  crumble: VOICE_AT[2],
-  apart: IGNITION - 0.4,
-  peel: IGNITION - 0.55,
-  dive: IGNITION - 0.1,
-  reveal: SHORT_START,
-  gone: CITY_READY,
+  rise: 24.3,
+  crumble: 24.6,
+  apart: 25.7,
+  peel: 25.55,
+  dive: 26,
+  reveal: 28.9,
+  gone: 30.45,
 };
 const BEATS = [28.89, 29.37, 29.85];
 
-/**
- * Whether the moon is on screen at song second `s`, and whether the city is
- * drawn under it: null for the city alone, "only" for the moon alone, "over"
- * for the moon over the city, and "warm" for the one frame the city is drawn
- * hidden under the moon, as the crane starts (renderCinematic draws it once
- * a run): the first frame of the street after the moon's light ones costs a
- * dropped frame however warm its programs are, and the crane's start is the
- * one moment the camera is still and nothing on screen is changing.
- */
+/** The director draws the street once under the painting, then the
+ *  moon alone until the tiles start flipping to expose the city. */
 export function moonPhase(s) {
   if (s >= T.gone) return null;
-  if (s >= T.rise && s < T.rise + 0.05) return "warm";
   return s >= T.reveal - 0.05 ? "over" : "only";
 }
 
