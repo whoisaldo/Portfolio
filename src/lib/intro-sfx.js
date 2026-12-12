@@ -15,7 +15,7 @@ import { audioContext } from "./audio";
 import { ambientBus } from "./ambient";
 import { BEATS, PACE } from "./intro-stride";
 import {
-  ALIGN, CAR_GONE, CITY_IN, DAVID, DIVE, DROP, EXTEND, GLANCE, IGNITION, KICK, LINK, LUCY,
+  ALIGN, CAR_GONE, CITY_IN, DAVID, DIVE, DROP, EYE_SLASH, EXTEND, GLANCE, IGNITION, KICK, LINK, LIVE_S4, LUCY,
   LUNGE, PLANT, PURSUIT, RAIL, REACH, RELAYS, SHARD, SMILE, SPRINT, TOSS, WIPE_START,
 } from "./cues";
 
@@ -222,6 +222,12 @@ export function scheduleIntroSfx(at, condensed = false) {
 
   // The rush of air on the descent and a short pitch drop into the
   // Sandevistan cut. Both resolve before the car takes over the mix.
+  // A short tearing transient, then a small descending overtone that
+  // rides ahead of the wind. The S4 catches it at the end of the dive.
+  sweep(EYE_SLASH, CITY_IN + 0.062, 7200, 880, 0.066, 0.14);
+  if (!skipped(EYE_SLASH)) {
+    tone(ac, out, { at: future(EYE_SLASH), duration: 0.36, type: "sine", from: 2350, to: 415, gain: 0.018, attack: 0.008, release: 0.08 });
+  }
   if (!skipped(CITY_IN)) {
     const t = future(CITY_IN);
     const wind = noise(ac, out, { at: t, duration: 1.08, freq: 270, gain: 0.055, attack: 0.76, release: 0.36 });
@@ -281,6 +287,9 @@ export function scheduleIntroSfx(at, condensed = false) {
     tone(ac, out, { at: t, duration: 1.3, type: "sawtooth", from: 165, to: 400, gain: 0.08, filter: { from: 1300, to: 3000 }, attack: 0.03, release: 0.12 });
     tone(ac, out, { at: t, duration: 1.3, type: "sawtooth", from: 165, to: 400, gain: 0.06, filter: { from: 1300, to: 3000 }, attack: 0.03, release: 0.12, detune: -8 });
   }
+
+  // A little wet gravel as the front tyre leaves the drawing.
+  sweep(LIVE_S4, LIVE_S4 + 0.29, 4400, 720, 0.07, 0.08);
 
   // --- the first kick: a thump on the camera impulse -----------------------
   if (!skipped(KICK)) {

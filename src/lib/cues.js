@@ -41,11 +41,13 @@ export const TRAIL = ["#00fff2", "#49ff24", "#fff400", "#ff6815", "#ff0a76", "#7
 export const EXTEND = 22.86;
 export const LUNGE = 23.76;
 export const CITY_IN = 24.6;
+export const EYE_SLASH = CITY_IN - 0.15;
 export const IGNITION = 26.1;
 export const DAVID = 29.37;
 
 /** The drums enter at 30.10s. The car launches on this frame. */
 export const DROP = 30.1;
+export const LIVE_S4 = DROP + 0.32;
 
 /** The first kick lands at 30.85s: a light pulse and the hardest shake. */
 export const KICK = 30.85;

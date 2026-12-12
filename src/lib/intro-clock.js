@@ -1,5 +1,5 @@
 import {
-  ALIGN, CHROME, CITY_IN, DAVID, DIVE, DROP, EXTEND, GLANCE, KICK, LINK,
+  ALIGN, CHROME, CITY_IN, DAVID, DIVE, DROP, EXTEND, GLANCE, KICK, LINK, LIVE_S4,
   LUCY, LUNGE, PLANT, PURSUIT, RAIL, REACH, SHARD, SHORT_START, SMILE, SPRINT, TOSS,
 } from "./cues.js";
 
@@ -72,7 +72,7 @@ export function frameFor(s, { illustrated, short }) {
   if (s < CITY_IN) return "lunge";
   if (s < DAVID) return illustrated ? "avenue" : "world";
   if (s < DROP) return "david";
-  if (condensed || s < DROP + 0.32) return "rush";
+  if (condensed || s < LIVE_S4) return "rush";
   return illustrated ? "drift" : "world";
 }
 

@@ -1,7 +1,9 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { usePrefersReducedMotion } from "../../hooks";
 import { overpass } from "./overpass";
-import { covers, defaultCover } from "./cover";
+import plateArt from "../../assets/Intro/choom.svg?inline";
+import { coverRegistration } from "./registration";
+import { covers, coverLayout, defaultCover } from "./cover";
 
 // One inexpensive rain pass over the painted street. Drops fall through
 // three depths. Only drops that land on the near road make ripples.
@@ -89,12 +91,30 @@ function Rain({ plate, brake }) {
 export default function NightPoster({ rain = false, brake }) {
   const plate = useRef(null);
   const reduced = usePrefersReducedMotion();
+  const registration = useRef(null);
+  useLayoutEffect(() => {
+    const picture = plate.current;
+    const enamel = registration.current;
+    const fit = () => {
+      // Register even the tiny cover while the main WebP decodes.
+      const matrix = coverRegistration(picture, coverLayout());
+      if (matrix) enamel.style.transform = "matrix(" + matrix.join(",") + ")";
+    };
+    fit();
+    picture.addEventListener("load", fit);
+    window.addEventListener("resize", fit);
+    return () => {
+      picture.removeEventListener("load", fit);
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
   return (
     <div className="night-poster" aria-hidden="true">
       <picture>
         {covers.map(({ media, src }) => <source key={media} media={media} srcSet={src} />)}
         <img ref={plate} src={defaultCover} alt="" decoding="async" fetchPriority="high" />
       </picture>
+      <img ref={registration} className="s4-registration" src={plateArt} alt="" />
       {rain && !reduced && <Rain plate={plate} brake={brake} />}
     </div>
   );

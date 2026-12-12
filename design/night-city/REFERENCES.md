@@ -15,6 +15,8 @@ On the cover, rain falls onto the road, an AV passes overhead and a
 train crosses the overpass. Hovering over Enter city or focusing it
 from the keyboard lights the S4's brakes.
 
+The [capture guide](./CAPTURE.md) includes the frame map, audio checks, source archive and export settings. The cover and illustrated rear view use the same separate CHOOM plate as their reference on the live S4.
+
 ### The cut
 
 All times are **song seconds** in *I Really Want to Stay at Your House*.
@@ -34,10 +36,10 @@ the track. The 6.75-second encore joins it at 28.90 seconds.
 | 18.28, 19.02 | A shoe hits the wet road. Five clicks travel up the implant. |
 | 20.45 | David breaks into a run. Six colours follow him across the rooftops. |
 | 22.86, 23.76 | He lunges into the foreground and bursts through the panel. |
-| 24.60 | The live camera dives down the avenue. |
+| 24.45, 24.60 | A green line cuts through the iris. It speeds down the avenue and lands on the brake light. |
 | 26.10 | The starter turns over. The tachometer climbs beside the car. |
 | 29.37 | David's eyes mirror Lucy's earlier close-up. |
-| 30.10, 30.42 | The drums hit on the drawn S4. The 3D car takes over with the same six colours. |
+| 30.10, 30.42 | The drums hit on the drawn S4. The live car picks up its headlamp and front wheel. Six colours trace the drift. |
 | 30.85 | The first kick shakes the camera as the tyres throw up spray. |
 | 32.42 | The brush title returns above the departing car. |
 | 33.80 to 35.65 | The camera settles onto the portfolio. The content starts to appear at 33.90. |
@@ -71,7 +73,7 @@ Use `/playground?intro=full`, `?intro=short` or `?intro=off`. In a
 development build, start the film and call `window.__intro.seek(31.5, true)`
 for a held frame. Pass false to resume from that cue. Seek controls the
 picture. Check audio from the title at normal speed. Run
-`node --test test/intro.test.mjs` for cut order, stride, timing, camera,
+`node --test test/intro*.test.mjs` for cut order, stride, timing, camera,
 projected highlights and afterimage checks.
 
 ## Portfolio backdrop

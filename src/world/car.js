@@ -219,6 +219,44 @@ export function lensesOneDraw(car) {
   return generated;
 }
 
+// Light card for the passing S4. Shade the existing surface normals in
+// a moving band across the flank. The reflections turn with the panels,
+// wheels and arches, and stay below the street's bloom threshold.
+function chaseLight(paint) {
+  const sweep = new THREE.Vector2();
+  if (!paint) return sweep;
+  const before = paint.onBeforeCompile;
+  const key = paint.customProgramCacheKey();
+  paint.customProgramCacheKey = () => key + ":drift";
+  paint.onBeforeCompile = function (shader, renderer) {
+    before.call(this, shader, renderer);
+    shader.uniforms.uPass = { value: sweep };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vStreetHeight;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        vStreetHeight = (modelMatrix * vec4(transformed, 1.0)).y;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vStreetHeight;\nuniform vec2 uPass;")
+      .replace("#include <opaque_fragment>", `
+        if (uPass.x > 0.0) {
+          vec3 eye = normalize(vViewPosition);
+          float edge = 1.0 - abs(dot(normal, eye));
+          float height = vStreetHeight + 0.14 * normal.y + 0.09 * normal.x;
+          float tube = height + 0.058 * sin(uPass.y * 5.4 + vViewPosition.x * 1.35);
+          float signLight = 0.54 + 0.46 * smoothstep(-0.27, 0.48, cos(3.4 * vViewPosition.x + uPass.y * 7.1));
+          float ice = 1.0 - smoothstep(0.0, 0.052, abs(tube - 0.89));
+          float pink = 1.0 - smoothstep(0.0, 0.046, abs(tube - 0.45));
+          vec3 fill = vec3(0.007, 0.005, 0.022) + vec3(0.023, 0.087, 0.146) * edge * edge;
+          vec3 card = vec3(0.035, 0.47, 0.53) * ice + vec3(0.42, 0.007, 0.097) * pink;
+          float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+          vec3 lacquer = outgoingLight / (1.0 + max(0.0, peak - 0.52) * 1.46);
+          outgoingLight = mix(outgoingLight, lacquer + fill + card * signLight * (0.06 + 0.94 * vSurface.z), uPass.x);
+        }
+        #include <opaque_fragment>`);
+  };
+  return sweep;
+}
+
 function nightEnvironment() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x010102);
@@ -302,6 +340,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     : Promise.resolve();
   standIn.layers.set(mirrorLayer);
   car.add(standIn);
+  const rake = chaseLight(slimmed.material);
   const lightInside = { value: 0 };
   scopeCarLighting(car, lightInside);
   car.traverse((o) => {
@@ -539,11 +578,12 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     const k0 = 1 - Math.exp(-dt * 2);
     stageLight += ((mode === "road" || mode === "free" ? 0 : 1) - stageLight) * (dt > 0 ? k0 : 1);
     // The camera crosses the unlit side of the S4 at the first kick.
-    // Carry the green reflection over the doors as the car slides by.
+    // Slide the pink and cyan reflections over the doors as it passes.
     const pass = chase * smoothstep(-1.65, 0.42, lastD) * (1 - smoothstep(1.53, 2.52, lastD));
-    key.intensity = 0.55 + 0.15 * stageLight + 1.15 * chase + 0.72 * pass;
+    rake.set(pass, pass ? lastD : 0);
+    key.intensity = 0.55 + 0.15 * stageLight + 1.15 * chase - 0.36 * pass;
     rimM.intensity = (0.55 + 0.95 * stageLight) * rims * (1 - 0.63 * chase + 0.72 * pass);
-    rimC.intensity = (0.35 + 0.65 * stageLight) * rims * (1 - 0.63 * chase + 1.98 * pass);
+    rimC.intensity = (0.35 + 0.65 * stageLight) * rims * (1 - 0.63 * chase + 0.81 * pass);
     // Inside, the road's light goes and the room's takes over; the night
     // street fades to nothing at the door and the workshop's comes up from
     // there, so their reflections never show at once.
@@ -557,7 +597,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     const gain = probe && want === probe ? probeGain * (2 * inside - 1) : scene.environmentIntensity * (probe ? Math.max(0, 1 - 2 * inside) : 1);
     for (const m of reflecting) {
       m.envMap = want;
-      m.envMapIntensity = gain * (1 + 1.65 * chase + 2.26 * pass);
+      m.envMapIntensity = gain * (1 + 1.65 * chase + 0.94 * pass);
     }
     if (inspection?.root.visible) {
       for (let i = 0; i < inspection.wheels.length; i++) inspection.wheels[i].rotation.x = rig.wheels[i].rotation.x;
@@ -864,7 +904,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
         const pose = poseAt(d, xScale);
         const { spin } = drift.place(pose, d, dt);
         car.updateMatrixWorld(true);
-        if (d >= 0 && spin > 0.12 && dt > 0) drift.emitSmoke(pose, dt, now);
+        if (d >= 0 && spin > 0.12 && dt > 0) drift.emitSmoke(pose, dt * 0.66, now);
         if (d >= 0) drift.pushTrails(lamps.tailL, lamps.tailR, pose.speed, now);
         brake = 0;
       } else {

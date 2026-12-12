@@ -1,4 +1,4 @@
-import { CITY_IN, DROP, IGNITION, KICK, LUNGE } from "../../lib/cues.js";
+import { CITY_IN, DROP, EYE_SLASH, IGNITION, KICK, LIVE_S4, LUNGE } from "../../lib/cues.js";
 import {
   BLACK,
   MINT,
@@ -21,27 +21,11 @@ import {
   spray,
 } from "./ink.js";
 import { soundMark } from "./lettering.js";
+import { openStreet, tracer } from "./eyeline.js";
+import { rushDrawing, rushFrame } from "./registration.js";
 
-// A cut through the pupil. Rake alternate wedges in two waves so the
-// first frame of the actual street enters between the marks of ink.
-function breakThrough(g, x, y, size, amount) {
-  g.save();
-  g.globalCompositeOperation = "destination-out";
-  g.translate(x, y);
-  const n = 92;
-  g.beginPath();
-  for (let i = 0; i < n; i++) {
-    const a = (TAU * i) / n;
-    const r = size * amount ** (i % 2 ? 2.2 + seed(i) : 0.54 + seed(i) * 0.66);
-    g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  g.closePath();
-  g.fillStyle = BLACK;
-  g.fill();
-  g.restore();
-}
-
-export function leap({ g, w, h, images, illustrated, expose }, s) {
+export function leap(film, s) {
+  const { g, w, h, images, condensed, expose } = film;
   const t = ramp(LUNGE, CITY_IN, s);
   const strike = out(ramp(0, 0.28, t));
   const push = smooth(ramp(0.25, 0.79, t));
@@ -71,6 +55,8 @@ export function leap({ g, w, h, images, illustrated, expose }, s) {
     g.drawImage(expose(images.leap, i), -96 * a, -28 * a, 1536, 1024);
   }
   g.drawImage(images.leap, 0, 0);
+  const tearing = !condensed && s > EYE_SLASH;
+  const iris = tearing && g.getTransform().transformPoint({ x: 792, y: 394 });
   const eyes = [
     [648, 413, -1],
     [792, 394, 1],
@@ -101,9 +87,7 @@ export function leap({ g, w, h, images, illustrated, expose }, s) {
   g.restore();
   focus(g, x, y, w, h, s, long ? 0.45 : 0.51, BLACK, 3 - strike, 82);
   focus(g, x, y, w, h, s, 0.57, WHITE, 0.79, 57);
-  if (!illustrated && s > CITY_IN - 0.15) {
-    breakThrough(g, x, y, Math.max(w, h) * 1.6, ramp(CITY_IN - 0.15, CITY_IN, s));
-  }
+  if (tearing) openStreet(film, iris, ramp(EYE_SLASH, CITY_IN, s));
 }
 
 function ring(g, radius, color, line, start = 0, end = TAU) {
@@ -169,10 +153,15 @@ function rev(film, time) {
   const slide = out(ramp(0, 0.16, time)) * out(ramp(1, 0.84, time));
   const size = (tall ? Math.min(w * 0.86, h * 0.63) : Math.min(h * 1.18, w * 0.57)) * (1 + time * 0.09);
   const rpm =
-    1.1 + 3.44 * out(ramp(0.025, 0.42, time)) - 1.65 * smooth(ramp(0.32, 0.57, time)) + 4.09 * smooth(ramp(0.51, 0.98, time));
+    1.1 +
+    3.44 * out(ramp(0.025, 0.42, time)) -
+    1.65 * smooth(ramp(0.32, 0.57, time)) +
+    4.09 * smooth(ramp(0.51, 0.98, time));
   const ox = w * 0.15 - (1 - slide) * 0.29 * w;
   const oy = h * 0.25 - (1 - slide) * 0.3 * h;
-  const edge = tall ? [0, 0, w, 0, w, oy - h * 0.065, 0, oy + h * 0.065] : [0, 0, ox + w * 0.245, 0, ox + w * 0.06, h, 0, h];
+  const edge = tall
+    ? [0, 0, w, 0, w, oy - h * 0.065, 0, oy + h * 0.065]
+    : [0, 0, ox + w * 0.245, 0, ox + w * 0.06, h, 0, h];
   g.save();
   g.beginPath();
   for (let i = 0; i < edge.length; i += 2) g.lineTo(edge[i], edge[i + 1]);
@@ -205,14 +194,13 @@ function rev(film, time) {
   g.restore();
 }
 
-export function rush({ g, w, h, images, portrait, condensed }, s) {
-  const t = ramp(DROP, DROP + (condensed ? 1.55 : 0.32), s);
-  const hit = out(ramp(0, 0.58, t));
-  const photo = (portrait && ready(images.rushTall)) || !ready(images.rush) ? images.rushTall : images.rush;
+export function rush(film, s) {
+  const { g, w, h, condensed } = film;
+  const t = ramp(DROP, condensed ? DROP + 1.55 : LIVE_S4, s);
+  const { tall, photo } = rushDrawing(film);
   if (!ready(photo)) return;
-  const box = place(g, photo, 0, 0, w, h, 0.36, 0.56, 1.1 - hit * 0.1 + 0.05 * t);
-  const x = box.left + box.width * (photo === images.rushTall ? 0.47 : 0.43);
-  const y = box.top + box.height * (photo === images.rushTall ? 0.546 : 0.53);
+  const { left, top, width, height, x, y } = rushFrame(film, photo, tall, t);
+  g.drawImage(photo, left, top, width, height);
   focus(g, w * 0.65, h * 0.52, w, h, s, 0.51, WHITE, 0.9, 64);
   spray(g, w * 0.48, h * 0.85, w * 0.51, t * 0.8, 60, 1);
   flare(g, x, y, h * (0.045 + 0.14 * (1 - t)), WHITE, -0.04);
@@ -228,6 +216,7 @@ export function overStreet(film, s) {
     const power = 1 - smooth(ramp(0.2, 0.76, dive));
     focus(g, w * 0.52, h * 0.42, w, h, s, 0.5, BLACK, 2.4 * power);
     focus(g, w * 0.52, h * 0.42, w, h, s, 0.43, MINT, power, 69);
+    tracer(g, w, h, dive);
     return;
   }
   if (s < IGNITION + 1.83) {

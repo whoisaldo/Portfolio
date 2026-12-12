@@ -1,9 +1,11 @@
 import {
   ALIGN,
   CITY_IN,
+  EYE_SLASH,
   EXTEND,
   HANDOFF,
   IGNITION,
+  KICK,
   LUCY,
   PURSUIT,
   RAIL,
@@ -13,6 +15,7 @@ import {
   TRAIL,
 } from "../../lib/cues.js";
 import { exposures, ready } from "./ink.js";
+import { tallRush } from "./registration.js";
 import { loadCels } from "./cels.js";
 import { activation, footfall } from "./activation.js";
 import { leap, overStreet, rush } from "./chase.js";
@@ -69,9 +72,7 @@ function loaded(images, shot) {
 
 // Stop compositing entirely on clean stretches of the drive.
 function clean(shot, s) {
-  return (
-    (shot === "roof" && s >= RAIL) || (shot === "world" && ((s > CITY_IN + 1.18 && s < IGNITION) || s >= HANDOFF + 0.06))
-  );
+  return (shot === "roof" && s >= RAIL) || (shot === "world" && s >= HANDOFF + 0.06);
 }
 
 const panels = {
@@ -112,6 +113,7 @@ export function createManga(canvas, { mode, illustrated, cels }) {
   const pixels = illustrated ? 960000 : 2100000;
   let visible = full ? "roof" : "world";
   let last;
+  let lastAccent;
   let leftTrain = false;
   let leftSprint = false;
   const resize = () => {
@@ -122,12 +124,13 @@ export function createManga(canvas, { mode, illustrated, cels }) {
     film.h = canvas.height = Math.round(height * scale);
     film.portrait = width < height * 0.88;
     film.bleed = canvas.offsetTop * scale;
-    preload.fit(film.portrait);
+    preload.fit(tallRush(width, height));
     last = null;
   };
   resize();
   return {
     resize,
+    ready: import.meta.env.DEV ? () => Promise.all(Object.values(preload.images).map((img) => img.decode())) : undefined,
     draw(shot, s, marks) {
       film.marks = marks;
       // The development player allows scrubbing back to any drawing.
@@ -156,7 +159,11 @@ export function createManga(canvas, { mode, illustrated, cels }) {
       // can change the song clock or postpone the handoff.
       if (!loaded(film.images, shot)) return visible;
       const frame = clean(shot, s) ? -1 : Math.floor(s * (illustrated ? 30 : 48));
-      if (visible === shot && last === frame) return visible;
+      // An accent can fall between two drawing ticks. Let the first
+      // glint, ignition and impact respond on the next display refresh.
+      const accent = shot === "lunge" ? s > EYE_SLASH : shot === "world" && s >= IGNITION ? (s >= KICK ? 2 : 1) : 0;
+      if (visible === shot && last === frame && lastAccent === accent) return visible;
+      lastAccent = accent;
       visible = shot;
       last = frame;
       g.clearRect(0, 0, film.w, film.h);

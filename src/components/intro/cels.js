@@ -1,5 +1,6 @@
 // Decode in cut order while the cover is up. The short cut can start
 // without downloading the entire running sequence.
+import { tallRush } from "./registration.js";
 import lettering from "../../assets/Intro/night-title.svg";
 import rails from "../../assets/Intro/rails.webp";
 import cabin from "../../assets/Intro/cabin.webp";
@@ -14,6 +15,7 @@ import vertigo from "../../assets/Intro/vertigo.webp";
 import dive from "../../assets/Intro/dive.webp";
 import plunge from "../../assets/Intro/plunge.webp";
 import promise from "../../assets/Intro/promise.webp";
+import plate from "../../assets/Intro/choom.svg?inline";
 import slide from "../../assets/Intro/slide.webp";
 import lucy from "../../assets/Intro/lucy.webp";
 import lucyFace from "../../assets/Intro/lucy-portrait.webp";
@@ -62,13 +64,16 @@ export function loadCels() {
       for (const [key, src] of Object.entries(train)) {
         load(key, src, key === "rails" || key === "ncart" ? "high" : key === "coach" ? "auto" : "low");
       }
-      if (illustrated) load("slide", slide, "low");
+      if (illustrated) {
+        load("slide", slide, "low");
+        load("plate", plate);
+      }
     }
     if (full || illustrated) {
       for (const [key, src] of Object.entries(sprint)) load(key, src, full ? "low" : "auto");
     }
     for (const [key, src] of Object.entries(finale)) load(key, src, full ? "low" : "auto");
-    fit(window.innerWidth < 0.74 * window.innerHeight, full ? "low" : "auto");
+    fit(tallRush(window.innerWidth, 0.84 * window.innerHeight), full ? "low" : "auto");
   }
   const fit = (portrait, priority) => load(portrait ? "rushTall" : "rush", portrait ? rushTall : rush, priority);
   // The full cut uses two sets of large drawings. Drop our references

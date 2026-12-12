@@ -8,7 +8,7 @@ import { runningContext, setSoundEnabled, unlockAudio } from "../lib/audio";
 import { getLevels, isTrackPlaying, setDuck, songTime, startAmbient, stopAmbient } from "../lib/ambient";
 import { cancelIntroSfx, scheduleIntroSfx } from "../lib/intro-sfx";
 import { createIntroClock, frameFor, illustratedTime, impactAt } from "../lib/intro-clock";
-import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, HERO_IN, INTRO_GAIN, REVEAL, startOfCut } from "../lib/cues";
+import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, EYE_SLASH, EXTEND, HERO_IN, INTRO_GAIN, REVEAL, startOfCut } from "../lib/cues";
 import { getWorld, setStage, stage } from "../world/stage";
 import { track } from "../lib/beacon";
 import NightPoster from "./intro/NightPoster";
@@ -88,6 +88,7 @@ function Film({ run, close }) {
     let override;
     let held = false;
     let revealed = false;
+    let streetDrawn = false;
     let driftDrawn = false;
     setStage({ mode: "cinematic" });
     root.dataset.intro = "true";
@@ -115,15 +116,20 @@ function Film({ run, close }) {
 
       const shot = frameFor(s, cut);
       let marks;
-      // Warm the trail geometry under David's close-up. The street
-      // textures were already uploaded under the title screen.
+      // Hold the first aerial frame behind the opaque launch drawing.
+      // The moving ink exposes it over seven frames. A manual seek has
+      // to redraw the WebGL buffer in the same task as its capture.
       if (world) {
         if (!driftDrawn && shot === "david" && s >= DAVID + 0.32) {
           world.renderCinematic(DROP);
           driftDrawn = true;
-        } else if (shot === "lunge" && s > CITY_IN - 0.15) {
+        } else if (
+          (!streetDrawn && shot === "extend" && s >= EXTEND + 0.4) ||
+          (shot === "lunge" && s > EYE_SLASH && (held || !streetDrawn))
+        ) {
           world.renderCinematic(CITY_IN);
-        } else if (shot === "world" || (shot === "rush" && s >= DROP + 0.05)) {
+          streetDrawn = true;
+        } else if (shot === "world" || (shot === "rush" && s >= DROP + 0.16)) {
           marks = world.renderCinematic(s, { shake: impactAt(s) });
         }
       }
@@ -144,6 +150,7 @@ function Film({ run, close }) {
       if (!held) raf = requestAnimationFrame(frame);
     };
     const resize = () => {
+      streetDrawn = false;
       manga.resize();
       if (held) frame(performance.now());
     };
@@ -156,6 +163,7 @@ function Film({ run, close }) {
       window.__intro = {
         now: () => s,
         levels: getLevels,
+        ready: manga.ready,
         path: () => illustrated ? "illustrated" : "world",
         seek: (to, hold = false) => {
           const origin = performance.now();

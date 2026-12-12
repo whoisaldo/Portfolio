@@ -161,9 +161,9 @@ const GRADE = /* glsl */ `
     // fires. Keep the bright spectral afterimages in their own colours.
     if (uSandevistan > 0.0) {
       vec3 teal = mix(vec3(0.0, 0.032, 0.058), vec3(0.02, 0.77, 0.64), smoothstep(-0.045, 0.68, l));
-      vec3 lime = mix(teal, vec3(0.82, 1.0, 0.34), smoothstep(0.54, 0.91, l));
+      vec3 mint = mix(teal, vec3(0.74, 1.0, 0.88), smoothstep(0.54, 0.91, l));
       float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-      c = mix(c, lime, uSandevistan * (0.86 - 0.72 * smoothstep(0.41, 0.83, chroma)));
+      c = mix(c, mint, uSandevistan * 0.34 * (1.0 - smoothstep(0.16, 0.57, chroma)));
     }
     c = uLift + max(c, 0.0) * (1.0 - uLift);
     outputColor = vec4(pow(max(c, 0.0), vec3(2.2)), inputColor.a);

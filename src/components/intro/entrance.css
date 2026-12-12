@@ -19,7 +19,7 @@
   --cover: url("../../assets/Intro/night-wide-small.webp");
   overflow: hidden;
 }
-.night-poster, .night-poster img, .night-poster canvas, .night-poster::after {
+.night-poster, .night-poster picture img, .night-poster canvas, .night-poster::after {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -27,9 +27,20 @@
   pointer-events: none;
 }
 .entrance .night-poster { position: fixed; }
+.s4-registration {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: 172px;
+  max-width: none;
+  transform: scale(0);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
 /* A tiny copy sits under the full-size WebP so slow decoders never
    leave the lower half of the painting blank as the rows arrive. */
-.night-poster img {
+.night-poster picture img {
   object-fit: cover;
   object-position: var(--focus);
   background: var(--cover) var(--focus) / cover no-repeat;
@@ -152,7 +163,7 @@
    vertically would lose either the moon or the Audi. */
 @media (min-aspect-ratio: 19/10) {
   .night-poster { background: #050915; }
-  .night-poster img {
+  .night-poster picture img {
     inset: 0 0 0 auto;
     width: 182svh;
     --focus: 50% 30%;

@@ -208,6 +208,11 @@ function createRenderDiagnostics(renderer) {
 
 export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, reduced = false, effects = [], signs = null } = {}) {
   const quality = { ...TIERS[tier] };
+  // The clean 1080p master is cropped inside the letterbox. Include
+  // the bars in the development renderer's budget for that take only.
+  if (import.meta.env.DEV && tier === "high" && new URLSearchParams(window.location.search).get("capture") === "1080") {
+    quality.pixels = 2.56e6;
+  }
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: false,
@@ -1290,6 +1295,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // or the programs made here are not the ones the frames use.
     // Establish the hero camera for sorting and culling the crowd.
     crowd?.update(camera);
+    // Bind the eight billboard textures before prepare() enumerates
+    // material uniforms. Otherwise the first aerial frame uploads every
+    // poster at once, right as the cut opens across David's eyes.
+    if (intro) city.boards.update(0, activeBoard());
     // (load: and the people's light, whose first bake that asks for and
     // which runs a step a task, crowd-light.js: waited for, so the first
     // frame's people are lit the same on every load, and once the programs
@@ -2194,11 +2203,20 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     const dose = post.grade.uniforms.get("uSandevistan");
     dose.value = s < DROP ? 0 : 1 - THREE.MathUtils.smoothstep(s - DROP, 1.56, 2.86);
     cineGlitch = g;
-    draw(dt);
-    dose.value = 0;
-    ink.value = 0;
-    cineGlitch = -1;
-    if (car && s >= IGNITION && s < HANDOFF) return car.inkMarks(camera);
+    // The first corner passes close enough to the pavement that the
+    // walkers would cut through the six earlier exposures of the car.
+    const extras = s >= DROP && s < HANDOFF ? crowd?.mesh : null;
+    const visible = extras?.visible;
+    if (extras) extras.visible = false;
+    try {
+      draw(dt);
+    } finally {
+      if (extras) extras.visible = visible;
+      dose.value = 0;
+      ink.value = 0;
+      cineGlitch = -1;
+    }
+    if (car && s >= IGNITION && s < HANDOFF) return car.inkMarks(camera, s - DROP);
   };
 
   /**

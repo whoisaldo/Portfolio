@@ -1,6 +1,6 @@
 // The 2D drive for the full cut when there is no WebGL context. It shares
 // the starter motor, dial, impact drawing and tyre sounds of the live S4.
-import { CITY_IN, DAVID, DROP, IGNITION, KICK, REVEAL, TRAIL } from "../../lib/cues.js";
+import { CITY_IN, DAVID, DROP, IGNITION, KICK, LIVE_S4, REVEAL, TRAIL } from "../../lib/cues.js";
 import {
   BLACK,
   MINT,
@@ -22,6 +22,8 @@ import {
 } from "./ink.js";
 import { overStreet } from "./chase.js";
 import { abyss } from "./fall.js";
+import { matchProfile, rearRegistration, rushDrawing } from "./registration.js";
+import { tyreSpray } from "./reflections.js";
 import { skyline } from "./rail.js";
 
 function road(film, t, track, level) {
@@ -67,12 +69,13 @@ function rear(film, s) {
   const base = h * 0.6 + 0.27 * span;
   const x = w * 0.56 - span * 0.61 - 0.095 * w * charge;
   road(film, t, charge, h * 0.7);
-  if (!ready(images.slide)) return;
+  if (!ready(images.slide) || !ready(images.plate)) return;
   g.save();
   g.translate(x, base - 685 * unit);
   g.scale(unit, unit);
   g.translate(0, Math.sin(53 * t) * punch * 3);
   g.drawImage(images.slide, 0, 0, 1254, 721, 0, 0, 1254, 721);
+  rearRegistration(g, images.plate);
   brakeLight(g, punch);
   g.restore();
 }
@@ -106,7 +109,7 @@ function body(image) {
 
 function slide(film, s, drift) {
   const { g, w, h, images, expose } = film;
-  const t = drift ? ramp(DROP + 0.32, REVEAL, s) : ramp(IGNITION + 1.83, DAVID, s);
+  const t = drift ? ramp(LIVE_S4, REVEAL, s) : ramp(IGNITION + 1.83, DAVID, s);
   const speed = drift ? t * 7 + t * t * 5 : t * t * 2;
   const exit = smooth(ramp(0.54, 1, t));
   const pan = out(ramp(0, 0.46, t));
@@ -119,9 +122,19 @@ function slide(film, s, drift) {
   road(film, t * 2, speed, h * 0.615);
   if (!ready(images.slide)) return;
   const pavement = (film.body ??= body(images.slide));
+  let pose;
   g.save();
-  g.translate(x, y);
-  g.scale(unit, unit);
+  if (drift) {
+    const { tall, photo } = rushDrawing(film);
+    pose = matchProfile(film, photo, tall, s - LIVE_S4, x, y, unit);
+    g.translate(pose.x, pose.y);
+    g.rotate(pose.roll);
+    g.scale(pose.scale, pose.scale);
+    g.translate(-200, -246);
+  } else {
+    g.translate(x, y);
+    g.scale(unit, unit);
+  }
   g.save();
   g.translate(0, 772);
   g.scale(1, -0.69);
@@ -129,7 +142,7 @@ function slide(film, s, drift) {
   g.drawImage(pavement, 0, 0);
   g.restore();
   if (drift) {
-    const fan = smooth(ramp(0, 0.24, t)) * (1 - smooth(ramp(0.49, 0.83, t)));
+    const fan = (0.56 + 0.44 * smooth(ramp(0, 0.24, t))) * (1 - smooth(ramp(0.49, 0.83, t)));
     for (let i = TRAIL.length - 1; i >= 0; i--) {
       const n = (i + 1) * fan;
       g.globalAlpha = fan * (0.9 - 0.07 * i);
@@ -145,6 +158,12 @@ function slide(film, s, drift) {
   flare(g, 200, 246, 144, WHITE, 0.02);
   glow(g, 1221, 201, 155, PINK, 0.69);
   g.restore();
+  if (pose && s < DROP + 0.69) {
+    // Contact is directly under the front axle in the side drawing.
+    const a = pose.scale * Math.cos(pose.roll),
+      b = pose.scale * Math.sin(pose.roll);
+    tyreSpray(film, s - DROP, pose.x + 180 * a - 194 * b, pose.y + 180 * b + 194 * a);
+  }
   focus(g, w * 0.34, h * 0.57, w, h, s, 0.52, drift ? MINT : BLACK, 0.7 + pan, 82);
 }
 
