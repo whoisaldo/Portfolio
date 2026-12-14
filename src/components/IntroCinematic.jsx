@@ -8,8 +8,8 @@ import { runningContext, setSoundEnabled, unlockAudio } from "../lib/audio";
 import { getLevels, isTrackPlaying, setDuck, songTime, startAmbient, stopAmbient } from "../lib/ambient";
 import { cancelIntroSfx, scheduleIntroSfx } from "../lib/intro-sfx";
 import { createIntroClock, frameFor, illustratedTime, impactAt } from "../lib/intro-clock";
-import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, EYE_SLASH, EXTEND, HERO_IN, INTRO_GAIN, REVEAL, startOfCut } from "../lib/cues";
-import { getWorld, setStage, stage } from "../world/stage";
+import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, EYE_SLASH, EXTEND, HERO_IN, INTRO_GAIN, LUCY, REVEAL, TOSS, startOfCut } from "../lib/cues";
+import { getWorld, setStage, stage, subscribeStage } from "../world/stage";
 import { track } from "../lib/beacon";
 import NightPoster from "./intro/NightPoster";
 import { createManga } from "./intro/manga";
@@ -53,7 +53,7 @@ function Film({ run, close }) {
     let active = true;
     audio.then(async (ok) => {
       if (!ok || !active) return;
-      const playing = await startAmbient({ offset: () => frameTime.current, gain: INTRO_GAIN, fade: 0.15 });
+      const playing = await startAmbient({ offset: () => frameTime.current, gain: INTRO_GAIN, fade: 0.15, intro: true });
       if (!playing) return;
       if (!active) {
         if (ended.current) setDuck(CRUISE_GAIN);
@@ -76,8 +76,6 @@ function Film({ run, close }) {
     const root = document.documentElement;
     const el = screen.current;
     const base = startOfCut(mode);
-    const cut = { illustrated, short };
-    const revealAt = illustrated ? REVEAL - 0.75 : HERO_IN;
     const manga = createManga(art.current, run);
     if (!manga) return finish();
     const clock = createIntroClock(base, performance.now());
@@ -90,24 +88,91 @@ function Film({ run, close }) {
     let revealed = false;
     let streetDrawn = false;
     let driftDrawn = false;
+    let liveWorld = world;
+    let useIllustrated = illustrated;
+    let act2Started = false;
+    let act3Started = false;
+    let fallbackPrepared = false;
+    let pagePrepared = false;
     setStage({ mode: "cinematic" });
     root.dataset.intro = "true";
-    if (world) {
+
+    const attachWorld = (next) => {
+      if (liveWorld || useIllustrated || !next || s >= EYE_SLASH) return;
+      liveWorld = next;
       root.dataset.introWorld = "true";
-      world.beginIntro();
+      liveWorld.beginIntro();
+      streetDrawn = false;
+      driftDrawn = false;
+    };
+
+    if (liveWorld) {
+      root.dataset.introWorld = "true";
+      liveWorld.beginIntro();
     }
+
+    const unsubStage = subscribeStage(() => {
+      if (!active || ended.current) return;
+      if (!liveWorld && !useIllustrated && stage.status === "ready") attachWorld(getWorld());
+      else if (!liveWorld && !useIllustrated && stage.status === "failed") {
+        useIllustrated = true;
+        manga.setIllustrated(true);
+      }
+    });
 
     const frame = (stamp) => {
       if (!active || ended.current) return;
-      if (world && world !== getWorld()) return finish();
+      if (liveWorld && liveWorld !== getWorld()) {
+        if (s < EYE_SLASH) {
+          liveWorld = null;
+          useIllustrated = true;
+          delete root.dataset.introWorld;
+          manga.setIllustrated(true);
+        } else {
+          return finish();
+        }
+      }
       const song = isTrackPlaying() ? songTime() : null;
       s = override ? override(stamp) : clock(stamp, song);
       if (s >= REVEAL) return finish();
       frameTime.current = s;
+
+      // Stage cel waves behind playback so Act 1 starts immediately while
+      // Act 2/3 and fallback drawings land well ahead of their cuts.
+      if (mode === "full") {
+        if (!act2Started && (!withSound || isTrackPlaying() || s >= 2.2)) {
+          act2Started = true;
+          manga.preload.prepareAct(2);
+        }
+        if (!act3Started && s >= TOSS) {
+          act3Started = true;
+          manga.preload.prepareAct(3);
+        }
+        if (!fallbackPrepared && !liveWorld && s >= LUCY) {
+          fallbackPrepared = true;
+          manga.preload.prepareFallback();
+        }
+      }
+      if (!pagePrepared && s >= LUCY) {
+        pagePrepared = true;
+        window.dispatchEvent(new Event("aly:prepare-page"));
+      }
+
+      if (!liveWorld && !useIllustrated) {
+        if (stage.status === "ready" && s < EYE_SLASH) {
+          attachWorld(getWorld());
+        } else if (stage.status === "failed" || s >= EYE_SLASH - 0.08) {
+          useIllustrated = true;
+          manga.setIllustrated(true);
+        }
+      }
+
+      const cut = { illustrated: useIllustrated, short };
+      const revealAt = useIllustrated ? REVEAL - 0.75 : HERO_IN;
       if (revealed !== (s >= revealAt)) {
         revealed = s >= revealAt;
         setIntroDone(revealed);
-        if (world) {
+        if (liveWorld) {
           root.dataset.introWorld = revealed ? "reveal" : "true";
           root.style.setProperty("--intro-duration", REVEAL - s + "s");
         }
@@ -119,21 +184,21 @@ function Film({ run, close }) {
       // Hold the first aerial frame behind the opaque launch drawing.
       // The moving ink exposes it over seven frames. A manual seek has
       // to redraw the WebGL buffer in the same task as its capture.
-      if (world) {
+      if (liveWorld) {
         if (!driftDrawn && shot === "david" && s >= DAVID + 0.32) {
-          world.renderCinematic(DROP);
+          liveWorld.renderCinematic(DROP);
           driftDrawn = true;
         } else if (
-          (!streetDrawn && shot === "extend" && s >= EXTEND + 0.4) ||
+          (!streetDrawn && s >= EXTEND + 0.4 && s < CITY_IN) ||
           (shot === "lunge" && s > EYE_SLASH && (held || !streetDrawn))
         ) {
-          world.renderCinematic(CITY_IN);
+          liveWorld.renderCinematic(CITY_IN);
           streetDrawn = true;
         } else if (shot === "world" || (shot === "rush" && s >= DROP + 0.16)) {
-          marks = world.renderCinematic(s, { shake: impactAt(s) });
+          marks = liveWorld.renderCinematic(s, { shake: impactAt(s) });
         }
       }
-      const visible = manga.draw(shot, condensed ? illustratedTime(s) : s, marks);
+      const visible = manga.draw(shot, condensed ? illustratedTime(s) : s, marks, !liveWorld || useIllustrated);
       if (el.dataset.cut !== visible) el.dataset.cut = visible;
 
       const left = Math.ceil(REVEAL - s);
@@ -164,7 +229,7 @@ function Film({ run, close }) {
         now: () => s,
         levels: getLevels,
         ready: manga.ready,
-        path: () => illustrated ? "illustrated" : "world",
+        path: () => (useIllustrated || !liveWorld ? "illustrated" : "world"),
         seek: (to, hold = false) => {
           const origin = performance.now();
           held = hold;
@@ -177,16 +242,17 @@ function Film({ run, close }) {
 
     return () => {
       active = false;
+      unsubStage();
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
-      world?.endIntro();
+      liveWorld?.endIntro();
       delete root.dataset.introWorld;
       delete root.dataset.intro;
       root.style.removeProperty("--intro-duration");
       setStage({ mode: "stage" });
       if (import.meta.env.DEV) delete window.__intro;
     };
-  }, [run, world, illustrated, condensed, short, mode, finish]);
+  }, [run, world, withSound, illustrated, condensed, short, mode, finish]);
 
   return (
     <div
@@ -251,10 +317,11 @@ export default function IntroCinematic() {
   useEffect(() => {
     const start = ({ detail }) => {
       const world = stage.status === "ready" ? getWorld() : null;
+      const worldEligible = document.documentElement.dataset.world === "on" && stage.status !== "failed";
       setRun({
         ...detail,
         world,
-        illustrated: !world,
+        illustrated: detail.mode === "full" ? !worldEligible : !world,
         startedAt: performance.now(),
       });
     };

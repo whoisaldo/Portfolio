@@ -3,7 +3,7 @@ import { usePrefersReducedMotion } from "../../hooks";
 import { overpass } from "./overpass";
 import plateArt from "../../assets/Intro/choom.svg?inline";
 import { coverRegistration } from "./registration";
-import { covers, coverLayout, defaultCover } from "./cover";
+import { covers, coverLayout, defaultCover, defaultCoverAvif } from "./cover";
 
 // One inexpensive rain pass over the painted street. Drops fall through
 // three depths. Only drops that land on the near road make ripples.
@@ -111,7 +111,13 @@ export default function NightPoster({ rain = false, brake }) {
   return (
     <div className="night-poster" aria-hidden="true">
       <picture>
-        {covers.map(({ media, src }) => <source key={media} media={media} srcSet={src} />)}
+        {covers.map(({ media, avif, src }) => (
+          <React.Fragment key={media}>
+            <source media={media} type="image/avif" srcSet={avif} />
+            <source media={media} type="image/webp" srcSet={src} />
+          </React.Fragment>
+        ))}
+        <source type="image/avif" srcSet={defaultCoverAvif} />
         <img ref={plate} src={defaultCover} alt="" decoding="async" fetchPriority="high" />
       </picture>
       <img ref={registration} className="s4-registration" src={plateArt} alt="" />

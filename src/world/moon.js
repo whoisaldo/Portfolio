@@ -8,15 +8,15 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { worldMoonUrl } from "../data/world-assets.js";
-import { bitmapTexture } from "./pictures.js";
+import { bitmapTexture, fallbackTexture } from "./pictures.js";
 
 let pending = null;
 
 export function preloadMoon() {
   if (!pending) {
-    pending = bitmapTexture(worldMoonUrl, true).catch((err) => {
+    pending = bitmapTexture(worldMoonUrl, true, { priority: "low" }).catch(() => {
       pending = null;
-      throw err;
+      return fallbackTexture([8, 8, 12, 255]);
     });
   }
   return pending;

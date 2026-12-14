@@ -46,7 +46,7 @@ export function createTowers(meshes, shared, { reflectLayer = 2, anchors = new M
     parts.push(g);
     mesh.removeFromParent();
   }
-  if (!parts.length) return { update() {}, dispose() {} };
+  if (!parts.length) return { setVisible() {}, update() {}, dispose() {} };
   const geometry = parts.length === 1 ? parts[0] : mergeGeometries(parts, false);
   if (parts.length > 1) parts.forEach((g) => g.dispose());
   const lits = new Float32Array(8).fill(0.3);
@@ -225,6 +225,10 @@ export function createTowers(meshes, shared, { reflectLayer = 2, anchors = new M
 
   return {
     mesh,
+    setVisible(on) {
+      mesh.visible = on;
+      if (beams && !on) beams.visible = false;
+    },
     update(dt, activeSlugs) {
       const a = 1 - Math.exp(-dt * 5);
       crowns.forEach((c, i) => {
@@ -234,7 +238,7 @@ export function createTowers(meshes, shared, { reflectLayer = 2, anchors = new M
         if (c.order < 8) shared.uTowerLit.value[c.order] = c.lit;
       });
       // No beams, no draw.
-      if (beams) beams.visible = crowns.some((c) => c.lit > 0.36);
+      if (beams) beams.visible = mesh.visible && crowns.some((c) => c.lit > 0.36);
     },
     dispose() {
       mesh.removeFromParent();

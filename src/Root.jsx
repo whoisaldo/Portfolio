@@ -19,7 +19,7 @@ import { preload } from "react-dom";
 import { Navigate, useLocation } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { PLAYGROUND, atPlayground, sections } from "./data/site";
-import { currentCover } from "./components/intro/cover";
+import { currentCoverAvif } from "./components/intro/cover";
 
 const App = lazy(() => import("./App.jsx"));
 const Front = lazy(() => import("./front/Front.jsx"));
@@ -44,7 +44,7 @@ export default function Root() {
   const front = isFront(pathname);
   // Start the painting before the lazy shell can request the 3D city.
   if (atPlayground(pathname) && typeof window !== "undefined") {
-    preload(currentCover(), { as: "image", fetchPriority: "high" });
+    preload(currentCoverAvif(), { as: "image", type: "image/avif", fetchPriority: "high" });
   }
 
   if (isRecruiters(pathname) || isWorkIndex(pathname)) {

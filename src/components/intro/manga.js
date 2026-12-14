@@ -106,10 +106,10 @@ const panels = {
 export function createManga(canvas, { mode, illustrated, cels }) {
   const g = canvas.getContext("2d");
   if (!g) return null;
-  const full = mode === "full" || illustrated;
   const preload = cels ?? loadCels();
   preload.prepare(mode, illustrated);
   const film = { g, images: preload.images, illustrated, condensed: illustrated && mode === "short" };
+  let full = mode === "full" || illustrated;
   const pixels = illustrated ? 960000 : 2100000;
   let visible = full ? "roof" : "world";
   let last;
@@ -124,19 +124,31 @@ export function createManga(canvas, { mode, illustrated, cels }) {
     film.h = canvas.height = Math.round(height * scale);
     film.portrait = width < height * 0.88;
     film.bleed = canvas.offsetTop * scale;
-    preload.fit(tallRush(width, height));
+    if (mode === "short") preload.fit(tallRush(width, height));
     last = null;
   };
   resize();
   return {
     resize,
-    ready: import.meta.env.DEV ? () => Promise.all(Object.values(preload.images).map((img) => img.decode())) : undefined,
-    draw(shot, s, marks) {
+    setIllustrated(next) {
+      film.illustrated = next;
+      film.condensed = next && mode === "short";
+      full = mode === "full" || next;
+      if (next) preload.prepareFallback();
+    },
+    preload,
+    ready: import.meta.env.DEV
+      ? () => {
+          if (mode === "full") preload.prepareAll(film.illustrated);
+          return Promise.all(Object.values(preload.images).map((img) => img.decode().catch(() => {})));
+        }
+      : undefined,
+    draw(shot, s, marks, keepFallback = film.illustrated) {
       film.marks = marks;
       // The development player allows scrubbing back to any drawing.
       if (import.meta.env.PROD && full) {
         if (!leftTrain && s >= LUCY) {
-          preload.leaveTrain(illustrated);
+          preload.leaveTrain(keepFallback);
           leftTrain = true;
         }
         if (!leftSprint && s >= CITY_IN) {

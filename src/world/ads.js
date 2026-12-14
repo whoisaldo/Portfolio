@@ -14,7 +14,7 @@ import { COMMON } from "./glsl.js";
 import { FONT, tube } from "./signs.js";
 import { worldAdUrl } from "../data/world-assets.js";
 import { WORLD_SIGNS } from "../data/world.js";
-import { bitmapTexture } from "./pictures.js";
+import { bitmapTexture, fallbackTexture } from "./pictures.js";
 
 const BRANDS = ["kiroshi", "nicola"];
 
@@ -22,9 +22,13 @@ let pending = null;
 
 export function preloadAds() {
   if (!pending) {
-    pending = Promise.all(BRANDS.map((b) => bitmapTexture(worldAdUrl[b], false))).catch((err) => {
+    pending = Promise.all(
+      BRANDS.map((b) =>
+        bitmapTexture(worldAdUrl[b], false).catch(() => fallbackTexture([8, 8, 12, 255])),
+      ),
+    ).catch(() => {
       pending = null;
-      throw err;
+      return BRANDS.map(() => fallbackTexture([8, 8, 12, 255]));
     });
   }
   return pending;

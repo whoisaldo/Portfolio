@@ -1,7 +1,7 @@
 // Playground's title screen is also its loading screen. An early click
 // unlocks Web Audio immediately, then waits once for the live camera.
 // Skip, a failed build, or a stalled connection always lets the visitor in.
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { ArrowUpRight, ChevronsRight, FastForward, ScanEye, Volume2, VolumeX } from "lucide-react";
 import { useFocusTrap, useMediaQuery, usePrefersReducedMotion } from "../hooks";
@@ -9,7 +9,7 @@ import { atPlayground } from "../data/site";
 import { profile } from "../data/profile";
 import { setSoundEnabled, soundEnabled, unlockAudio } from "../lib/audio";
 import { prefetchTrack, startAmbient, stopAmbient } from "../lib/ambient";
-import { prefetchWorld } from "../world/load";
+import { deferWorldBoot, prefetchWorld, releaseWorldBoot, waitWorldBoot } from "../world/load";
 import { coverWorld, getWorld, stage, useStage } from "../world/stage";
 import { LOAD_STEPS, useBytes, useLoaded } from "../world/progress";
 import { backFromWork, DOOR_OPEN, introModeForThisLoad, markIntroSeen, setIntroDone, startIntro } from "../lib/intro";
@@ -25,6 +25,7 @@ import lettering from "../assets/Intro/night-title.svg";
 import "./intro/entrance.css";
 
 const MAX_WAIT = 9000;
+const MAX_OPENING_WAIT = 1400;
 const loading = () => document.documentElement.dataset.world === "on" && stage.status === "loading";
 
 // Only this small part of the door rerenders as bytes arrive. Reserve a
@@ -32,7 +33,7 @@ const loading = () => document.documentElement.dataset.world === "on" && stage.s
 function LoadMeter() {
   const done = useLoaded();
   const bytes = useBytes();
-  const kb = { code: 440, city: 1600, car: 2040, holo: 150, ads: 230, koi: 80, moon: 70 };
+  const kb = { code: 440, city: 1600, car: 806, holo: 150, ads: 230, koi: 80 };
   let loaded = 0;
   let total = 1050;
   for (const key of LOAD_STEPS) {
@@ -68,14 +69,34 @@ function TitleScreen({ mode, onEnter }) {
   const seconds = Math.round(REVEAL - startOfCut(mode));
 
   useFocusTrap(panel, true, () => navigate("/"), { isolate: true });
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.gated = "true";
     coverWorld("door", true);
-    prefetchWorld();
+    if (mode === "full") {
+      cels.current ??= loadCels();
+      cels.current.prepare(mode, !live);
+      const audioP = sound ? prefetchTrack() : Promise.resolve(null);
+      // Give rails, ncart, and the 664 KB intro audio stem first claim on a
+      // slow connection (capped at 3.2s; ~40ms on Wi-Fi) before 3D chunks start.
+      deferWorldBoot(Promise.allSettled([cels.current.waitOpening(1800), audioP]), 3200);
+    } else {
+      releaseWorldBoot();
+    }
     return () => {
       delete document.documentElement.dataset.gated;
       coverWorld("door", false);
+      if (!through.current) cels.current?.cancel?.();
+      if (!through.current || mode !== "full") releaseWorldBoot();
     };
+    // Initial mode setup on title mount; toggling sound or live status updates separately.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+  useEffect(() => {
+    let alive = true;
+    waitWorldBoot().then(() => {
+      if (alive) prefetchWorld();
+    });
+    return () => { alive = false; };
   }, []);
   useEffect(() => {
     if (mode !== "off" && status === "ready") getWorld()?.prepareIntro();
@@ -89,40 +110,61 @@ function TitleScreen({ mode, onEnter }) {
     if (sound) prefetchTrack();
   }, [sound]);
 
-  const enter = useCallback((skip) => {
+  const launch = useCallback((skip) => {
     if (through.current) return;
-    if (sound) audio.current ??= unlockAudio();
-    if (!skip && mode !== "off" && loading() && !timedOut) {
-      setWaiting(true);
-      return;
-    }
     through.current = true;
     setSoundEnabled(sound);
     track("door", sound ? "sound" : "silent");
-    onEnter();
+    if (skip || mode !== "full") releaseWorldBoot();
+    onEnter(skip || mode === "off" || mode === "short");
     if (skip || mode === "off") {
+      cels.current?.cancel?.();
       if (skip) markIntroSeen();
       setIntroDone(true);
       if (sound) audio.current?.then((ok) => {
         if (ok && atPlayground(window.location.pathname) && !document.documentElement.dataset.gated && soundEnabled()) {
-          startAmbient({ offset: DROP, gain: CRUISE_GAIN });
+          startAmbient({ offset: DROP, gain: CRUISE_GAIN, intro: true });
         }
       });
       return;
     }
     setIntroDone(false);
     startIntro({ mode, withSound: sound, audio: audio.current, cels: cels.current });
-  }, [sound, mode, timedOut, onEnter]);
+  }, [sound, mode, onEnter]);
+
+  const enter = useCallback((skip) => {
+    if (through.current) return;
+    if (sound) audio.current ??= unlockAudio();
+    // The full cut has 24 seconds of 2D manga before WebGL appears at CITY_IN.
+    // Never hold the visitor on the door waiting for WebGL; only ensure the
+    // opening train cels have landed (bounded to 1.4s). The short cut begins
+    // directly on the live boulevard so it still waits for the 3D scene.
+    if (!skip && mode === "full") {
+      cels.current ??= loadCels();
+      if (!cels.current.hasOpening()) {
+        setWaiting(true);
+        cels.current.waitOpening(MAX_OPENING_WAIT).then(() => launch(false));
+        return;
+      }
+      launch(false);
+      return;
+    }
+    if (!skip && mode === "short" && loading() && !timedOut) {
+      setWaiting(true);
+      return;
+    }
+    launch(skip);
+  }, [sound, mode, timedOut, launch]);
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting || mode !== "short") return;
     const id = window.setTimeout(() => setTimedOut(true), MAX_WAIT);
     return () => window.clearTimeout(id);
-  }, [waiting]);
+  }, [waiting, mode]);
 
   useEffect(() => {
-    if (waiting && (status !== "loading" || timedOut || mode === "off")) enter(false);
-  }, [waiting, status, timedOut, mode, enter]);
+    if (waiting && mode === "short" && (status !== "loading" || timedOut)) launch(false);
+  }, [waiting, status, timedOut, mode, launch]);
 
   return (
     <div
@@ -209,14 +251,23 @@ function TitleScreen({ mode, onEnter }) {
   );
 }
 
-export default function EntryGate() {
+export default function EntryGate({ onGateChange }) {
   const location = useLocation();
   const navigation = useNavigationType();
   const [back] = useState(() => Boolean(backFromWork(location.key, navigation)));
   const [open, setOpen] = useState(!back);
   const [mode, setMode] = useState(() => introModeForThisLoad(location.state?.door));
   const reduced = usePrefersReducedMotion();
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback((mountPageNow = true) => {
+    setOpen(false);
+    onGateChange?.({ open: false, mountPageNow });
+  }, [onGateChange]);
+
+  useLayoutEffect(() => {
+    onGateChange?.({ open: !back, mountPageNow: back || reduced || mode === "off" });
+    // Report initial gate state once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const onDoor = () => {
@@ -224,11 +275,12 @@ export default function EntryGate() {
       setIntroDone(false);
       setMode("full");
       setOpen(true);
+      onGateChange?.({ open: true, mountPageNow: false });
       jumpToY(0);
     };
     window.addEventListener(DOOR_OPEN, onDoor);
     return () => window.removeEventListener(DOOR_OPEN, onDoor);
-  }, []);
+  }, [onGateChange]);
 
   // Back from a work page restores the reader's position and sound without
   // playing the intro again. Some browsers still need a fresh gesture.

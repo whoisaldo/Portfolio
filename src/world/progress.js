@@ -10,7 +10,7 @@
 // screen moves with them rather than waiting for each to finish.
 import { useSyncExternalStore } from "react";
 
-export const LOAD_STEPS = ["code", "city", "car", "holo", "ads", "koi", "moon"];
+export const LOAD_STEPS = ["code", "city", "car", "holo", "ads", "koi"];
 
 const loaded = new Set();
 const bytes = new Map();

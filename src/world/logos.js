@@ -15,15 +15,19 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { COMMON } from "./glsl.js";
 import { worldLogos } from "../data/world-assets.js";
 import { towers as TOWERS } from "../data/world.js";
-import { bitmapTexture } from "./pictures.js";
+import { bitmapTexture, fallbackTexture } from "./pictures.js";
 
 let pending = null;
 
-export function preloadLogos() {
+export function preloadLogos(priority = "low") {
   if (!pending) {
-    pending = bitmapTexture(worldLogos.url, false).catch((err) => {
+    const avifUrl = worldLogos.url.replace(/\.webp(?=$|\?)/, ".avif");
+    pending = (avifUrl !== worldLogos.url
+      ? bitmapTexture(avifUrl, false, { priority, retries: 0 }).catch(() => bitmapTexture(worldLogos.url, false, { priority }))
+      : bitmapTexture(worldLogos.url, false, { priority })
+    ).catch(() => {
       pending = null;
-      throw err;
+      return null;
     });
   }
   return pending;
@@ -32,13 +36,10 @@ export function preloadLogos() {
 const IDLE = 0.2;
 const SWEEP_SECONDS = 0.6;
 
-export async function createLogos(anchors, shared, { reflectLayer = 2, maxAnisotropy = 4 } = {}) {
-  const source = await preloadLogos();
-  const map = source.clone();
-  map.flipY = false;
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = maxAnisotropy;
-  map.needsUpdate = true;
+export function createLogos(anchors, shared, { reflectLayer = 2, maxAnisotropy = 4 } = {}) {
+  let map = fallbackTexture([0, 0, 0, 0]);
+  let disposed = false;
+  let requested = false;
 
   const parts = [];
   const marks = [];
@@ -64,7 +65,7 @@ export async function createLogos(anchors, shared, { reflectLayer = 2, maxAnisot
     }
     marks.push({ slug: tower.slug, lit: IDLE, sweep: 1, on: false });
   }
-  if (!parts.length) return { update() {}, dispose() { map.dispose(); } };
+  if (!parts.length) return { load() {}, update() {}, dispose() { disposed = true; map.dispose(); } };
   const geometry = parts.length === 1 ? parts[0] : mergeGeometries(parts, false);
   if (parts.length > 1) parts.forEach((g) => g.dispose());
 
@@ -139,9 +140,27 @@ export async function createLogos(anchors, shared, { reflectLayer = 2, maxAnisot
   mesh.frustumCulled = false;
   mesh.layers.enable(reflectLayer);
 
+  const load = (priority = "low") => {
+    if (requested || disposed) return;
+    requested = true;
+    preloadLogos(priority).then((source) => {
+      if (disposed || !source) return;
+      const next = source.clone();
+      next.flipY = false;
+      next.colorSpace = THREE.SRGBColorSpace;
+      next.anisotropy = maxAnisotropy;
+      next.needsUpdate = true;
+      map.dispose();
+      map = next;
+      material.uniforms.uMap.value = map;
+    });
+  };
+
   return {
     mesh,
+    load,
     update(dt, activeSlugs) {
+      if (activeSlugs?.length) load();
       const a = 1 - Math.exp(-dt * 5);
       marks.forEach((m, i) => {
         const on = activeSlugs.includes(m.slug);
@@ -154,6 +173,7 @@ export async function createLogos(anchors, shared, { reflectLayer = 2, maxAnisot
       });
     },
     dispose() {
+      disposed = true;
       mesh.removeFromParent();
       geometry.dispose();
       material.dispose();

@@ -26,8 +26,9 @@ import { TIERS, ADAPT } from "./quality.js";
 import { createSharedUniforms } from "./glsl.js";
 import { createCity, preloadCity, preloadPack, PACKS, GARAGE_PACK, hasGaragePack, REFLECT_LAYER, MIRROR_LAYER } from "./city.js";
 import { preloadHolo } from "./holo.js";
-import { preloadMoon } from "./moon.js";
 import { preloadAds } from "./ads.js";
+import { preloadAdverts } from "./materials.js";
+import { preloadLogos } from "./logos.js";
 import { createCover } from "./cover.js";
 import { createKoi, preloadKoi } from "./koi.js";
 import { createPlazaKoi } from "./plaza-koi.js";
@@ -66,6 +67,13 @@ import { GARAGE_PHOTOS_ENABLED } from "../components/garage/features.js";
 const carRuntime = Object.values(import.meta.glob("./garage-cars.js"))[0];
 const garageData = () => import("../components/garage/cars.js");
 
+const SECTION_PACKS = {
+  projects: ["plaza", "corpo"],
+  experience: ["corpo", "mega"],
+  about: ["corpo", "mega", "deck"],
+  stack: ["deck", "afterlife"],
+};
+
 // (load: the S4's model is in; see preloadWorld.)
 let carLanded = false;
 
@@ -76,6 +84,22 @@ export async function preloadWorld(tier) {
   // Start the build on the core while the S4 downloads. createWorldScene
   // waits for the model just before adding the car.
   step("car", preloadCar()).then(() => (carLanded = true), () => null);
+  // Start the 2D billboard atlas in parallel with the core GLB so warm() does
+  // not stall waiting for ads.webp after world-*.glb finishes.
+  void preloadAdverts(tier === "phone");
+  // If the visitor already skipped straight to a scrolled section (for example
+  // #experience or #projects), warm that section's primary district pack and
+  // tower logos right alongside the core so they commit immediately on ready.
+  if (
+    typeof document !== "undefined" &&
+    !document.documentElement.dataset.gated &&
+    !document.documentElement.dataset.intro &&
+    stage.mode !== "cinematic"
+  ) {
+    const primary = SECTION_PACKS[stage.section]?.[0];
+    if (primary && PACKS.includes(primary)) void preloadPack(tier, primary, "high").catch(() => {});
+    if (stage.section === "experience" || stage.section === "about") void preloadLogos("high").catch(() => {});
+  }
   // (load: and the traffic's models, a model a task while the files are
   // still coming; what is not made by then is made with the traffic, as
   // before. traffic.js makeTrafficAhead.)
@@ -86,13 +110,19 @@ export async function preloadWorld(tier) {
   })();
   let filesIn = false;
   const more = () => {
-    if (!filesIn && !ahead.next().done) setTimeout(more, 0);
+    if (filesIn) return;
+    const playing = typeof document !== "undefined" && document.documentElement.dataset.intro === "true";
+    if (ahead.next().done) return;
+    if (playing && typeof requestAnimationFrame === "function" && !document.hidden) {
+      requestAnimationFrame(more);
+    } else {
+      setTimeout(more, 0);
+    }
   };
   setTimeout(more, 0);
   await Promise.all([
     step("city", preloadCity(tier)),
     step("holo", preloadHolo()),
-    step("moon", preloadMoon()),
     step("ads", preloadAds()),
     step("koi", preloadKoi()),
   ]).finally(() => (filesIn = true));
@@ -283,9 +313,30 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
 
   let clearance = null;
   let lightIn = false;
-  const setUp = (c) => {
+  const isIntroPlaying = () => typeof document !== "undefined" && document.documentElement.dataset.intro === "true";
+  const yieldFrame = () =>
+    typeof document !== "undefined" && !document.hidden
+      ? new Promise((resolve) => requestAnimationFrame(resolve))
+      : new Promise((resolve) => setTimeout(resolve, 0));
+  const yieldQuick = () => {
+    if (typeof MessageChannel !== "undefined") {
+      return new Promise((resolve) => {
+        const ch = new MessageChannel();
+        ch.port1.onmessage = () => resolve();
+        ch.port2.postMessage(null);
+      });
+    }
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  const maybeYield = () => (isIntroPlaying() ? yieldFrame() : Promise.resolve());
+
+  const setUp = async (c) => {
     if (disposed) return c;
     city = c;
+    // Keep Experience tower crowns & logos hidden until their skyscraper packs
+    // (mega + corpo) commit so fast scrollers never see floating logos in empty sky.
+    c.towers?.setVisible?.(false);
+    if (c.logos?.mesh) c.logos.mesh.visible = false;
     c.light.ready.then(() => {
       if (disposed) return;
       lightIn = true;
@@ -299,12 +350,19 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       const r = (a.extras?.size ?? 50) / 2;
       return [a.position.x - r, a.position.z - r, a.position.x + r, a.position.z + r];
     });
-    skyline = createSkyline(scene, shared, {
+    await maybeYield();
+    if (disposed) return c;
+    citySliceStart = performance.now();
+    skyline = await createSkyline(scene, shared, {
       count: tier === "phone" ? 1200 : 2600,
       keepOut,
       reduced,
       facades: [c.maps.facade_t0, c.maps.facade_t1, c.maps.facade_t2],
+      between: cityBetween,
     });
+    if (disposed) return c;
+    await maybeYield();
+    if (disposed) return c;
     rain = createRain(scene, shared, { count: quality.rain, reduced });
     cover = createCover(renderer, LIGHT_BOUNDS, { size: tier === "phone" ? 1024 : 2048 });
     cover.render(c.root);
@@ -316,6 +374,16 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       shelterBox = new THREE.Box3(shelter.position.clone(), shelter.position.clone().add(new THREE.Vector3(...size)));
       rain.setShelter(shelterBox.min, shelterBox.max);
     }
+    if (isIntroPlaying()) {
+      await maybeYield();
+      citySliceStart = performance.now();
+      for (const step = makeTrafficAhead(); !step.next().done;) {
+        if (disposed) return c;
+        await cityBetween();
+      }
+    }
+    await maybeYield();
+    if (disposed) return c;
     traffic = createTraffic(scene, shared, {
       avs: quality.avs + (tier === "phone" ? 1 : 2),
       cars: quality.cars,
@@ -334,22 +402,77 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     });
     // (load: the S4's model, if it is not in yet; see preloadWorld. When it
     // is, the city goes on being made in the same breath, as it did.)
-    return carLanded ? withCar(c) : preloadCar().then(() => withCar(c));
+    if (!carLanded) await preloadCar();
+    return withCar(c);
   };
-  const withCar = (c) => {
+  let deferredCrowd = false;
+  let crowdTimer = null;
+  let packPrefetchTimer = null;
+  const makeCrowdNow = (c) => {
+    if (crowd || disposed || !c) return;
+    crowd = createCrowd(scene, shared, {
+      phone: tier === "phone",
+      reduced,
+      reflectLayer: REFLECT_LAYER,
+      walks: c.anchors.get("anchor_crowd")?.extras?.walks ?? [],
+      standers: c.anchors.get("anchor_people")?.extras?.stand ?? [],
+      cover,
+      traffic,
+      visibleSphere: c.visibility.testSphere,
+    });
+  };
+  const startDeferredCrowd = async () => {
+    if (crowdTimer !== null) {
+      clearTimeout(crowdTimer);
+      crowdTimer = null;
+    }
+    if (!deferredCrowd || crowd || disposed || !city) return;
+    deferredCrowd = false;
+    const cRef = city;
+    if (isIntroPlaying()) {
+      citySliceStart = performance.now();
+      for (const step = figuresAhead(); !step.next().done;) {
+        if (disposed) return;
+        await cityBetween();
+      }
+      await yieldFrame();
+      if (disposed || crowd) return;
+    }
+    makeCrowdNow(cRef);
+    if (!crowd || disposed) return;
+    crowd.update(camera);
+    compileFor([crowd.mesh], post.composer.inputBuffer);
+  };
+  const withCar = async (c) => {
+    if (disposed) return c;
+    await maybeYield();
     if (disposed) return c;
     car = createCar(scene, renderer, { road: c.road, anchors: c.anchors, light: c.light, layer: REFLECT_LAYER, mirrorLayer: MIRROR_LAYER, tier, reduced });
+    await maybeYield();
+    if (disposed) return c;
     shafts = createShafts(scene, c.anchors, shared);
-    crowd = createCrowd(scene, shared, { phone: tier === "phone", reduced, reflectLayer: REFLECT_LAYER, walks: c.anchors.get("anchor_crowd")?.extras?.walks ?? [], standers: c.anchors.get("anchor_people")?.extras?.stand ?? [], cover, traffic, visibleSphere: c.visibility.testSphere });
+    // During an intro boot, defer crowd construction (props-high.bin.gz +
+    // pedestrian populate/lay/light) until right after warm() finishes; the
+    // crowd is hidden during the chase anyway and finishes well before HANDOFF.
+    const introBoot = typeof document !== "undefined" && (Boolean(document.documentElement.dataset.gated) || Boolean(document.documentElement.dataset.intro));
+    if (introBoot) {
+      deferredCrowd = true;
+    } else {
+      makeCrowdNow(c);
+    }
     steam = createSteam(scene, shared, c.anchors, { reduced });
     steam?.setLights(c.roofLights);
     resize();
     plazaKoi = createPlazaKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    await maybeYield();
+    if (disposed) return c;
     // (load: the post chain's own programs first, while the GPU has nothing
     // else to build: an empty frame through it, the city's pass held back,
     // onto the canvas nobody sees yet. The first real frame built them, and
     // waited for them behind the city's.)
     post.prepare();
+    await maybeYield();
+    if (disposed) return c;
     // (load: the GPU's process starts building the city's programs now,
     // while the people are placed and the koi made; warm compiles what is
     // added after this and waits for all of it.)
@@ -357,14 +480,25 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     early.programs.push(...glassPrograms());
     const koiMade = createKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // (load: and the city's light, baked on a worker meanwhile; city.js.)
-    return Promise.all([koiMade, car.ready, c.light.ready]).then(([k]) => {
-      if (disposed) { k?.dispose(); return c; }
-      koi = k;
-      fitKoi();
-      return c;
-    });
+    const [k] = await Promise.all([koiMade, car.ready, c.light.ready]);
+    if (disposed) { k?.dispose(); return c; }
+    koi = k;
+    fitKoi();
+    return c;
   };
-  const building = createCity(scene, renderer, shared, { tier, quality, reduced, signs }).then(setUp);
+  let citySliceStart = performance.now();
+  const cityBetween = async () => {
+    if (!isIntroPlaying()) return;
+    if (performance.now() - citySliceStart < 5) return;
+    await yieldFrame();
+    citySliceStart = performance.now();
+  };
+  const building = (isIntroPlaying() ? yieldFrame() : Promise.resolve())
+    .then(() => {
+      citySliceStart = performance.now();
+      return createCity(scene, renderer, shared, { tier, quality, reduced, signs, between: cityBetween });
+    })
+    .then(setUp);
 
   // The lens: its field of view, and a vertical shift (see makePose). The
   // shift moves the frustum, not the camera, so a level camera keeps its
@@ -1012,7 +1146,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const adapt = { armed, sampling: false, t: 0, samples: [], shed: [], tried: [], p95: null, fade: null, reflectK: 0, trial: null };
   const startSampling = () => {
     adapt.sampling = true;
-    adapt.t = -0.3;
+    adapt.t = -0.1;
     adapt.samples.length = 0;
   };
   const shed = (what) => {
@@ -1046,7 +1180,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (!adapt.sampling) return;
     adapt.t += dt;
     if (adapt.t > 0 && interval > 0) adapt.samples.push(interval);
-    if (adapt.t < 2) return;
+    if (adapt.t < 0.35) return;
     adapt.sampling = false;
     const sorted = adapt.samples.slice().sort((a, b) => a - b);
     adapt.p95 = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] : null;
@@ -1170,13 +1304,81 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       adapt.armed = false;
       startSampling();
     }
-    if (running) resume();
-    else {
+    if (running) {
+      resume();
+    } else {
       if (stage.mode !== "cinematic" && !document.hidden) settle();
       pause();
     }
   };
   const unwatch = subscribeStage(check);
+  const primedPacks = new Map();
+  let crownsShown = false;
+  let crownsFallbackTimer = null;
+  const revealTowersIfReady = (force = false) => {
+    if (crownsShown || disposed || !city) return;
+    if (!force && !packsIn.includes("corpo")) return;
+    crownsShown = true;
+    if (crownsFallbackTimer !== null) {
+      clearTimeout(crownsFallbackTimer);
+      crownsFallbackTimer = null;
+    }
+    city.towers?.setVisible?.(true);
+    if (city.logos?.mesh) city.logos.mesh.visible = true;
+  };
+  const primePackNow = (name, { priority = false } = {}) => {
+    if (disposed || !city || !PACKS.includes(name) || packsIn.includes(name)) return Promise.resolve();
+    if (primedPacks.has(name)) return primedPacks.get(name);
+    const job = (async () => {
+      try {
+        const packScene = await retryStalledLoad(() => preloadPack(tier, name, priority ? "high" : "low"), () => !disposed);
+        if (disposed || !city || packsIn.includes(name)) return;
+        await construction.run(async () => {
+          if (disposed || !city || packsIn.includes(name)) return;
+          await between();
+          if (disposed || !city || packsIn.includes(name)) return;
+          await city.addPack(name, packScene, { beforeMerge: (part) => clearance?.add(part), between, ready: readyToDraw, deferBake: true });
+          if (disposed) return;
+          if (!packsIn.includes(name)) packsIn.push(name);
+          revealTowersIfReady();
+        }, priority ? { priority: true } : undefined);
+      } catch (err) {
+        primedPacks.delete(name);
+        if (!disposed && import.meta.env.DEV) console.warn(`[world] prime ${name} failed`, err);
+      }
+    })();
+    primedPacks.set(name, job);
+    return job;
+  };
+  const prefetchVisibleSection = () => {
+    if (disposed || stage.mode === "cinematic") return;
+    if (document.documentElement.dataset.gated || document.documentElement.dataset.intro) return;
+    const wanted = SECTION_PACKS[stage.section];
+    if (!wanted) return;
+    if (stage.section === "experience" || stage.section === "about") {
+      if (city?.logos) city.logos.load("high");
+      else void preloadLogos("high").catch(() => {});
+    }
+    if (!warmed) {
+      const primary = wanted[0];
+      if (primary && PACKS.includes(primary) && !packsIn.includes(primary)) {
+        void preloadPack(tier, primary, "high").catch(() => {});
+      }
+      return;
+    }
+    // Queue the primary section pack onto construction before secondary packs
+    // so a faster secondary download (e.g. mega) can never jump ahead of the
+    // visible hero buildings (e.g. corpo) or let garage unshift ahead of them.
+    const [primary, ...rest] = wanted;
+    const first = primary ? primePackNow(primary, { priority: true }) : Promise.resolve();
+    for (const name of rest) {
+      if (PACKS.includes(name) && !packsIn.includes(name)) void preloadPack(tier, name, "low").catch(() => {});
+      void first.then(() => {
+        if (!disposed) return primePackNow(name);
+      });
+    }
+  };
+  let unwatchPost = () => {};
 
   // ---- context loss ------------------------------------------------------------
   const onContextLost = (e) => {
@@ -1250,21 +1452,31 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     return new Promise((resolve) => {
       const tick = () => {
         if (disposed) return resolve();
+        const playing = isIntroPlaying();
+        const budget = playing ? 3 : 8;
+        const t = performance.now();
         while (next < programs.length && (programs[next].program === undefined || programs[next].isReady())) {
           if (programs[next].program !== undefined) programs[next].getUniforms();
           next++;
+          if (playing && performance.now() - t > budget) break;
         }
-        const t = performance.now();
+        let uploaded = 0;
         for (const p of pictures) {
-          if (performance.now() - t > 8) break;
+          if (performance.now() - t > budget) break;
+          if (playing && uploaded >= 1) break;
           if (!p.image || p.version === 0) continue;
           renderer.initTexture(p);
           pictures.delete(p);
+          uploaded++;
         }
         const late = performance.now() - t0 > PICTURES_MS;
         if (late) pictures.clear();
-        if (next < programs.length || pictures.size || !(late || ready())) setTimeout(tick, 4);
-        else resolve();
+        if (next < programs.length || pictures.size || !(late || ready())) {
+          if (playing && !document.hidden) requestAnimationFrame(tick);
+          else yieldQuick().then(tick);
+        } else {
+          resolve();
+        }
       };
       tick();
     });
@@ -1281,69 +1493,23 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     return lit;
   };
 
-  // Build the city, compile every material before anyone is looking, and
-  // draw one frame of the hero while the canvas is still invisible, so the
-  // first frame that counts has nothing left to set up.
-  const warm = async ({ intro = false } = {}) => {
-    await building;
-    if (disposed) return;
-    shots.poseOf("hero", 0, aspect, want);
-    copyPose(pose, want);
-    applyPose(pose, false);
-    posed = true;
-    // Compiled for the target they draw into (the composer's linear buffer),
-    // or the programs made here are not the ones the frames use.
-    // Establish the hero camera for sorting and culling the crowd.
-    crowd?.update(camera);
-    // Bind the eight billboard textures before prepare() enumerates
-    // material uniforms. Otherwise the first aerial frame uploads every
-    // poster at once, right as the cut opens across David's eyes.
-    if (intro) city.boards.update(0, activeBoard());
-    // (load: and the people's light, whose first bake that asks for and
-    // which runs a step a task, crowd-light.js: waited for, so the first
-    // frame's people are lit the same on every load, and once the programs
-    // and pictures are in, run out at once, crowd.js lightNow, rather than
-    // a step a task between everyone else's.)
-    await prepare(post.composer.inputBuffer, () => {
-      crowd?.lightNow?.();
-      return crowdLit();
-    });
-    if (disposed) return;
-    // Two real frames of the hero, under the door or the poster where
-    // nobody sees them, with nothing culled. Compiling is not everything a
-    // first frame does (buffers upload on first draw, and the drift's
-    // camera sees buildings the hero's does not), and the first frame
-    // anyone sees, the reveal or the page, should not stutter. A draw also
-    // tells the city things for the next one (the traffic's lamps learn the
-    // lens and the shop windows choose their trades).
-    const culled = [];
-    scene.traverse((o) => {
-      if (o.frustumCulled) {
-        culled.push(o);
-        o.frustumCulled = false;
-      }
-    });
-    // The aerial shot sees a different set of windows and signs. Upload
-    // those textures before the door opens, then restore the hero framing.
-    if (intro) {
-      introCamera(CITY_IN, aspect, want);
-      applyPose(want, false);
-      draw(0);
-      copyPose(want, pose);
-      applyPose(pose, false);
+  // Post-intro background downloads (garage room, S6, Corpo logos, and the 9
+  // distant district GLBs) stay off the network while the title screen or
+  // intro owns the pipe, then stream smoothly once the portfolio is live.
+  let warmed = false;
+  let postIntroStarted = false;
+  const schedulePostIntro = () => {
+    if (disposed || !warmed || postIntroStarted) return;
+    if (filming || stage.mode === "cinematic" || document.documentElement.dataset.gated || document.documentElement.dataset.intro) return;
+    postIntroStarted = true;
+    void startDeferredCrowd();
+    city?.logos?.load?.(stage.section === "experience" || stage.section === "about" ? "high" : "low");
+    prefetchVisibleSection();
+    if (!crownsShown && crownsFallbackTimer === null) {
+      crownsFallbackTimer = setTimeout(() => revealTowersIfReady(true), 6000);
     }
-    draw(0);
-    draw(0);
-    for (const o of culled) o.frustumCulled = true;
-    running = null;
-    check();
-    buildSearchlights().catch((err) => {
-      if (!disposed && import.meta.env.DEV) console.warn("[world] no searchlights", err);
-    });
-    // The hero has its first frames. Prepare the workshop next, at idle,
-    // before distant districts take the shared construction buffers. Give
-    // its downloads a bounded head start without awaiting car readiness.
-    if (!disposed) void idle().then(async () => {
+    // The hero has its first frames.
+    void idle().then(async () => {
       if (disposed) return;
       if (hasGaragePack(tier)) {
         if (!garageLoads) void prepareGarage().catch(() => false);
@@ -1357,6 +1523,126 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       }
       if (!disposed) void streamPacks();
     });
+  };
+
+  // Build the city, compile every material before anyone is looking, and
+  // draw warm-up frames paced across animation frames so neither the title
+  // nor a running 2D intro ever stutters.
+  const warm = async ({ intro = false } = {}) => {
+    await building;
+    if (disposed) return;
+    // Re-check whether the door or intro is still active now that building has
+    // finished: if the visitor skipped while building was in flight, treat this
+    // as a live portfolio landing rather than an intro warm-up.
+    const stillIntro = intro && (isIntroPlaying() || Boolean(document.documentElement.dataset.gated));
+    // If the visitor skipped or deep-linked straight to a scrolled section
+    // (such as #experience or #projects), commit that section's primary
+    // district pack before the first revealed frame so its skyscrapers and
+    // landmarks are already standing on frame 1 instead of popping in later.
+    if (!stillIntro && !isIntroPlaying() && !document.documentElement.dataset.gated) {
+      const primary = SECTION_PACKS[stage.section]?.[0];
+      if (primary && PACKS.includes(primary) && !packsIn.includes(primary)) {
+        if (stage.section === "experience" || stage.section === "about") city?.logos?.load?.("high");
+        let timer;
+        const packScene = await Promise.race([
+          preloadPack(tier, primary, "high").catch(() => null),
+          new Promise((resolve) => { timer = setTimeout(() => resolve(null), 600); }),
+        ]).finally(() => clearTimeout(timer));
+        if (disposed) return;
+        if (packScene && !packsIn.includes(primary)) {
+          await city.addPack(primary, packScene, { beforeMerge: (part) => clearance?.add(part), deferBake: true });
+          if (disposed) return;
+          packsIn.push(primary);
+          revealTowersIfReady();
+          cover?.render(city.root);
+          early = null;
+        }
+      }
+    }
+    if (!stillIntro && stage.position > 0.01) {
+      aim(0);
+      copyPose(pose, want);
+      applyPose(pose, false);
+      posed = false;
+    } else {
+      shots.poseOf("hero", 0, aspect, want);
+      copyPose(pose, want);
+      applyPose(pose, false);
+      posed = true;
+    }
+    // Establish the hero camera for sorting and culling the crowd.
+    crowd?.update(camera);
+    // Wait for compiled shaders and core textures without blocking on the 8
+    // plaza billboard posters (those decode off-thread right after warm).
+    await prepare(post.composer.inputBuffer, () => {
+      if (!isIntroPlaying()) crowd?.lightNow?.();
+      return crowdLit();
+    });
+    if (disposed) return;
+    // Spread warm-up draws across separate frames so they never stall a
+    // running 2D intro or title animation.
+    const culled = [];
+    scene.traverse((o) => {
+      if (o.frustumCulled) {
+        culled.push(o);
+        o.frustumCulled = false;
+      }
+    });
+    try {
+      if (stillIntro) {
+        await maybeYield();
+        if (disposed) return;
+        introCamera(CITY_IN, aspect, want);
+        applyPose(want, false);
+        draw(0);
+        copyPose(want, pose);
+        applyPose(pose, false);
+        await yieldFrame();
+        if (disposed) return;
+        draw(0);
+      } else {
+        draw(0);
+        await yieldFrame();
+        if (disposed) return;
+        draw(0);
+      }
+    } finally {
+      for (const o of culled) o.frustumCulled = true;
+    }
+    if (disposed) return;
+    warmed = true;
+    // Warm plaza billboards off-thread in the background without blocking ready.
+    city.boards.warm(activeBoard());
+    running = null;
+    check();
+    // If crowd was deferred during an intro boot, build it gently in the
+    // background now so it is populated and lit well before HANDOFF (33.4s).
+    if (deferredCrowd && !crowd && city) {
+      crowdTimer = setTimeout(() => { void startDeferredCrowd(); }, isIntroPlaying() ? 600 : 0);
+    }
+    // While the door is up (WebGL idle) or well into a full intro (after
+    // worldReady), pre-download mega/corpo/plaza at low priority; if still on
+    // the door, build them quietly too so Experience towers are already in.
+    if (isIntroPlaying() || document.documentElement.dataset.gated) {
+      const delay = isIntroPlaying() ? 4500 : 250;
+      packPrefetchTimer = setTimeout(() => {
+        packPrefetchTimer = null;
+        if (disposed) return;
+        for (const name of ["corpo", "mega", "plaza"]) {
+          if (!PACKS.includes(name)) continue;
+          if (!filming && document.documentElement.dataset.gated) {
+            void primePackNow(name);
+          } else {
+            void preloadPack(tier, name).catch(() => {});
+          }
+        }
+      }, delay);
+    }
+    buildSearchlights().catch((err) => {
+      if (!disposed && import.meta.env.DEV) console.warn("[world] no searchlights", err);
+    });
+    schedulePostIntro();
+    prefetchVisibleSection();
   };
 
   // (load) Work that waits on the GPU's process: a question it must answer
@@ -1377,15 +1663,17 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     filming = false;
     if (waiting.length && !slotArmed) arm();
   };
-  // The loading room gets the next upload without changing district order.
+  // The loading room gets the next upload when approaching or inside it; if
+  // the visitor jumped straight to Work or Experience, let their towers build.
+  const garageWanted = () => !stage.section || stage.section === "garage" || stage.section === "stack" || stage.section === "contact";
   const nextUpload = () => {
-    const first = garageAvailable === "loading" ? asks.findIndex((entry) => entry.garage) : -1;
+    const first = garageAvailable === "loading" && garageWanted() ? asks.findIndex((entry) => entry.garage) : -1;
     return asks.splice(first < 0 ? 0 : first, 1)[0];
   };
   const idleUploads = createGarageUploadPump({
-    batch: 4, budgetMs: 4,
+    batch: 4, budgetMs: 5,
     run: () => nextUpload()?.run(), pending: () => asks.length > 0,
-    canRun: () => garageAvailable === "loading" && !raf && !adapt.sampling && stage.mode !== "cinematic" && !disposed,
+    canRun: () => (garageAvailable === "loading" || asks.length > 0) && !raf && !adapt.sampling && stage.mode !== "cinematic" && !disposed,
   });
   const cancelledBuild = () => new DOMException("The world was disposed.", "AbortError");
   const queueUpload = (job, garage = false) => new Promise((resolve, reject) => {
@@ -1433,7 +1721,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // it times is the city's own frame, and a frame with a share of work in
   // it misses a fast display's refresh where the city's alone does not, so
   // the pass shed pixels a visitor's machine had to spare.)
-  const workAllowance = () => Math.max(1, Math.min(tier === "phone" ? 6 : 8, 16.7 - recentDrawMs - 2));
+  const workAllowance = () => Math.max(tier === "phone" ? 2 : 5, Math.min(tier === "phone" ? 7 : 11, 16.7 - recentDrawMs - 2));
   let workFrom = -Infinity;
   // Share the per-frame budget between districts, prioritising a
   // workshop the visitor is currently waiting for.
@@ -1455,7 +1743,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         slotArmed = false;
         return;
       }
-      const garageFirst = garageAvailable === "loading" ? waiting.findIndex((w) => w.garage) : -1;
+      const garageFirst = garageAvailable === "loading" && garageWanted() ? waiting.findIndex((w) => w.garage) : -1;
       const i = adapt.sampling ? -1 : garageFirst >= 0 ? garageFirst : 0;
       if (i < 0) {
         next = requestAnimationFrame(go);
@@ -1489,7 +1777,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // then built in when the page is idle, so its work never lands on a
   // scroll. A flight into a district before its pack is in sees the city's
   // far blocks there, as it did before the rebuild.
-  const idle = () => new Promise((resolve) => (window.requestIdleCallback ? window.requestIdleCallback(resolve, { timeout: 1500 }) : setTimeout(resolve, 50)));
+  const idle = () => new Promise((resolve) => (window.requestIdleCallback ? window.requestIdleCallback(resolve, { timeout: 100 }) : setTimeout(resolve, 16)));
   const packsIn = [];
   const construction = createGarageBuildQueue();
   const streamPacks = async () => {
@@ -1513,23 +1801,32 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     const loads = pending.map((entry) => entry.ready);
     for (const [i, name] of PACKS.entries()) {
       try {
+        if (packsIn.includes(name)) continue;
+        if (primedPacks.has(name)) {
+          await primedPacks.get(name);
+          if (disposed) return;
+          if (packsIn.includes(name)) continue;
+        }
         const { s: packScene, err } = await loads[i];
         if (err) throw err;
         if (disposed) return;
         await construction.run(async () => {
-        await idle();
+        if (packsIn.includes(name)) return;
         await between();
         if (disposed || !city) return;
         // (load: built a few milliseconds at a time between the page's frames,
         // and put in the city in one go, once what it draws is ready to be
-        // drawn; city.js, addPack, and readyToDraw below.)
-        await city.addPack(name, packScene, { beforeMerge: (part) => clearance?.add(part), between, ready: readyToDraw });
+        // drawn; city.js, addPack, and readyToDraw below. Lightmap re-blur and
+        // rain cover run once the batch finishes so skyscrapers commit fast.)
+        await city.addPack(name, packScene, { beforeMerge: (part) => clearance?.add(part), between, ready: readyToDraw, deferBake: true });
         if (disposed) return;
-        // (load: the rain's cover a moment later, in a moment of its own.)
-        await between();
-        if (disposed) return;
-        cover?.render(city.root);
-        packsIn.push(name);
+        if (name === "plaza") {
+          await between();
+          if (disposed) return;
+          cover?.render(city.root);
+        }
+        if (!packsIn.includes(name)) packsIn.push(name);
+        revealTowersIfReady();
         });
         if (disposed) return;
       } catch (err) {
@@ -1537,6 +1834,19 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (import.meta.env.DEV) console.warn(`[world] the ${name} districts did not load`, err);
       }
     }
+    revealTowersIfReady(true);
+    if (!disposed && city) {
+      await construction.run(async () => {
+        await between();
+        if (disposed || !city) return;
+        await city.flushBake(between);
+        if (disposed || !city) return;
+        await between();
+        if (disposed || !city) return;
+        cover?.render(city.root);
+      });
+    }
+    if (disposed) return;
     streamed = true;
     // The room can open before distant districts finish. Refresh its probe
     // against the completed world before releasing the shared bake buffers.
@@ -2161,6 +2471,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const beginIntro = () => {
     filming = true;
     prepareIntro();
+    city?.boards?.warm?.(activeBoard());
     cineLast = null;
     glitch = 0;
     posed = false;
@@ -2261,6 +2572,18 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const dispose = ({ contextLost = false } = {}) => {
     if (disposed) return;
     disposed = true;
+    if (crowdTimer !== null) {
+      clearTimeout(crowdTimer);
+      crowdTimer = null;
+    }
+    if (packPrefetchTimer !== null) {
+      clearTimeout(packPrefetchTimer);
+      packPrefetchTimer = null;
+    }
+    if (crownsFallbackTimer !== null) {
+      clearTimeout(crownsFallbackTimer);
+      crownsFallbackTimer = null;
+    }
     idleUploads.dispose();
     garageAvailable = contextLost ? "lost" : "off";
     asks.splice(0).forEach((entry) => entry.run());
@@ -2276,6 +2599,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     releaseLut(renderer, scene);
     pause();
     unwatch();
+    unwatchPost();
     window.removeEventListener("resize", resize);
     canvas.removeEventListener("webglcontextlost", onContextLost);
     // Resources already made go now, before the renderer's property cache
@@ -2403,6 +2727,14 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }).catch((err) => console.warn("[world] no dev camera", err));
   }
 
+  // Subscribe after every local binding in createWorldScene is initialized so
+  // an immediate stage transition can never hit a temporal dead zone.
+  unwatchPost = subscribeStage(() => {
+    schedulePostIntro();
+    prefetchVisibleSection();
+  });
+  prefetchVisibleSection();
+
   return {
     warm,
     prepareIntro,
@@ -2412,6 +2744,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       releaseFilm();
       // A skip or a deep link should land on the requested shot immediately.
       if (cineLast < REVEAL - 0.1 || stage.position > 0.01) posed = false;
+      schedulePostIntro();
+    prefetchVisibleSection();
     },
     renderDirected,
     placeCamera,

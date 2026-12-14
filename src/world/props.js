@@ -58,10 +58,10 @@ const SHAPE = /^__v(\d+)$/;
 const cache = new Map();
 
 /** The tier's props file, fetched once. */
-export function preloadProps(tier, url = worldPropsUrl[tier]) {
+export function preloadProps(tier, url = worldPropsUrl[tier], opts = undefined) {
   if (!cache.has(url)) {
     // (load: gzipped beside the plain file; src/world/fetched.js.)
-    const p = fetchUnpacked(url)
+    const p = fetchUnpacked(url, null, opts)
       .catch((err) => {
         cache.delete(url);
         throw err;
@@ -328,7 +328,7 @@ export function opaqueOrder(a, b) {
  * materials); `buffer`: the props file. Returns { group, update(camera),
  * sources (for the light bake), dispose }.
  */
-export function createProps(protoMeshes, buffer, { phone = false, reflectLayer = 0, visibleBox = null, visibilityKey = null, exterior = null, originalBuffer = null } = {}) {
+export function createProps(protoMeshes, buffer, { phone = false, reflectLayer = 0, visibleBox = null, visibilityKey = null, exterior = null, originalBuffer = null, originalRecords = null, deferWrite = false } = {}) {
   const { protos, data, count, sectorRuns = [] } = parseProps(buffer);
   const placementSectors = new Array(count).fill("exterior");
   for (const { sector, start, count: n } of sectorRuns) placementSectors.fill(sector, start, start + n);
@@ -596,7 +596,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
     };
   }
   for (const k of kinds) build(k);
-  write();
+  if (!deferWrite) write();
 
   // Offline exterior batches replace their placements atomically. Keep the
   // prototypes' local frames for procedural paint, and their original
@@ -604,8 +604,25 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
   const exteriorSets = [];
   const exteriorDeals = new Map();
   if (exterior) {
-    if (!originalBuffer) throw new Error("Exterior batches need their original light-bake records.");
-    const original = parseProps(originalBuffer);
+    if (!originalBuffer && !originalRecords) throw new Error("Exterior batches need their original light-bake records.");
+    const original = originalBuffer ? parseProps(originalBuffer) : null;
+    const recordRow = (record) => {
+      if (original) {
+        const o = record * 8;
+        return [
+          original.data[o],
+          original.data[o + 1],
+          original.data[o + 2],
+          original.data[o + 3],
+          original.data[o + 4],
+          original.data[o + 5],
+          original.data[o + 6],
+          original.data[o + 7],
+        ];
+      }
+      return originalRecords.records[record];
+    };
+    const protoOf = (index) => (original ? original.protos[index] : originalRecords.protos[index]);
     for (const source of exterior.children) {
       if (!source.isMesh || source.userData.sourceKind !== "prop" || source.userData.visibilitySector !== "exterior") throw new Error("Invalid exterior prop batch.");
       const geometry = source.geometry.clone();
@@ -641,15 +658,15 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       for (const [record, , proto, partName, start, count] of source.userData.placements) {
         const src = parts.get(proto)?.find((p) => p.name === partName);
         if (!src) throw new Error(`Missing exterior prototype part ${partName}.`);
-        const o = record * 8;
-        _p.set(original.data[o + 1] / 20, original.data[o + 2] / 50, original.data[o + 3] / 20);
-        _q.setFromAxisAngle(_up, original.data[o + 4] / 10430.2);
-        _s.set(original.data[o + 6] / 1000, original.data[o + 5] / 100, original.data[o + 6] / 1000);
+        const row = recordRow(record);
+        _p.set(row[1] / 20, row[2] / 50, row[3] / 20);
+        _q.setFromAxisAngle(_up, row[4] / 10430.2);
+        _s.set(row[6] / 1000, row[5] / 100, row[6] / 1000);
         const matrices = Float32Array.from(_m.compose(_p, _q, _s).elements);
-        const kind = original.protos[original.data[o]];
+        const kind = protoOf(row[0]);
         const r = Math.max(...kind.box) * 2 + 1;
-        const x = original.data[o + 1] / 20, y = original.data[o + 2] / 50, z = original.data[o + 3] / 20;
-        const top = y + original.data[o + 5] / 100 * kind.box[1] * 2 + r;
+        const x = row[1] / 20, y = row[2] / 50, z = row[3] / 20;
+        const top = y + row[5] / 100 * kind.box[1] * 2 + r;
         const ci = cellIndex(cellOf(x, z, "exterior"));
         cellList[ci].expandByPoint(_p.set(x - r, y - r, z - r)).expandByPoint(_p.set(x + r, top, z + r));
         const im = { geometry: src.geometry, material: local ?? src.material, userData: src.userData };
@@ -864,6 +881,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
 
   return {
     group,
+    writeInitialSteps: deferWrite ? writeSteps : null,
     update(camera) {
       update(camera);
       for (const child of attachments) child.update(camera);
