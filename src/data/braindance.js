@@ -284,9 +284,9 @@ export const CLUES = [
     layer: "visual",
     kicker: "Tower · Summer 2026",
     title: "Amazon Web Services",
-    body: "A summer in Seattle on the CloudFormation Registry. One private resource type had been cloned into 8,000+ accounts across 8 regions. I built policy-based sharing across an AWS Organization, so now it gets published once.",
+    body: "A summer in Seattle on the CloudFormation Registry. One private resource type had been cloned into 8,000+ accounts across 8 regions. I built policy-based sharing across an AWS Organization, so now it gets published once. AWS launched it in December 2026.",
     facts: [["Role", "SDE Intern"], ["Where", "Seattle, WA"]],
-    links: [writeUp("aws-cloudformation")],
+    links: [writeUp("aws-cloudformation"), { label: "AWS launch post", href: "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudformation-registry-org-sharing/" }],
   },
   {
     id: "top-choice-realty",
