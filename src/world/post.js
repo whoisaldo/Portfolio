@@ -29,12 +29,6 @@
 //   noise, vignette, the Khronos neutral tone map, and the grade last.
 //
 // The phone gets half-resolution bloom and the glitch, and nothing else.
-//
-// The intro's voxel moon (src/world/voxel-moon.js) is its own scene with its
-// own camera, drawn by a second render pass through the same chain, so it
-// takes the city's grade and bloom. While it is on screen alone the city's
-// pass rests; while the city shows through it, the moon draws over the
-// city's frame with only the depth cleared between them.
 import * as THREE from "three";
 import {
   BlendFunction,
@@ -140,6 +134,8 @@ const GRADE = /* glsl */ `
   uniform vec3 uHighTint;
   uniform float uContrast;
   uniform float uExposure;
+  uniform float uSandevistan;
+  uniform float uInk;
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
     vec3 c = pow(max(inputColor.rgb * uExposure, 0.0), vec3(1.0 / 2.2));
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -147,6 +143,28 @@ const GRADE = /* glsl */ `
     c = mix(vec3(l), c, 1.0 + (uSat - 1.0) * mid);
     c += uShadowTint * (1.0 - smoothstep(0.0, 0.42, l)) + uHighTint * smoothstep(0.55, 1.0, l);
     c = mix(c, c * c * (3.0 - 2.0 * c), uContrast);
+    // Carry the ink into the street. First derivatives give dark object
+    // edges without a second scene draw or neighbouring texture reads.
+    // A tilted dot screen lives only in the shadow band, under the neon.
+    if (uInk > 0.0) {
+      float outline = smoothstep(0.065, 0.29, fwidth(l));
+      vec2 paper = mat2(0.894, 0.447, -0.447, 0.894) * gl_FragCoord.xy / 5.8;
+      float dots = 1.0 - smoothstep(0.18, 0.36, length(fract(paper) - 0.5));
+      float shade = smoothstep(0.05, 0.26, l) * (1.0 - smoothstep(0.29, 0.62, l));
+      float tone = floor(l * 7.0 + 0.55) / 7.0;
+      tone = mix(1.38 * l, tone, smoothstep(0.0, 0.34, l));
+      vec3 cel = c * ((0.035 + tone) / max(l, 0.105));
+      cel = mix(cel, vec3(0.025, 0.02, 0.095), max(0.39 * dots * shade, 0.85 * outline));
+      c = mix(c, cel, uInk);
+    }
+    // Cold shadows and acidic highlights for the instant the implant
+    // fires. Keep the bright spectral afterimages in their own colours.
+    if (uSandevistan > 0.0) {
+      vec3 teal = mix(vec3(0.0, 0.032, 0.058), vec3(0.02, 0.77, 0.64), smoothstep(-0.045, 0.68, l));
+      vec3 mint = mix(teal, vec3(0.74, 1.0, 0.88), smoothstep(0.54, 0.91, l));
+      float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+      c = mix(c, mint, uSandevistan * 0.34 * (1.0 - smoothstep(0.16, 0.57, chroma)));
+    }
     c = uLift + max(c, 0.0) * (1.0 - uLift);
     outputColor = vec4(pow(max(c, 0.0), vec3(2.2)), inputColor.a);
   }
@@ -162,6 +180,8 @@ class GradeEffect extends Effect {
         ["uHighTint", new THREE.Uniform(new THREE.Vector3(0.024, 0.006, 0.004))],
         ["uContrast", new THREE.Uniform(0.35)],
         ["uExposure", new THREE.Uniform(0.98)],
+        ["uSandevistan", new THREE.Uniform(0)],
+        ["uInk", new THREE.Uniform(0)],
       ]),
     });
   }
@@ -377,7 +397,6 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
   });
   const cityPass = new RenderPass(scene, camera);
   composer.addPass(cityPass);
-  let moonPass = null;
 
   let smaa = null;
   if (quality.smaa) {
@@ -430,23 +449,14 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
     tone,
     grade,
     glass,
-    /** The moon's scene and camera, for its own pass after the city's. */
-    setMoon(moonScene, moonCamera) {
-      moonPass = new RenderPass(moonScene, moonCamera);
-      moonPass.enabled = false;
-      composer.addPass(moonPass, 1);
-    },
-    /**
-     * null: the city alone. "only": the moon alone. "over": the moon over
-     * the city. The moon alone blooms only what is truly hot (its meteors,
-     * its signal, Earth's lights), not every lit white voxel.
-     */
-    view(moon) {
-      cityPass.enabled = moon !== "only";
-      bloom.luminanceMaterial.threshold = moon === "only" ? 1.4 : BLOOM_AT;
-      if (!moonPass) return;
-      moonPass.enabled = Boolean(moon);
-      moonPass.clearPass.setClearFlags(moon !== "over", true, false);
+    // Warm just the post-processing programs before the city compiles.
+    prepare() {
+      cityPass.enabled = false;
+      try {
+        composer.render(0);
+      } finally {
+        cityPass.enabled = true;
+      }
     },
     setGlitch(envelope, bass) {
       glitch.uniforms.get("uEnvelope").value = envelope;

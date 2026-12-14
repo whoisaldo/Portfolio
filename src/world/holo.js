@@ -18,15 +18,15 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { worldHoloUrl } from "../data/world-assets.js";
-import { bitmapTexture } from "./pictures.js";
+import { bitmapTexture, fallbackTexture } from "./pictures.js";
 
 let pending = null;
 
 export function preloadHolo() {
   if (!pending) {
-    pending = bitmapTexture(worldHoloUrl, false).catch((err) => {
+    pending = bitmapTexture(worldHoloUrl, false).catch(() => {
       pending = null;
-      throw err;
+      return fallbackTexture([0, 0, 0, 255]);
     });
   }
   return pending;

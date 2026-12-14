@@ -35,7 +35,7 @@ const FOCUSABLE =
  * reader's own scrolling, so without the hold a wheel over the door or the
  * console glided the page away underneath it.
  */
-export function useFocusTrap(ref, active, onEscape) {
+export function useFocusTrap(ref, active, onEscape, { isolate = false } = {}) {
   const restoreTo = useRef(null);
   const holdKey = useRef(Symbol("focus-trap"));
 
@@ -65,6 +65,22 @@ export function useFocusTrap(ref, active, onEscape) {
     const node = ref.current;
     (node?.querySelector("[data-autofocus]") ?? node?.querySelector(FOCUSABLE))?.focus();
 
+    // A full-screen dialog can leave its background mounted (including
+    // a live canvas). Keep that content out of tab and virtual-cursor
+    // navigation, preserving any pre-existing state on decorative layers.
+    const siblings = isolate && node ? [...node.parentElement.children].filter((el) => el !== node) : [];
+    const restore = siblings.map((el) => {
+      const hidden = el.getAttribute("aria-hidden");
+      const inert = el.inert;
+      el.inert = true;
+      el.setAttribute("aria-hidden", "true");
+      return () => {
+        el.inert = inert;
+        if (hidden === null) el.removeAttribute("aria-hidden");
+        else el.setAttribute("aria-hidden", hidden);
+      };
+    });
+
     const onKey = (e) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -93,9 +109,10 @@ export function useFocusTrap(ref, active, onEscape) {
       document.body.style.overflow = overflow;
       document.body.style.paddingRight = paddingRight;
       holdScroll(hold, false);
-      restoreTo.current?.focus?.();
+      restore.forEach((fn) => fn());
+      restoreTo.current?.focus?.({ preventScroll: isolate });
     };
-  }, [active, ref]);
+  }, [active, ref, isolate]);
 }
 
 

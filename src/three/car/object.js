@@ -1,4 +1,5 @@
 import { loadModelWithDeadline, withLoadDeadline } from "../../world/load-deadline.js";
+import { unpackGzip } from "../../world/fetched.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { s4ModelUrl } from "../../data/s4";
@@ -49,10 +50,13 @@ export function preloadCar(kind = "s4", { within, signal } = {}) {
   }
   if (owned[kind] && owned[kind].promise === pending[kind]) owned[kind].held = true;
   if (!pending[kind]) {
-    const progress = kind === "s4" ? (e) => markBytes("car", e.loaded, e.total) : undefined;
-    // The early S6 prefetch leaves the door's audio ahead on a slow link.
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    pending[kind] = (kind === "s6" ? loadModelWithDeadline(cars[kind].url, loader, "low") : loader.loadAsync(cars[kind].url, progress))
+    const url = cars[kind].url;
+    const load =
+      kind === "s6"
+        ? loadModelWithDeadline(url, loader, "low")
+        : loadModelWithDeadline(url, loader, "auto", { onBytes: (got, total) => markBytes("car", got, total), retries: 2 });
+    pending[kind] = load
       .then((gltf) => { sources[kind] = gltf.scene; })
       .catch((error) => { pending[kind] = null; throw error; });
   }
@@ -106,8 +110,10 @@ function either(a, b) {
 }
 
 async function fetchModel(url, loader, { signal, priority = "auto", onChunk }) {
-  const response = await fetch(url, { signal, priority });
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const packed = /\.gz(?=\?|$)/.test(url) && typeof DecompressionStream !== "undefined";
+  const target = /\.gz(?=\?|$)/.test(url) && !packed ? url.replace(/\.gz(?=\?|$)/, "") : url;
+  const response = await fetch(target, { signal, priority });
+  if (!response.ok) throw new Error(`${target}: ${response.status}`);
   const total = Number(response.headers.get("X-File-Size") || response.headers.get("Content-Length")) || 0;
   const reader = response.body.getReader();
   const chunks = [];
@@ -130,7 +136,8 @@ async function fetchModel(url, loader, { signal, priority = "auto", onChunk }) {
     data.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return loader.parseAsync(data.buffer, url.slice(0, url.lastIndexOf("/") + 1));
+  const unpacked = await unpackGzip(data.buffer, packed);
+  return loader.parseAsync(unpacked, target.slice(0, target.lastIndexOf("/") + 1));
 }
 
 // `promise` for one caller with a deadline: rejected `ms` after the ask if

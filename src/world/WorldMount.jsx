@@ -44,21 +44,22 @@ import NightCity from "../components/NightCity";
 import { useEnv } from "../lib/env";
 import { hasGpuAcceleration } from "../lib/gpu";
 import { usePrefersReducedMotion } from "../hooks";
-import { DOOR_OPEN } from "../lib/intro";
 import { visitEnabled } from "../lib/garage3d";
+import { useIntroDone } from "../lib/intro";
 import { startScrollStage } from "./scroll-stage";
 import { coverWorld, setStage, setWorld, stage, useStage } from "./stage";
-import { loadWorld } from "./load";
+import { loadWorld, waitWorldBoot } from "./load";
 import { pickTier } from "./quality";
 
-export default function WorldMount() {
+export default function WorldMount({ gated = false } = {}) {
   const env = useEnv();
   const reduced = usePrefersReducedMotion();
+  const introDone = useIntroDone();
   const [gpu] = useState(() => hasGpuAcceleration());
   const [failed, setFailed] = useState(false);
   const [build, setBuild] = useState(0);
   const [live, setLive] = useState(false);
-  const { garageNear, section, garageVisit } = useStage();
+  const { garageNear, section, garageVisit, context, mode } = useStage();
   // Once the reader has come near the garage, the garage's city stays built.
   const [near, setNear] = useState(false);
   useEffect(() => {
@@ -74,8 +75,6 @@ export default function WorldMount() {
   const scrimRef = useRef(null);
   const chapterRef = useRef(null);
   const scrollRef = useRef(null);
-  const liveRef = useRef(false);
-  liveRef.current = live;
 
   // Before the first paint, so the page never shows a frame of the wrong
   // backgrounds: the sections go transparent and the hero drops its own
@@ -148,14 +147,18 @@ export default function WorldMount() {
             // again until the restored one has been rebuilt.
             onLost: () => {
               if (!alive) return;
+              delete document.documentElement.dataset.worldReady;
               setWorld(null);
               setLive(false);
               setStage({ [key]: "loading", context: "lost" });
             },
           });
           setWorld(world);
-          await world.warm();
-          if (alive && stage.context !== "lost") setStage({ [key]: "ready", context: "ok" });
+          await world.warm({ intro: !reduced && (!!document.documentElement.dataset.gated || !!document.documentElement.dataset.intro) });
+          if (alive && stage.context !== "lost") {
+            if (key === "status") document.documentElement.dataset.worldReady = "true";
+            setStage({ [key]: "ready", context: "ok" });
+          }
         })
         .catch((err) => {
           if (!alive || stage.context === "lost") return;
@@ -165,14 +168,25 @@ export default function WorldMount() {
           setFailed(true);
         });
     };
-    const idle = window.requestIdleCallback
-      ? window.requestIdleCallback(start, { timeout: 1200 })
-      : window.setTimeout(start, 200);
+    // Start right after first paint (or after 50ms in a background tab where
+    // rAF is paused). When a full intro gate is active, waitWorldBoot() briefly
+    // gives the opening cels and intro audio stem first claim on a slow pipe.
+    let started = false;
+    const go = () => {
+      if (started || !alive) return;
+      started = true;
+      waitWorldBoot().then(() => {
+        if (alive) start();
+      });
+    };
+    const raf = window.requestAnimationFrame(go);
+    const timer = window.setTimeout(go, 50);
 
     return () => {
       alive = false;
-      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
-      else window.clearTimeout(idle);
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      delete document.documentElement.dataset.worldReady;
       world?.dispose();
       setWorld(null);
       setStage({ [key]: didFail ? "failed" : "off" });
@@ -187,20 +201,6 @@ export default function WorldMount() {
     return () => window.removeEventListener("aly:world-retry", retry);
   }, []);
 
-  // A reader sent back to the door gets a clean city: dispose everything
-  // and build again from the cached chunk and model while the door is up. A
-  // replay from the footer or the Konami code keeps the city it has, because
-  // the intro opens on the city's own voxel moon from its first frame;
-  // beginIntro puts the car back on its mark and drops the route and the
-  // shot the page left the city on.
-  useEffect(() => {
-    const onDoor = () => {
-      if (liveRef.current) setBuild((b) => b + 1);
-    };
-    window.addEventListener(DOOR_OPEN, onDoor);
-    return () => window.removeEventListener(DOOR_OPEN, onDoor);
-  }, []);
-
   // A lost context shows the poster; a restored one rebuilds on a new canvas.
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -213,10 +213,12 @@ export default function WorldMount() {
   if (!on) return null;
 
   // (The garage's city alone has no poster to cover and no chapter card:
-  // the page it sits under is the still one.)
+  // the page it sits under is the still one. While the door or intro owns
+  // the viewport, skip the 600 KB background plate altogether.)
+  const showPoster = full && introDone && !gated && mode !== "cinematic" && (!live || context === "lost");
   return (
     <div className="world-layer fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
-      {full && <NightCity className={`world-poster absolute inset-0 block ${live ? "is-covered" : ""}`} />}
+      {showPoster && <NightCity priority="low" className={`world-poster absolute inset-0 block ${live ? "is-covered" : ""}`} />}
       <canvas
         key={`${build}-${statusKey}`}
         ref={canvasRef}

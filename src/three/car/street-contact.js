@@ -5,9 +5,11 @@ import { Reflector } from "three/addons/objects/Reflector.js";
 // drawn on the ground and carried by the car's position and heading. The
 // live city uses it on its own (its road has its own reflection).
 export function createContactShadow(scene, car) {
+  const strength = { value: 1 };
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(3.4, 5.9),
     new THREE.ShaderMaterial({
+      uniforms: { uStrength: strength },
       transparent: true,
       depthWrite: false,
       vertexShader: `
@@ -18,12 +20,13 @@ export function createContactShadow(scene, car) {
         }
       `,
       fragmentShader: `
+        uniform float uStrength;
         varying vec2 vUv;
         void main() {
           vec2 p = abs(vUv - 0.5) * vec2(3.4, 5.9);
           float chassis = 1.0 - smoothstep(0.0, 0.65, max(p.x - 0.82, p.y - 1.82));
           float tyre = 1.0 - smoothstep(0.05, 0.32, length(p - vec2(0.85, 1.35)));
-          gl_FragColor = vec4(0.006, 0.009, 0.013, max(chassis * 0.48, tyre * 0.72));
+          gl_FragColor = vec4(0.006, 0.009, 0.013, min(1.0, uStrength * max(chassis * 0.48, tyre * 0.72)));
         }
       `,
     }),
@@ -36,6 +39,7 @@ export function createContactShadow(scene, car) {
   scene.add(contact);
 
   return {
+    strength,
     update() {
       contact.position.set(car.position.x, 0, car.position.z);
       contact.rotation.y = car.rotation.y;

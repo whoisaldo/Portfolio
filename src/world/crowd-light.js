@@ -257,7 +257,14 @@ export function createStreetLight(scene, shared) {
   // more after the city went live, then lit. Still three milliseconds at a
   // time; a district's re-bake waits for idle moments as before.)
   let baked = false;
-  const soon = (step) => setTimeout(step, 0);
+  const soon = (step) => {
+    const playing = typeof document !== "undefined" && document.documentElement.dataset.intro === "true";
+    if (playing && typeof requestAnimationFrame === "function" && !document.hidden) {
+      requestAnimationFrame(step);
+    } else {
+      setTimeout(step, 0);
+    }
+  };
   // (load: the bake under way, which `finish` can run out at once.)
   let current = null;
   const run = (steps) => {

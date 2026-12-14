@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="172" viewBox="0 0 360 172">
+  <title>Massachusetts • CHOOM</title>
+  <defs>
+    <linearGradient id="enamel" x2="1" y2=".6">
+      <stop stop-color="#adbecc"/>
+      <stop offset=".38" stop-color="#ece7e8"/>
+      <stop offset="1" stop-color="#bdc9d2"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="354" height="166" rx="9" fill="url(#enamel)" stroke="#182135" stroke-width="6"/>
+  <path stroke="#ffffff" stroke-width="3" d="M9 18Q9 9 17 9H345" opacity=".75"/>
+  <g fill="#203047" font-family="serif" font-weight="700" text-anchor="middle">
+    <text font-size="21" x="180" y="32">Massachusetts</text>
+    <text font-size="15" x="180" y="153">The Spirit of America</text>
+    <path d="M62 17h19v6H62zm217 0h19v6h-19zM62 148h19v6H62zm217 0h19v6h-19z"/>
+  </g>
+  <g stroke="#641b31" stroke-width="12" stroke-linejoin="round" fill="none">
+    <path d="M79 68Q78 52 61 52Q42 52 42 86T61 120Q78 120 80 104M98 47v78m35-78v78M98 85h35"/>
+    <rect x="153" y="52" width="36" height="68" rx="18"/>
+    <rect x="208" y="52" width="36" height="68" rx="18"/>
+    <path d="M264 125V53h3l21 43 21-43h3v72"/>
+  </g>
+</svg>

@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { worldKoiUrl } from "../data/world-assets.js";
-import { bitmapTexture } from "./pictures.js";
+import { bitmapTexture, fallbackTexture } from "./pictures.js";
 
 // The loop: its centre, its half-width across the avenue and half-depth up
 // it, its height and how much that rises and falls, and a lap's seconds.
@@ -30,9 +30,13 @@ let pending = null;
 
 export function preloadKoi() {
   if (!pending) {
-    pending = Promise.all(worldKoiUrl.map((url) => bitmapTexture(url, true))).catch((err) => {
+    pending = Promise.all(
+      worldKoiUrl.map((url) =>
+        bitmapTexture(url, true).catch(() => fallbackTexture([0, 0, 0, 255])),
+      ),
+    ).catch(() => {
       pending = null;
-      throw err;
+      return worldKoiUrl.map(() => fallbackTexture([0, 0, 0, 255]));
     });
   }
   return pending;

@@ -387,7 +387,10 @@ export default function Home() {
   // the reader's place when it is read.
   const keyRef = useRef(key);
   keyRef.current = key;
-  useLayoutEffect(() => () => leavePlayground(keyRef.current, window.scrollY), []);
+  useLayoutEffect(() => {
+    resyncScrollStage();
+    return () => leavePlayground(keyRef.current, window.scrollY);
+  }, []);
   // And arriving by Back from one, where to put the reader: read once, on
   // the render that mounts the page.
   const backRef = useRef(backFromWork(key, navigation));

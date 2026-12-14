@@ -10,31 +10,44 @@
 // the volume duck all import from here, so moving a cue moves everything that
 // hangs off it.
 
-/** Where playback begins on a first visit. A new phrase of the arpeggio
- *  starts at 9.0s; starting a hair early and fading in over 0.4s avoids a
- *  click on the downbeat. */
-export const SONG_START = 8.9;
-
-/** Where playback begins on a repeat visit in the same tab: one bar of the
- *  quiet before the drums, then straight into the drift. */
+// The first cut begins just before the opening swell. The encore joins
+// the last beat of the chase with time to look up before the drums.
+export const SONG_START = 0.65;
 export const SHORT_START = 28.9;
+export const startOfCut = (mode) => mode === "short" ? SHORT_START : SONG_START;
 
-/** The three lines of voice, each on a vocal or synth entry of the intro. */
-export const VOICE_AT = [16.75, 20.5, 24.6];
-
-/** The measured readout slides in on the quiet phrase after the first swell. */
-export const READOUT_AT = 12.0;
-
-/** Two falling stars over the moon, on quiet beats of the arpeggio: the
- *  plate's two streaks and the voxel moon's two meteors. */
-export const METEOR_AT = [12.0, 22.4];
-
-/** A synth swell at 26.0s. Headlights, engine, and the moon scene starts to
- *  recede. Everything between here and the drop is tension. */
+// The two synth phrases start on the train and inside the shard.
+// The hands meet during the break, before the vocal comes in.
+export const RAIL = 1.25;
+export const GLANCE = 3.52;
+export const SMILE = 5.42;
+export const TOSS = 7.06;
+export const SHARD = 7.81;
+export const DIVE = 8.99;
+export const PURSUIT = 10.92;
+export const REACH = 12.87;
+export const LINK = 14.33;
+export const ALIGN = 15.94;
+export const LUCY = 17.05;
+export const PLANT = 18.28;
+export const CHROME = 19.02;
+// The implant fires from the base of the neck up, then the vocal
+// pickup releases the first stride. Each light has a matching relay.
+export const RELAYS = [19.28, 19.51, 19.72, 19.9, 20.06];
+export const SPRINT = 20.45;
+// Read from the newest exposure to the oldest. Shared by the running
+// drawings, the impact cut and the instanced S4 in the live scene.
+export const TRAIL = ["#00fff2", "#49ff24", "#fff400", "#ff6815", "#ff0a76", "#7142ff"];
+export const EXTEND = 22.86;
+export const LUNGE = 23.76;
+export const CITY_IN = 24.6;
+export const EYE_SLASH = CITY_IN - 0.15;
 export const IGNITION = 26.1;
+export const DAVID = 29.37;
 
 /** The drums enter at 30.10s. The car launches on this frame. */
 export const DROP = 30.1;
+export const LIVE_S4 = DROP + 0.32;
 
 /** The first kick lands at 30.85s: a light pulse and the hardest shake. */
 export const KICK = 30.85;
@@ -42,16 +55,11 @@ export const KICK = 30.85;
 /** The car reaches its apex and starts powering away. */
 export const WIPE_START = 31.5;
 
-/** The moon gives way to the street during the ignition swell. */
-export const CITY_IN = 27.0;
-export const CITY_READY = 30.45;
-
 /** Let the drift establish the street before any portfolio content enters. */
 export const HANDOFF = 33.8;
 export const HERO_IN = 33.9;
 
-/** The original spline continues on its existing end tangent into the
- *  street. Haze hides the car as it reaches the distant buildings. */
+/** The S4 recedes toward its curb. End the Doppler effect here. */
 export const CAR_GONE = 35.1;
 
 /** The same city is now the portfolio backdrop. Release the intro here,

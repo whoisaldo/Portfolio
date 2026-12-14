@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { NEON } from "./materials.js";
 import { preloadMoon } from "./moon.js";
+import { fallbackTexture } from "./pictures.js";
 import { createGarageVideoTexture } from "./garage-video.js";
 import { catmullRom, curveAt, easeInOut, makePose, copyPose, clamp } from "./shots.js";
 import { GARAGE_POSES, GARAGE_ROUTES, GARAGE_ROUTES_PORTRAIT, GARAGE_TIMELINE, GARAGE_STATES, GARAGE_STATIONS } from "../data/world.js";
@@ -356,12 +357,11 @@ export async function createGarage(named, shared, { reduced = false, reflectLaye
   }
 
   // ---- the monitor ------------------------------------------------------------
-  const bindScreen = async (screen) => {
+  const screenLoaders = [];
+  let disposed = false;
+  const bindScreen = async (screen, { eager = false } = {}) => {
     if (!screen) return;
-    const source = await preloadMoon();
-    const map = source.clone();
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.needsUpdate = true;
+    let map = fallbackTexture([8, 8, 12, 255]);
     const material = new THREE.ShaderMaterial({
       uniforms: { ...shared, uMap: { value: map }, uMotion: { value: reduced ? 0 : 1 } },
       vertexShader: /* glsl */ `
@@ -403,7 +403,24 @@ export async function createGarage(named, shared, { reduced = false, reflectLaye
     material.name = "garage_screen";
     screen.material = material;
     screen.layers.enable(reflectLayer);
-    parts.push({ material, map });
+    const part = { material, map };
+    parts.push(part);
+    let moonLoaded = false;
+    const loadMoon = async () => {
+      if (moonLoaded || disposed) return;
+      moonLoaded = true;
+      const source = await preloadMoon();
+      if (disposed) return;
+      const next = source.clone();
+      next.colorSpace = THREE.SRGBColorSpace;
+      next.needsUpdate = true;
+      if (material.uniforms.uMap.value === map) material.uniforms.uMap.value = next;
+      map.dispose();
+      map = next;
+      part.map = next;
+    };
+    screenLoaders.push(loadMoon);
+    if (eager || monitorAllowed) await loadMoon();
     // The old room's muted moon loop remains on the shared city monitor.
     // It requests no bytes before readiness and rests outside the visit.
     const video = document.createElement("video");
@@ -502,7 +519,11 @@ export async function createGarage(named, shared, { reduced = false, reflectLaye
     mesh: drips,
     bindScreen,
     pauseMedia,
-    allowMonitor(on) { monitorAllowed = on; if (!on) pauseMedia(); },
+    allowMonitor(on) {
+      monitorAllowed = on;
+      if (on) screenLoaders.forEach((load) => void load());
+      else pauseMedia();
+    },
     /**
      * `position` is the stage position, `garage` the garage's own index in
      * it (or -1 on a page without one). A case study's route holds the
@@ -533,6 +554,7 @@ export async function createGarage(named, shared, { reduced = false, reflectLaye
       shared.uDoorLight.value.set(OPENING.x, OPENING.z, OPENING.half, open * (0.2 + 0.8 * lit));
     },
     dispose() {
+      disposed = true;
       drips.removeFromParent();
       media.forEach((item) => item.dispose());
       for (const p of parts) {

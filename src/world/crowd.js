@@ -2566,17 +2566,27 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   };
   base.uLanes.value = new THREE.DataTexture(new Uint8Array([128, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
   base.uLanes.value.needsUpdate = true;
-  preloadProps(phone ? "phone" : "high")
-    .then((buffer) => {
+  const nextFrame = () =>
+    typeof document !== "undefined" && document.documentElement.dataset.intro === "true" && !document.hidden && typeof requestAnimationFrame === "function"
+      ? new Promise((resolve) => requestAnimationFrame(resolve))
+      : Promise.resolve();
+  preloadProps(phone ? "phone" : "high", undefined, { priority: "low" })
+    .then(async (buffer) => {
       let lamps;
       ({ solid: furniture, benches, rails, lamps } = footprints(buffer));
       light.setLamps(lamps);
+      await nextFrame();
     })
     .catch(() => {})
-    .then(() => {
+    .then(async () => {
       if (over) return;
-      people = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow() });
+      const nextPeople = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow() });
+      await nextFrame();
+      if (over) return;
+      people = nextPeople;
       fill();
+      await nextFrame();
+      if (over) return;
       lay();
       begin();
     });

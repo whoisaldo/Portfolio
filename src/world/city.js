@@ -16,6 +16,7 @@ import { loadModelWithDeadline } from "./load-deadline.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { worldModelUrl, worldPackUrl, worldShopsUrl, worldExteriorPropsUrl } from "../data/world-assets.js";
+import { exteriorPropRecords } from "../data/world-exterior-records.js";
 import { createProps, opaqueOrder, preloadProps } from "./props.js";
 import { bitmapTexture } from "./pictures.js";
 import { fetchUnpacked } from "./fetched.js";
@@ -26,12 +27,12 @@ import { createBake } from "./spill.js";
 import { createRoadMaterial, MIRROR_UNIFORMS } from "./road.js";
 import { createRoad } from "./road-path.js";
 import { dressHolo, preloadHolo } from "./holo.js";
-import { dressMoon, preloadMoon } from "./moon.js";
+import { dressMoon } from "./moon.js";
 import { createAds, preloadAds } from "./ads.js";
 import { createBoards } from "./boards.js";
 import { createFloods } from "./floods.js";
 import { createTowers } from "./towers.js";
-import { createLogos, preloadLogos } from "./logos.js";
+import { createLogos } from "./logos.js";
 import { createGarage, createGarageVisibility, garageCellSector, garageLights } from "./garage.js";
 import { GARAGE_PHOTOS_ENABLED } from "../components/garage/features.js";
 import { createGarageMaterials } from "./garage-materials.js";
@@ -128,19 +129,17 @@ export function preloadCity(tier) {
     // and not once the rest is in, when the city waited 0.3 s on them).
     const pending = Promise.all([
       // (load: gzipped beside the plain file; src/world/fetched.js.)
-      fetchUnpacked(worldModelUrl[tier], (got, total) => markBytes("city", got, total))
+      fetchUnpacked(worldModelUrl[tier], (got, total) => markBytes("city", got, total), { priority: "auto", retries: 2 })
         .then((data) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, ""))
         .then((gltf) => inflate(gltf.scene)),
       // (load: decoded as it lands, off the page's thread; src/world/pictures.js.)
-      bitmapTexture(worldShopsUrl[tier], false),
+      bitmapTexture(worldShopsUrl[tier], false, { priority: "auto" }),
       Promise.all([
         preloadProps(tier, worldExteriorPropsUrl[tier].props),
-        fetchUnpacked(worldExteriorPropsUrl[tier].meshes).then((data) => new GLTFLoader().parseAsync(data, "")).then((gltf) => gltf.scene),
-        preloadProps(tier),
+        fetchUnpacked(worldExteriorPropsUrl[tier].meshes, null, { priority: "auto", retries: 2 }).then((data) => new GLTFLoader().parseAsync(data, "")).then((gltf) => gltf.scene),
       ]),
-      preloadLogos(),
     ])
-      .then(([scene, shops, [props, exterior, originalProps]]) => ({ scene, shops, props, exterior, originalProps }))
+      .then(([scene, shops, [props, exterior]]) => ({ scene, shops, props, exterior }))
       .catch((err) => {
         cache.delete(tier);
         throw err;
@@ -160,10 +159,10 @@ const packCache = new Map();
 export const GARAGE_PACK = "garage";
 export const PACKS = Object.keys(worldPackUrl.high).filter((name) => name !== GARAGE_PACK);
 export const hasGaragePack = (tier) => Boolean(worldPackUrl[tier]?.[GARAGE_PACK]);
-export function preloadPack(tier, pack) {
+export function preloadPack(tier, pack, priority = pack === GARAGE_PACK ? "auto" : "low") {
   const key = `${tier}:${pack}`;
   if (!packCache.has(key)) {
-    const p = loadModelWithDeadline(worldPackUrl[tier][pack], new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), pack === GARAGE_PACK ? "auto" : "low")
+    const p = loadModelWithDeadline(worldPackUrl[tier][pack], new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), priority)
       .then((gltf) => gltf.scene)
       .catch((err) => {
         packCache.delete(key);
@@ -174,8 +173,15 @@ export function preloadPack(tier, pack) {
   return packCache.get(key);
 }
 
-export async function createCity(scene, renderer, shared, { tier, quality, reduced = false, signs: signWords = null }) {
-  const [{ scene: source, shops: shopSource, props: propsBuffer, exterior, originalProps }] = await Promise.all([preloadCity(tier), preloadHolo(), preloadMoon(), preloadAds(), preloadLogos()]);
+export async function createCity(scene, renderer, shared, { tier, quality, reduced = false, signs: signWords = null, between = null }) {
+  const [{ scene: source, shops: shopSource, props: propsBuffer, exterior }] = await Promise.all([preloadCity(tier), preloadHolo(), preloadAds()]);
+  const slice = async (steps) => {
+    if (!between) return drain(steps);
+    let r;
+    while (!(r = steps.next()).done) await between();
+    return r.value;
+  };
+  const pause = () => (between ? between() : Promise.resolve());
   const root = source.clone(true);
   root.name = "night_city";
   root.updateMatrixWorld(true);
@@ -339,11 +345,14 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
     }
   };
   dressProtos(protoMeshes);
+  await pause();
   const visibility = createGarageVisibility(anchors);
-  const props = createProps(protoMeshes, propsBuffer, { phone: tier === "phone", reflectLayer: REFLECT_LAYER, visibleBox: visibility.test, visibilityKey: () => visibility.inside ? visibility.passKey : null, exterior, originalBuffer: originalProps });
+  const props = createProps(protoMeshes, propsBuffer, { phone: tier === "phone", reflectLayer: REFLECT_LAYER, visibleBox: visibility.test, visibilityKey: () => visibility.inside ? visibility.passKey : null, exterior, originalRecords: exteriorPropRecords[tier], deferWrite: Boolean(between) });
+  if (props.writeInitialSteps) (await slice(props.writeInitialSteps())).apply();
   renderer.setOpaqueSort(opaqueOrder);
   sources.push(...props.sources);
   root.add(props.group);
+  await pause();
 
   // The street's standard signs come batched (the builder's kit.sign): each
   // face's index in signs_index's ids is in its vertices' colour, three
@@ -408,21 +417,21 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
     }
     return out;
   }
-  const unpack = (batches, ids = streetIds) => drain(unpackSteps(batches, ids));
   // The signs with a name of their own come the same way, in one batch of
   // their own (signs_named: `names`, and each one's width and height as the
   // builder gave them): before the street's, in the builder's order.
   if (namedBatch) {
     const { names, wh } = namedBatch.userData;
     const order = new Map(names.map((name, k) => ["sign_" + name, k]));
-    for (const m of unpack([namedBatch], names).sort((a, b) => order.get(a.name) - order.get(b.name))) {
+    for (const m of (await slice(unpackSteps([namedBatch], names))).sort((a, b) => order.get(a.name) - order.get(b.name))) {
       const k = order.get(m.name);
       m.userData = { w: wh[k * 2], h: wh[k * 2 + 1] };
       signMeshes.push(m);
     }
   }
-  const unpacked = unpack(signBatches);
+  const unpacked = await slice(unpackSteps(signBatches));
   signMeshes.push(...unpacked);
+  await pause();
 
   // Signs: one atlas, one draw, and their light in the bake.
   const signs = createSigns(signMeshes, shared, {
@@ -657,8 +666,9 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
     });
     return commit;
   }
-  const mergeInto = (meshes) => drain(mergeSteps(meshes))();
-  mergeInto(meshes);
+  const mergeInto = async (list) => (await slice(mergeSteps(list)))();
+  await mergeInto(meshes);
+  await pause();
 
   // Placeholders for the named pieces the other modules dress.
   for (const mesh of Object.values(named)) {
@@ -676,7 +686,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
   const floods = createFloods(anchors, shared, { reflectLayer: REFLECT_LAYER });
   if (floods.group) root.add(floods.group);
   const towers = createTowers(Object.entries(named).filter(([n]) => n.startsWith("crown_")).map(([, m]) => m), shared, { reflectLayer: REFLECT_LAYER, anchors });
-  const logos = await createLogos(anchors, shared, { reflectLayer: REFLECT_LAYER, maxAnisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
+  const logos = createLogos(anchors, shared, { reflectLayer: REFLECT_LAYER, maxAnisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
   root.add(logos.mesh);
   const garage = await createGarage(named, shared, { reduced, reflectLayer: REFLECT_LAYER });
   root.add(garage.mesh);
@@ -695,6 +705,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
   const packSigns = [];
   const packsAdded = [];
   const pendingPacks = new Map();
+  let bakeDirty = false;
   const garageSolids = [];
 
   // The road the car drives: world points, sampled a metre apart in Blender.
@@ -729,7 +740,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
      * (the clearance field) and then merged into the core's own, material
      * by material, tile by tile.
      */
-    async addPack(name, packScene, { beforeMerge = null, between = async () => {}, ready = null, placements = null, validate = null } = {}) {
+    async addPack(name, packScene, { beforeMerge = null, between = async () => {}, ready = null, placements = null, validate = null, deferBake = false } = {}) {
       if (packsAdded.includes(name)) return name;
       const pending = pendingPacks.get(name);
       if (pending) {
@@ -783,7 +794,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
       // Validate resources before adding light, props or geometry to shared
       // state. A failed map load can retry without duplicating a room.
       if (validate) validate();
-      for (const node of packNamed) if (node.name === "garage_screen") await garage.bindScreen(node);
+      for (const node of packNamed) if (node.name === "garage_screen") await garage.bindScreen(node, { eager: true });
       let heldProps = null;
       if (placements) heldProps = props.addPlacements([...protoMeshes, ...packProtos], placements, { hold: true });
       else if (packProtos.length) heldProps = props.addProtos(packProtos, { hold: true });
@@ -797,7 +808,13 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
         if (o.name.startsWith("anchor_lights_")) bake.addPoints(lampPoints(o.userData.lights));
       });
       await between();
-      const next = await bake.finishSliced(between);
+      let next = null;
+      if (deferBake) {
+        bakeDirty = true;
+      } else {
+        next = await bake.finishSliced(between);
+        bakeDirty = false;
+      }
       props.disposeBake();
       heldProps?.disposeBake?.();
       await between();
@@ -836,11 +853,13 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
           packSigns.push(mesh);
         }
       }
-      light.spill.image.data.set(next.spill.image.data);
-      light.spill.needsUpdate = true;
-      light.streaks.image.data.set(next.streaks.image.data);
-      light.streaks.needsUpdate = true;
-      next.dispose();
+      if (next) {
+        light.spill.image.data.set(next.spill.image.data);
+        light.spill.needsUpdate = true;
+        light.streaks.image.data.set(next.streaks.image.data);
+        light.streaks.needsUpdate = true;
+        next.dispose();
+      }
       commitKit();
       for (const f of faces) f.geometry.dispose();
       packsAdded.push(name);
@@ -852,6 +871,17 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
       if (ready) await ready(drawn);
       commit();
       return name;
+    },
+    /** (load) Run one deferred lightmap blur after streamed districts commit. */
+    async flushBake(between = async () => {}) {
+      if (!bakeDirty) return;
+      bakeDirty = false;
+      const next = await bake.finishSliced(between);
+      light.spill.image.data.set(next.spill.image.data);
+      light.spill.needsUpdate = true;
+      light.streaks.image.data.set(next.streaks.image.data);
+      light.streaks.needsUpdate = true;
+      next.dispose();
     },
     /** (load) The light bake's working arrays let go: every district is in. */
     releaseBake() {

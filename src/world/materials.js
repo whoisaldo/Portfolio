@@ -37,6 +37,21 @@ import { clearAdverts, dealAdvertSteps, dealAdverts, posterTexture } from "./adv
 import { MIRROR_UNIFORMS } from "./road.js";
 import { MARKS } from "./marks.js";
 import { createWetFloor } from "./wet.js";
+import { bitmapTexture } from "./pictures.js";
+
+const advertAtlasCache = new Map();
+export function preloadAdverts(small = false) {
+  const key = small ? "phone" : "high";
+  if (!advertAtlasCache.has(key)) {
+    const url = small ? "/scenes/world/ads-phone.webp" : "/scenes/world/ads.webp";
+    const p = bitmapTexture(url, true, { priority: "auto" }).catch(() => {
+      advertAtlasCache.delete(key);
+      return null;
+    });
+    advertAtlasCache.set(key, p);
+  }
+  return advertAtlasCache.get(key);
+}
 
 /** The world's own neon, as the plate uses it. */
 export const NEON = {
@@ -74,8 +89,9 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
     // TextureLoader's picture was drawn.)
     const ads = new THREE.Texture();
     ads.flipY = false;
-    new THREE.ImageBitmapLoader().setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" }).load(small ? "/scenes/world/ads-phone.webp" : "/scenes/world/ads.webp", (image) => {
-      ads.image = image;
+    preloadAdverts(small).then((tex) => {
+      if (!tex?.image) return;
+      ads.image = tex.image;
       ads.needsUpdate = true;
       has.value = 1;
     });

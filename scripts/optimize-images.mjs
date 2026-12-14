@@ -159,11 +159,9 @@ export const SOURCES = [
   ["ui", "Facial/FacialRecognitionHappy.png"],
   ["ui", "Facial/FacialRegocnitionAngryFace.png"],
 
-  // The intro cinematic and the hero backdrop. Generated plates, see
+  // The hero backdrop and the car. Generated plates, see
   // docs/PROJECT_CONTEXT.md ("Intro art"). The car is a transparent cutout
   // and keeps its alpha through both encoders; it never gets a JPEG.
-  ["plate", "Intro/Moon.png"],
-  ["portrait", "Intro/MoonPortrait.png"],
   ["plate", "Intro/Skyline.png"],
   ["sprite", "Intro/Car.png"],
 ];
@@ -204,17 +202,6 @@ export const PROFILES = {
   // widths: one for phones, one for everything else.
   plate: {
     widths: [2048, 1280],
-    avif: { quality: 50, effort: 6 },
-    webp: { quality: 76, effort: 6 },
-    jpegWidth: null,
-    jpeg: null,
-  },
-  // The portrait moon is painted at 1024 wide and only ever shown on phones,
-  // so it gets the plate encoder at its own width. Under the plate profile
-  // it came out as two copies of the same pixels under the 2048 and 1280
-  // bucket names.
-  portrait: {
-    widths: [1024],
     avif: { quality: 50, effort: 6 },
     webp: { quality: 76, effort: 6 },
     jpegWidth: null,

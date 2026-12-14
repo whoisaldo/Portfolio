@@ -22,33 +22,30 @@
 // its scrolling page at /playground: the door, the intro, the reticle, the
 // console, the music-reactive chrome. The split is made here, above both, so
 // that nothing from one can leak into the other by accident.
-import React, { lazy, Suspense, useEffect, useState } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
-import { MotionConfig } from "framer-motion";
-import Navbar from "./components/Navbar";
-import Footer from "./sections/Footer";
+import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import IntroCinematic from "./components/IntroCinematic";
 import EntryGate from "./components/EntryGate";
 import ErrorBoundary from "./components/ErrorBoundary";
-import Console from "./components/Console";
 import Cursor from "./components/Cursor";
 import GpuNotice from "./components/GpuNotice";
-import ViewModes from "./components/ViewModes";
-import Home from "./routes/Home";
 import { stopAmbient } from "./lib/ambient";
-import { runningContext } from "./lib/audio";
 import { LEAVE_SECONDS } from "./lib/cues";
 import { initBeacon, pageview } from "./lib/beacon";
 import { attachUiSfx } from "./lib/ui-sfx";
 import { startReactive } from "./lib/reactive";
 import { initEnv, LOW_POWER, setSessionEnv } from "./lib/env";
-import { PLAYGROUND } from "./data/site";
+import { useIntroDone } from "./lib/intro";
 import { hasGpuAcceleration } from "./lib/gpu";
 import WorldMount from "./world/WorldMount";
 
 // The other way in, the braindance: the city with no page in front of it.
 // Its own chunk and its own shell.
 const Braindance = lazy(() => import("./braindance/Braindance"));
+// Portfolio sections, framer-motion, navbar, console, and view modes: kept
+// off the initial Playground bundle until the intro is ready to hand off.
+const loadPageShell = () => import("./components/PageShell");
+const PageShell = lazy(loadPageShell);
 
 const isBraindance = (pathname) => pathname === "/braindance" || pathname.startsWith("/braindance/");
 
@@ -73,14 +70,8 @@ export default function App() {
   // a work page unmounts this whole module, but the AudioContext is module
   // state and would keep the track playing over a page with no volume
   // control on it.
-  // The preference is left alone, so the door is still there with the sound
-  // on when the reader comes back, and a stop this side of a download in
-  // flight cancels that too. Only when sound was ever let run: stopAmbient
-  // makes a context if there is none, and a context nobody clicked for is
-  // exactly what src/lib/audio.js exists to prevent.
-  useEffect(() => () => {
-    if (runningContext()) stopAmbient({ fade: LEAVE_SECONDS });
-  }, []);
+  // Also invalidate any start still waiting for a download or decode.
+  useEffect(() => () => stopAmbient({ fade: LEAVE_SECONDS }), []);
 
   if (isBraindance(pathname)) {
     return (
@@ -116,41 +107,60 @@ function Cinematic() {
     if (lowPower) setSessionEnv(LOW_POWER);
   }, [lowPower]);
 
+  // Keep the portfolio DOM and its chunk off the network while the opaque
+  // title screen and the opening half of a full intro own the screen, so
+  // framer-motion, Home, and eager page images never fight the intro.
+  const introDone = useIntroDone();
+  const [gated, setGated] = useState(true);
+  const [pageReady, setPageReady] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return Boolean(window.location.hash) || window.location.pathname.replace(/\/+$/, "") === "/console";
+  });
+  const onGateChange = useCallback(({ open, mountPageNow }) => {
+    setGated(open);
+    if (mountPageNow) {
+      void loadPageShell();
+      setPageReady(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (introDone) {
+      void loadPageShell();
+      setPageReady(true);
+    }
+  }, [introDone]);
+  useEffect(() => {
+    const ready = () => {
+      void loadPageShell();
+      setPageReady(true);
+    };
+    window.addEventListener("aly:prepare-page", ready);
+    return () => window.removeEventListener("aly:prepare-page", ready);
+  }, []);
+
   return (
     <ErrorBoundary>
-      <MotionConfig reducedMotion="user">
-        <div className="min-h-screen bg-ink text-bone font-mono" data-shell="">
-          {/* The city behind every page of this shell: a still plate first,
-              the live world over it once it has loaded, and a scrim that
-              steps it back behind anything being read. First in the tree,
-              so everything after it paints on top. */}
-          <WorldMount />
+      <div className="min-h-screen bg-ink text-bone font-mono" data-shell="">
+        {/* The city behind every page of this shell: a still plate first,
+            the live world over it once it has loaded, and a scrim that
+            steps it back behind anything being read. First in the tree,
+            so everything after it paints on top. */}
+        <WorldMount gated={gated} />
 
-          {/* The door, then the intro, then the site. Both mount in the
-              shell rather than on the home page because a reader who arrives
-              on a deep link to a section is still arriving for the first
-              time. The intro runs once per tab. */}
-          <EntryGate />
-          <IntroCinematic />
+        {/* Deep links share the same title screen. A return visit
+            in this tab gets the shorter chase. */}
+        <EntryGate onGateChange={onGateChange} />
+        <IntroCinematic />
 
-          <Navbar />
-          {/* Backtick anywhere, the button in the header, or /console. */}
-          <Console />
-          {/* Look (H) and Cinema (C): the page put away, the city on its own. */}
-          <ViewModes />
-          <Cursor />
-          <GpuNotice show={lowPower} />
+        <Cursor />
+        <GpuNotice show={lowPower} />
 
-          <Routes>
-            <Route path={PLAYGROUND} element={<Home />} />
-            {/* Anything else is a mistyped URL. On a site with six sections the
-                home page is a better answer than a 404 screen. */}
-            <Route path="*" element={<Home />} />
-          </Routes>
-
-          <Footer />
-        </div>
-      </MotionConfig>
+        {pageReady && (
+          <Suspense fallback={null}>
+            <PageShell />
+          </Suspense>
+        )}
+      </div>
     </ErrorBoundary>
   );
 }

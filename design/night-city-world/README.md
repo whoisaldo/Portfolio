@@ -50,9 +50,7 @@ procedural far city, drawn by vanilla three.js with one pmndrs
   0.04 MB); `moon.webp`, `holo.webp`, the two screens'
   `ad-kiroshi.webp` and `ad-nicola.webp`, the koi's `koi-magenta.webp` and
   `koi-cyan.webp`, the shop interiors' `shops-high.webp` and
-  `shops-phone.webp`, corpo row's `logos.webp`, `earth.webp` (the portrait
-  intro plate's own Earth, cropped square round its disc, which the voxel
-  moon samples a voxel at a time), and `src/data/world-assets.js` with
+  `shops-phone.webp`, corpo row’s `logos.webp` and `src/data/world-assets.js` with
   content hashes (and the logos' rectangles).
   Budgets: the core 2.6 MB and 1.2 MB, each pack 2.2 MB and 1.0 MB
   (Japantown's 2.6 MB and 1.2 MB), no texture over 1024 px; the script and
@@ -399,10 +397,9 @@ replaced one box with the cars painted on.
   and the tool wall) round the door, the magenta wall on the car's passenger
   side and the cyan on the driver's. The viewer's fourth wall, its shut
   roll-up door, is black and is left out.
-- The Contact moon (`src/world/moon.js`) is the intro's moon seen from the
-  street, drawn in one shader on a card turned square to the camera over
-  the southern skyline: a pale disc of square cells, as the intro's is
-  built, each its own grey, with darker seas and a few craters; lit from
+- The Contact moon (`src/world/moon.js`) sits over the southern skyline
+  on a card facing the camera. A single shader draws a pale disc of square
+  grey cells with darker seas and a few craters. Light reaches it from
   the upper left, so a sliver of it is in shadow and its dark side is a
   faint Earthshine blue; and on its upper rim the two of them from behind,
   sitting, his hair in spikes and hers a bob, dark against it with its
@@ -486,40 +483,21 @@ replaced one box with the cars painted on.
   and in the bay it is lit the way the viewer lights its room: area lights
   for the white tubes overhead and the magenta and cyan along the walls,
   faded in as it comes through the door.
-- The intro plays in this city when it is ready by `CITY_IN`: the moon
-  dissolves to the live city, the drift runs on the song clock and parks at
-  the curb instead of vanishing, the handoff glitches through the city's
-  pass, and the page arrives over the same camera. Otherwise the plate path
-  runs as it always has.
-- When the city is ready as the intro starts, the moon is the city's too
-  (`src/world/voxel-moon.js`): a second scene through the same post chain,
-  all instanced cubes (about 69,000 on high, 27,000 on a phone, about thirty
-  draws, each cube drawn as the three faces its viewer can see, and the
-  island's shadow pass as the two sides each column turns from the sun) and
-  a function of the song second. The figures print in and an
-  island of voxel columns builds out from under them while a voxel Earth
-  assembles (the portrait plate's disc, drawn again in a dozen flat colours,
-  land and cloud standing proud, a real terminator, its lights as points on
-  the night side); a meteor at 12.0; the cards over the painting's framing;
-  a second meteor striking the big crater on the track's onset at 23.1,
-  both figures turning to it; a crane out to the side showing the island
-  floating with its rim crumbling; the island turning to signal and
-  streaming into Earth as the camera dives after it; and in the bar before
-  the drums Earth's tiles flipping over a ring per beat (28.89, 29.37,
-  29.85) from where the street vanishes in the drift's frame, the street
-  behind them on the drop. A low raking sun with a shadow map (drawn only
-  while the island moves), Earthshine, voxel occlusion and bevels on real
-  edges light it. The world draws one hidden street frame as the crane
-  starts, so the reveal's first frame has nothing left to warm. A replay
-  keeps the city it has; `beginIntro` resets the car, the route and the
-  camera.
+- At `CITY_IN`, David's last stride opens onto the live avenue. The
+  renderer warms the street under the title and prepares the instanced
+  afterimages before the drift. The ink layer uses the actual headlamp,
+  taillamp and tyre positions after the camera moves. `beginIntro` resets
+  the car, route and camera for a replay. `endIntro` releases queued
+  district and garage assembly even when someone skips the film.
+  See [the entrance notes](../night-city/REFERENCES.md) for the timing
+  and the drawn chase on machines without WebGL.
 - The garage (`src/world/garage.js`): the roll-up door is a function of the
   scroll, up just before the car reaches it and down again behind it going
   back, rattling while it moves; the car drives into a dark room, and as
   the camera turns to face the door the tubes strike on a fixture at a time
   and the room fills with their light (`garageRoom` in `glsl.js`), which
   spills out across the wet street (`doorPool`); the viewer's walls come on
-  with them. Drips fall off the drum; the monitor plays the intro's moon.
+  with them. Drips fall off the drum; the monitor shows David and Lucy.
 - The avenue, as the hero sees it. Kiroshi and Nicola are screens
   (`src/world/ads.js`): the generated advertising image pushes in slowly
   toward its subject under the brand's words, set as type, with scanlines,
@@ -824,8 +802,7 @@ corners 0.9 m toward the building. The same module's `drive` pose rides
 - Draw calls a frame (every pass): the hero 144 on high and 123 on a phone;
   the most anywhere 154, at the end of the garage flight, where the road's
   mirror still draws through the door; the held reading shots 68 to 85 on
-  high and 61 to 71 on a phone. Triangles: the hero 210,000 and 171,000; the
-  voxel moon's frames with its shadow pass 598,000 and 233,000.
+  high and 61 to 71 on a phone. The hero has 210,000 and 171,000 triangles.
 - Frame time on devbox1 (M1 Max, Chrome, Metal): headed, p95 13.4 ms at the
   hero on high at 1440x900 (13.8 ms scrolling) and 13.6 ms on the phone tier
   at 390x844, against the display's own 11.8 ms cadence at p50; headless at

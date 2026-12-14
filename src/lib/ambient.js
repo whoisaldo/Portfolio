@@ -106,6 +106,9 @@ let fileSource = null;
 // A source that has been told to stop at the end of a fade and is still
 // sounding. Held only so the next start can cut it dead; see stopAmbient().
 let fading = null;
+// Scheduled handoff from the fast 42s intro stem to the full looping track.
+let handoffTimer = null;
+let handoffSource = null;
 // Bumped by every stop. A start that was still fetching when one happened
 // checks this and abandons: crossing to the plain version while the track is
 // mid-download should not start it a few seconds later, over there.
@@ -122,6 +125,8 @@ let fileDuration = 0;
 // kept so a replay never fetches or decodes twice.
 let prefetched = null;
 let decodedTrack = null;
+let prefetchedIntro = null;
+let decodedIntro = null;
 
 function announce(playing) {
   if (typeof window === "undefined" || typeof CustomEvent === "undefined") return;
@@ -314,89 +319,180 @@ export function getLevels() {
 // imported by plain node. Vite always defines env; node does not, and
 // scripts/check-audio-single.mjs needs to import this file to test it.
 const TRACK_URL = (import.meta.env?.BASE_URL || "/") + "audio/ambient.m4a";
+const INTRO_TRACK_URL = (import.meta.env?.BASE_URL || "/") + "audio/ambient-intro.m4a";
 
-/**
- * Fetch the track's bytes without playing them. Called by the gate the moment
- * it appears, so the seconds a reader spends reading the door are the seconds
- * the 3.8 MB download needs, and the click that follows starts the song
- * inside a few hundred milliseconds instead of after a spinner.
- *
- * Needs no gesture: a fetch is not an AudioContext.
- */
-/** Forget the fetched and decoded track. For a replaced file, and for the
- *  test harness, which needs each case to start cold. */
+/** Forget the fetched and decoded track for a cold start. */
 export function forgetTrack() {
   prefetched = null;
   decodedTrack = null;
+  prefetchedIntro = null;
+  decodedIntro = null;
 }
 
-export function prefetchTrack(onProgress) {
-  if (!prefetched) {
-    prefetched = fetch(TRACK_URL)
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const total = Number(res.headers.get("content-length")) || 0;
-        if (!onProgress || !total || !res.body) return res.arrayBuffer();
-        // Read as it arrives, for the door's loading screen to follow.
-        const reader = res.body.getReader();
-        const chunks = [];
-        let got = 0;
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          got += value.length;
-          onProgress(Math.min(got, total), total);
-        }
-        const out = new Uint8Array(got);
-        let at = 0;
-        for (const c of chunks) {
-          out.set(c, at);
-          at += c.length;
-        }
-        return out.buffer;
-      })
-      .catch(() => null);
+async function fetchAudioBytes(url, priority = "auto") {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, { priority });
+      if (!res.ok) return null;
+      return await res.arrayBuffer();
+    } catch {
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 250));
+    }
   }
-  return prefetched;
+  return null;
+}
+
+/** Warm the fast 42s intro stem while the title screen is up, without
+ *  creating an audio context. Falls back to the full file if absent. */
+export function prefetchTrack({ full = false } = {}) {
+  if (full) {
+    prefetched ??= fetchAudioBytes(TRACK_URL, "low");
+    return prefetched;
+  }
+  prefetchedIntro ??= fetchAudioBytes(INTRO_TRACK_URL, "high");
+  return prefetchedIntro;
+}
+
+function clearHandoff() {
+  if (handoffTimer !== null) {
+    clearTimeout(handoffTimer);
+    handoffTimer = null;
+  }
+  if (handoffSource) {
+    try { handoffSource.stop(); } catch { /* already stopped */ }
+    handoffSource = null;
+  }
 }
 
 /**
  * Start playing. Must be called from, or after, a user gesture.
  *
- *   offset  seconds into the file to start from
+ *   offset  seconds into the file, or a function sampled after decoding
  *   gain    the duck multiplier to start at (INTRO_GAIN or CRUISE_GAIN)
  *   fade    fade-in time constant, seconds
+ *   intro   prefer the 664 KB 42-second stem and hand off to the full file
+ *           seamlessly after REVEAL
  *
- * Prefers a real file at TRACK_URL and falls back to the synthesised loop when
- * there is not one. Returns false only when audio is still suspended.
+ * Prefers a real file and falls back to the synthesised loop when there is
+ * not one. Returns false only when audio is still suspended.
  */
 export function startAmbient(opts = {}) {
   const ac = audioContext();
   if (!ac || ac.state !== "running") return Promise.resolve(false);
   if (isPlaying()) return Promise.resolve(true);
 
-  // Coalesce. Two callers firing on the same click is not hypothetical: it is
-  // what happened here, because the prompt started the music and the callback
-  // it invokes started it again. Both got past the isPlaying() check, both
-  // fetched and decoded the same 3.9 MB file, and then each one's stopAmbient()
-  // tore down the source the other had just created. The result was two full
-  // decodes and silence.
-  //
-  // An `isPlaying()` check cannot fix that on its own, because nothing is
-  // playing yet while the fetch is in flight. The latch has to cover the whole
-  // async span, not just its endpoints.
   if (!starting) {
-    starting = (async () => {
+    const pending = (async () => {
       const seq = stopSeq;
+      if (opts.intro && !decodedTrack) {
+        if (await playFile(INTRO_TRACK_URL, opts)) {
+          scheduleFullHandoff(stopSeq);
+          return true;
+        }
+        if (seq !== stopSeq) return false;
+      }
       if (await playFile(TRACK_URL, opts)) return true;
       // Nothing to fall back to if the reason there is no file is that the
       // reader left while it was loading.
       if (seq !== stopSeq) return false;
       return startSynth(opts);
-    })().finally(() => { starting = null; });
+    })().finally(() => {
+      // A replay may already have started while the cancelled request
+      // was decoding. Only release our own slot.
+      if (starting === pending) starting = null;
+    });
+    starting = pending;
   }
   return starting;
+}
+
+function scheduleFullHandoff(seq) {
+  let fullPromise = null;
+  const fromLate = (songTime() ?? 0) >= 24;
+  const startedAt = Date.now();
+  const isWorldPending = () =>
+    typeof document !== "undefined" &&
+    document.documentElement.dataset.world === "on" &&
+    document.documentElement.dataset.worldReady !== "true";
+
+  const loadFull = () => {
+    fullPromise ??= (async () => {
+      const ac = audioContext();
+      if (!ac) return null;
+      if (decodedTrack) return decodedTrack;
+      const bytes = await prefetchTrack({ full: true });
+      if (!bytes || seq !== stopSeq) return null;
+      try {
+        decodedTrack = await ac.decodeAudioData(bytes.slice(0));
+        return decodedTrack;
+      } catch {
+        return null;
+      }
+    })();
+    return fullPromise;
+  };
+
+  const attemptSwap = async () => {
+    if (seq !== stopSeq || !fileSource) return;
+    // On a skip or short cut, keep the 3.9 MB full track off the pipe while
+    // the 3D city core is still downloading (capped at 5.2s so plenty of the
+    // 42s stem remains for download and decode before handoff).
+    if (fromLate && !decodedTrack && isWorldPending() && Date.now() - startedAt < 5200) {
+      handoffTimer = setTimeout(() => {
+        handoffTimer = null;
+        void attemptSwap();
+      }, 300);
+      return;
+    }
+    const buffer = await loadFull();
+    const ac = audioContext();
+    if (!buffer || !ac || ac.state !== "running" || seq !== stopSeq || !fileSource) return;
+    const current = songTime();
+    if (current === null) return;
+    // Wait until after REVEAL (35.65s) on a full intro, or near the end of the
+    // 42-second stem when starting late (skip/short), then splice sample-
+    // accurately into the full looping track.
+    const desired = fromLate ? fileDuration - 1.0 : 37.5;
+    const swapTarget = Math.min(Math.max(desired, current + 0.15), Math.max(current + 0.12, fileDuration - 0.8));
+    const waitMs = (swapTarget - current) * 1000;
+    if (waitMs > 120) {
+      handoffTimer = setTimeout(() => {
+        handoffTimer = null;
+        void attemptSwap();
+      }, Math.min(waitMs - 60, 4000));
+      return;
+    }
+    const swapAt = ac.currentTime + 0.08;
+    const rawOffset = fileOffset + (swapAt - fileStartedAt);
+    const fullDur = buffer.duration || 0;
+    const fullOffset = fullDur > 0 ? rawOffset % fullDur : rawOffset;
+    const prev = fileSource;
+    const next = ac.createBufferSource();
+    next.buffer = buffer;
+    next.loop = true;
+    next.connect(master);
+    next.start(swapAt, fullOffset);
+    try { prev.stop(swapAt); } catch { /* already stopped */ }
+    handoffSource = prev;
+    prev.onended = () => { if (handoffSource === prev) handoffSource = null; };
+    fileSource = next;
+    fileOffset = fullOffset;
+    fileStartedAt = swapAt;
+    fileDuration = fullDur;
+  };
+
+  // Hold off fetching the 3.9 MB full track until ~19s into a full intro (or
+  // until the 3D core finishes on a skip/short cut, capped at 5.2s) so cover,
+  // cels, and 3D world never fight it for bandwidth.
+  const nowSong = songTime() ?? 0;
+  const remain = Math.max(0, (fromLate ? fileDuration - 1.0 : 37.5) - nowSong);
+  const fetchDelayMs = fromLate
+    ? 800
+    : Math.max(2500, Math.min(19000, Math.round((remain - 17) * 1000)));
+  handoffTimer = setTimeout(() => {
+    handoffTimer = null;
+    void attemptSwap();
+  }, fetchDelayMs);
 }
 
 /** The synthesised fallback. */
@@ -436,9 +532,11 @@ function startSynth({ gain = 1 } = {}) {
  * both at once. Any stop, including the one inside playFile(), cuts it first.
  */
 export function stopAmbient({ fade = 0 } = {}) {
-  const ac = audioContext();
+  const ac = master && audioContext();
   const was = isPlaying();
   stopSeq += 1;
+  starting = null;
+  clearHandoff();
   // Already leaving, and nothing new has started since: let the tail finish.
   // Two route changes inside the plain version should not chop the fade the
   // first one began.
@@ -486,10 +584,14 @@ export async function playFile(url, { loop = true, offset = 0, gain = 1, fade = 
   try {
     if (url === TRACK_URL && decodedTrack) {
       buffer = decodedTrack;
+    } else if (url === INTRO_TRACK_URL && decodedIntro) {
+      buffer = decodedIntro;
     } else {
       let bytes = null;
       if (url === TRACK_URL && prefetched) {
         bytes = await prefetched;
+      } else if (url === INTRO_TRACK_URL && prefetchedIntro) {
+        bytes = await prefetchedIntro;
       }
       if (!bytes) {
         // A dev server and a static host both answer a missing path with
@@ -503,6 +605,7 @@ export async function playFile(url, { loop = true, offset = 0, gain = 1, fade = 
       // prefetched bytes stay usable if this decode is ever repeated.
       buffer = await ac.decodeAudioData(bytes.slice(0));
       if (url === TRACK_URL) decodedTrack = buffer;
+      else if (url === INTRO_TRACK_URL) decodedIntro = buffer;
     }
   } catch {
     return false;
@@ -525,10 +628,12 @@ export async function playFile(url, { loop = true, offset = 0, gain = 1, fade = 
   master.gain.setValueAtTime(0.0001, ac.currentTime);
   master.gain.setTargetAtTime(getVolume(), ac.currentTime, fade);
 
-  fileOffset = offset;
+  // A slow network can finish decoding several shots into the intro.
+  // Join the frame currently on screen so the drop still hits the drift.
+  fileOffset = typeof offset === "function" ? offset() : offset;
   fileStartedAt = ac.currentTime;
   fileDuration = buffer.duration || 0;
-  fileSource.start(0, offset);
+  fileSource.start(0, fileOffset);
   announce(true);
   return true;
 }

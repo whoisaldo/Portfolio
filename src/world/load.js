@@ -8,11 +8,44 @@
 // seconds the download needs), and WorldMount, after first paint, for a
 // reader who never sees the door. They share one promise. A failure resets
 // it, so the next caller tries again instead of inheriting a rejection.
-import { pickTier } from "./quality";
-import { markLoaded } from "./progress";
+import { pickTier } from "./quality.js";
+import { markLoaded } from "./progress.js";
 
 let promise = null;
 let tierLoaded = null;
+
+// Short boot priority gate so the full intro's opening cels and intro audio
+// stem get first use of a slow connection before the 3D JS/GLB bundles start.
+let bootGate = null;
+let releaseGate = null;
+
+export function deferWorldBoot(waitFor, maxWaitMs = 2000) {
+  releaseWorldBoot();
+  let timer;
+  const gate = new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      if (bootGate === gate) {
+        bootGate = null;
+        releaseGate = null;
+      }
+      resolve();
+    };
+    releaseGate = finish;
+    timer = setTimeout(finish, maxWaitMs);
+    Promise.resolve(waitFor).then(finish, finish);
+  });
+  bootGate = gate;
+  return gate;
+}
+
+export function releaseWorldBoot() {
+  releaseGate?.();
+}
+
+export function waitWorldBoot() {
+  return bootGate ?? Promise.resolve();
+}
 
 /** "high" or "phone": the budget table in src/world/quality.js decides. */
 export function loadWorld(tier) {

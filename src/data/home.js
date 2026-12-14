@@ -168,7 +168,7 @@ export const ask = {
 
 export const playgroundCard = {
   label: "The playground",
-  title: "A fully interactive, cyberpunk-style portfolio.",
-  body: "Best experienced on a laptop.",
+  title: "I took my S4 to Night City.",
+  body: "A Cyberpunk: Edgerunners fan film that opens into my interactive portfolio.",
   cta: "Enter the playground",
 };

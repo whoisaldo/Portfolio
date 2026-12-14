@@ -16,6 +16,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { COMMON } from "./glsl.js";
 import { boards as BOARDS } from "../data/world.js";
+import { bitmapTexture } from "./pictures.js";
 
 const SWAP_SECONDS = 0.55;
 const CYCLE_SECONDS = 9;
@@ -23,21 +24,36 @@ const CYCLE_SECONDS = 9;
 const artUrl = (b) => b?.art?.webp?.[1024] || b?.art?.src || null;
 
 export function createBoards(meshes, shared, { reduced = false, reflectLayer = 2 } = {}) {
-  const loader = new THREE.TextureLoader();
   const cache = new Map();
+  const loading = new Map();
+  let disposed = false;
   const blank = new THREE.DataTexture(new Uint8Array([6, 6, 8, 255]), 1, 1);
   blank.needsUpdate = true;
-  const texture = (i) => {
+  const request = (i, onReady) => {
     const url = artUrl(BOARDS[((i % BOARDS.length) + BOARDS.length) % BOARDS.length]);
     if (!url) return blank;
-    if (!cache.has(url)) {
-      const t = loader.load(url);
-      t.flipY = false;
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 4;
-      cache.set(url, t);
+    if (cache.has(url)) return cache.get(url);
+    let p = loading.get(url);
+    if (!p) {
+      p = bitmapTexture(url, false, { priority: "low" })
+        .then((t) => {
+          if (disposed) {
+            t.dispose();
+            return null;
+          }
+          t.flipY = false;
+          t.colorSpace = THREE.SRGBColorSpace;
+          t.anisotropy = 4;
+          t.needsUpdate = true;
+          cache.set(url, t);
+          return t;
+        })
+        .catch(() => null)
+        .finally(() => loading.delete(url));
+      loading.set(url, p);
     }
-    return cache.get(url);
+    if (onReady) p.then((t) => { if (t && !disposed) onReady(t); });
+    return blank;
   };
 
   const makeMaterial = (gain) => {
@@ -165,7 +181,10 @@ export function createBoards(meshes, shared, { reduced = false, reflectLayer = 2
     if (b.showing === index) return;
     const first = b.showing < 0;
     b.material.uniforms.uFrom.value = first ? blank : b.material.uniforms.uTo.value;
-    b.material.uniforms.uTo.value = texture(index);
+    const tex = request(index, (readyTex) => {
+      if (b.showing === index) b.material.uniforms.uTo.value = readyTex;
+    });
+    b.material.uniforms.uTo.value = tex;
     b.material.uniforms.uMix.value = first || reduced ? 1 : 0;
     b.showing = index;
     b.t0 = now;
@@ -175,6 +194,13 @@ export function createBoards(meshes, shared, { reduced = false, reflectLayer = 2
   return {
     /** The big board's bounds in the world (Look picks it by them). */
     box,
+    /** Prefetch the visible billboard textures off-thread without blocking boot. */
+    warm(active = 0) {
+      for (const b of boards) {
+        const want = b.index === 0 ? active : active + b.index;
+        request(((want % BOARDS.length) + BOARDS.length) % BOARDS.length);
+      }
+    },
     /** active: the index the deck (or a case study) wants on the big board. */
     update(dt, active) {
       clock += dt;
@@ -197,6 +223,7 @@ export function createBoards(meshes, shared, { reduced = false, reflectLayer = 2
       }
     },
     dispose() {
+      disposed = true;
       boards.forEach((b) => b.material.dispose());
       cache.forEach((t) => t.dispose());
       blank.dispose();

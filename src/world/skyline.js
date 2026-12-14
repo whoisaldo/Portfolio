@@ -558,7 +558,7 @@ function topCentre(b, s) {
   return [b.x + Math.cos(b.yaw) * ox + Math.sin(b.yaw) * oz, b.z - Math.sin(b.yaw) * ox + Math.cos(b.yaw) * oz];
 }
 
-export function createSkyline(scene, shared, { count = 2600, keepOut = [], reduced = false } = {}) {
+export async function createSkyline(scene, shared, { count = 2600, keepOut = [], reduced = false, between = null } = {}) {
   // The city's adverts: the kit's billboards own the atlas (materials.js),
   // and the far city's boards, screens and columns show the same set.
   // Until it has landed (or were the kit ever without a billboard) they
@@ -590,11 +590,13 @@ export function createSkyline(scene, shared, { count = 2600, keepOut = [], reduc
   // same order, so the city is laid out exactly as it was.
   const lots = [];
   const cell = 46;
+  const allKeepOut = [...KEEP_OUT, ...keepOut];
   for (let gx = -900; gx < 1500; gx += cell) {
+    if (between) await between();
     for (let gz = -1700; gz < 900; gz += cell) {
       const x = gx + (r() - 0.5) * cell * 0.5;
       const z = gz + (r() - 0.5) * cell * 0.5;
-      if ([...KEEP_OUT, ...keepOut].some(([x0, z0, x1, z1]) => x > x0 - 20 && x < x1 + 20 && z > z0 - 20 && z < z1 + 20)) continue;
+      if (allKeepOut.some(([x0, z0, x1, z1]) => x > x0 - 20 && x < x1 + 20 && z > z0 - 20 && z < z1 + 20)) continue;
       if (x > CLEAR[0] && x < CLEAR[2] && z > CLEAR[1] && z < CLEAR[3]) continue;
       const d = Math.hypot(x - 200, z + 300);
       if (r() < 0.12) continue;
@@ -1101,6 +1103,7 @@ export function createSkyline(scene, shared, { count = 2600, keepOut = [], reduc
     return { x: b.x + cs * lx + sn * lz, z: b.z - sn * lx + cs * lz, turn: Math.atan2(world[0], world[1]), wide: (f % 2 === 0 ? hd : hw) * 2 };
   };
   for (let i = 0; i < 53; i++) {
+    if (between && i % 4 === 0) await between();
     for (let j = 0; j < 57; j++) {
       const [gx, gz] = [i * cell - 900, j * cell - 1700];
       if (!dressedAt(gx, gz)) continue;
@@ -1713,8 +1716,10 @@ export function createSkyline(scene, shared, { count = 2600, keepOut = [], reduc
   // rest of the city does, under the same cap: not the near roofs (within
   // 300 m of the lens: the roofs whose signs the frame is made of, and the
   // box the braindance's clue is in), not down the garage street's view.
+  if (between) await between();
   const raised = [];
   for (let i = 0; i < lots.length; i++) {
+    if (between && i % 250 === 0) await between();
     const b = lots[i];
     const whole = b.block ?? b;
     if (b.second || b.hero || b.gone || b.far || b.extra || b.mid || b.screens || !framed(whole)) continue;
@@ -2186,6 +2191,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         return kerbLamps(off.x, p.z, id.x, 0.0, px) * step(abs(off.x), 9.0 + px) + kerbLamps(off.y, p.x, id.y, 1.0, px) * step(abs(off.y), 9.0 + px);
       }
   `;
+  if (between) await between();
   const farStreet = createFarStreet(scene, shared, boxes, { street: STREET, ads });
 
   // ---- the buildings: blocks on a square plan, towers on a cut one ----------
