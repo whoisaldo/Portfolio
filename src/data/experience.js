@@ -9,7 +9,11 @@
 //   - The copy is drawn from the internship close-out summary but stated at
 //     the level of the public resume. Internal review IDs, account numbers,
 //     API and internal service names, incident impact and launch timing
-//     stay out. Keep it that way when editing this entry.
+//     stay out. Keep it that way when editing this entry. The public launch
+//     is the one exception. AWS announced the feature on 2026-12-09, and the
+//     entry links that announcement and the user guide. Take nothing else
+//     from those pages: the launched API names and policy format came after
+//     the internship and are not claimed here.
 //
 // The Philips case study is the strongest content on the site: a real
 // two-attempt arc that documents its own failed first approach. Preserved
@@ -197,7 +201,11 @@ export const experiences = [
     logo: awsLogo,
     accent: "#FF9900",
     description:
-      "SDE intern on the CloudFormation Registry, the control plane behind the resource types CloudFormation can provision. My project, owned end to end from low-level design through production infrastructure: policy-based sharing of private resource types across an AWS Organization. Before it, an enterprise reusing a private type re-registered it in every account, a pattern that had cloned one resource type into 8,000+ accounts across 8 regions; now the org's management account publishes one ALLOW/DENY policy for the whole org, chosen OUs or chosen accounts, and every permitted account references the type by bare name. Nothing to install, and a consumer's own type always wins, so turning sharing on can never break an existing workload. I wrote the design ahead of the usual intern schedule, then shipped it in production Java across 12 merged code reviews as two new APIs, a DynamoDB table and DAO, an IAM-style policy evaluator where deny is the default and an explicit deny beats any allow, and org-aware type resolution on four read paths.",
+      "SDE intern on the CloudFormation Registry, the control plane behind the resource types CloudFormation can provision. My project, owned end to end from low-level design through production infrastructure: policy-based sharing of private resource types across an AWS Organization. Before it, an enterprise reusing a private type re-registered it in every account, a pattern that had cloned one resource type into 8,000+ accounts across 8 regions; now the org's management account publishes one ALLOW/DENY policy for the whole org, chosen OUs or chosen accounts, and every permitted account references the type by bare name. Nothing to install, and a consumer's own type always wins, so turning sharing on can never break an existing workload. I wrote the design ahead of the usual intern schedule, then shipped it in production Java across 12 merged code reviews as two new APIs, a DynamoDB table and DAO, an IAM-style policy evaluator where deny is the default and an explicit deny beats any allow, and org-aware type resolution on four read paths. The team took it the rest of the way after my term, and AWS launched it in every commercial Region on December 9, 2026.",
+    links: [
+      { label: "AWS launch post", href: "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudformation-registry-org-sharing/" },
+      { label: "AWS user guide", href: "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/registry-org-shared.html" },
+    ],
     metrics: [
       { value: "8,000+", label: "Accounts, 8 regions, one pattern retired" },
       { value: "~90%", label: "Of type-lookup traffic off the hot read" },

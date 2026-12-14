@@ -94,7 +94,7 @@ export const timeline = [
     current: true,
     roles: [
       { title: "Software Development Engineer, ADC", when: "Starts Jul 2027", incoming: true },
-      { title: "SDE Intern, AWS CloudFormation", slug: "aws-cloudformation", when: "Jun to Sep 2026", note: "Org-wide sharing of private resource types on the CloudFormation Registry." },
+      { title: "SDE Intern, AWS CloudFormation", slug: "aws-cloudformation", when: "Jun to Sep 2026", note: "Org-wide sharing of private resource types on the CloudFormation Registry. AWS launched it in Dec 2026." },
     ],
   },
   {

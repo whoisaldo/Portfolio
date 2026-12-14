@@ -17,7 +17,7 @@
 // every entry its address.
 import React, { useId, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { profile } from "../data/profile";
 import { findWork, nameOf, neighbours, RENAMED_SLUGS } from "../data/work";
 import { workPhotos } from "../data/life";
@@ -470,6 +470,16 @@ function RoleHero({ entry }) {
         <a href={entry.github} target="_blank" rel="noreferrer" className={`${quietLink} mt-4`}>
           <BrandIcon name="github" className="size-3.5" /> {entry.github.replace(/^https:\/\/github\.com\//, "github.com/")}
         </a>
+      )}
+      {/* Public pages about the role's work, such as AWS's own launch post. */}
+      {entry.links && (
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+          {entry.links.map((l) => (
+            <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={quietLink}>
+              {l.label} <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </a>
+          ))}
+        </div>
       )}
     </>
   );
