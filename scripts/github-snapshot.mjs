@@ -85,13 +85,14 @@ export const OWN_ORG = "sidebandstudio";
 export const OWN_OWNERS = [OWN_USER, OWN_ORG];
 export const MONITOR_REPO = "sidebandstudio/EternalMonitor";
 export const CLAWTRATE_REPO = "sidebandstudio/clawtrate";
-// Merged pull requests that are not contributions to someone else's project.
+// Repositories left out of the homepage's contribution list.
 export const SKIP_REPOS = [
   // Adds his own site to a list of portfolios.
   "emmabostian/developer-portfolios",
   // Belongs to Ali Tleis, who co-founded Sideband with him, so it is not
   // really someone else's project.
   "Alitleis123/neu-academic-calendar-ics",
+  "rishidil/notchy",
 ];
 // The products on the homepage, whose stars it shows, in its order.
 export const PRODUCT_REPOS = [CLAWTRATE_REPO, MONITOR_REPO, "sidebandstudio/Eternal-Rich-Presence"];

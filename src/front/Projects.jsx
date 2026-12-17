@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Maximize2, Play, ScanFace, Scissors, Star } 
 import { featuredProjects, frontProjects } from "../data/projects";
 import { built } from "../data/home";
 import { BrandIcon } from "./icons";
+import { formatCount } from "./github-year";
 import ProjectImage from "../components/projects/ProjectImage";
 import Clip from "./Clip";
 import Lightbox from "./Lightbox";
@@ -103,9 +104,16 @@ function LaunchLinks({ project }) {
         <span className="compact-action">View project</span>
       </Link>
       {project.live && <a href={project.live} target="_blank" rel="noreferrer">Website</a>}
-      {project.github && <a href={project.github} target="_blank" rel="noreferrer" aria-label={`${project.title} source on GitHub`}>
+      {project.github && <a href={project.github} target="_blank" rel="noreferrer">
         <BrandIcon name="github" className="size-5" />
-        {project.stars != null && <>{project.stars} <Star size={14} fill="currentColor" aria-hidden="true" /></>}
+        <span className="sr-only">{project.title} source on GitHub</span>
+        {project.stars != null && (
+          <span className="inline-flex items-center gap-1.5 text-base font-semibold tabular-nums">
+            {formatCount(project.stars)}
+            <Star className="size-4 fill-current text-[#f2b632]" aria-hidden="true" />
+            <span className="sr-only">{project.stars === 1 ? "star" : "stars"}</span>
+          </span>
+        )}
       </a>}
     </div>
   );
