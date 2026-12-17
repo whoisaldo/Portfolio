@@ -3,7 +3,9 @@
 // The pictures in the margins can be picked up, moved and opened full size.
 import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
+import ProjectImage from "../components/projects/ProjectImage";
+import { featuredProjects, frontProjects } from "../data/projects";
 import { profile, links } from "../data/profile";
 import { headline, intro, photos, playgroundCard, timeline } from "../data/home";
 import { PLAYGROUND } from "../data/site";
@@ -18,7 +20,7 @@ import { FollowOnX, FrontFooter, FrontHeader, PostList, SectionLabel } from "./p
 import NightShift from "./NightShift";
 import Lightbox from "./Lightbox";
 import GithubYear from "./GithubYear";
-import { readCalendar } from "./github-year";
+import { formatCount, readCalendar } from "./github-year";
 import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
 import Cities from "./Cities";
@@ -267,9 +269,6 @@ const avatars = Object.fromEntries(
   ]),
 );
 
-// The two lists below share one row: a picture in the same 48px slot, a
-// name in Chakra Petch over one line, and the stars at the end. Their rules,
-// hover and spacing are the same, so they read as one family.
 const row = "grid grid-cols-[2.5rem_1fr_auto] items-start gap-x-4 px-3 py-5 sm:grid-cols-[3rem_1fr_auto] sm:items-center sm:gap-x-5";
 const rowHover = "transition-colors duration-150 hover:bg-ink-raised active:bg-ink-line/60";
 // The picture's slot: one cut tile for a logo or an avatar alike, so a logo
@@ -439,16 +438,55 @@ function Repo({ group }) {
   );
 }
 
-/** Pull requests merged into other people's projects, one row a repository,
- *  from src/data/github.json (scripts/github-snapshot.mjs refreshes it on
- *  each deploy). */
-function OpenSource({ groups }) {
+const myProjects = [...featuredProjects, ...frontProjects].filter(
+  (p) => (p.slug === "eternal-monitor" || p.slug === "clawtrate") && p.github && Number.isInteger(p.stars),
+);
+
+function ProjectRepo({ project }) {
   return (
-    <ul className="mt-2">
-      {groups.map((group) => (
-        <Repo key={group.repo} group={group} />
-      ))}
-    </ul>
+    <li>
+      <a href={project.github} target="_blank" rel="noreferrer" className="group block h-full">
+        <span className="chamfer grid h-full grid-cols-[3rem_1fr_auto] items-center gap-x-4 gap-y-1.5 bg-ink-raised p-5 transition-colors duration-150 group-hover:bg-ink-line/60">
+          <span className="row-span-2">
+            <ProjectImage image={project.logo} sizes="48px" alt="" loading="lazy" className="size-12 object-contain" />
+          </span>
+          <span className="font-display text-lg font-semibold leading-snug group-hover:text-volt group-focus-visible:text-volt">
+            {project.title}
+          </span>
+          <ArrowUpRight aria-hidden="true" className="size-4 text-dim group-hover:text-volt group-focus-visible:text-volt" />
+          <span className="col-span-2 flex items-center gap-2">
+            <Star aria-hidden="true" className="size-5 shrink-0 fill-current text-[#f2b632]" />
+            <span className="work-value tabular-nums">{formatCount(project.stars)}</span>{" "}
+            <span className="text-sm text-muted">GitHub {project.stars === 1 ? "star" : "stars"}</span>
+          </span>
+        </span>
+      </a>
+    </li>
+  );
+}
+
+function OpenSource({ groups }) {
+  if (!myProjects.length && !groups.length) return null;
+  return (
+    <section aria-labelledby="open-source" className="relative mt-16 xl:mt-20">
+      <SectionLabel id="open-source">Open source</SectionLabel>
+      {myProjects.length > 0 && (
+        <>
+          <h3 className="mt-5 font-sans font-medium tracking-normal text-muted">My projects at Sideband</h3>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {myProjects.map((project) => <ProjectRepo key={project.slug} project={project} />)}
+          </ul>
+        </>
+      )}
+      {groups.length > 0 && (
+        <>
+          <h3 className="mt-8 font-sans font-medium tracking-normal text-muted">Projects I’ve contributed to</h3>
+          <ul>
+            {groups.map((group) => <Repo key={group.repo} group={group} />)}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -586,17 +624,7 @@ export default function FrontHome() {
 
           <Photo photo={photos.boston} wide className="mt-16" />
 
-          {github.contributions.length > 0 && (
-            <section aria-labelledby="open-source" className="relative mt-16 xl:mt-20">
-              {/* The link to his profile is on "On GitHub" below, not here as
-                  well: two links to one place a section apart. */}
-              <SectionLabel id="open-source">Open source</SectionLabel>
-              <p className="mt-5 text-pretty text-dim">
-                Pull requests of mine merged into other people’s projects. The list refreshes from GitHub each time the site deploys.
-              </p>
-              <OpenSource groups={github.contributions} />
-            </section>
-          )}
+          <OpenSource groups={github.contributions} />
 
           {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} starTotal={github.starTotal} profile={links.github} linkClass={textLink} />}
 

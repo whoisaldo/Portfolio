@@ -271,8 +271,14 @@ test("the homepage's text: the intro, its experience under 'Experience', its pro
   assert.ok(built > 0 && built < experience);
   assert.ok(lines.includes("- Eternal Monitor"));
   assert.ok(lines.includes("Turns an iPad into a second display for Windows."));
-  assert.ok(lines.indexOf("Open source") > built);
-  assert.ok(lines.includes("- pingdotgg/t3code"));
+  const openSource = lines.indexOf("Open source");
+  assert.ok(openSource > built);
+  const contribution = lines.indexOf("- pingdotgg/t3code");
+  for (const title of ["Eternal Monitor", "Clawtrate"]) {
+    const project = lines.indexOf(`- ${title}`, openSource);
+    assert.ok(project > openSource && project < contribution, `${title} before outside contributions`);
+    assert.match(lines[project + 1], /^\d[\d,]* GitHub stars?$/);
+  }
   // No clock, no controls, no pictures' words, and the list of a
   // repository's pull requests stays closed, as on the page.
   assert.doesNotMatch(text, /When this page loaded|\b\d{1,2}:\d{2}\b/);
