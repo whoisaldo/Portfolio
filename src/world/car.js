@@ -289,14 +289,18 @@ const CEL_CAR = /* glsl */ `
     }
     #else
     cel = mix(cel, vec3(0.9987, 0.0614, 0.1100), step(vCelAt.z, -2.05) * step(0.3, abs(vCelAt.x)) * step(0.71, vCelAt.y) * step(vCelAt.y, 0.92));
+    // (And each headlamp one flat pale one, its lower edge falling inward.)
+    cel = mix(cel, vec3(0.7800, 0.8200, 0.9500), step(1.72, vCelAt.z) * step(0.42, abs(vCelAt.x)) * step(0.615 + 0.1 * (0.86 - abs(vCelAt.x)), vCelAt.y) * step(vCelAt.y, 0.74));
     #endif
+    // (Its rims, by their own paint, a shade up from the tyre round them: a wheel, from beside it.)
+    cel = mix(cel, vec3(0.1050, 0.0960, 0.1450), step(0.6, abs(vCelAt.x)) * step(abs(diffuseColor.g - 0.0648), 0.004) * step(vCelAt.y, 0.75));
     // (#2b2547, and #060b14 under the bumpers.)
     float lip = vCelAt.z + 2.364 - 0.37 * vCelAt.x * vCelAt.x;
     float boot = step(0.975, vCelAt.y) * step(lip, 0.1) * step(abs(vCelAt.x), 0.56 - 1.2 * (1.06 - vCelAt.y));
     float along = vCelAt.z + 0.45 * (vCelAt.y - 0.85);
     float shoulder = step(0.62, abs(vCelAt.x)) * step(0.846, vCelAt.y) * step(vCelAt.y, 0.9 - 0.03 * along) * step(-1.98, along) * step(along, 1.0);
     cel = mix(cel, vec3(0.0721, 0.0632, 0.0980), max(boot, shoulder));
-    cel = mix(cel, vec3(0.0238, 0.0243, 0.0263), step(vCelAt.y, 0.42) * step(1.85, abs(vCelAt.z)));
+    cel = mix(cel, vec3(0.0238, 0.0243, 0.0263), max(step(vCelAt.y, 0.42) * step(1.85, abs(vCelAt.z)), step(n.y, -0.7) * step(vCelAt.y, 0.45)));
     cel = mix(cel, vec3(0.0186, 0.0177, 0.0185), step(vCelAt.y, 0.27) * step(1.85, abs(vCelAt.z)));
     outgoingLight = mix(cel, outgoingLight, garageInside);
   }
@@ -513,7 +517,9 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   }
   // The city is darker than the plate the drift was tuned over, and it has
   // real bloom: the beams, the pools and the smoke come down to match.
-  const lamps = createLamps(car, { depthTest: true, lift: 0.5, layer, reverse: true, directional: true, glow: 0.55, near: [6, 16], beam: 0.028 });
+  // (A headlamp's glow is for whoever it shines at: from above or beside the
+  // car it was a grey ball on the bonnet.)
+  const lamps = createLamps(car, { depthTest: true, lift: 0.5, layer, reverse: true, directional: true, glow: 0.55, near: [6, 16], ahead: [0.55, 0.92], beam: 0.028 });
   const pool = 0.6;
   const ground = createGroundLight(scene, { size: 70, fade: [14, 34], y: 0.03, follow: true, lamps: pool });
   if (cel) {

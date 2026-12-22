@@ -1,4 +1,5 @@
-// src/braindance/roam/crunch.js: what a hit sounds like in free roam.
+// src/braindance/roam/crunch.js: what a hit sounds like in free roam, and a
+// car going by.
 //
 // Made on the braindance's own bus (audio.js), so its mute, its volume and
 // its layers have it as they have the engine. A hit is a deep thump, sheet
@@ -6,11 +7,12 @@
 // each other ringing on after it, and from a hard one bits landing on the
 // road. A scrape is noise through three narrow bands that never sit still,
 // the lowest of them the body of it, up and down with how fast it rubs.
-// (harness: crunch.mjs renders each to a file and measures it.)
+// A car that whips past is a short breath of the noise, falling in pitch as
+// it goes. (harness: crunch.mjs renders each to a file and measures it.)
 const NOTES = [173, 311, 487, 742, 1130, 1710, 2590];
 
 export function createCrunch(audio) {
-  if (!audio) return { hit() {}, thump() {}, scrape() {}, dispose() {} };
+  if (!audio) return { hit() {}, thump() {}, pass() {}, scrape() {}, dispose() {} };
   const ac = audio.context;
   const out = audio.city;
   const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
@@ -89,6 +91,29 @@ export function createCrunch(audio) {
       drop(84, 40, 0.24, 0.14 + 0.2 * k);
       burst(520, 0.14, 0.12 + 0.14 * k);
       drop(236, 218, 0.12, 0.02 + 0.03 * k, "triangle", 0.012);
+    },
+    /** A car going by: `k` 0..1 by how fast the two pass, `side` -1 (left)
+     *  to 1 where it is heard, `size` how much of it. */
+    pass(k, side, size = 1) {
+      const t = ac.currentTime;
+      const dur = 0.34 - 0.12 * k;
+      const s = ac.createBufferSource();
+      s.buffer = noise;
+      const f = ac.createBiquadFilter();
+      f.type = "bandpass";
+      f.Q.value = 1.6;
+      f.frequency.setValueAtTime(520 + 700 * k, t);
+      f.frequency.exponentialRampToValueAtTime(1050 + 1300 * k, t + dur * 0.3);
+      f.frequency.exponentialRampToValueAtTime(260 + 240 * k, t + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime((0.22 + 0.3 * k) * size, t + dur * 0.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      const pan = ac.createStereoPanner();
+      pan.pan.value = 0.85 * side;
+      s.connect(f).connect(g).connect(pan).connect(out);
+      s.start(t, Math.random() * 0.5);
+      s.stop(t + dur + 0.02);
     },
     /** Rubbing along something, 0 (nothing) to 1, told every frame. */
     scrape(k) {

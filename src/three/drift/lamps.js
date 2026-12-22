@@ -54,11 +54,13 @@ export const ADDITIVE = {
 // A quad that faces the camera: the lamp glows. Same billboard trick as the
 // smoke, one instance each. `uLift` moves it toward the lens, in metres, and
 // `uFacing` (car space, zero for "every way") is the way the lamp points: a
-// lamp seen from behind does not glow.
+// lamp seen from behind does not glow. `uSeen` is how squarely it has to be
+// looked into, as cosines: from none of the glow to all of it.
 const GLOW_VERT = /* glsl */ `
   uniform float uSize;
   uniform float uLift;
   uniform vec3 uFacing;
+  uniform vec2 uSeen;
   uniform vec2 uNear;
   varying vec2 vUv;
   varying float vFacing;
@@ -72,7 +74,7 @@ const GLOW_VERT = /* glsl */ `
     vec3 facing = mat3(modelMatrix) * uFacing;
     float len = length(facing);
     vec3 toCam = normalize(cameraPosition - (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
-    vFacing = len < 0.5 ? 1.0 : smoothstep(-0.15, 0.55, dot(facing / len, toCam));
+    vFacing = len < 0.5 ? 1.0 : smoothstep(uSeen.x, uSeen.y, dot(facing / len, toCam));
     // Up close a glow is a fog ball in front of the lamp, and the lamp
     // itself is right there: fade it out between uNear.x and uNear.y.
     if (uNear.y > 0.0) vFacing *= smoothstep(uNear.x, uNear.y, dist);
@@ -165,9 +167,10 @@ const TAIL_BOX = new THREE.Box3(new THREE.Vector3(-0.82, 0.73, -2.37), new THREE
  * `reverse` (add two white reversing lamps, off until set), `directional`
  * (each glow only toward where its lamp points), `glow` (scales the glows'
  * size), `near` ([from, to] metres: the glows fade in with distance),
+ * `ahead` (how squarely a headlight has to be looked into for its glow),
  * `beam` (the beams' opacity).
  */
-export function createLamps(car, { depthTest = false, lift = 0, layer = null, reverse = false, directional = false, glow: glowScale = 1, near = [0, 0], beam = 0.055 } = {}) {
+export function createLamps(car, { depthTest = false, lift = 0, layer = null, reverse = false, directional = false, glow: glowScale = 1, near = [0, 0], ahead = [-0.15, 0.55], beam = 0.055 } = {}) {
   const headY = (HEAD_BOX.min.y + HEAD_BOX.max.y) / 2;
   const headZ = HEAD_BOX.max.z;
   const lampL = new THREE.Vector3(HEAD_BOX.max.x - 0.18, headY, headZ);
@@ -190,6 +193,7 @@ export function createLamps(car, { depthTest = false, lift = 0, layer = null, re
         uGain: { value: gain },
         uLift: { value: lift },
         uFacing: { value: new THREE.Vector3(0, 0, directional ? facing : 0) },
+        uSeen: { value: new THREE.Vector2(...(facing > 0 ? ahead : [-0.15, 0.55])) },
         uNear: { value: new THREE.Vector2(near[0], near[1]) },
       },
       vertexShader: GLOW_VERT,

@@ -643,6 +643,9 @@ const NEAR = 1;
 // and the page's own shots stand in the road, and a van going by an arm's
 // length from the lens is a wall across half the frame.
 const NEAR_MOVING = 2.4;
+// But not one that whips past the S4 in free roam: it is meant to fill the
+// frame's edge for that moment, and its camera keeps itself out of it.
+const BESIDE = 0.2;
 
 // (load) The kinds' models and the AV's, made ahead while the city's core
 // is still on its way and the page has nothing else to do
@@ -706,7 +709,9 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         vAcross = instanceMatrix[0].xyz;
         vAlong = instanceMatrix[2].xyz;
         #endif
-        vState = aState;
+        // (And 4 more: the lens may be right beside it, free roam's cars.)
+        bool by = aState.w > 3.5;
+        vState = vec4(aState.xyz, mod(aState.w, 4.0));
         vec4 w = modelMatrix * instanceMatrix * vec4(at, 1.0);
         vWorld = w.xyz;
         vNormalW = normalize(mat3(modelMatrix * instanceMatrix) * normal);
@@ -721,7 +726,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         vLook = aLook;
         vec3 lens = uCam - instanceMatrix[3].xyz;
         lens = vec3(dot(lens, instanceMatrix[0].xyz), dot(lens, instanceMatrix[1].xyz), dot(lens, instanceMatrix[2].xyz));
-        bool shown = length(max(max(uBoxMin - lens, lens - uBoxMax), 0.0)) >= (aState.w > 1.5 ? ${NEAR_MOVING.toFixed(2)} : ${NEAR.toFixed(2)});
+        bool shown = length(max(max(uBoxMin - lens, lens - uBoxMax), 0.0)) >= (by ? ${BESIDE.toFixed(2)} : aState.w > 1.5 ? ${NEAR_MOVING.toFixed(2)} : ${NEAR.toFixed(2)});
         // A roof unit only on the car that carries it: the bar on a patrol
         // car (tag 1), the sign on a taxi (tag 2).
         if (aKind > 7.5 && aKind < 9.5 && abs(aKind - 7.0 - aState.z) > 0.5) shown = false;
@@ -2275,8 +2280,9 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
     L.state.array[j * 4] = shown;
     L.state.array[j * 4 + 1] = braking;
     L.state.array[j * 4 + 2] = x.tag;
-    // Whether it glows underneath, and (two more) whether it is driving.
-    L.state.array[j * 4 + 3] = (x.glow ? 1 : 0) + (x.parked ? 0 : 2);
+    // Whether it glows underneath, (two more) whether it is driving, and
+    // (four more) whether it is drawn right up to the lens.
+    L.state.array[j * 4 + 3] = (x.glow ? 1 : 0) + (x.parked ? 0 : 2) + (x.by ? 4 : 0);
   };
   /** Whether the flying thing at p (its scale s) is in the lens' sight, or
    *  its image in the wet road is: a craft over the frame's top edge still
@@ -2582,7 +2588,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         c.q.copy(q);
       } else if (off < BODIES_TO * BODIES_TO) put(x, shown, braking, off < DETAIL_TO * DETAIL_TO ? 0 : 1);
       if (!x.lit && !x.parked?.hazard && !x.glow) continue;
-      const glow = shown * seen(p, q, x.lamps.box, x.parked ? NEAR : NEAR_MOVING);
+      const glow = shown * seen(p, q, x.lamps.box, x.by ? BESIDE : x.parked ? NEAR : NEAR_MOVING);
       if (off < POOLS_TO * POOLS_TO && glow > 0 && (x.lit || x.glow)) {
         // Its light on the road: its lamps' if they are on (low on a car
         // that stands), its strips' if it has them lit.
@@ -2763,7 +2769,8 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
      *  the player to be stopped by and for them to stop for the player. It
      *  makes a car wait by setting its `late` (seconds behind its timetable)
      *  and `held` (its brake lamps), and moves one it has hit by its `shove`
-     *  ({ x, z, yaw, brake, hazard } off its line); nothing else ever sets them. */
+     *  ({ x, z, yaw, brake, hazard } off its line); passes.js has one drawn
+     *  right up to the lens with `by`. Nothing else ever sets them. */
     cars: () => ({ slots, net, onPath, time: () => clock }),
     /** Dev: every car there is at this second of the clock, drawn or not
      *  (the road checks count them from a driver's seat): where it is, the

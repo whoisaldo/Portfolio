@@ -141,6 +141,7 @@ export default function Roam({ engineRef }) {
         {/* (At the wheel the bar is one row: R is in the ? panel.) */}
         {(!driving || state.pad) && <Keys keys={[state.pad ? "Y" : "R"]} what={ROAM.reset} />}
         {!state.pad && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
+        {driving && <Keys keys={[state.pad ? "↑" : "C"]} what={state.show ? ROAM.toChase : ROAM.toShow} />}
         {!driving && !state.pad && <span className="bd-roam-key bd-dim">{state.locked ? ROAM.unlock : ROAM.look}</span>}
       </div>
       <div className="bd-roam-side">

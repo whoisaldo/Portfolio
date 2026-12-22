@@ -75,6 +75,9 @@ export const bd = {
   // room beside it to get out), "in" beside it, "far" from it on foot.
   district: "",
   prompt: "",
+  // Which camera free roam drives with: the show's (roam/director.js), or
+  // the one behind the car.
+  show: false,
   // On foot the mouse is held (pointer lock) while this is true.
   locked: false,
   // Whether a controller was the last thing used, for the bar's key hints.
@@ -147,6 +150,7 @@ export function resetBd() {
     chase: false,
     district: "",
     prompt: "",
+    show: false,
     locked: false,
     pad: false,
   });
