@@ -28,7 +28,7 @@
 // builder's exports (the anchors, the road graph, the districts), so that G
 // has them. Nothing outside the braindance downloads any of it.
 import * as THREE from "three";
-import { bd, set } from "../store.js";
+import { bd, set, toast } from "../store.js";
 import { clamp } from "../../world/shots.js";
 import { PACKS } from "../../world/city.js";
 import { createWeather } from "../../world/rain.js";
@@ -441,6 +441,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   };
   // F with nowhere to stand beside the car: said on the bar for this long.
   let noRoom = 0;
+  let told = false; // of the way into the megabuilding
   const drive = () => {
     mode = "drive";
     stopping = false;
@@ -671,6 +672,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         vehicle.step(step, input);
         stance.frame(step, car, input.hand, bd.show ? 4 / 3 : 1);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
+        // Slow before David's megabuilding: said once, that it can be gone into.
+        if (!told && !overhead.on && Math.abs(car.v) < 6 && Math.abs(car.x) < 16 && car.z < -690 && car.z > -745) {
+          told = true;
+          toast("hint", "Megabuilding H4", "David's block is open. F to get out, walk in through the passage, look up.", 7000);
+        }
         vehicle.velocity(velocity);
         const cars = yielding?.around(car.x, car.z, car.y, 60) ?? [];
         if (!still && !beats.impact && overhead.begin(car, velocity.x, velocity.z, bd.light)) {
