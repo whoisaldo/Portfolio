@@ -40,6 +40,10 @@ import { createRooftop } from "./rooftop.js";
 import { ENDS, LEAD, NEAR, SLOW, createSlam, theArrival } from "./smasher-cuts.js";
 import { createLeads } from "./leads.js";
 import { createGigs } from "./gigs.js";
+import { createUnderglow } from "./underglow.js";
+import { trade, wearing } from "./wares.js";
+import { keep } from "../journal.js";
+import { pot } from "../../world/cel-paint.js";
 import { rollcallOf } from "./rollcall.js";
 import { stopOf } from "./people.js";
 import { createDirector } from "./director.js";
@@ -454,6 +458,15 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // (leads.js). `call` is a roll call that is up, and how far into it.
   const leads = createLeads({ parts, graph, nav, reduced });
   const gigs = createGigs({ parts, leads, bikers, vehicle, smoke, crunch, kick: (nx, nz, k) => lens().kick(nx, nz, k), audio, reduced, place: (gig) => putAt(...gig.start) });
+  // What the workshop has put on the S4 (wares.js).
+  const underglow = createUnderglow(parts.scene, parts.shared);
+  const wear = () => {
+    const { glow, lines, charge } = wearing(bd.fitted);
+    underglow.set(glow);
+    parts.car?.paintLines?.(lines && pot(lines));
+    sandevistan.charge.fit(charge ?? undefined);
+  };
+  wear();
   let call = null;
   let called = 0;
   let ledOn = 0; // seconds until the guide goes on to the next
@@ -707,6 +720,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       bikers.enter(car);
       roof.stop();
       call = null;
+      wear();
       set({ roam: "drive", roof: false, show: false, cast: null, ...standing(districtAt(car.x, car.z)), prompt: "" });
       leads.start();
       // (?light=day starts there.)
@@ -737,6 +751,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       call = null;
       bd.lead.shown = false;
       if (parts.crowd) parts.crowd.mesh.visible = true;
+      underglow.frame(car, false);
+      parts.car?.paintLines?.(null);
       set({ roam: "off", roof: false, capri: false, atlas: false, cast: null, ...standing(), prompt: "", locked: false });
     },
     /**
@@ -826,6 +842,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       drawn.v *= 1 - sandevistan.charge.k;
       drawn.above = overhead.on;
       parts.car?.free(step, drawn);
+      underglow.frame(car, !overhead.on);
       // (Its rear tyres, spinning for what it leans on.)
       for (const w of rears) w.rotation.x += (10 * car.spin * step) / 0.33;
       // (In the car with the player, or on their roof: never both.)
@@ -836,7 +853,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
       if (call && called > call.ends) toggleRoof();
       const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, find: !gigs.busy, lead: gigs.led, still });
-      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, hit: beats.impact, x: player.x, z: player.z, free: !roof.on && !spec.garage.active });
+      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, x: player.x, z: player.z, free: !roof.on && !spec.garage.active, open: !roof.on });
       if (come) find(come, !bikers.on && !sandevistan.charge.on);
       if (!still) named(dt);
       sandevistan.frame(still ? 0 : dt, slow);
@@ -1010,6 +1027,14 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         if (!bd.show) chase.look(dx, dy);
       }
     },
+    /** The workshop's counter: buy, fit or take off. */
+    buy(id) {
+      const after = trade(bd, id);
+      if (!after) return false;
+      keep(after);
+      wear();
+      return true;
+    },
     /** The guide: lead to a stop, or put the car down near it. */
     leads,
     gigs,
@@ -1069,6 +1094,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       zip.dispose();
       slam.dispose();
       gigs.dispose();
+      underglow.dispose();
       leads.dispose();
       tearing.dispose();
       ride.dispose();

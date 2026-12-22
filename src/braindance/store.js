@@ -107,7 +107,10 @@ export const bd = {
   gig: null,
   best: {},
   eddies: 0,
-  job: { clock: 3, left: 0, points: 0, chain: 1, alive: 0, gate: 0, gates: 0, lives: 0, wave: 0, far: 0 },
+  // What the pay has bought, and what of it is on the car (wares.js).
+  owned: [],
+  fitted: {},
+  job: { clock: 3, left: 0, points: 0, chain: 1, alive: 0, gate: 0, gates: 0, lives: 0, wave: 0, far: 0, smashed: 0, nodes: [] },
   // Whose name is across the picture just now: { name, line }, or null.
   cast: null,
   // The guide's own figures, written every frame without a render: how far is

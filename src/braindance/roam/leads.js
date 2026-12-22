@@ -34,7 +34,7 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
     since = AGAIN;
     set({ goal: stop?.id ?? null });
   };
-  const next = (after = goal?.id ?? null) => choose(nextStop(bd.met, after)?.id ?? null);
+  const next = (after = goal?.id ?? bd.goal) => choose(nextStop(bd.met, after)?.id ?? null);
 
   return {
     /** The way now, for the maps: its points, and how far along it is. */
@@ -43,6 +43,12 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
     },
     choose,
     next,
+    /** Lead to a place that is nobody's (a gig's), until told of another. */
+    mark(at, high) {
+      goal = { id: null, at, high };
+      way = null;
+      since = AGAIN;
+    },
     /** The way from the player to a stop, for a gig to be run along. */
     wayTo(id) {
       return roads.way(last, stopOf(id).at);

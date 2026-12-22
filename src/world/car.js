@@ -837,6 +837,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     toCar: toCar.value,
     /** Who is in it (heroes-car.js): a frame of them, or null for nobody. */
     riders: riders.frame,
+    paintLines: (rgb) => lines?.paint(rgb),
     /** Resolves once a phone's car is simplified (at once elsewhere). */
     ready,
     prepareIntro,

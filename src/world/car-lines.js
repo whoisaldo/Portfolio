@@ -26,6 +26,9 @@ export const LINES = [
   [[-0.891, 0.392, -0.9], [-0.889, 0.4, -0.97], [-0.893, 0.453, -1.045], [-0.897, 0.504, -1.078], [-0.898, 0.56, -1.12], [-0.898, 0.63, -1.205], [-0.9, 0.665, -1.268], [-0.899, 0.684, -1.334], [-0.898, 0.692, -1.403], [-0.896, 0.688, -1.471], [-0.895, 0.672, -1.54], [-0.891, 0.622, -1.647], [-0.889, 0.589, -1.688], [-0.883, 0.515, -1.738], [-0.873, 0.438, -1.779]],
 ];
 
+// (#8f88bd on screen, after the tone map and the grade.)
+const PALE = [0.3063, 0.2861, 0.4534];
+
 /** The lines, to hang from the car; `inside`: how far into the garage it is
  *  ({ value }), where it is lit by the room and has none. */
 export function createCarLines(inside) {
@@ -61,7 +64,7 @@ export function createCarLines(inside) {
   geometry.setIndex(index);
   const size = new THREE.Vector2();
   const material = new THREE.ShaderMaterial({
-    uniforms: { uScreen: { value: size }, uInside: inside },
+    uniforms: { uScreen: { value: size }, uInside: inside, uPaint: { value: new THREE.Vector3(...PALE) } },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -105,12 +108,12 @@ export function createCarLines(inside) {
     `,
     fragmentShader: /* glsl */ `
       uniform float uInside;
+      uniform vec3 uPaint;
       varying float vAcross;
       varying float vHalf;
       varying float vFar;
       void main() {
-        // (#8f88bd on screen, after the tone map and the grade.)
-        gl_FragColor = vec4(0.3063, 0.2861, 0.4534, clamp(vHalf + 0.5 - abs(vAcross), 0.0, 1.0) * vFar * (1.0 - uInside));
+        gl_FragColor = vec4(uPaint, clamp(vHalf + 0.5 - abs(vAcross), 0.0, 1.0) * vFar * (1.0 - uInside));
       }
     `,
   });
@@ -121,6 +124,10 @@ export function createCarLines(inside) {
   mesh.onBeforeRender = (renderer) => renderer.getDrawingBufferSize(size);
   return {
     mesh,
+    /** Another colour for them (linear), or their own. */
+    paint(rgb = null) {
+      material.uniforms.uPaint.value.set(...(rgb ?? PALE));
+    },
     dispose() {
       geometry.dispose();
       material.dispose();

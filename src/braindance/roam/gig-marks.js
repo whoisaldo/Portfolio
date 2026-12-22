@@ -1,6 +1,7 @@
 // src/braindance/roam/gig-marks.js: what a gig puts in the city: the gates of
 // a run, and Smasher's rockets, from the ring on the road where one is coming
 // down to the burst when it has.
+// And the taps of Kiwi's grab.
 //
 // Cards, all in one draw, each with what it is and how far into it. Drawn as
 // the show draws them: flat, hard edged, bursts on twos.
@@ -42,7 +43,7 @@ export function createGigMarks(scene, shared) {
     fragmentShader: /* glsl */ `
       ${COMMON}
       varying vec2 vC;
-      varying vec3 vWhat; // which (0 gate, 1 ring, 2 rocket, 3 burst), how far in, its seed
+      varying vec3 vWhat; // which (0 gate, 1 ring, 2 rocket, 3 burst, 4 tap), how far in, its seed
       varying vec3 vWorld;
       float in_(float d) { return clamp(0.5 - d / max(fwidth(d), 1e-5), 0.0, 1.0); }
       float slab(vec2 p, vec2 r) { vec2 q = abs(p) - r; return max(q.x, q.y); }
@@ -79,6 +80,15 @@ export function createGigMarks(scene, shared) {
           a = max(in_(d - 0.03), in_(r - 0.98) * 0.24);
           if (in_(d - 0.03) < 0.02) col = ${ink("#ff2438")};
           a *= smoothstep(0.0, 0.08, t);
+        } else if (kind == 4) {
+          // One of Kiwi's taps: a diamond of light turning over the road, with
+          // bars of data running down it.
+          vec2 p = vC * vec2(1.0 / max(abs(cos(uTime * 1.3 + vWhat.z)), 0.25), 1.0);
+          float d = abs(p.x) * 1.25 + abs(p.y) - 0.92;
+          float line = abs(d + 0.1) - 0.055;
+          float bars = step(0.45, hash12(vec2(floor(p.y * 9.0 - uTime * 5.0), floor(p.x * 3.0) + vWhat.z))) * in_(d + 0.24);
+          col = mix(${ink("#070914")}, ${ink("#27dcf2")} * 1.2, max(in_(line), bars));
+          a = max(in_(d) * 0.72, max(in_(line - 0.04), bars));
         } else if (kind == 2) {
           // A rocket, its flame, and the thread of smoke it leaves. (+y is on.)
           float x = vC.x;
@@ -154,6 +164,16 @@ export function createGigMarks(scene, shared) {
           at.makeRotationY(g.turn).setPosition(g.x + Math.cos(g.turn) * 1.4, GATE[1] / 2 + 0.1, g.z - Math.sin(g.turn) * 1.4);
           put(0, i, i, ...GATE);
         }
+      }
+      for (const [i, q] of (s && s.state !== "over" ? s.nodes : []).entries()) {
+        if (q.done) continue;
+        p.set(q.x, 3.5, q.z);
+        back.copy(eye).sub(p).setY(0).normalize();
+        side.crossVectors(UP, back).normalize();
+        at.makeBasis(side, UP, back).setPosition(p);
+        put(4, 0, i, 4.4, 5.6);
+        at.makeRotationX(-Math.PI / 2).setPosition(q.x, 0.13, q.z);
+        put(1, 0.5 + 0.45 * Math.sin(shared.uTime.value * 2 + i), 0, 9, 9);
       }
       for (const g of gone) {
         at.makeRotationY(g.turn).setPosition(g.x + Math.cos(g.turn) * 1.4, GATE[1] / 2 + 0.1, g.z - Math.sin(g.turn) * 1.4);

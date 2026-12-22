@@ -11,28 +11,28 @@ const KEY = "aly.braindance.v1";
 function read() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
-    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [], met: Array.isArray(raw.met) ? raw.met : [], best: raw.best && typeof raw.best === "object" ? raw.best : {}, eddies: Number(raw.eddies) || 0 };
+    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [], met: Array.isArray(raw.met) ? raw.met : [], best: raw.best && typeof raw.best === "object" ? raw.best : {}, eddies: Number(raw.eddies) || 0, owned: Array.isArray(raw.owned) ? raw.owned : [], fitted: raw.fitted && typeof raw.fitted === "object" ? raw.fitted : {} };
   } catch {
-    return { found: [], unlocked: [], met: [], best: {}, eddies: 0 };
+    return { found: [], unlocked: [], met: [], best: {}, eddies: 0, owned: [], fitted: {} };
   }
 }
 
 function write() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked, met: bd.met, best: bd.best, eddies: bd.eddies }));
+    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked, met: bd.met, best: bd.best, eddies: bd.eddies, owned: bd.owned, fitted: bd.fitted }));
   } catch {
     // Private mode: the journal lasts the visit.
   }
 }
 
 export function loadJournal() {
-  const { found, unlocked, met, best, eddies } = read();
+  const { found, unlocked, met, best, eddies, owned, fitted } = read();
   const known = new Set(CLUES.map((c) => c.id));
-  set({ found: found.filter((id) => known.has(id)), unlocked, met, best, eddies });
+  set({ found: found.filter((id) => known.has(id)), unlocked, met, best, eddies, owned, fitted });
 }
 
 export function forgetJournal() {
-  set({ found: [], unlocked: [], met: [], best: {}, eddies: 0 });
+  set({ found: [], unlocked: [], met: [], best: {}, eddies: 0, owned: [], fitted: {} });
   write();
 }
 
@@ -53,6 +53,12 @@ export function markMet(id) {
   set({ met: [...bd.met, id] });
   write();
   return true;
+}
+
+/** Something was bought, put on or taken off (roam/wares.js, trade). */
+export function keep(after) {
+  set(after);
+  write();
 }
 
 /** A gig was won: what it paid, and whether it was the best yet. */

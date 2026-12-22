@@ -54,6 +54,10 @@ export function createChimes(audio) {
     slide: () => tone(0, "triangle", 620, 930, 0.14, 0.16),
     close: () => tone(0, "triangle", 930, 1400, 0.12, 0.2),
     dropped: () => tone(0, "sawtooth", 320, 90, 0.35, 0.2),
+    smash: () => {
+      tone(0, "square", 220, 110, 0.18, 0.2);
+      tone(0.06, "triangle", 988, 1319, 0.2, 0.2);
+    },
     shaken: () => SOUNDS.gate(),
     again: () => tone(0, "sawtooth", 110, 220, 0.5, 0.2),
     struck: () => tone(0, "square", 160, 70, 0.22, 0.24),

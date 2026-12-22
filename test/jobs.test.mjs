@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { COUNT, FUSE, GIGS, MOST, PAY, createJob, gatesOf, gigOf, medalOf } from "../src/braindance/roam/jobs.js";
 import { createRoads } from "../src/braindance/roam/guide.js";
 import { CAST, stopOf } from "../src/braindance/roam/people.js";
+import { SHELVES, WARES, trade, wearing } from "../src/braindance/roam/wares.js";
 
 const roads = createRoads(JSON.parse(readFileSync(new URL("../public/scenes/world/road-graph.json", import.meta.url))));
 const run = gigOf("maine");
@@ -19,7 +20,8 @@ const begin = (job, at = { x: 0, z: 0 }) => {
 test("every gig is somebody's who can be found, and can be won, and paid for", () => {
   for (const g of GIGS) {
     assert.ok(stopOf(g.stop), g.id);
-    assert.ok(CAST.some((c) => c.id === g.by && c.stop === g.stop), g.id);
+    assert.ok(g.by === null || CAST.some((c) => c.id === g.by && c.stop === g.stop), g.id);
+    assert.ok(roads.nearest(g.start[0], g.start[1]).d < 8, `${g.id} starts on a road`);
     assert.equal(medalOf(g, g.medals[0]), "gold");
     assert.equal(medalOf(g, g.medals[1]), "silver");
     assert.equal(medalOf(g, g.kind === "noise" ? g.need : g.limit), "bronze");
@@ -104,4 +106,55 @@ test("it counts in before the clock runs", () => {
   for (let i = 0; i < COUNT * 60 + 2; i++) heard.push(...job.frame(DT, { x: 0, z: 0 }));
   assert.deepEqual(heard, ["tick", "tick", "go"]);
   assert.ok(job.s.time < 0.05);
+});
+
+test("Kiwi's taps are all on roads, count in any order, and once each", () => {
+  const kiwi = gigOf("kiwi");
+  for (const [x, z] of kiwi.nodes) assert.ok(roads.nearest(x, z).d < 3, `${x}, ${z}`);
+  const job = begin(createJob(kiwi));
+  for (const [x, z] of [...kiwi.nodes].reverse()) {
+    job.frame(DT, { x, z });
+    job.frame(DT, { x, z });
+  }
+  assert.ok(job.s.result.won && job.s.gate === kiwi.nodes.length);
+  const slow = begin(createJob(kiwi));
+  while (slow.s.state === "on") slow.frame(DT, { x: 0, z: 0 });
+  assert.equal(slow.s.result.why, "Traced");
+});
+
+test("Dorio wants cars hit, not walls; Afterlife's delivery stands three knocks and not four", () => {
+  const dorio = begin(createJob(gigOf("dorio")));
+  for (let i = 0; i < 9; i++) dorio.frame(DT, { x: 0, z: 0, hit: true });
+  assert.equal(dorio.s.smashed, 0);
+  for (let i = 0; i < 5; i++) dorio.frame(DT, { x: 0, z: 0, hit: true, wrecked: true });
+  assert.ok(dorio.s.result.won);
+  const gig = gigOf("delivery");
+  const there = roads.way({ x: gig.start[0], z: gig.start[1], heading: gig.start[2] }, stopOf(gig.to).at);
+  assert.ok(there.pts.length / gig.limit < 14, `${there.pts.length} m in ${gig.limit} s can be driven with care`);
+  assert.ok(there.pts.length / gig.medals[0] < 27);
+  // A run sets off the way its car is put down: never with a turn in the road.
+  for (const g of GIGS.filter((q) => q.to)) {
+    const set = roads.way({ x: g.start[0], z: g.start[1], heading: g.start[2] }, stopOf(g.to).at);
+    assert.ok(Math.cos(set.pts[3].turn - g.start[2]) > 0.8, g.id);
+  }
+  const box = begin(createJob(gig, { way: there }));
+  for (let i = 0; i < 3; i++) box.frame(DT, { x: 0, z: 0, hit: true });
+  assert.equal(box.s.state, "on");
+  box.frame(DT, { x: 0, z: 0, hit: true });
+  assert.equal(box.s.result.why, "Boom");
+});
+
+test("the workshop takes money once, fits and takes off what is owned, and gives nothing on trust", () => {
+  for (const w of WARES) assert.ok(SHELVES.some(([k]) => k === w.kind) && w.price > 0);
+  const poor = { eddies: 2999, owned: [], fitted: {} };
+  assert.equal(trade(poor, "glow-pink"), null);
+  let p = trade({ ...poor, eddies: 5000 }, "glow-pink");
+  assert.deepEqual([p.eddies, p.owned, wearing(p.fitted).glow], [2000, ["glow-pink"], "#ff2e88"]);
+  p = trade(p, "glow-pink");
+  assert.deepEqual([p.eddies, wearing(p.fitted).glow], [2000, null]);
+  p = trade(p, "glow-pink");
+  assert.equal(p.eddies, 2000);
+  assert.equal(trade(p, "nothing"), null);
+  // A gold or two buys something: nobody plays for an hour first.
+  assert.ok(Math.min(...WARES.map((w) => w.price)) <= PAY.gold);
 });

@@ -41,6 +41,7 @@ const smooth = (k) => k * k * (3 - 2 * k);
 /** What is in it and how far it is on. */
 export function createCharge({ reduced = false } = {}) {
   let charge = 1;
+  let lasts = LASTS; // (more of it can be had: wares.js)
   let on = false;
   let k = 0; // how far the green is over the frame
   let time = Infinity; // seconds since it last went on or off
@@ -71,7 +72,7 @@ export function createCharge({ reduced = false } = {}) {
       if (!held) ready = true;
       let said = "";
       if (on) {
-        charge = Math.max(0, charge - dt / LASTS);
+        charge = Math.max(0, charge - dt / lasts);
         if (charge <= 0) ready = false;
         if (charge <= 0 || !can || hit || (!held && time >= STAYS)) {
           on = false;
@@ -88,6 +89,10 @@ export function createCharge({ reduced = false } = {}) {
       }
       k = clamp(k + (on ? dt / (reduced ? BACK : OUT) : -dt / BACK), 0, 1);
       return said;
+    },
+    /** How many seconds a full one is from now on. */
+    fit(seconds = LASTS) {
+      lasts = seconds;
     },
     /** Off at once. What is in it stays in it. */
     clear() {

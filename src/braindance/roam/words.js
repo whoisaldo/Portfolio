@@ -64,7 +64,10 @@ export const ROAM = {
 };
 
 /** The gigs (jobs.js, hud/Gig.jsx). */
-export const GIG = { take: "Take it", later: "Not now", again: "Again", leave: "Leave it", best: "New best", gate: "Gate", toGo: "to go", shaken: "Shaken" };
+export const GIG = { take: "Take it", later: "Not now", again: "Again", leave: "Leave it", best: "New best", gate: "Gate", tap: "Tapped", cars: "Cars", toGo: "to go", shaken: "Shaken" };
+
+/** The workshop's counter (wares.js, hud/Shop.jsx). */
+export const SHOP = { title: "Ali's workshop", who: "Ali's workshop", offer: "Spend it", pitch: "Light, lines, and more Sandevistan.", open: "Open", fitted: "Fitted", owned: "Yours. Fit it", earn: "Gigs pay. The map has them all.", close: "back to the street", spend: "Spend" };
 
 const LIGHTS = Object.keys(ROAM.light);
 /** The light L goes to from this one. */
