@@ -34,6 +34,7 @@ import { createDaylight } from "./daylight.js";
 import { createKoi, preloadKoi } from "./koi.js";
 import { createPlazaKoi } from "./plaza-koi.js";
 import { createNcart } from "./ncart.js";
+import { createMegabuilding } from "./megabuilding.js";
 import { createTrauma } from "./trauma.js";
 import { createHeroes } from "./heroes.js";
 import { createStreetScreens } from "./street-screens.js";
@@ -311,6 +312,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let koi = null;
   let plazaKoi = null;
   let ncart = null;
+  let megabuilding = null;
   let trauma = null;
   let heroes = null;
   let streetScreens = null;
@@ -497,6 +499,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     plazaKoi = createPlazaKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // The hanging train over the avenue: the desktop's city only.
     if (tier === "high") ncart = createNcart(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // What hangs off David's megabuilding, and the light down its well.
+    if (tier === "high" && cel) megabuilding = createMegabuilding(scene, shared, { reflectLayer: REFLECT_LAYER });
     // And the Trauma Team flyer that drifts past it.
     if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And the two on the roof over the avenue, where the city is drawn.
@@ -1143,6 +1147,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     koi?.update(flow);
     plazaKoi?.update();
     ncart?.update();
+    megabuilding?.update();
     trauma?.update();
     heroes?.update();
     traffic?.update(flow, env.traffic);
@@ -2720,6 +2725,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     koi?.dispose();
     plazaKoi?.dispose();
     ncart?.dispose();
+    megabuilding?.dispose();
     trauma?.dispose();
     heroes?.dispose();
     streetScreens?.dispose();
