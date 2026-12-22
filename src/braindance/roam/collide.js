@@ -34,7 +34,9 @@ export const noseTurn = (right, off) => NOSE * clamp(right / 0.6, -1, 1) * clamp
 
 // How far a car can be sent off its line, metres and radians.
 export const MOVING = { far: 6, turn: 35 * DEG };
-export const PARKED = { far: 1.2, turn: 9 * DEG };
+export const PARKED = { far: 1.2, turn: 9 * DEG, stays: true };
+// And one hit so hard that it is seen from over the road (overhead.js).
+export const THROWN = { near: 3, far: 6, turn: 70 * DEG };
 const GRIP = 40; // m/s2 it scrubs its shove off at
 export const BACK = 3; // seconds it takes to come back to its line
 const SETTLE = 3.5; // and stands, its hazards on, before it does
@@ -51,7 +53,7 @@ export function launch(s, vx, vz, by) {
   s.vz += vz;
   const v = Math.hypot(s.vx, s.vz);
   if (v < 1e-3) return;
-  const far = Math.min((v * v) / (2 * GRIP), s.most.far);
+  const far = clamp((v * v) / (2 * GRIP), s.most.near ?? 0, s.most.far);
   s.slow = (v * v) / (2 * far);
   const time = v / s.slow;
   s.spin = (2 * clamp(by, -s.most.turn, s.most.turn)) / time;
@@ -102,7 +104,7 @@ export function moveShove(s, dt, clear, open) {
     }
     return stopped;
   }
-  if (s.most === PARKED) return 0;
+  if (s.most.stays) return 0;
   if (s.phase === "rest") {
     s.back += dt;
     if (s.back < SETTLE) return 0;

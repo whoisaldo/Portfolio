@@ -94,7 +94,7 @@ export function createSparks(picture) {
   mesh.visible = false;
   picture.over.add(mesh);
 
-  const line = () => ({ x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, wide: 0, long: 1 });
+  const line = () => ({ x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, wide: 0, long: 1, core: false });
   const star = Array.from({ length: STAR }, line);
   const embers = Array.from({ length: EMBERS + CHIPS }, () => ({ ...line(), vx: 0, vy: 0, vz: 0, age: LIFE }));
   let lines = 0;
@@ -105,8 +105,9 @@ export function createSparks(picture) {
   // drawings since it was last told of.
   const rub = { x: 0, y: 0, z: 0, bx: 0, bz: 0, nx: 0, nz: 0, k: 0 };
   let n = 0;
+  let broad = 1; // how much wider all of them are drawn: for a lens far off
   const put = (x, y, z, w, dx, dy, dz, from, white, yellow, goes = 0) => {
-    place.setXYZW(n, x, y, z, w);
+    place.setXYZW(n, x, y, z, w * broad);
     along.setXYZW(n, dx, dy, dz, from);
     tone.setXYZ(n, white, yellow, goes);
     n++;
@@ -120,6 +121,11 @@ export function createSparks(picture) {
       for (let k = 0; k < lines; k++) {
         const s = star[k];
         const to = TO[age];
+        if (s.core) {
+          // (Two drawings of it, white hot and then yellow.)
+          if (age < 2) put(s.x, s.y, s.z, s.wide, s.dx * to, s.dy * to, s.dz * to, 0, [0.72, 0.42][age], [0.9, 0.78][age]);
+          continue;
+        }
         // (The white is what is still at the hit; it goes first.)
         put(s.x, s.y, s.z, s.wide * WIDE[age], s.dx * to, s.dy * to, s.dz * to, FROM[age] / to, [0.34, 0.24, 0, 0][age], [0.74, 0.66, 0.6, 0][age]);
       }
@@ -171,6 +177,7 @@ export function createSparks(picture) {
           dy: (up / l) * long,
           dz: ((nx * side + nz * off) / l) * long + vz * 0.03,
           wide: (i % 4 === 0 ? 0.03 : 0.02) + 0.012 * Math.random(),
+          core: false,
         });
       }
       const loose = 6 + Math.floor(Math.random() * 4);
@@ -182,6 +189,35 @@ export function createSparks(picture) {
       age = 0;
       clock = 0;
       draw();
+    },
+    /** A star seen from straight above: flat over (x, y, z), six to ten long
+     *  lines of it thrown mostly the way `back` (a heading) points, and round
+     *  where they start a hot core of short broad ones. */
+    burst(x, y, z, back, k) {
+      const long = 6 + Math.floor(Math.random() * 5);
+      lines = STAR;
+      for (let i = 0; i < STAR; i++) {
+        const ray = i < long;
+        const turn = ray ? back + ((i + 0.8 * Math.random()) / long - 0.5) * 4.4 : ((i + Math.random()) / (STAR - long)) * Math.PI * 2;
+        const far = (ray ? 1.9 + 2.8 * Math.random() ** 1.5 : 0.95 + 0.7 * Math.random()) * (0.6 + 0.4 * k);
+        const sx = Math.sin(turn);
+        const sz = Math.cos(turn);
+        // (A core line starts behind the middle, so they fill it.)
+        const from = ray ? 0 : -0.32;
+        Object.assign(star[i], { x: x + sx * from, y, z: z + sz * from, dx: sx * far, dy: 0.05, dz: sz * far, wide: ray ? 0.024 + 0.018 * Math.random() : 0.07 + 0.04 * Math.random(), core: !ray });
+      }
+      for (let i = 0; i < EMBERS; i++) {
+        const turn = back + (Math.random() - 0.5) * 3;
+        const fast = 4 + 9 * Math.random();
+        ember(embers[i], x + Math.sin(turn), y, z + Math.cos(turn), Math.sin(turn) * fast, 1, Math.cos(turn) * fast);
+      }
+      age = 0;
+      clock = 0;
+      draw();
+    },
+    /** All of them drawn this much broader, until told otherwise. */
+    broaden(much) {
+      broad = much;
     },
     /** One frame. `touch`: null, or where the S4 rubs along something
      *  ({ x, y, z, nx, nz }), `k` how hard and (vx, vz) the way it goes. */

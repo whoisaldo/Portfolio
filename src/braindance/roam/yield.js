@@ -28,7 +28,7 @@
 import * as THREE from "three";
 import { KINDS, BIKES, FIXED } from "../../world/traffic-park.js";
 import { CAR } from "./nav.js";
-import { MOVING, PARKED, createShove, launch, lever, moveShove, offWall, share } from "./collide.js";
+import { MOVING, PARKED, THROWN, createShove, launch, lever, moveShove, offWall, share } from "./collide.js";
 
 const SPACING = 2; // metres between the places a car looks at down its line
 const LOOKS = 14;
@@ -141,6 +141,15 @@ export function createYield(traffic, nav = null) {
     for (const all of [movers, parked]) for (const o of all) if (o !== m && o !== near && !o.of && o.there !== false && o.of !== m && boxes(at, o)) return o;
     return null;
   };
+  /** Whether a corner of the car at `at` is in another's side: the circles
+   *  above leave them out, and one thrown right round shows it. */
+  const corners = (m, near) => {
+    for (const all of [movers, parked]) for (const o of all) {
+      if (o === m || o === near || o.of || o.there === false || Math.abs(at.x - o.x) > 12 || Math.abs(at.z - o.z) > 12 || Math.abs(at.y - o.y) > 2) continue;
+      for (const l of [-m.hl, m.hl]) for (const w of [-m.hw, m.hw]) if (clear(o, at.x + at.fx * l + at.fz * w, at.z + at.fz * l - at.fx * w, 0.12)) return true;
+    }
+    return false;
+  };
   /** Carry a car on with its shove, and put it where that has it. */
   const carry = (m, dt) => {
     const s = m.shove;
@@ -165,7 +174,7 @@ export function createYield(traffic, nav = null) {
       ran = null;
       if (!onRoad(x, z, yaw)) return false;
       ran = others(m, stuck);
-      return !ran;
+      return !ran && !(s.most.near && corners(m, stuck));
     }, (x, z, yaw) => {
       offLine(m, x, z, yaw, at);
       for (let n = 0; n < nThings; n++) if (Math.abs(things[n].y - m.y) < 2 && clear(at, things[n].x, things[n].z, things[n].r + 0.4)) return false;
@@ -494,6 +503,15 @@ export function createYield(traffic, nav = null) {
     frame,
     stats,
     strike,
+    /** The car just sent off at (x, y, z) goes 3 to 6 m, and 40 to 70 degrees
+     *  round. */
+    throw(x, y, z) {
+      let m = null;
+      for (const c of this.around(x, z, y, 4)) if (c.shove?.phase === "slide" && !(m && Math.hypot(c.x - x, c.z - z) > Math.hypot(m.x - x, m.z - z))) m = c;
+      if (!m) return;
+      m.shove.most = { ...THROWN, stays: m.shove.most.stays };
+      launch(m.shove, 0, 0, (Math.sign(m.shove.spin) || 1) * (40 + 30 * Math.random()) * (Math.PI / 180));
+    },
     /** Every car within `reach` of (x, z) on its level: each with where it
      *  is, the way it points, its half length and width (hl, hw), and how
      *  fast it is going over the ground (vx, vz). For this frame only. */
