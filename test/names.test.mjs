@@ -7,6 +7,7 @@ import test from "node:test";
 const NAMES = {
   "src/world/trauma.js": ['fillText("TRAUMA TEAM"'],
   "src/world/ncart.js": ["the NCART, Night City's rapid transit", "export function createNcart"],
+  "src/world/megabuilding.js": ["Megabuilding H4, David's", 'line("MEGABUILDING"', 'line("H4"', "export function createMegabuilding"],
   "src/world/heroes-model.js": ["David and Lucy", "function david(m)", "function lucy(m)"],
   "src/world/heroes.js": ["vec3 davidFace(", "vec3 lucyFace("],
   "src/world/heroes-car.js": ["// David:", "// Lucy:"],
@@ -20,7 +21,7 @@ const NAMES = {
   "src/braindance/roam/words.js": ['capri: "Capri"', 'implant: "Sandevistan"', '"Sandevistan, held at the wheel'],
   "src/data/world.js": ['"KIROSHI"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
 };
-const HOOKS = ["createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
+const HOOKS = ["createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
 
 for (const [file, names] of Object.entries(NAMES)) {
   test(`${file} keeps its names`, async () => {

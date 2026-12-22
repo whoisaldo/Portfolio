@@ -236,7 +236,11 @@ export function pointerHandlers(engineRef) {
           // No lock here: a drag looks instead.
         }
       }
-      if (!document.pointerLockElement) event.currentTarget.setPointerCapture?.(event.pointerId);
+      try {
+        if (!document.pointerLockElement) event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {
+        // The lock just asked for is on its way: it has the mouse already.
+      }
       e?.press(true);
       if (!down.scanning) e?.hold(true);
     },
