@@ -11,28 +11,28 @@ const KEY = "aly.braindance.v1";
 function read() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
-    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [] };
+    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [], met: Array.isArray(raw.met) ? raw.met : [] };
   } catch {
-    return { found: [], unlocked: [] };
+    return { found: [], unlocked: [], met: [] };
   }
 }
 
 function write() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked }));
+    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked, met: bd.met }));
   } catch {
     // Private mode: the journal lasts the visit.
   }
 }
 
 export function loadJournal() {
-  const { found, unlocked } = read();
+  const { found, unlocked, met } = read();
   const known = new Set(CLUES.map((c) => c.id));
-  set({ found: found.filter((id) => known.has(id)), unlocked });
+  set({ found: found.filter((id) => known.has(id)), unlocked, met });
 }
 
 export function forgetJournal() {
-  set({ found: [], unlocked: [] });
+  set({ found: [], unlocked: [], met: [] });
   write();
 }
 
@@ -44,6 +44,14 @@ export function unlock(id) {
   write();
   toast("achievement", a.title, a.line, 5200);
   emit("achievement", id);
+  return true;
+}
+
+/** Somebody (or somewhere) of the guide's was found. */
+export function markMet(id) {
+  if (bd.met.includes(id)) return false;
+  set({ met: [...bd.met, id] });
+  write();
   return true;
 }
 

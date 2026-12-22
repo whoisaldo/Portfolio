@@ -62,5 +62,7 @@ export function readPad(pad, afoot) {
     road: down(3),
     show: down(12),
     roof: down(13),
+    // The view button: the city's map.
+    map: down(8),
   };
 }

@@ -1,0 +1,98 @@
+// src/braindance/roam/leads.js: taking the player round everybody.
+//
+// Free roam always has somebody to look for (people.js): the way to them is
+// painted on the road (trail.js), their mark hangs over them and their name is
+// at the top of the picture (hud/Guide.jsx). Come up to them and they are
+// found, and the guide goes on to the next. The city's map (hud/CityMap.jsx,
+// on Tab) says where everybody is, and changes who it leads to.
+import { bd, set } from "../store";
+import { markMet } from "../journal";
+import { createTrail } from "./trail";
+import { OFF, along, createRoads } from "./guide";
+import { CAST, STOPS, nextStop, stopOf } from "./people";
+import { CAR } from "./nav-build";
+
+const AGAIN = 0.7; // seconds between looks for a better way
+const SLOW = 11; // m/s: at the wheel, slow enough to have come to see them
+
+export function createLeads({ parts, graph, nav, reduced = false }) {
+  const roads = createRoads(graph);
+  const trail = createTrail(parts.scene, parts.shared, { reduced });
+  let way = null;
+  let i = 0;
+  let since = AGAIN;
+  let goal = null;
+  const height = (x, z) => nav.floor(x, z, 0.2, CAR, 0.6);
+
+  const choose = (id) => {
+    const stop = stopOf(id);
+    goal = stop;
+    way = null;
+    since = AGAIN;
+    set({ goal: stop?.id ?? null });
+  };
+  const next = (after = goal?.id ?? null) => choose(nextStop(bd.met, after)?.id ?? null);
+
+  return {
+    /** The way now, for the maps: its points, and how far along it is. */
+    get way() {
+      return way && { pts: way.pts, i };
+    },
+    choose,
+    next,
+    /** Free roam begins: with somebody to look for. */
+    start() {
+      if (!goal || bd.met.includes(goal.id)) next(null);
+      else set({ goal: goal.id });
+    },
+    /** `id` has been found. True the first time. */
+    found(id) {
+      return markMet(id);
+    },
+    /**
+     * One frame. `who` is where the player is (x, y, z) and the way they
+     * face, `afoot`, their `pace`, whether the picture is theirs to be led in
+     * (`free`), and whether time runs. Returns the stop they have just come
+     * to, or null.
+     */
+    frame(dt, who, { afoot, pace, free, still }) {
+      const led = free && bd.guided && goal !== null && !still;
+      if (goal && !still) {
+        since += dt;
+        const now = way ? along(way, who.x, who.z, i) : null;
+        if (now) i = now.i;
+        if (since >= AGAIN && (!way || now.off > OFF)) {
+          since = 0;
+          i = 0;
+          way = roads.way({ x: who.x, z: who.z, heading: who.heading }, goal.at);
+        }
+        const straight = Math.hypot(goal.at[0] - who.x, goal.at[1] - who.z);
+        const lead = bd.lead;
+        lead.left = Math.max(straight, way ? along(way, who.x, who.z, i).left : 0);
+        // (Within the last block it is as it is seen, and not as it is driven.)
+        if (straight < 45) lead.left = straight;
+        lead.turn = straight < 45 ? null : now?.turn ?? null;
+        lead.at = [goal.at[0], goal.high, goal.at[1]];
+      }
+      bd.lead.shown = led;
+      trail.frame(dt, way, i, goal && [goal.at[0], goal.id === "roof" ? goal.high - 3 : 0.1, goal.at[1]], led, height);
+      if (!free || still) return null;
+      for (const stop of STOPS) {
+        const reach = stop.reach[afoot ? 1 : 0];
+        if (!reach || bd.met.includes(stop.id) || (!afoot && pace > SLOW)) continue;
+        if (Math.hypot(stop.at[0] - who.x, stop.at[1] - who.z) < reach) return stop;
+      }
+      return null;
+    },
+    /** Their name and what they are, for the card. */
+    card(id) {
+      const c = CAST.find((q) => q.id === id);
+      return c ? { name: c.name, line: c.line } : null;
+    },
+    dispose() {
+      trail.dispose();
+      set({ goal: null });
+      bd.lead.shown = false;
+    },
+  };
+}

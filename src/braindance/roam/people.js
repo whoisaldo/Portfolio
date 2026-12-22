@@ -1,0 +1,84 @@
+// src/braindance/roam/people.js: everybody and everywhere there is to find in
+// free roam, in the order the guide takes a player round them: up the avenue
+// to Maine's crew, across to Faraday, up to Arasaka's court, on to David's
+// block, over to Afterlife and the workshop, and the roof.
+//
+// Plain data. `at` is where each is (x, z), `high` how far up their mark
+// hangs, `drop` near which the car is put down by whoever asks to be taken,
+// `reach` how near is there (metres, at the wheel and on foot). `cast` is who is
+// met there, and `shots` how each is shown when they are: a camera, what it
+// looks at, its lens, and for how long.
+import { CORNER, PLAZA } from "../../world/crew-places.js";
+import { SMASHER } from "../../world/smasher-places.js";
+
+const [cx, , cz] = CORNER.at;
+const [fx, , fz] = PLAZA.at;
+
+export const STOPS = [
+  {
+    id: "crew", title: "Maine's crew", where: "Outside Jacked and Coke, on the avenue",
+    at: [cx, cz], high: 3.1, drop: [1.85, -152], reach: [27, 11],
+    cast: [["maine", "Maine", "Runs the crew"], ["dorio", "Dorio", "His right hand"], ["rebecca", "Rebecca", "Small, loud, armed"], ["kiwi", "Kiwi", "Netrunner"], ["pilar", "Pilar", "All hands"]],
+    shots: [
+      { who: "maine", at: [-9.9, 1.75, -190.7], to: [-12.5, 1.5, -191.4], fov: 34, for: 1.5 },
+      { who: "dorio", at: [-10.9, 1.85, -191.8], to: [-12.5, 1.75, -192.3], fov: 28, for: 1.3 },
+      { who: "rebecca", at: [-10.9, 1.72, -189.5], to: [-12.4, 1.6, -190.1], fov: 30, for: 1.5 },
+      { who: "kiwi", at: [-11.1, 1.62, -192.75], to: [-12.4, 1.56, -193.18], fov: 26, for: 1.3 },
+      { who: "pilar", at: [-9.9, 1.8, -193.2], to: [-12.5, 1.5, -194.1], fov: 36, for: 1.4 },
+      { who: null, at: [-7.4, 1.75, -189.9], to: [-12.5, 1.2, -192.2], fov: 42, for: 1.7 },
+    ],
+  },
+  {
+    id: "faraday", title: "Faraday", where: "By his car, on the edge of the plaza",
+    at: [fx, fz], high: 3.0, drop: [62, -181], reach: [24, 10],
+    cast: [["faraday", "Faraday", "The fixer"]],
+    shots: [
+      { who: null, at: [fx + 0.1, 1.5, fz + 8.4], to: [fx + 1.2, 2.0, fz - 1.1], fov: 48, for: 1.4 },
+      { who: "faraday", at: [fx - 0.15, 1.72, fz + 1.35], to: [fx, 1.72, fz], fov: 28, for: 2.2 },
+    ],
+  },
+  {
+    id: "court", title: "Adam Smasher", where: "Arasaka's court, where the NCPD is",
+    at: [SMASHER.at[0], SMASHER.at[2]], high: 5.2, drop: [1.85, -446], reach: [0, 0], // (his arrival is its own: smasher-cuts.js)
+    cast: [["smasher", "Adam Smasher", "Arasaka's"], ["ncpd", "NCPD", "Night City Police Department"]],
+    shots: [],
+  },
+  {
+    id: "h4", title: "Megabuilding H4", where: "The top of the avenue. David's block",
+    at: [0, -738], high: 9, drop: [1.85, -664], reach: [62, 34], place: true,
+    cast: [],
+    shots: [{ who: null, title: ["Megabuilding H4", "Where David lived"], at: [5.5, 1.7, -676], to: [0, 26, -728], fov: 62, for: 3 }],
+  },
+  {
+    id: "afterlife", title: "Afterlife", where: "The mercs' bar, on the garage street",
+    at: [432, -281], high: 9.5, drop: [440, -236], reach: [27, 14], place: true,
+    cast: [],
+    shots: [{ who: null, title: ["Afterlife", "Every legend drank here"], at: [441.8, 1.6, -271], to: [431, 5.6, -282], fov: 62, for: 3 }],
+  },
+  {
+    id: "workshop", title: "Ali's workshop", where: "Up the garage street from Afterlife",
+    at: [450, -215], high: 6, drop: [440, -190], reach: [22, 12], place: true,
+    cast: [],
+    shots: [],
+  },
+  {
+    id: "roof", title: "David and Lucy", where: "On the roof over the avenue. T goes up",
+    at: [-14.1, -63], high: 27, drop: [1.85, -30], reach: [0, 0],
+    cast: [["david", "David Martinez", "Edgerunner"], ["lucy", "Lucy", "Netrunner. Bound for the moon"]],
+    shots: [],
+  },
+];
+
+/** Everybody with a name, in that order. */
+export const CAST = STOPS.flatMap((s) => s.cast.map(([id, name, line]) => ({ id, name, line, stop: s.id })));
+export const stopOf = (id) => STOPS.find((s) => s.id === id) ?? null;
+/** Where the guide goes next: the first not yet found, from the one after
+ *  `after` on, and round again; or null when there is nobody left. */
+export function nextStop(found, after = null) {
+  const from = after ? STOPS.findIndex((s) => s.id === after) + 1 : 0;
+  for (let i = 0; i < STOPS.length; i++) {
+    const s = STOPS[(from + i) % STOPS.length];
+    if (!found.includes(s.id)) return s;
+  }
+  return null;
+}

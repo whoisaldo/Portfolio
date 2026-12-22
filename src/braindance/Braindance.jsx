@@ -26,10 +26,11 @@ import { usePrefersReducedMotion } from "../hooks";
 import Hud from "./hud/Hud";
 import Loading from "./hud/Loading";
 import DriveCard, { DriveKeys } from "./DriveCard";
-import { useControls } from "./controls";
+import { useControls, useMouse } from "./controls";
 import { BOOT } from "../data/braindance";
 import "./braindance.css";
 import "./hud/hand.css";
+import "./hud/guide.css";
 import CardArt from "./CardArt";
 import { SLASH } from "../lib/hand";
 
@@ -172,6 +173,7 @@ export default function Braindance() {
   }, [jacked, drive]);
 
   useControls(engineRef, jacked && state.status === "ready");
+  useMouse(jacked && state.status === "ready");
 
   // Back to the page: the entry this came from, or the page afresh for an
   // address that was opened on its own.

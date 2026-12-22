@@ -1,0 +1,108 @@
+// src/braindance/hud/Guide.jsx: who to look for, and where they are from here.
+//
+// Two pieces, up only while free roam has somebody to look for (leads.js). At
+// the top of the picture, their face, their name, how far is left and which
+// way the next turn goes. And over them in the city, however far off, their
+// mark: it slides along the picture's edge, pointing, while they are out of
+// it. Both are moved in an animation frame of their own, without a render.
+import React, { useEffect, useRef } from "react";
+import { Vector3 } from "three";
+import { bd, useBd } from "../store";
+import { STOPS, CAST, stopOf } from "../roam/people";
+import { ROAM } from "../roam/words";
+import Face from "./Face";
+
+const v = new Vector3();
+const EDGE = 0.07;
+const metres = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(0, Math.round(m / 5) * 5)} m`);
+
+export default function Guide({ engineRef }) {
+  const state = useBd();
+  const strip = useRef(null);
+  const way = useRef(null);
+  const arrow = useRef(null);
+  const mark = useRef(null);
+  const far = useRef(null);
+  const stop = stopOf(state.goal);
+  const up = Boolean(stop) && state.roam !== "off" && state.guided;
+
+  useEffect(() => {
+    if (!up) return undefined;
+    let raf = 0;
+    let said = "";
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const lead = bd.lead;
+      const e = engineRef.current;
+      const shown = lead.shown && lead.at && e;
+      strip.current?.classList.toggle("is-shown", Boolean(shown));
+      mark.current?.classList.toggle("is-shown", Boolean(shown));
+      if (!shown) return;
+      const camera = e.parts.camera;
+      // Where they are in the picture; behind the lens is off its far side.
+      v.set(...lead.at).applyMatrix4(camera.matrixWorldInverse);
+      const behind = v.z > -0.1;
+      v.applyMatrix4(camera.projectionMatrix);
+      let x = behind ? -v.x : v.x;
+      let y = behind ? -v.y : v.y;
+      const off = behind || Math.abs(x) > 1 - EDGE * 2 || y > 0.72 || y < -0.62;
+      const angle = Math.atan2(x, y);
+      if (off) {
+        // Out to the edge, along the line from the middle to them.
+        if (behind && Math.abs(x) < 0.5) x = Math.sign(x || 1) * 0.5;
+        const k = Math.max(Math.abs(x) / (1 - EDGE * 2), y > 0 ? y / 0.72 : -y / 0.62, 1e-3);
+        x /= k;
+        y /= k;
+      }
+      const el = mark.current;
+      if (el) {
+        el.style.transform = `translate(${((x + 1) / 2) * window.innerWidth}px, ${((1 - y) / 2) * window.innerHeight}px)`;
+        el.classList.toggle("is-off", off);
+        el.style.setProperty("--turn", `${angle}rad`);
+      }
+      const words = metres(lead.left);
+      const next = lead.turn ? `${lead.turn.side} in ${metres(lead.turn.in)}` : bd.goal === "roof" && lead.left < 60 ? ROAM.goUp : ROAM.ahead;
+      if (said !== words + next) {
+        said = words + next;
+        if (far.current) far.current.textContent = words;
+        if (way.current) way.current.textContent = `${words} · ${next}`;
+        arrow.current?.style.setProperty("--turn", lead.turn ? (lead.turn.side === "left" ? "-90deg" : "90deg") : "0deg");
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [engineRef, up]);
+
+  if (!up) return null;
+  const people = STOPS.filter((s) => state.met.includes(s.id)).reduce((n, s) => n + s.cast.length, 0);
+  return (
+    <>
+      <div className="bd-lead" ref={strip} key={stop.id} role="status">
+        <Face stop={stop.id} size={56} />
+        <span className="bd-lead-body">
+          <span className="bd-lead-kicker">{stop.place ? ROAM.goTo : ROAM.find}</span>
+          <span className="bd-lead-name">{stop.title}</span>
+          <span className="bd-lead-way">
+            <svg ref={arrow} viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 1L18 11H13V19H7V11H2Z" />
+            </svg>
+            <span ref={way} />
+          </span>
+        </span>
+        <span className="bd-lead-map">
+          <b>{people}</b> / {CAST.length}
+          <kbd>{state.pad ? "View" : "Tab"}</kbd>
+        </span>
+      </div>
+      <div className="bd-tag" ref={mark} aria-hidden="true">
+        <span className="bd-tag-body">
+          <Face stop={stop.id} size={38} />
+          <span className="bd-tag-far" ref={far} />
+        </span>
+        <svg className="bd-tag-point" viewBox="0 0 20 20">
+          <path d="M10 0L19 16L10 12L1 16Z" />
+        </svg>
+      </div>
+    </>
+  );
+}
