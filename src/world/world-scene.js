@@ -40,6 +40,8 @@ import { createHeroes } from "./heroes.js";
 import { createCrew, createFaraday } from "./crew.js";
 import { createNcpd } from "./ncpd.js";
 import { createArasaka } from "./arasaka.js";
+import { createSmasher } from "./smasher.js";
+import { clearOfHim } from "./smasher-places.js";
 import { createStreetScreens } from "./street-screens.js";
 import { createCrowd } from "./crowd.js";
 import { figuresAhead } from "./crowd-people.js";
@@ -322,6 +324,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let faraday = null;
   let ncpd = null;
   let arasaka = null;
+  let smasher = null;
   let streetScreens = null;
   let cover = null;
   // Night, day and dusk (daylight.js): the drawn city's alone.
@@ -455,7 +458,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       reduced,
       reflectLayer: REFLECT_LAYER,
       walks: c.anchors.get("anchor_crowd")?.extras?.walks ?? [],
-      standers: c.anchors.get("anchor_people")?.extras?.stand ?? [],
+      standers: ((list) => (tier === "high" && cel ? clearOfHim(list) : list))(c.anchors.get("anchor_people")?.extras?.stand ?? []),
       cover,
       traffic,
       visibleSphere: c.visibility.testSphere,
@@ -521,6 +524,9 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And Arasaka's name over the court's doors, and the tower's face.
     if (tier === "high" && cel) arasaka = createArasaka(scene, shared, { reflectLayer: REFLECT_LAYER });
+    // Adam Smasher, before those doors: on the page he has always stood there;
+    // on a drive he comes down when somebody comes near (roam.js).
+    if (tier === "high" && cel) smasher = createSmasher(scene, shared, { reduced, waits: alwaysDirected, reflectLayer: REFLECT_LAYER });
     // The show's screens under the deck, its posters, and the corner bar.
     if (tier === "high") streetScreens = createStreetScreens(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     await maybeYield();
@@ -1173,6 +1179,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // (Once the court they stand in is: before that it is a hole.)
     ncpd?.update(packsIn.includes("canyon"));
     arasaka?.update(packsIn.includes("canyon"));
+    smasher?.update(packsIn.includes("canyon"));
     traffic?.update(flow, env.traffic);
     city?.boards.update(dt, activeBoard());
     city?.towers.update(dt, activeTowers());
@@ -1609,6 +1616,38 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     return lit;
   };
 
+  // A picture that comes in once the warm-up is over goes to the GPU with the
+  // first frame that shows it: the plaza's eight boards and the logos all went
+  // with the film's first frame of the city, on the drop, and that frame took
+  // 80 to 100 ms. Behind the title, and under the film's own opening, they are
+  // sent as they come in, one at a time.
+  let sending = null;
+  const sendPictures = () => {
+    const until = performance.now() + 60000;
+    let found = [];
+    const look = () => {
+      const all = new Set();
+      const add = (v) => {
+        if (Array.isArray(v)) v.forEach(add);
+        else if (v?.isTexture && !v.isRenderTargetTexture && v.image && v.version > 0 && renderer.properties.get(v).__version !== v.version) all.add(v);
+      };
+      scene.traverse((o) => {
+        for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) for (const u of Object.values(m.uniforms ?? {})) add(u?.value);
+      });
+      return [...all];
+    };
+    const next = () => {
+      sending = null;
+      if (disposed || postIntroStarted || performance.now() > until) return;
+      if (!found.length) found = look();
+      const picture = found.pop();
+      if (picture) renderer.initTexture(picture);
+      sending = setTimeout(next, picture ? 90 : 700);
+    };
+    clearTimeout(sending);
+    sending = setTimeout(next, 90);
+  };
+
   // Post-intro background downloads (garage room, S6, Corpo logos, and the 9
   // distant district GLBs) stay off the network while the title screen or
   // intro owns the pipe, then stream smoothly once the portfolio is live.
@@ -1732,6 +1771,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     warmed = true;
     // Warm plaza billboards off-thread in the background without blocking ready.
     city.boards.warm(activeBoard());
+    if (isIntroPlaying() || document.documentElement.dataset.gated) sendPictures();
     running = null;
     check();
     // If crowd was deferred during an intro boot, build it gently in the
@@ -2834,8 +2874,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     heroes?.dispose();
     crew?.dispose();
     faraday?.dispose();
+    clearTimeout(sending);
     ncpd?.dispose();
     arasaka?.dispose();
+    smasher?.dispose();
     streetScreens?.dispose();
     crowd?.dispose();
     steam?.dispose();
@@ -2991,7 +3033,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     },
     /** The pieces the braindance draws over and reads from. */
     get parts() {
-      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, splash, heroes, quality, mirrorLayer: MIRROR_LAYER };
+      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, splash, heroes, smasher, quality, mirrorLayer: MIRROR_LAYER };
     },
     /**
      * The garage's visit, for the section, the film, Look and the

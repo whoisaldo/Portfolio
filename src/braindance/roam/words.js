@@ -28,6 +28,9 @@ export const ROAM = {
   roof: "Roof",
   onRoof: "On the roof",
   down: "Back down",
+  // While Adam Smasher comes down off his tower (smasher-cuts.js).
+  atCourt: "Arasaka's court",
+  skip: "Skip",
   drag: "Look around",
   look: "Click the city to look with the mouse",
   unlock: "Esc frees the mouse",

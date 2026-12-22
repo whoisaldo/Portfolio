@@ -33,8 +33,12 @@ export function cutAt(clock) {
   return CUTS[n];
 }
 
+/** The set-ups of the pair on their roof. */
+const THEIRS = { cuts: CUTS, at: cutAt, least: LEAST };
+
 export function createRooftop({ reduced = false } = {}) {
   let on = false;
+  let way = THEIRS;
   let cut = CUTS[0];
   let held = 0; // seconds of this set-up
   let since = 0; // and up here
@@ -47,9 +51,18 @@ export function createRooftop({ reduced = false } = {}) {
     get shot() {
       return cut.name;
     },
-    go() {
+    /** Whose set-ups are up: the pair's, or another's (`cuts`, `at` a clock,
+     *  the `least` the first is held, how it shakes, when it `ends`). */
+    get way() {
+      return way;
+    },
+    get theirs() {
+      return way === THEIRS;
+    },
+    go(next = THEIRS) {
       on = true;
-      cut = CUTS[0];
+      way = next;
+      cut = way.cuts[0];
       held = since = 0;
       still();
     },
@@ -65,8 +78,8 @@ export function createRooftop({ reduced = false } = {}) {
     frame(dt, clock, pose) {
       held += dt;
       since += dt;
-      const want = cutAt(clock);
-      const cuts = want.name !== cut.name && since >= LEAST && dt > 0;
+      const want = way.at(clock);
+      const cuts = want.name !== cut.name && since >= way.least && dt > 0;
       if (cuts) {
         cut = want;
         held = 0;
@@ -75,8 +88,9 @@ export function createRooftop({ reduced = false } = {}) {
       const ease = 1 - Math.exp(-dt * 7);
       look.yaw += (look.yawTo - look.yaw) * ease;
       look.pitch += (look.pitchTo - look.pitch) * ease;
-      const gone = reduced ? 0 : Math.min(1, held / 9);
-      const [x, y, z] = cut.at.map((v, i) => v + cut.go[i] * gone);
+      const gone = reduced ? 0 : Math.min(1, held / (cut.over ?? 9));
+      const jar = reduced ? 0 : (way.shake?.(clock) ?? 0);
+      const [x, y, z] = cut.at.map((v, i) => v + cut.go[i] * gone + jar * Math.sin(clock * (61 + i * 17)));
       const [dx, dy, dz] = [cut.to[0] - x, cut.to[1] - y, cut.to[2] - z];
       const flat = Math.hypot(dx, dz);
       const far = Math.hypot(flat, dy);

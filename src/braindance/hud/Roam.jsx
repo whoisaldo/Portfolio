@@ -155,14 +155,14 @@ export default function Roam({ engineRef }) {
             </span>
           </>
         ) : (
-          <span className="bd-roam-foot">{state.roof ? ROAM.onRoof : ROAM.walk}</span>
+          <span className="bd-roam-foot">{state.roof === "court" ? ROAM.atCourt : state.roof ? ROAM.onRoof : ROAM.walk}</span>
         )}
       </div>
       {state.roof ? (
         <div className="bd-roam-keys">
           {!state.pad && <Keys keys={["Drag"]} what={ROAM.drag} />}
           {!state.pad && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
-          <Keys keys={[state.pad ? "↓" : "T"]} what={ROAM.down} />
+          <Keys keys={[state.pad ? "↓" : "T"]} what={state.roof === "court" ? ROAM.skip : ROAM.down} />
         </div>
       ) : (
       <div className="bd-roam-keys">
