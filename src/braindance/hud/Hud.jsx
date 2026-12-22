@@ -18,6 +18,7 @@ import Radio from "./Radio";
 import PhotoMode from "./PhotoMode";
 import Call from "./Call";
 import Roam from "./Roam";
+import Rearview from "./Rearview";
 import { EditHint, EndScreen, TitleCard, Tutorial } from "./Overlays";
 import { CHAPTERS, CONTROLS, LAYER_NAMES } from "../../data/braindance";
 import { ROAM, ROAM_CONTROLS } from "../roam/words";
@@ -82,6 +83,7 @@ export default function Hud({ engineRef }) {
         <Minimap engineRef={engineRef} />
         <Radio engineRef={engineRef} />
         {roaming ? <Roam engineRef={engineRef} /> : <Timeline engineRef={engineRef} clues={windows} />}
+        {roaming && <Rearview engineRef={engineRef} />}
         {!roaming && <Tutorial />}
         <Call />
         <EditHint />

@@ -134,6 +134,7 @@ export default function Roam({ engineRef }) {
             <Keys keys={["W", "A", "S", "D"]} what={driving ? "Drive" : "Walk"} />
             {driving && <Keys keys={["Space"]} what="Brake" />}
             <Keys keys={["Shift"]} what={driving ? ROAM.implant : "Run"} />
+            {driving && <Keys keys={["B"]} what={ROAM.fight} />}
           </>
         )}
         {state.prompt && <Keys keys={[state.pad ? "B" : "F"]} what={{ in: ROAM.getIn, far: ROAM.getInFar, stop: ROAM.stopping, none: ROAM.noRoom }[state.prompt] ?? ROAM.getOut} />}

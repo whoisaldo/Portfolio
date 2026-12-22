@@ -634,6 +634,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     const carOnRoad = spec.car;
     if (free || carPlaced) spec.car = null;
     world.renderDirected(dt, spec);
+    if (free) roam.over(parts.renderer);
     spec.car = carOnRoad;
     spec.pose = recordingPose;
     if (captureNext) {
