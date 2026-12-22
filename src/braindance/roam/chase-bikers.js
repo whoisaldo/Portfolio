@@ -8,11 +8,12 @@
 // can ride. Beside the S4 the line is run on past its nose.
 //
 // createPursuit is the riding: plain numbers, no drawing. createChaseBikers
-// is that with the two of them drawn (src/world/bikers.js), and the
-// rear-view screen (rear.js).
+// is that with the two of them drawn (src/world/bikers.js) and heard
+// (bike-sounds.js), and the rear-view screen (rear.js).
 import * as THREE from "three";
 import { SCRAPE, SHADOW, SPARK, createBikers } from "../../world/bikers.js";
 import { set } from "../store.js";
+import { createBikeSounds } from "./bike-sounds.js";
 import { CAR } from "./nav.js";
 import { createRear } from "./rear.js";
 
@@ -730,11 +731,12 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
 }
 
 // ---- drawn -------------------------------------------------------------------
-export function createChaseBikers({ parts, nav, graph, yielding, reduced = false }) {
+export function createChaseBikers({ parts, nav, graph, yielding, audio = null, reduced = false }) {
   const pursuit = createPursuit({ nav, graph, yielding, reduced });
   const { riders } = pursuit;
   const pair = createBikers(parts.scene, parts.shared, { reduced });
   const rear = createRear(pair, { reduced });
+  const sounds = createBikeSounds(audio);
   const { road } = pair;
   const tip = new THREE.Vector3();
   const hook = { x: 0, y: 0, z: 0, on: false };
@@ -855,10 +857,12 @@ export function createChaseBikers({ parts, nav, graph, yielding, reduced = false
       hook.on = false;
       for (const s of scrapes) s.till = 0;
       rear.clear();
+      sounds.hide();
       set({ chase: false });
     },
     /** One frame of the world, `dt` 0 while it is held; `own` is the S4's
-     *  own seconds, which the rear-view screen keeps to. */
+     *  own seconds, which the rear-view screen keeps to (and which say how
+     *  slow the world is heard). */
     frame(dt, own, now) {
       clock += dt;
       pursuit.frame(dt, now);
@@ -886,6 +890,7 @@ export function createChaseBikers({ parts, nav, graph, yielding, reduced = false
         ground();
       }
       pair.group.visible = ahead;
+      sounds.frame(dt, own, { riders, hook, camera: now.pose.position });
       rear.frame(own, { car: now.car, riders, nav, out: there && !(pursuit.phase === "leaving" && pursuit.clock > 1.6) });
     },
     /** The rear-view screen, over the finished picture. */
@@ -901,6 +906,7 @@ export function createChaseBikers({ parts, nav, graph, yielding, reduced = false
     },
     dispose() {
       rear.dispose();
+      sounds.dispose();
       pair.dispose();
       set({ chase: false });
     },
