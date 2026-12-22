@@ -10,17 +10,22 @@
 // chunk the cinematic uses, so a reader who came from the cinematic has it
 // cached already. Desktop only, by Ali's call: a phone is told so and
 // offered the other two.
-import React, { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+//
+// /braindance?drive is the hero's DRIVE THE S4: no title and no recording,
+// one card while it loads (DriveCard.jsx), then free roam at the wheel. Esc,
+// with nothing else open to close, goes back to the page where it was left.
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PLAYGROUND } from "../data/site";
 import { hasGpuAcceleration } from "../lib/gpu";
-import { unlockAudio } from "../lib/audio";
+import { soundEnabled, unlockAudio } from "../lib/audio";
 import { stopAmbient } from "../lib/ambient";
 import { loadWorld } from "../world/load";
 import { resetBd, set, useBd } from "./store";
 import { usePrefersReducedMotion } from "../hooks";
 import Hud from "./hud/Hud";
 import Loading from "./hud/Loading";
+import DriveCard, { DriveKeys } from "./DriveCard";
 import { useControls } from "./controls";
 import { BOOT } from "../data/braindance";
 import "./braindance.css";
@@ -52,7 +57,9 @@ export default function Braindance() {
   // The door's menu sends readers here with its own click, which is the
   // gesture audio needs; anyone arriving by the address gets one button.
   const fromDoor = location.state?.jack === true;
+  const [drive] = useState(() => new URLSearchParams(location.search).has("drive"));
   const [jacked, setJacked] = useState(false);
+  const navigate = useNavigate();
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const state = useBd();
@@ -95,7 +102,7 @@ export default function Braindance() {
   }, [jacked]);
 
   useEffect(() => {
-    if (fromDoor && desktop) jackIn();
+    if ((fromDoor || drive) && desktop) jackIn();
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -122,6 +129,7 @@ export default function Braindance() {
       .then(({ createBraindance }) =>
         createBraindance(canvasRef.current, {
           reduced: reducedRef.current,
+          drive,
           onProgress: (p) => alive && set({ progress: p }),
           onFirstFrame: () => alive && set({ status: "ready" }),
         }),
@@ -135,6 +143,11 @@ export default function Braindance() {
         engineRef.current = e;
         if (import.meta.env.DEV) window.__bd = e;
         e.start();
+        if (drive) {
+          if (!soundEnabled()) e.setMuted(true);
+          e.setRoam(true).then((on) => alive && !on && set({ status: "failed" }));
+          return;
+        }
         // Reduced motion: the recording waits for its own play button.
         if (!reducedRef.current) e.play();
         if (roamFirst) e.setRoam(true);
@@ -149,16 +162,43 @@ export default function Braindance() {
       engineRef.current = null;
       engine?.dispose();
     };
-  }, [jacked]);
+  }, [jacked, drive]);
 
   useControls(engineRef, jacked && state.status === "ready");
+
+  // Back to the page: the entry this came from, or the page afresh for an
+  // address that was opened on its own.
+  const cameFromPage = location.state?.drive === true;
+  const leave = useCallback(() => {
+    if (cameFromPage) navigate(-1);
+    else navigate(PLAYGROUND, { replace: true });
+  }, [cameFromPage, navigate]);
+  useEffect(() => {
+    if (!drive) return undefined;
+    // After the controls' own Esc, which closes what is open first.
+    const onKey = (event) => {
+      if (event.key === "Escape" && !event.defaultPrevented) leave();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drive, leave]);
+  // The card stands until the car is the player's, then is pulled off it.
+  const driving = drive && state.status === "ready" && state.roam !== "off";
+  const [card, setCard] = useState(drive);
+  useEffect(() => {
+    if (!driving) return undefined;
+    const timer = window.setTimeout(() => setCard(false), 340);
+    return () => window.clearTimeout(timer);
+  }, [driving]);
 
   if (!desktop) return <NotHere />;
 
   return (
     <div className={`bd-root ${state.status === "ready" ? "is-ready" : ""}`}>
       <canvas ref={canvasRef} className="bd-canvas" aria-label={BOOT.canvasLabel} />
-      {!jacked && (
+      {card && <DriveCard leaving={driving} onLeave={leave} />}
+      {driving && <DriveKeys onLeave={leave} />}
+      {!jacked && !card && (
         <div className="bd-boot">
           <div className="bd-boot-card">
             <p className="bd-kicker">{BOOT.kicker}</p>
@@ -175,8 +215,8 @@ export default function Braindance() {
           </div>
         </div>
       )}
-      {jacked && state.status !== "ready" && <Loading />}
-      {jacked && state.status === "ready" && <Hud engineRef={engineRef} />}
+      {jacked && !card && state.status !== "ready" && <Loading />}
+      {jacked && (!card || driving) && state.status === "ready" && <Hud engineRef={engineRef} />}
     </div>
   );
 }

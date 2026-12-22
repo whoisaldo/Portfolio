@@ -8,6 +8,8 @@ import { scrollToSection } from "../lib/scroll";
 import { useIntroDone } from "../lib/intro";
 import Picture from "./Picture";
 import NightCity from "./NightCity";
+import { inDrawings } from "../lib/hand";
+import DriveButton from "./DriveButton";
 import Panel from "./ui/Panel";
 
 // Every block below shares this pair and picks its own delay. `animate` is
@@ -48,7 +50,7 @@ export default function Hero() {
           variants={rise}
           initial="initial"
           animate={state}
-          transition={{ duration: 0.9, ease: [0.16, 0.9, 0.25, 1] }}
+          transition={inDrawings({ duration: 0.9, ease: [0.16, 0.9, 0.25, 1] })}
           className="font-display uppercase text-display-hero text-primary chromatic-aberration"
           style={{ "--burst": "var(--bass, 0)" }}
           data-reactive=""
@@ -70,7 +72,7 @@ export default function Hero() {
               variants={rise}
               initial="initial"
               animate={state}
-              transition={{ duration: 0.8, delay: 0.12, ease: [0.16, 0.9, 0.25, 1] }}
+              transition={inDrawings({ duration: 0.8, delay: 0.12, ease: [0.16, 0.9, 0.25, 1] })}
               className="on-city font-display font-medium uppercase text-muted max-w-[26ch]"
               style={{ fontSize: "clamp(1.05rem, 1.9vw, 1.6rem)", lineHeight: 1.3, letterSpacing: "0.02em" }}
             >
@@ -86,11 +88,11 @@ export default function Hero() {
               variants={rise}
               initial="initial"
               animate={state}
-              transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 0.9, 0.25, 1] }}
+              transition={inDrawings({ duration: 0.8, delay: 0.2, ease: [0.16, 0.9, 0.25, 1] })}
               className="mt-12 grid gap-2.5 sm:grid-cols-3"
             >
               <Panel glass innerClassName="px-5 py-5">
-                <dt className="mono-label text-volt mb-2.5 flex items-center gap-2">
+                <dt className="hand-tag mono-label text-volt mb-2.5 flex items-center gap-2">
                   {/* The one pulsing thing on the page. It belongs to the only
                       row reporting something current, and it is the sole
                       sanctioned border-radius on the site. */}
@@ -111,7 +113,7 @@ export default function Hero() {
               </Panel>
 
               <Panel glass innerClassName="px-5 py-5">
-                <dt className="mono-label text-dim mb-2.5">Previously</dt>
+                <dt className="hand-tag mono-label text-dim mb-2.5">Previously</dt>
                 <dd className="text-[0.9375rem] text-muted leading-relaxed">
                   {profile.prev.role} at {profile.prev.org}
                   <span className="block text-dim">
@@ -121,7 +123,7 @@ export default function Hero() {
               </Panel>
 
               <Panel glass innerClassName="px-5 py-5">
-                <dt className="mono-label text-dim mb-2.5">Studying</dt>
+                <dt className="hand-tag mono-label text-dim mb-2.5">Studying</dt>
                 <dd className="text-[0.9375rem] text-muted leading-relaxed">
                   {profile.degree}
                   <span className="block text-dim">
@@ -136,7 +138,7 @@ export default function Hero() {
               variants={rise}
               initial="initial"
               animate={state}
-              transition={{ duration: 0.8, delay: 0.28, ease: [0.16, 0.9, 0.25, 1] }}
+              transition={inDrawings({ duration: 0.8, delay: 0.28, ease: [0.16, 0.9, 0.25, 1] })}
               className="mt-10"
             >
               {/* Its own box for the flight's yield: Framer owns the inline
@@ -149,12 +151,14 @@ export default function Hero() {
                   onClick={() => scrollToSection("projects")}
                   edge="bg-volt hover:bg-volt-deep transition-colors duration-200"
                   fill="bg-volt"
-                  className="scan-beam-host group"
+                  className="hand-btn scan-beam-host group"
                   innerClassName="inline-flex items-center gap-2.5 px-7 py-3.5 mono-ui font-bold text-ink"
                 >
                   See the work
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                 </Panel>
+
+                <DriveButton />
 
                 <Panel
                   as="a"
@@ -164,13 +168,13 @@ export default function Hero() {
                   glass="tint"
                   edge="glass-edge group-hover/panel:bg-volt transition-colors duration-200"
                   fill="bg-ink"
-                  className="group"
+                  className="hand-btn is-dark group"
                   innerClassName="inline-flex items-center px-7 py-3.5 mono-ui text-muted transition-colors duration-200 group-hover:text-primary"
                 >
                   Résumé
                 </Panel>
 
-                <div className="on-city flex items-center gap-5 sm:ml-4">
+                <div className="on-city hand-icons flex items-center gap-5 sm:ml-4">
                   <a
                     href={links.github}
                     target="_blank"
@@ -220,7 +224,7 @@ export default function Hero() {
             variants={rise}
             initial="initial"
             animate={state}
-            transition={{ duration: 0.9, delay: 0.36, ease: [0.16, 0.9, 0.25, 1] }}
+            transition={inDrawings({ duration: 0.9, delay: 0.36, ease: [0.16, 0.9, 0.25, 1] })}
             className="order-1 lg:order-2 group relative w-40 sm:w-52 lg:w-[17rem] xl:w-[19rem] xl:mr-16 shrink-0"
           >
             {/* `.tick-frame` wraps the plate ONLY, not the whole <figure>. The
@@ -229,7 +233,7 @@ export default function Hero() {
                 bottom of the caption instead of the bottom of the photograph,
                 reading as stray glyphs in the text rather than as corner
                 registration on the image. */}
-            <div className="tick-frame relative" data-yield="">
+            <div className="hand-print tick-frame relative" data-yield="">
               <Panel
                 edge="bg-ink-line group-hover:bg-volt transition-colors duration-300"
                 fill="bg-ink-raised"
@@ -264,7 +268,7 @@ export default function Hero() {
                 "01 / 07" because there are seven of them and the reading order
                 is non-obvious in a column layout. There is exactly one
                 photograph in the hero, so a "01" beside it counts nothing. */}
-            <figcaption className="on-city mt-3 mono-micro text-dim">
+            <figcaption className="on-city hand-tag mt-3 mono-micro text-dim">
               {portrait.caption}
             </figcaption>
           </motion.figure>
