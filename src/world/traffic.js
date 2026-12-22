@@ -1605,7 +1605,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         // the size and the brightness it always was.
         float k = smoothstep(8.0, 70.0, -mv.z);
         #ifdef CEL
-        mv.xy += position.xy * aCol.a * mix(0.36, 1.0, k);
+        mv.xy += position.xy * aCol.a * mix(0.36, 0.6, k);
         #else
         mv.xy += position.xy * aCol.a * mix(0.5, 1.0, k);
         #endif
@@ -1624,8 +1624,10 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         // glow and not a square.
         float halo = exp(-d * d * 2.2) * 0.35 * smoothstep(1.0, 0.75, d);
         #ifdef CEL
-        // (Close to, the lamp is a flat shape of the car's: only its halo.)
-        core *= vCol.a;
+        // (Close to, the lamp is a flat shape of the car's: only its halo.
+        // Far off it is a flat spot with an edge, and a tight halo.)
+        core = smoothstep(0.42, 0.3, d) * 0.5 * vCol.a;
+        halo *= 0.6;
         #endif
         gl_FragColor = vec4(vCol.rgb * (core * 3.0 + halo), 1.0);
       }
