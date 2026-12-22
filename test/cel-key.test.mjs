@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DISTRICT_KEYS, hueOf } from "../src/world/cel-key.js";
+import { DISTRICT_KEYS, hueOf, mainOf } from "../src/world/cel-key.js";
 
 const { districts } = JSON.parse(readFileSync(new URL("../public/scenes/world/districts.json", import.meta.url)));
 
@@ -15,4 +15,11 @@ test("a hue is read in linear light", () => {
   assert.equal(hueOf("#ff0000"), 0);
   assert.ok(Math.abs(hueOf("#00ff00") - 1 / 3) < 1e-9);
   assert.ok(Math.abs(hueOf("#0000ff") - 2 / 3) < 1e-9);
+});
+
+test("a place's name is painted in its district's main colour", () => {
+  assert.equal(mainOf("corpo"), "#19e6ff");
+  for (const { name } of districts) assert.match(mainOf(name), /^#[0-9a-f]{6}$/);
+  // (Before there is a place: the avenue's.)
+  assert.equal(mainOf(""), mainOf("avenue"));
 });
