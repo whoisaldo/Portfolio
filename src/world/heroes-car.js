@@ -7,7 +7,8 @@
 // the big shoulders of the jacket; her smooth bob, its long front locks and
 // the jacket low on her arms. Each is flat paint in its own colour, as the
 // drawn cars show who is in them, with a dark line where one meets another
-// and a thin neon edge round the whole: green for him and magenta for her. They sit at their own depth, so they slide behind the
+// and a thin neon edge round the whole: green for him and magenta for her.
+// From in front they have their faces. They sit at their own depth, so they slide behind the
 // pillars as the camera swings, and the body is untouched. No draws.
 import * as THREE from "three";
 import { pot } from "./cel-paint.js";
@@ -52,6 +53,46 @@ export const RIDERS = /* glsl */ `
     col = mix(col, cloth, ridersIn(at.x + line));
     col = mix(col, ${ink("#0a0814")}, ridersIn(at.z - line * 0.5));
     return mix(col, hair, ridersIn(at.z + line));
+  }
+  // Where the eye's line meets a head, from the head's middle; none: z -9.
+  vec3 ridersMet(vec3 o, vec3 d, vec3 c, vec3 r) {
+    vec3 p = (o - c) / r;
+    vec3 q = d / r;
+    float b = dot(p, q);
+    float k = b * b - dot(q, q) * (dot(p, p) - 1.0);
+    return k < 0.0 ? vec3(0.0, 0.0, -9.0) : (p + q * ((-b - sqrt(k)) / dot(q, q))) * r;
+  }
+  float ridersLine(vec2 p, vec2 a, vec2 b, float w) {
+    vec2 u = b - a;
+    return length(p - a - u * clamp(dot(p - a, u) / dot(u, u), 0.0, 1.0)) - w;
+  }
+  // A face, seen from in front: skin under the hair's edge and its shade,
+  // brows, eyes and a mouth. f on the face, brow where the hair ends.
+  vec3 ridersFace(vec3 col, vec3 f, float brow, vec3 skin, vec3 dark, vec3 lid, vec3 iris, float tall) {
+    float in_face = min(brow - 0.012 * abs(fract(f.x * 24.0) - 0.5) * 2.0 - f.y, min(f.z - 0.03, 0.066 - abs(f.x)));
+    if (in_face < -0.02) return col;
+    vec2 m = vec2(abs(f.x), f.y);
+    vec3 face = mix(skin, dark, ridersIn(brow - 0.02 - f.y));
+    vec2 e = (m - vec2(0.032, -0.004 - 0.12 * (m.x - 0.032))) / vec2(0.0165, tall);
+    float eye = (length(e) - 1.0) * tall;
+    face = mix(face, lid, ridersIn(eye - 0.0035));
+    face = mix(face, ${ink("#eef0f6")}, ridersIn(eye));
+    face = mix(face, iris, ridersIn(abs(m.x - 0.031) - 0.006 + max(eye, 0.0) * 4.0));
+    // His brows are heavy and low, hers thin and high.
+    float hard = step(tall, 0.01);
+    face = mix(face, mix(${ink("#7d78b4")}, ${ink("#0a0814")}, hard), ridersIn(ridersLine(m, vec2(0.015, mix(0.0175, 0.0066, hard)), vec2(0.05, mix(0.0185, 0.0108, hard)), mix(0.0014, 0.0026, hard))));
+    face = mix(face, ${ink("#0a0814")}, ridersIn(ridersLine(m, vec2(0.018, 0.4 * tall), vec2(0.049, 0.55 * tall), 0.0018)));
+    face = mix(face, ${ink("#0a0814")}, ridersIn(ridersLine(m, vec2(0.0, -0.0625), vec2(0.013, mix(-0.0588, -0.0622, hard)), 0.0016)));
+    return mix(col, face, ridersIn(-in_face));
+  }
+  // His collar stands open in front: the neck in the jaw's shade, the shirt.
+  vec3 ridersOpen(vec3 col, vec3 eye, vec3 d, float lean) {
+    if (d.z > -0.2) return col;
+    vec2 o = eye.xy + d.xy * ((0.1 - eye.z) / d.z) - vec2(0.36 + lean, 1.06);
+    float gap = max(abs(o.x) - 0.04 - 0.1 * max(-0.12 - o.y, 0.0), o.y + 0.07);
+    col = mix(col, ${ink("#0a0814")}, ridersIn(gap - 0.004));
+    col = mix(col, ${ink("#231e2e")}, ridersIn(gap));
+    return mix(col, ${ink("#6b4350")}, ridersIn(max(gap, -0.158 - 0.25 * abs(o.x) - o.y)));
   }
   vec3 ridersOn(vec3 glass, vec3 eye, vec3 at) {
     vec3 d = normalize(at - eye);
@@ -108,10 +149,22 @@ export const RIDERS = /* glsl */ `
     silver = mix(silver, ${ink("#ff7fa6")}, ridersIn(fall + 0.13));
     // The cabin behind them, a step up from black; the far one, the near one.
     vec3 col = max(glass, ${ink("#1a2440")});
+    // Their faces, where the eye is before them.
+    vec3 mine = ridersMet(eye, d, vec3(0.36 + lean, 1.06, 0.0), vec3(0.08, 0.112, 0.1));
+    vec3 hers = ridersMet(eye, d, h, vec3(0.078, 0.108, 0.092));
     bool his = eye.x > 0.0;
-    if (!his) col = ridersPaint(col, a, yellow, ${ink("#8d6257")}, ${ink("#1d1420")}, ${ink("#52ff8e")});
+    if (!his) {
+      col = ridersPaint(col, a, yellow, ${ink("#8d6257")}, ${ink("#1d1420")}, ${ink("#52ff8e")});
+      col = ridersOpen(col, eye, d, lean);
+      col = ridersFace(col, mine, 0.05, ${ink("#c08d76")}, ${ink("#6b4350")}, ${ink("#0a0814")}, ${ink("#5a3520")}, 0.0085);
+    }
     col = ridersPaint(col, b, ${ink("#c3c0e2")}, ${ink("#b4a9c6")}, silver, ${ink("#ff3fd8")});
-    if (his) col = ridersPaint(col, a, yellow, ${ink("#8d6257")}, ${ink("#1d1420")}, ${ink("#52ff8e")});
+    col = ridersFace(col, hers, 0.032, ${ink("#d9d0e4")}, ${ink("#8f93cc")}, ${ink("#e0303f")}, ${ink("#6f8fb4")}, 0.0115);
+    if (his) {
+      col = ridersPaint(col, a, yellow, ${ink("#8d6257")}, ${ink("#1d1420")}, ${ink("#52ff8e")});
+      col = ridersOpen(col, eye, d, lean);
+      col = ridersFace(col, mine, 0.05, ${ink("#c08d76")}, ${ink("#6b4350")}, ${ink("#0a0814")}, ${ink("#5a3520")}, 0.0085);
+    }
     return mix(glass, col, uRiders.x);
   }
 `;
