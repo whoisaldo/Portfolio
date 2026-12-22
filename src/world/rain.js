@@ -25,9 +25,8 @@ import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
 
 const BOX = new THREE.Vector3(70, 34, 90);
-// The share of the strokes that fall in light rain, and in heavy.
-const LIGHT = 0.26;
-const HEAVY = 0.8;
+// The share of the strokes that fall in light rain; in heavy, all of them.
+const LIGHT = 0.34;
 // Drawings a second, and the camera's speed (m/s) from which every frame is
 // a new one.
 const DRAWINGS = 12;
@@ -352,7 +351,7 @@ export function createRain(scene, shared, { count = 6000, reduced = false } = {}
       mesh.visible = on;
       if (!on) return;
       if (!reduced || drawn) fall += dt;
-      if (drawn) geometry.instanceCount = Math.round(count * share * (LIGHT + (HEAVY - LIGHT) * heavy));
+      if (drawn) geometry.instanceCount = Math.round(count * share * (LIGHT + (1 - LIGHT) * heavy));
       material.uniforms.uFall.value = drawn && !reduced && vel.length() < RUNS ? Math.floor(fall * DRAWINGS) / DRAWINGS : fall;
       material.uniforms.uOrigin.value.copy(camera.position);
     },

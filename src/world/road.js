@@ -424,18 +424,18 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
           float field = vnoise(w + 21.0) * 0.72 + vnoise(w * 2.7 + 5.0) * 0.28 - mix(0.88, 0.6, uRain);
           float line_ = field / max(fwidth(field), 1e-4);
           pool = clamp(0.5 + line_, 0.0, 1.0);
-          col = mix(col, mix(v1 * 0.62, ink4, 0.2), pool);
+          col = mix(col, mix(v1 * 0.62, ink4, 0.1), pool);
           if (pool > 0.0) {
             // What hangs over the street stands in it upside down: torn bars
             // down the look, in two flat values of the district's colour.
             vec3 eye_ = normalize(vWorld - uCam);
-            vec2 side = normalize(vec2(-eye_.z, eye_.x));
-            float across = dot(p - uCam.xz, side);
+            vec2 seen_ = (viewMatrix * vec4(eye_, 0.0)).xz;
+            float across = seen_.x / max(-seen_.y, 0.1);
+            float down = distance(p, uCam.xz);
             vec3 light = spillReflect(vWorld, normalize(vec3(eye_.x, max(-eye_.y, 0.12), eye_.z)));
-            float l = dot(light, vec3(0.2126, 0.7152, 0.0722))
-              * smoothstep(0.42, 0.75, vnoise(vec2(across * 2.3, distance(p, uCam.xz) * 0.16) + 9.0) * 0.75 + vnoise(vec2(across * 9.0, distance(p, uCam.xz) * 0.5)) * 0.25);
-            float w_ = max(fwidth(l), 1e-4);
-            col += flat_ * (0.045 * clamp(0.5 + (l - 0.05) / w_, 0.0, 1.0) + 0.085 * clamp(0.5 + (l - 0.2) / w_, 0.0, 1.0)) * pool;
+            float bar = vnoise(vec2(across * 17.0, down * 0.11) + 90.0) * 0.72 + vnoise(vec2(across * 90.0, down * 0.6) + 200.0) * 0.28;
+            float w_ = max(fwidth(bar), 1e-4);
+            col += flat_ * (0.026 * clamp(0.5 + (bar - 0.6) / w_, 0.0, 1.0) + 0.08 * clamp(0.5 + (bar - 0.68) / w_, 0.0, 1.0)) * pool * min(dot(light, vec3(1.4, 5.0, 0.5)), 1.0);
           }
           col += (v3 + ink4 * 0.5) * clamp(1.4 - abs(line_ - 0.6), 0.0, 1.0) * step(0.55, vnoise(q * vec2(0.4, 0.9) + 3.0)) * (1.0 - smoothstep(18.0, 40.0, distance(vWorld, uCam)));
         }
