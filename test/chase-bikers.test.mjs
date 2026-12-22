@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import { createNav, CAR } from "../src/braindance/roam/nav.js";
 import { unpackNav } from "../src/braindance/roam/nav-pack.js";
+import { createVehicle } from "../src/braindance/roam/vehicle.js";
 import { navUrl } from "../src/data/nav-asset.js";
 import { AGAIN, FIRST, LEAN, LONGEST, TOP, createPursuit } from "../src/braindance/roam/chase-bikers.js";
 import { BARS, OUTLINE, REAR, barsLit, dropAt } from "../src/braindance/roam/rear-shape.js";
@@ -197,6 +198,34 @@ test("swerved into, he goes down in a slide and is gone once out of sight", () =
   assert.ok(slid > 1.2, "right over on his side");
   assert.equal(pursuit.riders[seen.down[0].n].mode, "gone");
   assert.ok(!seen.strike.some((e) => e.n === seen.down[0].n && e.t > seen.down[0].t));
+});
+
+test("steered into with the S4's own steering, either of them goes down", () => {
+  for (const n of [0, 1]) for (const speed of [14, 23, 33]) {
+    const vehicle = createVehicle(nav);
+    const { car } = vehicle;
+    const pursuit = createPursuit({ nav, graph, random: dice(5) });
+    const pose = { position: { x: 0, y: 2, z: 0 }, target: { x: 0, y: 1, z: 0 } };
+    const v = { x: 0, z: 0 };
+    vehicle.place(0, -230, Math.PI, 0);
+    pursuit.enter(car);
+    let from = 0;
+    let down = false;
+    for (let t = 0; t < 14 && !down; t += DT) {
+      const r = pursuit.riders[n];
+      if (pursuit.phase === "on" && r.mode === "ride" && r.gap < 16 && !from) Object.assign(r, { mode: "level", t: 0, beside: 0, stay: 2.2, struck: false });
+      if (r.mode === "level" && Math.abs(r.gap) < 1) from ||= t;
+      const straight = -3 * Math.atan2(Math.sin(car.heading - Math.PI), Math.cos(car.heading - Math.PI));
+      vehicle.step(DT, { throttle: car.v < speed ? 0.8 : 0.2, brake: 0, steer: from ? (n ? -0.7 : 0.7) : Math.max(-1, Math.min(1, straight)), hand: false });
+      vehicle.velocity(v);
+      pose.position.z = car.z + 6.5;
+      pose.target.z = car.z - 4;
+      if (t > 1.5 && t < 1.5 + DT) pursuit.call();
+      pursuit.frame(DT, { car, vx: v.x, vz: v.z, pose });
+      down = pursuit.events.some((e) => e.what === "down" && e.n === n);
+    }
+    assert.ok(down, `${n ? "Heron" : "Tug"} at ${speed} m/s`);
+  }
 });
 
 test("it ends after seventy five seconds, and with both of them gone", () => {

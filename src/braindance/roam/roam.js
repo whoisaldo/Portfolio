@@ -284,7 +284,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         const fx = Math.sin(car.heading);
         const fz = Math.cos(car.heading);
         const side = (pose.target.x - pose.position.x) * fz - (pose.target.z - pose.position.z) * fx >= 0 ? 1 : -1;
-        shouts.say(what === "begin" ? COMING : LOST, x - fz * 2.6 * side + velocity.x * ahead, y + 2.3, z + fx * 2.6 * side + velocity.z * ahead, { side });
+        shouts.say(what === "begin" ? COMING : LOST, x - fz * 2.2 * side + velocity.x * ahead, y + 1.7, z + fx * 2.2 * side + velocity.z * ahead, { side, big: 0.85 });
       }
     }
   };

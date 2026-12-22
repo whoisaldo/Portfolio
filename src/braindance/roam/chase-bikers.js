@@ -220,6 +220,7 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
   let facing = null; // the way it pointed a frame ago
   let straight = 0; // seconds it has held a straight line for
   let turning = 0; // or turned for
+  let before = 0; // and the way it was going until then
   let pace = 0; // and how fast it went
   let met = false; // they have been on its tail
   const between = ([a, b]) => a + (b - a) * random();
@@ -443,11 +444,13 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
     const far = clamp(r.v * 0.42, 4.5, 17);
     way.at(r.s + far, at);
     const off = Math.atan2(at.x - at.tz * r.off - r.x, at.z + at.tx * r.off - r.z);
-    const round = wrap(off - r.h);
+    // (Beside it he goes straight on until he has seen it turn.)
+    const caught = beside && turning > 0 && turning < REACT;
+    const round = wrap((caught ? before : off) - r.h);
     // (Facing the wrong way: all but stopped, and round.)
     r.astray = Math.abs(round) > 1.2;
     if (r.astray) to = Math.min(to, 2.5);
-    r.v = toward(r.v, to, (to > r.v ? (clock < 8 ? 1.5 : 1) * PULL * clamp(1.6 - r.v / TOP, 0.5, 1) : beside ? STOP * 1.6 : STOP) * dt);
+    r.v = toward(r.v, to, (to > r.v ? (clock < 8 ? 1.5 : 1) * PULL * clamp(1.6 - r.v / TOP, 0.5, 1) : beside && !turning ? STOP * 1.6 : STOP) * dt);
     const hold = Math.min(2.6, HOLD / Math.max(r.v, 1));
     const turn = clamp((2 * Math.max(r.v, 5) * Math.sin(clamp(round, -1.5, 1.5))) / far, -hold, hold);
     r.turn += (turn - r.turn) * (1 - Math.exp(-dt * 11));
@@ -600,6 +603,7 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
       straight = bend < 0.12 ? straight + dt : 0;
       // (How long it has turned for: a rider beside it is slower to see
       // that than it is to do.)
+      if (bend <= 0.3) before = car.heading;
       turning = bend > 0.3 ? turning + dt : 0;
       const braking = (pace - v4) / dt > 6;
       pace = v4;
@@ -646,7 +650,7 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
             if (close) r.beside += dt;
             raise = r.gap < 5 ? 1 : 0;
             look = 1;
-            const blow = r.stay * 0.4;
+            const blow = 0.4;
             if (r.beside > blow) {
               r.swing = Math.min(1, r.swing + dt * 6.5);
               if (r.swing > 0.72 && !r.struck) {
@@ -663,7 +667,7 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
               if (r.beside > blow + 0.35) raise = 0;
             }
             // (It turns, or he has had his time: he drops back.)
-            if (r.beside > r.stay || turning > REACT || braking || r.t > 6 || (r.t > 1 && r.gap > 30)) {
+            if (r.beside > r.stay || turning > REACT || braking || v4 < 5 || r.t > 6 || (r.t > 1 && r.gap > 30)) {
               r.mode = "ride";
               attack = 6 + 4 * random();
             }

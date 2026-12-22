@@ -39,7 +39,7 @@ export default function Rearview({ engineRef }) {
         root.style.transform = `translate(-50%, ${dropAt(out)}px)`;
       }
       if (!out) return;
-      const metres = String(Math.min(99, Math.round(read.near))).padStart(2, "0");
+      const metres = read.near > 98 ? "--" : String(Math.round(read.near)).padStart(2, "0");
       if (metres !== far) farRef.current.textContent = far = metres;
       read.sides.forEach((gap, side) => {
         const n = barsLit(gap);
