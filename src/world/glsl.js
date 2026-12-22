@@ -69,6 +69,9 @@ export function createSharedUniforms(THREE) {
     uCel: { value: 0 },
     // How hard it rains on it (rain.js): 0 as on any night, 1 a heavy shower.
     uRain: { value: 0 },
+    // 1 at the page's own first picture (the hero, world-scene.js), 0 away from
+    // it and on any drive: its street steps back sooner (celAir).
+    uHero: { value: 0 },
     // How much of it is day (x) and dusk (y), neither at night, and which way
     // the sun is; the city's depth as the sun sees it, and a point's place in
     // that (daylight.js).
@@ -229,6 +232,7 @@ export const COMMON = /* glsl */ `
   uniform vec3 uLampColors[${LAMPS}];
   uniform float uCel;
   uniform float uRain;
+  uniform float uHero;
   uniform vec2 uSun;
   ${CEL_KEY}
 
@@ -481,6 +485,15 @@ export const COMMON = /* glsl */ `
     // (In a heavy shower what is past sixty metres is two steps darker.)
     col *= 1.0 - 0.3 * uRain * smoothstep(58.0, 62.0, dist);
     float k = dot(smoothstep(vec3(118.0, 205.0, 345.0), vec3(122.0, 212.0, 357.0), vec3(dist)), vec3(0.42, 0.30, 0.16));
+    // (The page's first picture is one place in one key: from the far side of
+    // the crossing the street goes back in two more steps, its small signs
+    // with it, so the moon, the figure and the near screens are what is read.)
+    if (uHero > 0.0) {
+      float back = uHero * dot(smoothstep(vec2(56.0, 88.0), vec2(59.0, 92.0), vec2(dist)), vec2(0.42, 0.28));
+      float grey = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(col, mix(vec3(grey), col, 0.45) * vec3(0.5, 0.72, 0.95), back * emissive * 1.3);
+      k = max(k, back * (1.0 + 0.25 * emissive));
+    }
     return mix(col, mix(vec3(0.0315, 0.0532, 0.0954), vec3(0.0900, 0.0520, 0.0308), celSodium(p.xz)), k * (1.0 - 0.35 * emissive));
   }
   vec3 cityFog(vec3 col, vec3 p, float emissive) {

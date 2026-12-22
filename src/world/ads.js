@@ -10,11 +10,15 @@
 // the channels part for a quarter of a second. One draw for all four.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { pot } from "./cel-paint.js";
 import { COMMON } from "./glsl.js";
 import { FONT, tube } from "./signs.js";
 import { worldAdUrl } from "../data/world-assets.js";
 import { WORLD_SIGNS } from "../data/world.js";
 import { bitmapTexture, fallbackTexture } from "./pictures.js";
+
+// A flat colour on the screen, as the shader writes it (cel-paint.js).
+const POT = (hex) => `vec3(${pot(hex).map((v) => (v / 1.35).toFixed(4)).join(", ")})`;
 
 const BRANDS = ["kiroshi", "nicola"];
 
@@ -168,6 +172,120 @@ const TYPE = {
   },
 };
 
+/** Nicola's picture where the city is drawn as cel animation: the can flying
+ *  up out of its own splash, in six flat inks. The lower third is left dark
+ *  for the words. */
+export function canOfNicola() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 768;
+  const c = canvas.getContext("2d");
+  const shape = (color, points) => {
+    c.fillStyle = color;
+    c.beginPath();
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.fill();
+  };
+  c.fillStyle = "#6d0711";
+  c.fillRect(0, 0, 512, 768);
+  // Rays from behind the can, unevenly cut.
+  for (let i = 0; i < 15; i++) {
+    const a = (i / 15) * Math.PI * 2 + 0.17 * Math.sin(i * 5.1);
+    const w = 0.07 + 0.05 * Math.abs(Math.sin(i * 2.3));
+    shape("#b30f1a", [[285, 270], [285 + 900 * Math.cos(a - w), 270 + 900 * Math.sin(a - w)], [285 + 900 * Math.cos(a + w), 270 + 900 * Math.sin(a + w)]]);
+  }
+  // The splash: a ragged crown, orange with a cream heart, and its drops.
+  const crown = (color, r, dip, y) => {
+    c.fillStyle = color;
+    c.beginPath();
+    for (let i = 0; i <= 26; i++) {
+      const a = Math.PI + (i / 26) * Math.PI;
+      const k = i % 2 ? r * (0.86 + 0.32 * Math.abs(Math.sin(i * 3.7))) : r * dip;
+      const x = 250 + Math.cos(a) * k * 1.05;
+      const at = y + Math.sin(a) * k * 0.92;
+      if (i) c.lineTo(x, at);
+      else c.moveTo(x, at);
+    }
+    c.lineTo(520, 560);
+    c.lineTo(-10, 560);
+    c.fill();
+  };
+  crown("#ff6a2a", 250, 0.66, 500);
+  crown("#ffd890", 170, 0.7, 520);
+  for (const [x, y, r, color] of [[62, 170, 13, "#ff6a2a"], [104, 96, 8, "#ffd890"], [446, 150, 15, "#ff6a2a"], [474, 250, 9, "#ffd890"], [36, 292, 9, "#ffd890"], [410, 60, 9, "#ff6a2a"], [150, 40, 11, "#ff6a2a"]]) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.ellipse(x, y, r, r * 1.5, Math.atan2(y - 420, x - 260) + Math.PI / 2, 0, Math.PI * 2);
+    c.fill();
+  }
+  // The can, tipped, with its ink line, a shade side and one hard highlight.
+  c.save();
+  c.translate(272, 262);
+  c.rotate(0.3);
+  const can = (grow) => {
+    c.beginPath();
+    c.moveTo(-74 - grow, -186 - grow);
+    c.lineTo(74 + grow, -186 - grow);
+    c.lineTo(96 + grow, -150);
+    c.lineTo(96 + grow, 166);
+    c.quadraticCurveTo(0, 236 + grow * 2, -96 - grow, 166);
+    c.lineTo(-96 - grow, -150);
+    c.closePath();
+  };
+  c.fillStyle = "#14040a";
+  can(9);
+  c.fill();
+  can(0);
+  c.save();
+  c.clip();
+  c.fillStyle = "#e01b22";
+  c.fillRect(-120, -220, 240, 460);
+  c.fillStyle = "#8e0b16";
+  c.fillRect(-120, -220, 62, 460);
+  c.fillStyle = "#fff1e2";
+  c.beginPath();
+  c.moveTo(-120, 96);
+  c.bezierCurveTo(-40, 20, 30, 150, 120, 40);
+  c.lineTo(120, 92);
+  c.bezierCurveTo(30, 200, -40, 70, -120, 146);
+  c.fill();
+  c.fillStyle = "#ffb39a";
+  c.fillRect(56, -220, 17, 460);
+  c.fillStyle = "#fff1e2";
+  c.font = FONT(700, 62);
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.save();
+  c.translate(0, -28);
+  c.rotate(-Math.PI / 2);
+  c.fillText("NICOLA", 0, 0, 220);
+  c.restore();
+  c.fillStyle = "#c9d2dc";
+  c.fillRect(-120, -220, 240, 70);
+  c.fillStyle = "#6f7a8c";
+  c.fillRect(-120, -160, 240, 10);
+  c.restore();
+  c.fillStyle = "#14040a";
+  c.beginPath();
+  c.ellipse(0, -190, 84, 20, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#e8eef4";
+  c.beginPath();
+  c.ellipse(0, -191, 74, 14, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#6f7a8c";
+  c.beginPath();
+  c.ellipse(14, -190, 26, 6, 0, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+  // Dark for the words, its edge torn.
+  const torn = [[0, 768], [0, 512]];
+  for (let i = 0; i <= 16; i++) torn.push([i * 32, 508 + (i % 2 ? 14 : -6) + 9 * Math.sin(i * 2.9)]);
+  torn.push([512, 768]);
+  shape("#22060c", torn);
+  return canvas;
+}
+
 /**
  * The screens: `meshes` are the GLB's ad_* quads (world matrices current),
  * each carrying its brand in `userData.ad`. Returns { mesh, sources,
@@ -175,8 +293,8 @@ const TYPE = {
  */
 export async function createAds(meshes, shared, { reduced = false, maxAnisotropy = 4, cell = 512 } = {}) {
   const pictures = await preloadAds();
-  const maps = pictures.map((source) => {
-    const map = source.clone();
+  const maps = pictures.map((source, i) => {
+    const map = shared.uCel?.value > 0 && BRANDS[i] === "nicola" ? new THREE.CanvasTexture(canOfNicola()) : source.clone();
     map.flipY = false;
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = maxAnisotropy;
@@ -270,11 +388,18 @@ export async function createAds(meshes, shared, { reduced = false, maxAnisotropy
       varying vec2 vUv;
       varying vec2 vAd;
 
-      vec3 picture(vec2 uv, float split) {
+      vec3 picture(vec2 uv, float split, float soft) {
         uv = clamp(uv, 0.002, 0.998);
         vec2 o = vec2(split, 0.0);
-        if (vAd.x < 0.5) return vec3(texture2D(uKiroshi, uv + o).r, texture2D(uKiroshi, uv).g, texture2D(uKiroshi, uv - o).b);
-        return vec3(texture2D(uNicola, uv + o).r, texture2D(uNicola, uv).g, texture2D(uNicola, uv - o).b);
+        if (vAd.x < 0.5) return vec3(texture2D(uKiroshi, uv + o, soft).r, texture2D(uKiroshi, uv, soft).g, texture2D(uKiroshi, uv - o, soft).b);
+        return vec3(texture2D(uNicola, uv + o, soft).r, texture2D(uNicola, uv, soft).g, texture2D(uNicola, uv - o, soft).b);
+      }
+
+      vec3 inks(float v) {
+        float w = max(fwidth(v), 0.004);
+        vec4 up = smoothstep(vec4(0.17, 0.32, 0.50, 0.70) - w, vec4(0.17, 0.32, 0.50, 0.70) + w, vec4(v));
+        vec3 c = mix(mix(${POT("#070d2c")}, ${POT("#0f2f8f")}, up.x), ${POT("#1f6fe0")}, up.y);
+        return mix(mix(c, ${POT("#4fc3f4")}, up.z), ${POT("#d6f4ff")}, up.w);
       }
 
       void main() {
@@ -293,7 +418,11 @@ export async function createAds(meshes, shared, { reduced = false, maxAnisotropy
         // The picture pushes in toward its subject and back, slowly.
         vec2 focus = mix(vec2(0.55, 0.16), vec2(0.55, 0.32), vAd.x);
         float push = 1.0 + 0.06 * (0.5 - 0.5 * cos(t * 0.19 + seed * 6.28));
-        vec3 pic = picture(focus + (uv - focus) / push, split);
+        vec3 pic = picture(focus + (uv - focus) / push, split, uCel > 0.0 && vAd.x < 0.5 ? max(0.0, 2.6 - log2(max(fwidth(vUv.y) * 1152.0, 1e-3))) : 0.0);
+        // Drawn as cel, a screen's picture is painted as the show paints its
+        // adverts: a few flat tones of one ink, their edges cut and not blended.
+        // (Nicola's is drawn that way to begin with: canOfNicola.)
+        if (uCel > 0.0 && vAd.x < 0.5) pic = mix(pic, inks(pow(dot(pic, vec3(0.35, 0.45, 0.2)), 0.4545)), uCel);
         // The words stay put (premultiplied, so their glow lies over it).
         vec2 tu = vec2((vAd.x + clamp(uv.x, 0.0, 1.0)) * 0.5, uv.y);
         vec4 words = texture2D(uType, tu);
