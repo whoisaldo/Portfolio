@@ -27,6 +27,9 @@ export const DISTRICT_KEYS = [
   ["santo", [108, -186, 580, 120], "#ff9a1e", "#2ee6c8"],
 ];
 
+/** A district's main colour, as it is on screen. */
+export const mainOf = (district) => DISTRICT_KEYS.find(([name]) => name === district)?.[2] ?? MAGENTA;
+
 // Japantown's street runs just inside its east edge, and the frontage across
 // it stands on the avenue's ground: Japantown's key reaches over it, before
 // the avenue has its turn.
