@@ -161,6 +161,9 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     },
     onLost: () => set({ status: "failed" }),
     reduced,
+    // This draws every frame until it is closed, so the city must not wait
+    // for "cinematic" to end before it brings the districts in.
+    alwaysDirected: true,
   });
   // A braindance is a reconstruction, and the editor lights what it is
   // looking at: a soft key from over the camera's shoulder onto the car,

@@ -127,6 +127,18 @@ export function subscribeStage(fn) {
   return subscribe(fn);
 }
 
+/**
+ * Whether the districts, the crowd and the signs may start coming in behind
+ * the core city. The door and the intro film hold them back, because both
+ * need the network and the GPU to themselves. The braindance
+ * (`alwaysDirected`) is "cinematic" for as long as it is open, so its mode
+ * is no reason to wait: nothing later would let them in.
+ */
+export function cityMayStream({ mode, alwaysDirected = false, filming = false, gated = false, intro = false }) {
+  if (filming || gated || intro) return false;
+  return alwaysDirected || mode !== "cinematic";
+}
+
 function recomputePaused() {
   const hidden = typeof document !== "undefined" && document.hidden;
   const covered = stage.covers.size > 0;
