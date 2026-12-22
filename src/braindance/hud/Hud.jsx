@@ -16,6 +16,7 @@ import Guide from "./Guide";
 import CityMap from "./CityMap";
 import Cast from "./Cast";
 import Gig from "./Gig";
+import Shop from "./Shop";
 import Journal from "./Journal";
 import Minimap from "./Minimap";
 import Radio from "./Radio";
@@ -118,6 +119,7 @@ export default function Hud({ engineRef }) {
         <Toasts />
         <Help />
         {roaming && <CityMap engineRef={engineRef} />}
+        {roaming && <Shop engineRef={engineRef} />}
         <button type="button" className="bd-help-btn" data-bd-ui="" onClick={() => set({ help: !bd.help, journal: false })} aria-label="Controls">
           ?
         </button>

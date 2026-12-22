@@ -71,6 +71,29 @@ export default function Minimap({ engineRef }) {
         ctx.stroke(path);
         ctx.setLineDash([]);
       }
+      // In free roam, the way to whoever is looked for; and a gig's places.
+      const way = bd.roam !== "off" && bd.guided && e.roam?.leads?.way;
+      if (way && bd.lead.shown) {
+        ctx.lineJoin = ctx.lineCap = "round";
+        for (const [colour, wide] of [["#04050f", 17], ["#fcee0a", 9]]) {
+          ctx.strokeStyle = colour;
+          ctx.lineWidth = wide;
+          ctx.beginPath();
+          for (let i = way.i; i < way.pts.length; i += 3) ctx.lineTo((way.pts[i].x - map.bounds.x0) * map.ppm, (way.pts[i].z - map.bounds.z0) * map.ppm);
+          ctx.stroke();
+        }
+      }
+      for (const n of bd.roam !== "off" ? bd.job.nodes : []) {
+        if (n.done) continue;
+        ctx.save();
+        ctx.translate((n.x - map.bounds.x0) * map.ppm, (n.z - map.bounds.z0) * map.ppm);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = "#04050f";
+        ctx.fillRect(-14, -14, 28, 28);
+        ctx.fillStyle = "#27dcf2";
+        ctx.fillRect(-9, -9, 18, 18);
+        ctx.restore();
+      }
       // Clues in this stretch.
       for (const c of e.scanner.activeNow()) {
         const x = (c.at.x - map.bounds.x0) * map.ppm;
@@ -112,6 +135,21 @@ export default function Minimap({ engineRef }) {
       ctx.arc(0, 0, 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+      // Whoever is looked for: where they are, or the ring's edge that way.
+      if (bd.roam !== "off" && bd.lead.shown && bd.lead.at) {
+        const dx = (bd.lead.at[0] - bd.camera.x) * map.ppm * SCALE;
+        const dz = (bd.lead.at[2] - bd.camera.z) * map.ppm * SCALE;
+        const a = bd.camera.yaw - Math.PI;
+        const [x, y] = [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
+        const k = Math.min(1, (SIZE / 2 - 12) / Math.max(1, Math.hypot(x, y)));
+        ctx.beginPath();
+        ctx.arc(SIZE / 2 + x * k, SIZE / 2 + y * k, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "#fcee0a";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#04050f";
+        ctx.stroke();
+      }
       // North.
       ctx.save();
       ctx.translate(SIZE / 2, SIZE / 2);

@@ -8,7 +8,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { bd, set, useBd } from "../store";
 import { CAST, STOPS } from "../roam/people";
-import { ROAM } from "../roam/words";
+import { ROAM, SHOP } from "../roam/words";
 import { GIGS } from "../roam/jobs";
 import Face from "./Face";
 
@@ -19,7 +19,7 @@ export default function CityMap({ engineRef }) {
   const ref = useRef(null);
   const panel = useRef(null);
   const [over, setOver] = useState(null);
-  const open = state.atlas && state.roam !== "off";
+  const open = state.atlas === true && state.roam !== "off";
   const chosen = over ?? state.goal;
 
   useEffect(() => {
@@ -126,6 +126,9 @@ export default function CityMap({ engineRef }) {
       <div className="bd-atlas-side">
         <header>
           <h2>{ROAM.mapTitle}</h2>
+          <button type="button" className="bd-atlas-spend" onClick={() => set({ atlas: "shop" })}>
+            {SHOP.spend} €$ {state.eddies.toLocaleString("en-US")}
+          </button>
           <p>
             <b>{met}</b> / {CAST.length} {ROAM.found}
           </p>

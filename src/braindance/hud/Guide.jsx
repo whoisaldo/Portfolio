@@ -10,6 +10,7 @@ import { Vector3 } from "three";
 import { bd, useBd } from "../store";
 import { STOPS, CAST, stopOf } from "../roam/people";
 import { ROAM } from "../roam/words";
+import { gigOf } from "../roam/jobs";
 import Face from "./Face";
 
 const v = new Vector3();
@@ -76,6 +77,7 @@ export default function Guide({ engineRef }) {
   }, [engineRef, up]);
 
   if (!up) return null;
+  const grab = gigOf(state.gig?.id)?.kind === "grab" && state.gig.state !== "offer";
   const people = STOPS.filter((s) => state.met.includes(s.id)).reduce((n, s) => n + s.cast.length, 0);
   return (
     <>
@@ -99,7 +101,8 @@ export default function Guide({ engineRef }) {
       </div>
       <div className="bd-tag" ref={mark} aria-hidden="true">
         <span className="bd-tag-body">
-          <Face stop={stop.id} size={38} />
+          {/* (In a data grab the mark is over a tap, and Kiwi's.) */}
+          <Face id={grab ? "kiwi" : undefined} stop={stop.id} size={38} />
           <span className="bd-tag-far" ref={far} />
         </span>
         <svg className="bd-tag-point" viewBox="0 0 20 20">

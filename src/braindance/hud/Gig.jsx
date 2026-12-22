@@ -6,7 +6,7 @@ import React, { useEffect, useRef } from "react";
 import { bd, useBd } from "../store";
 import { SLASH } from "../../lib/hand";
 import { gigOf } from "../roam/jobs";
-import { GIG } from "../roam/words";
+import { GIG, SHOP } from "../roam/words";
 import Face from "./Face";
 
 const clock = (t) => `${Math.floor(t)}.${Math.floor((t % 1) * 10)}`;
@@ -16,10 +16,15 @@ const worth = (gig, value) => (gig.kind === "noise" ? value.toLocaleString("en-U
 /** What is counted beside the clock. */
 function going(gig, job) {
   if (gig.kind === "run") return `${GIG.gate} ${Math.min(job.gate + 1, job.gates)} / ${job.gates}`;
+  if (gig.kind === "grab") return `${GIG.tap} ${job.gate} / ${job.gates}`;
+  if (gig.kind === "smash") return `${GIG.cars} ${job.smashed} / ${gig.need}`;
   if (gig.kind === "noise") return `${job.points.toLocaleString("en-US")}`;
   if (gig.kind === "rockets") return `${Math.max(0, Math.round(gig.away - job.far))} m ${GIG.toGo}`;
   return `${GIG.shaken} ${job.wave} / ${gig.waves}`;
 }
+
+// The workshop's own offer, in the same words' place.
+const COUNTER = { id: "shop", stop: "workshop", by: null, name: SHOP.who, title: SHOP.offer, pitch: SHOP.pitch };
 
 export default function Gig({ engineRef }) {
   const state = useBd();
@@ -29,7 +34,7 @@ export default function Gig({ engineRef }) {
   const lives = useRef(null);
   const count = useRef(null);
   const at = state.gig?.state ?? null;
-  const gig = gigOf(state.gig?.id);
+  const gig = state.gig?.id === "shop" ? COUNTER : gigOf(state.gig?.id);
 
   useEffect(() => {
     if (!gig || (at !== "on" && at !== "count")) return undefined;
@@ -65,7 +70,7 @@ export default function Gig({ engineRef }) {
     const done = state.best[gig.id];
     return (
       <div className="bd-offer" role="status" key={gig.id}>
-        <Face id={gig.by} size={64} />
+        <Face id={gig.by} stop={gig.stop} size={64} />
         <span className="bd-offer-body">
           <span className="bd-offer-who">
             {gig.name} {done ? <em className={`bd-medal is-${done.medal}`}>{done.medal}</em> : null}
@@ -75,7 +80,7 @@ export default function Gig({ engineRef }) {
         </span>
         <span className="bd-offer-keys">
           <span>
-            <kbd>{state.pad ? "X" : "E"}</kbd> {GIG.take}
+            <kbd>{state.pad ? "X" : "E"}</kbd> {gig.id === "shop" ? SHOP.open : GIG.take}
           </span>
           <span>
             <kbd>{state.pad ? "←" : "X"}</kbd> {GIG.later}
@@ -118,7 +123,7 @@ export default function Gig({ engineRef }) {
         </p>
       )}
       <div className={`bd-job is-${gig.kind}`} role="timer" aria-label={gig.title}>
-        <Face id={gig.by} size={50} />
+        <Face id={gig.by} stop={gig.stop} size={50} />
         <span className="bd-job-clock">
           <b ref={time}>{gig.limit}.0</b>
         </span>
