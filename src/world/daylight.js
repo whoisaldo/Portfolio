@@ -21,8 +21,8 @@ const DEG = Math.PI / 180;
 // height, and how high a lot stands in its light, least and most, in metres;
 // `open` is the share of lots that let it by altogether.
 const SUNS = {
-  day: { azimuth: 45 * DEG, elevation: 35 * DEG, cast: [4, 14], open: 0.2 },
-  dusk: { azimuth: 197 * DEG, elevation: 11 * DEG, cast: [9, 26], open: 0.2 },
+  day: { azimuth: 45 * DEG, elevation: 35 * DEG, cast: [3, 11], open: 0.25 },
+  dusk: { azimuth: 197 * DEG, elevation: 11 * DEG, cast: [5, 21], open: 0.34 },
 };
 export const sunTo = (name, out = new THREE.Vector3()) => {
   const { azimuth: a, elevation: e } = SUNS[name];
@@ -97,7 +97,7 @@ export function createDaylight(renderer, shared, bounds, { reduced = false, size
     const { cast, open } = SUNS[sun];
     stage.overrideMaterial.uniforms.uCast.value.set(cast[0], cast[1], open);
     const parent = root.parent;
-    const hidden = root.children.filter((o) => o.visible && !o.name.startsWith("kit_"));
+    const hidden = root.children.filter((o) => o.visible && (!o.name.startsWith("kit_") || o.name.includes("plant")));
     for (const o of hidden) o.visible = false;
     stage.add(root);
     const before = renderer.getRenderTarget();

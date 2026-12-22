@@ -1066,19 +1066,35 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // is drawn at all, and nothing blooms but the sun; at dusk a sign has a
   // tight halo and no more.
   const lightOnly = new Set();
+  // (One district's clipped shrubs, cards no material was ever made for: a
+  // black block each at night, and by day cut to leaves as a planter's are.)
+  const shrubs = new Map();
+  let litPacks = -1;
+  let lightsOut = false;
   const lightUp = () => {
     daylight.update(city.root, performance.now() / 1000, packsIn.length);
     const { x: day, y: dusk } = shared.uSun.value;
     post.bloom.intensity = 0.55 * (1 - 0.8 * day - 0.45 * dusk);
     post.bloom.luminanceMaterial.threshold = 0.9 + 0.3 * day + 0.2 * dusk;
-    if (day > 0.5 && !lightOnly.size) {
+    const sun = day + dusk > 0;
+    if (sun && litPacks !== packsIn.length) {
+      litPacks = packsIn.length;
+      let leaf = null;
       scene.traverse((o) => {
-        for (const m of [].concat(o.material ?? [])) if (m.visible && (m.blending === THREE.AdditiveBlending || m.blendSrc === THREE.DstColorFactor) && !/spark|over|shout|smoke/.test(o.name)) lightOnly.add(m);
+        for (const m of [].concat(o.material ?? [])) {
+          if (m.name === "plant" && m.isShaderMaterial && m.vertexShader.includes("instanceMatrix;")) leaf ??= m;
+          if (m.name === "NCW_plant") shrubs.set(o, { night: m });
+          if (!m.visible || lightOnly.has(m) || !(m.blending === THREE.AdditiveBlending || m.blendSrc === THREE.DstColorFactor) || /spark|over|shout|smoke/.test(o.name)) continue;
+          lightOnly.add(m);
+          m.visible = !lightsOut;
+        }
       });
-      for (const m of lightOnly) m.visible = false;
-    } else if (day <= 0.5 && lightOnly.size) {
-      for (const m of lightOnly) m.visible = true;
-      lightOnly.clear();
+      for (const s of shrubs.values()) if (leaf) s.sun ??= new THREE.ShaderMaterial({ name: "shrub", uniforms: leaf.uniforms, vertexShader: leaf.vertexShader.replace("instanceMatrix", "mat4(1.0)"), fragmentShader: leaf.fragmentShader, side: THREE.DoubleSide });
+    }
+    for (const [mesh, s] of shrubs) mesh.material = (sun && s.sun) || s.night;
+    if (lightsOut !== day > 0.5) {
+      lightsOut = day > 0.5;
+      for (const m of lightOnly) m.visible = !lightsOut;
     }
   };
   const draw = (dt, flow = dt) => {

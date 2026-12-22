@@ -137,7 +137,7 @@ export const SUNLIGHT = /* glsl */ `
     float lit = step(0.08, dot(n, uSunTo));
     // (What looks away from the sun is in its own shade: whether the ground
     // before it is in the sun says if any is thrown back on it.)
-    float open = sunAt(p + n * mix(3.2, 0.3, lit) + uSunTo * 0.15);
+    float open = sunAt(p + n * mix(7.0, 0.3, lit) + uSunTo * 0.15);
     return vec2(lit, n.y < -0.5 ? 0.0 : open);
   }
   vec3 sunBands(vec3 albedo, vec3 light, vec3 p) {

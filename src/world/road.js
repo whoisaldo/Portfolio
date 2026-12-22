@@ -421,9 +421,9 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         float inSun = 1.0;
         if (sun > 0.0) {
           float dusk = duskOf();
-          vec3 noon = mix(${pots("#c9d1aa")}, ${pots("#b3bb98")}, mix(0.15, value, mix(0.55, 1.0, go)));
+          vec3 noon = mix(${pots("#c9d1aa")}, ${pots("#b3bb98")}, mix(0.15, value, mix(0.85, 1.0, go)));
           noon = mix(noon, ${pots("#eef0d4")}, third * mix(0.75, 1.0, go));
-          noon = mix(noon, ${pots("#8f9a80")}, fourth * mix(0.75, 1.0, go));
+          noon = mix(noon, ${pots("#8f9a80")}, max(fourth, over * (1.0 - body) * 0.7) * mix(0.75, 1.0, go));
           vec3 eve = mix(${pots("#2d272c")}, ${pots("#3a3136")}, mix(0.3, value, mix(0.6, 1.0, go)));
           eve = mix(eve, ${pots("#4a3d40")}, max(third, fourth) * mix(0.7, 1.0, go));
           inSun = sunAt(vWorld + vec3(0.0, 0.05, 0.0));
