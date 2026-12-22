@@ -889,9 +889,9 @@ html[data-view="cinema"] [data-shell] > :not(.world-layer):not(.reticle):not([da
 /* A drag in Look turns the camera; say so under the pointer. Over one of
    the shot's own subjects (ViewModes.jsx LookTouch) a click does something
    instead. */
-/* A phone's sound switch is in the header, which Look and Cinema put away:
+/* Under 1280 the sound switch is in the header, which Look and Cinema put away:
    the corner's (Chrome.jsx) stands in for it there, and only there. */
-@media (max-width: 767.98px) {
+@media (max-width: 1279.98px) {
   html:not([data-view="look"]):not([data-view="cinema"]) .sound-corner { display: none; }
 }
 html[data-view="look"] body { cursor: grab; }

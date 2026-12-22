@@ -107,7 +107,7 @@ export default function Navbar() {
           </span>
         )}
 
-        <div className="hidden md:flex items-center gap-7">
+        <div className="hidden md:flex items-center gap-3 lg:gap-7">
           {navSections.map((section) => (
             <a
               key={section.id}
@@ -160,6 +160,18 @@ export default function Navbar() {
             className="p-1.5 text-dim transition-colors duration-200 hover:text-volt focus-visible:text-volt"
           >
             <SquareTerminal className="w-[18px] h-[18px]" aria-hidden="true" />
+          </button>
+
+          {/* The corner's sound control (Chrome.jsx), until the page has a
+              margin wide enough to hold it. */}
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={sound}
+            aria-label={sound ? "Turn sound off" : "Turn sound on"}
+            className="xl:hidden p-1.5 text-dim transition-colors duration-200 hover:text-volt focus-visible:text-volt"
+          >
+            {sound ? <Volume2 className="w-[18px] h-[18px]" aria-hidden="true" /> : <VolumeX className="w-[18px] h-[18px]" aria-hidden="true" />}
           </button>
 
           {/* The one filled control in the bar. Volt is signage: it marks the

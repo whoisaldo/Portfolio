@@ -140,11 +140,11 @@ export default function Chrome() {
       {/* Sound. Bottom left, quiet until you look for it. It is a preference
           control on a page that has deliberately little chrome, so it stays at
           icon size and only names itself on hover. It stays when the page is
-          put away (Look, Cinema): the music is half of the film. On a phone
-          this corner is body text, so the switch is in the header there
-          (Navbar.jsx), and here only while the page is put away
+          put away (Look, Cinema): the music is half of the film. Under
+          1280 this corner is body text, so the switch is in the header
+          there (Navbar.jsx), and here only while the page is put away
           (`sound-corner`, index.css). */}
-      <div className="group fixed bottom-5 left-5 sound-corner z-50 flex items-center gap-3" data-mode-keep="">
+      <div className="group fixed bottom-5 left-5 xl:left-1.5 sound-corner z-50 flex items-center gap-3" data-mode-keep="">
         <button
           type="button"
           onClick={toggleSound}

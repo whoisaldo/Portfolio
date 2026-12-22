@@ -108,6 +108,8 @@
     border: 3px solid var(--ink);
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
   }
+  /* (The sound switch, small enough for the page's margin.) */
+  #root [data-shell] .sound-corner .on-city { padding: 0.45em; }
 
   /* ---- a panel ------------------------------------------------------------ */
   #root [data-shell] [data-glass]:not([data-glass="none"]) {
