@@ -350,13 +350,16 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const weather = createWeather({ reduced });
   const sky = { heavy: 0, over: false, inside: false };
   const rainOn = (dt, who, afoot) => {
-    if (bd.light !== "night") weather.clear();
-    const k = weather.step(bd.light === "night" ? dt : 0);
+    const night = bd.light === "night";
+    if (!night) weather.clear();
+    const k = night ? weather.step(dt) : 0;
     world.rain?.(k);
-    sky.dry = bd.light !== "night" || k < 0;
-    sky.heavy = sky.dry ? 0 : k;
+    sky.dry = !night || k < 0;
+    sky.heavy = Math.max(k, 0);
     if (!sky.heavy) return;
-    sky.over = nav.floor(who.x, who.z, who.y, WALK) === nav.floor(who.x, who.z, who.y, WALK) && nav.room < Infinity;
+    // (nav.room is the headroom over the ground nav.floor last found.)
+    nav.floor(who.x, who.z, who.y, WALK);
+    sky.over = nav.room < Infinity;
     sky.inside = !afoot;
     parts.splash?.around(nav, yielding?.around(who.x, who.z, who.y, 34) ?? []);
   };
