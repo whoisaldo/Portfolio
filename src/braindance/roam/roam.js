@@ -206,6 +206,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   /** Back from over the road to the player's own camera, now. */
   const land = () => {
     overhead.stop();
+    set({ above: false });
     sparks.broaden(1);
     sparks.clear();
     lens().reset();
@@ -236,6 +237,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     zip.set(false);
     chase.aside(false);
     overhead.clear();
+    if (bd.above) set({ above: false });
     sparks.broaden(1);
   };
   const showTracks = (shown) => {
@@ -624,6 +626,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         vehicle.velocity(velocity);
         const cars = yielding?.around(car.x, car.z, car.y, 60) ?? [];
         if (!still && !beats.impact && overhead.begin(car, velocity.x, velocity.z, bd.light)) {
+          set({ above: true });
           sparks.broaden(1.9);
           shouts.clear();
           smoke?.clear();

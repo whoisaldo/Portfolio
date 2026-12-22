@@ -49,6 +49,8 @@ export const bd = {
   // Toasts on screen: [{ id, kind, title, line }].
   toasts: [],
   hud: true,
+  // A crash is being seen from over the road (roam/overhead.js).
+  above: false,
   journal: false,
   help: false,
   muted: false,
@@ -146,6 +148,7 @@ export function resetBd() {
     scan: 0,
     toasts: [],
     hud: true,
+  above: false,
     journal: false,
     help: false,
     ended: false,
