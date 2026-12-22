@@ -15,7 +15,10 @@ test("nothing that hangs off the megabuilding is over the road, or low enough to
   let out = -Infinity;
   for (let i = 0; i < position.count; i++) {
     for (const v of [position.getX(i), position.getY(i), position.getZ(i)]) assert.ok(Number.isFinite(v));
-    if (position.getZ(i) > -746) low = Math.min(low, position.getY(i));
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    if (z > -744.5) low = Math.min(low, y);
+    // (Lower than that is only the way in: its lamps and their light.)
+    else if (y < 14) assert.ok(Math.abs(x) <= 5 && z > -765 && y > 0.1 && y < 4, `${x}, ${y}, ${z}`);
     out = Math.max(out, position.getZ(i));
   }
   assert.ok(low > 14, `the lowest of it over the street is at ${low}`);
