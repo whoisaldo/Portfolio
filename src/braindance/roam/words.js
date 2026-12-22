@@ -22,6 +22,8 @@ export const ROAM = {
   getInFar: "Get in, from beside the car",
   reset: "Back onto the road",
   camera: "Camera",
+  // V: Capri, who comes along (capri.js).
+  capri: "Capri",
   // T: David and Lucy's roof, and back down from it.
   roof: "Roof",
   onRoof: "On the roof",
@@ -54,6 +56,7 @@ export const ROAM_CONTROLS = [
   { keys: ["B"], what: "Pick a fight with Roadworks, at the wheel" },
   { keys: ["R"], what: "Back onto the nearest road" },
   { keys: ["C"], what: "The show's camera, or the one behind the car" },
+  { keys: ["V"], what: "Capri, along for the ride or not" },
   { keys: ["T"], what: "Up to David and Lucy on the roof, and back down" },
   { keys: ["L"], what: "Night, day or dusk" },
   { keys: ["Drag"], what: "Look around; on foot a click holds the mouse, Esc lets go" },
