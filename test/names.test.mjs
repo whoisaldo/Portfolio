@@ -21,7 +21,9 @@ const NAMES = {
   "src/braindance/roam/capri.js": ["Capri, along for the ride"],
   "src/data/braindance.js": ['what: "Up to David and Lucy"'],
   "src/braindance/roam/words.js": ['capri: "Capri"', 'implant: "Sandevistan"', '"Sandevistan, held at the wheel'],
-  "src/data/world.js": ['"KIROSHI"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
+  "src/braindance/roam/roam.js": ['"Megabuilding H4"', "Maine, Dorio, Rebecca, Kiwi and Pilar, outside Jacked and Coke"],
+  "src/world/ads.js": ['"NICOLA"', '"kiroshi", "nicola"'],
+  "src/data/world.js": ['"KIROSHI"', '"NICOLA"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
 };
 const HOOKS = ["createCrew(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
 

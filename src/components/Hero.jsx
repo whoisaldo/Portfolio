@@ -11,6 +11,7 @@ import NightCity from "./NightCity";
 import { inDrawings } from "../lib/hand";
 import DriveButton from "./DriveButton";
 import Panel from "./ui/Panel";
+import { Torn } from "./ui/Hand";
 
 // Every block below shares this pair and picks its own delay. `animate` is
 // held at "initial" until the intro is over, so nothing here spends its
@@ -84,6 +85,13 @@ export default function Hero() {
                 what was last, and the degree. The first holds three roles
                 because three are running at once, and a card that pretended
                 otherwise would be the kind of tidy this site does not do. */}
+            {/* On a drawn desktop they are not three cards but one torn strip
+                along the foot of the picture (hand.css), as the header is
+                along its top and the drive's instruments are. */}
+            <motion.div variants={rise} initial="initial" animate={state} transition={inDrawings({ duration: 0.8, delay: 0.2, ease: [0.16, 0.9, 0.25, 1] })} className="hero-foot" aria-hidden="true">
+              <Torn className="is-up" />
+              <Torn />
+            </motion.div>
             <motion.dl
               variants={rise}
               initial="initial"
