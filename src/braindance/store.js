@@ -115,7 +115,7 @@ export const bd = {
   cast: null,
   // The guide's own figures, written every frame without a render: how far is
   // left, the next turn, and where on the screen its mark hangs.
-  lead: { left: 0, turn: null, x: 0.5, y: 0.5, off: false, angle: 0, shown: false },
+  lead: { left: 0, turn: null, behind: false, x: 0.5, y: 0.5, off: false, angle: 0, shown: false },
   // Whether a controller was the last thing used, for the bar's key hints.
   pad: false,
 };

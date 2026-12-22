@@ -25,6 +25,9 @@
 // along and swung aside until the S4 is by, and in a row each pushes the one
 // ahead of it.
 //
+// One the S4 bears down on does not wait to be hit: at the last moment its
+// driver swerves out of the way (`pullOver`), if there is road to swerve to.
+//
 // traffic.js gives the cars (`cars()`); this sets `late` and `held` on the
 // ones it holds up and `shove` on the ones it has moved, and nothing else of
 // theirs. On the way back to the recording every car is put on time and in
@@ -46,6 +49,10 @@ const WAITED = 6; // and how fast its waits at lights are used up
 const LEFT = 6; // seconds of green a late car needs left to cross
 const TOUCH = 16; // cars within this of the player are solid to them
 const LEANT = 1.5; // m/s of closing under which a car is only leant on
+// A car that pulls over for the S4: from what pace of the S4's, how much faster
+// than the car, how many seconds off; what it leaves between them, how far it
+// goes at most, how fast sideways, how far round, and how long it then waits.
+const OVER = { from: 6, closing: 4, sees: 0.8, room: 0.4, most: 2.8, pace: 4.5, gains: 14, turn: 0.14, after: 0.5 };
 const BUS_STOP = KINDS.length + BIKES.length + FIXED.indexOf("stop"); // it does not move
 
 const wrap = (x, m) => ((x % m) + m) % m;
@@ -312,6 +319,66 @@ export function createYield(traffic, nav = null) {
     if (go(v, 0)) return v;
     return on && go(on, 0) ? on : 0;
   };
+  /**
+   * The S4 comes up on a car, from behind or head on, faster than it goes:
+   * its driver sees it in the mirror and pulls over, brakes on, as far as
+   * lets the S4 by, if there is road for that. Off the S4's own line, or
+   * for one dead ahead, away from the way the S4 is steering.
+   */
+  const pullOver = (dt, player) => {
+    const { car, vx, vz } = player;
+    const pace = player.afoot || player.rams ? 0 : Math.hypot(vx, vz);
+    const dx = pace > 1 ? vx / pace : 0;
+    const dz = pace > 1 ? vz / pace : 0;
+    for (const m of movers) {
+      let s = m.shove;
+      const over = s?.phase === "aside";
+      if (!over && (s?.phase || pace < OVER.from || !m.there || !m.solid)) continue;
+      const x = m.x - car.x;
+      const z = m.z - car.z;
+      const on = x * dx + z * dz;
+      const left = x * dz - z * dx;
+      const same = m.fx * dx + m.fz * dz;
+      const closing = pace - m.v * m.rate * same;
+      const due = pace >= OVER.from && on > 0 && on < FAR && Math.abs(m.y - car.y) < 2 && Math.abs(same) > 0.85 && Math.abs(left) < m.hw + 0.92 + OVER.room && closing > OVER.closing && on - m.hl - 2.36 < closing * OVER.sees;
+      const stand = (ox, oz, yaw) => {
+        Object.assign(at, { y: m.y, hl: m.hl, hw: m.hw });
+        offLine(m, ox, oz, yaw, at);
+        return !inWay(m) && !(meet(at, s4) && !meet(m, s4));
+      };
+      if (!over) {
+        if (!due) continue;
+        const need = m.hw + 0.92 + OVER.room;
+        const first = Math.abs(left) > 0.3 ? Math.sign(left) : Math.abs(car.steer) > 0.2 ? -Math.sign(car.steer) : same > 0 ? -1 : 1;
+        let to = null;
+        for (const [side, k] of [[first, 1], [-first, 1], [first, 0.6]]) {
+          const by = (need - left * side) * k * side;
+          if (Math.abs(by) > OVER.most || !stand(dz * by, -dx * by, 0)) continue;
+          to = { x: dz * by, z: -dx * by, turn: Math.sign(by * same) };
+          break;
+        }
+        if (!to) continue;
+        s = m.shove = m.slot.shove = createShove(MOVING);
+        Object.assign(s, { phase: "aside", hazard: true, to, still: 0 });
+        stats.over = m;
+      }
+      // (Until the S4 is by, or has thought better of it.)
+      s.still = due ? 0 : s.still + dt;
+      if (s.still > OVER.after) {
+        Object.assign(s, { phase: "rest", vx: 0, vz: 0, still: 0, back: SETTLE - 0.4 });
+        continue;
+      }
+      const gx = s.to.x - s.x;
+      const gz = s.to.z - s.z;
+      const go = Math.hypot(gx, gz);
+      const v = Math.min(OVER.pace, Math.hypot(s.vx, s.vz) + OVER.gains * dt, Math.sqrt(2 * OVER.gains * go));
+      const k = go > 0.01 ? Math.min(1, (v * dt) / go) : 0;
+      const yaw = s.yaw + (s.to.turn * OVER.turn * Math.min(1, go / 0.8) - s.yaw) * (1 - Math.exp(-dt * 8));
+      if (stand(s.x + gx * k, s.z + gz * k, yaw)) Object.assign(s, { vx: dt ? (gx * k) / dt : 0, vz: dt ? (gz * k) / dt : 0, x: s.x + gx * k, z: s.z + gz * k, yaw });
+      else s.vx = s.vz = 0;
+      offLine(m, s.x, s.z, s.yaw, m);
+    }
+  };
   /** The S4 has the throttle held against a car, or has let go of it. */
   const leaning = (dt, player, fx, fz) => {
     const before = pushed;
@@ -392,12 +459,13 @@ export function createYield(traffic, nav = null) {
   // Who the player touches this frame.
   const bodies = [];
   const lates = [];
-  const stats = { late: 0, held: 0, most: 0 };
+  const stats = { late: 0, held: 0, most: 0, over: null }; // over: one that began to pull over this frame
 
   /**
    * One frame. `player`: where the S4 is (car: x, y, z, heading), whether
    * the player is out of it (afoot, and then x, y, z are the walker's),
-   * and the ground velocity of whichever the player is (vx, vz).
+   * and the ground velocity of whichever the player is (vx, vz). `rams`: he
+   * is out to hit them, and nobody swerves.
    */
   const frame = (dt, player) => {
     const clock = time();
@@ -457,8 +525,10 @@ export function createYield(traffic, nav = null) {
     stats.late = lates.length;
     stats.held = 0;
     stats.most = 0;
+    stats.over = null;
     if (dt <= 0) return;
     leaning(dt, player, fx, fz);
+    pullOver(dt, player);
 
     for (const m of movers) {
       const x = m.slot;
@@ -646,6 +716,8 @@ export function createYield(traffic, nav = null) {
       const room = (w) => !nav || nav.fits(m.x - nx * 3 - nz * 2.4 * w, m.z - nz * 3 + nx * 2.4 * w, 1.1, m.y, CAR, 0.6);
       side = room(1) || !room(-1) ? 1 : -1;
     }
+    // (One already swerving goes on the way it was going.)
+    if (m.shove?.phase === "aside") side = Math.sign(m.shove.to.z * nx - m.shove.to.x * nz) || side;
     const aside = given > 5 ? 0.56 * given * side : 0;
     const by = MOVING.turn * clamp(Math.abs(arm) < 0.12 ? side * 0.4 : arm / 0.9, -1, 1) * clamp(given / 12, 0, 1);
     send(m, -nx * given - nz * aside, -nz * given + nx * aside, by);

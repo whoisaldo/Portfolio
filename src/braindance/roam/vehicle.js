@@ -24,6 +24,11 @@
 // the street opens. That and the slide both go round to their own side of the
 // new street, and clear of the cars in it where there is a way.
 //
+// And with no corner to take, held on until the nose is well round, they turn it
+// back the way it came: a street between its parked cars is narrower than the
+// circle its wheels can do, so it throws its tail out, comes round nearly on
+// the spot, and pulls away.
+//
 // A slide is worth holding: the longer, faster and further round it is, the
 // more it winds up (car.charge), and straightening out of it on the throttle
 // lets that go as a shove down the road (car.boost). Going close by another
@@ -136,6 +141,23 @@ const HOLDS = 0.88; // of the front tyres' hold, what a turn is planned on
 const ROUND = [0, 0.2, 0.45, 0.7, 0.95, 1.2, 1.45]; // rad of it that must fit,
 const CORNER = 0.8; // until it has come round this far
 const RUNS = [5, 10, 15, 20, 25]; // and there is street for this many metres
+const TIGHT = 5.2; // m, the smallest circle its wheels do
+// Turning round: how far the wheel has brought it with no corner there before
+// it does, how fast it comes round (rad/s) and is going meanwhile and at the
+// end (m/s), how hard its way is brought to that, and how near to round it is
+// finished for a driver who lets go of the wheel.
+const BACKS = 32 * DEG; // (or, faster, the last moment there is room for it,
+const SWERVES = 13 * DEG; // from here on for a kerb, and from
+const PASSES = 21 * DEG; // here for a car: less is only going round one)
+const ROOMY = 2.9; // m it needs about it
+const SPINS = 3.5;
+const ABOUT = [2.4, 8];
+const GRABS = 26; // m/s2
+const NEARLY = 65 * DEG;
+const SLOW = 9.5; // m/s under which Space and the wheel do it too
+const ACROSS = [70 * DEG, 16]; // and how far round a fast one has it, at what speed
+const STUCK = 0.5; // seconds of not coming round before it is given up
+const STRAIGHT = 0.45; // seconds the wheel is no matter once it is
 
 // The shove out of a slide: how far round it has to be to wind up, seconds of
 // a good one for all of it, how long it keeps once the slide is over, the
@@ -291,7 +313,9 @@ export function createVehicle(nav) {
     car.sliding = drifting = letGo = false;
     car.slope = car.camber = 0;
     vx = vz = wheel = yaw = surge = clutch = swung = 0;
-    along = null;
+    along = about = null;
+    askedAt = facing = heading;
+    spun = 0;
     bend = asked = waiting = easing = 0;
     bob = 9;
     car.cut = true;
@@ -369,13 +393,13 @@ export function createVehicle(nav) {
     cars.length = 0;
     for (const c of nav.around?.(car.x, car.z, car.y, SEES) ?? []) cars.push(c);
   };
-  const inCar = (x, z, t) => cars.some((c) => {
+  const inCar = (x, z, t, berth = BERTH) => cars.some((c) => {
     const dx = x - c.x - c.vx * t;
     const dz = z - c.z - c.vz * t;
-    if (dx * dx + dz * dz > (c.hl + c.hw + BERTH) ** 2) return false;
+    if (dx * dx + dz * dz > (c.hl + c.hw + berth) ** 2) return false;
     const along = Math.max(0, Math.abs(dx * c.fx + dz * c.fz) - c.hl);
     const across = Math.max(0, Math.abs(dz * c.fx - dx * c.fz) - c.hw);
-    return along * along + across * across < BERTH * BERTH;
+    return along * along + across * across < berth * berth;
   });
   // Whether (x, z), going `way`, is on its own side of the street: nearer the
   // kerb to its right than the one to its left.
@@ -446,7 +470,7 @@ export function createVehicle(nav) {
       const [x, z] = [car.x + dx * on, car.z + dz * on];
       if (!fits(x, z, from)) break;
       const round = (at) => {
-        const r = (at * at) / (HOLDS * FRONT * G * (1 + STREET * (1 - smooth(14, 36, at))));
+        const r = Math.max(TIGHT, (at * at) / (HOLDS * FRONT * G * (1 + STREET * (1 - smooth(14, 36, at)))));
         for (const t of ROUND) {
           const way = from + side * t;
           const ax = x + side * r * (Math.cos(from) - Math.cos(way));
@@ -479,11 +503,39 @@ export function createVehicle(nav) {
     }
     return any;
   };
+  // Turned `by` from the way the street goes, with no corner there: whether it
+  // is time to turn round.
+  const lastChance = (by, speed) => {
+    if (by > BACKS) return true;
+    if (by < SWERVES) return false;
+    const on = speed / (2 * GRABS) + 0.05; // seconds' worth of road to stop in
+    const [x, z] = [car.x + vx * on, car.z + vz * on];
+    if (speed > 11 && !nav.fits(x, z, ROOMY, car.y, CAR, 0.6)) return true;
+    if (by < PASSES) return false;
+    lookAbout();
+    return inCar(x, z, 2 * on, ROOMY - 0.5);
+  };
+  // And thrown across the street by a fast one, with no street before its nose:
+  // it finishes what it began, and is not left standing there.
+  const acrossIt = (way, speed) => {
+    const by = wrap(car.heading - facing) * way;
+    if (speed < 1 || speed > ACROSS[1] || by < ACROSS[0]) return false;
+    return [6, 12, 18].some((d) => {
+      const under = nav.floor(car.x + Math.sin(car.heading) * d, car.z + Math.cos(car.heading) * d, car.y, CAR, 0.8);
+      return under !== under;
+    });
+  };
+  const turnRound = (way) => {
+    about = { way, to: facing + way * Math.PI, best: 9, since: 0 };
+  };
+  let facing = 0; // which way it pointed when there was last a corner to take
   let askedAt = 0; // which way it pointed when it was asked for one
   let asked = 0; // seconds the wheel has been hard over
   let waiting = 0; // 0..1, how much the wheel waits for it
   let easing = 0; // 0..1, how much it brakes for a corner by itself
   let along = null; // the swing off a wall it is held to
+  let about = null; // the turn back the way it came: which side by, and to
+  let spun = 0; // seconds since one was done, while the wheel is still held
   let sliding = false; // a slide is being steered round,
   let thrownAt = 0; // and the way it was going as it began
   let bend = 0; // rad/s a held slide comes round by
@@ -504,6 +556,8 @@ export function createVehicle(nav) {
     let ahead = false;
     let wallX = 0; // the way out of a wall it is up against, last frame's end
     let wallZ = 0;
+    let offX = 0; // and out of whatever it touches
+    let offZ = 0;
     if (speed0 > 6 && car.slip > 8 * DEG && (drifting || input.hand)) {
       if (!sliding) thrownAt = Math.atan2(vx, vz);
       sliding = true;
@@ -513,14 +567,32 @@ export function createVehicle(nav) {
       bend = 0;
       sliding = false;
     }
-    const asks = input.throttle > 0.5 && !input.hand && !(input.brake > 0) && !drifting && !car.boost && speed0 > SLOWEST && car.v > 0 && car.slip < 10 * DEG && Math.abs(input.steer) > ASKS;
-    if (!asked) askedAt = car.heading;
+    const over = input.throttle > 0.5 && !(input.brake > 0) && Math.abs(input.steer) > ASKS;
+    const holds = over && !input.hand && !drifting && !about && car.v > 0 && car.slip < 10 * DEG;
+    const asks = holds && !car.boost && speed0 > SLOWEST;
+    if (!asked && !((holds || (over && input.hand)) && speed0 > 2)) askedAt = car.heading;
     asked = asks ? asked + dt : 0;
     const on = asked > ASKED ? cornerAhead(Math.sign(input.steer), speed0) : -1;
     const brakes = on > 0 && on < 3 + (speed0 * speed0 - TAKES * TAKES) / (2 * DIGS) + speed0 * dt;
     waiting += ((on > 0 ? 1 : 0) - waiting) * (1 - Math.exp(-dt * 30));
     easing += ((brakes ? 1 : 0) - easing) * (1 - Math.exp(-dt * 30));
     if (easing < 0.02) easing = 0;
+    if (!over) spun = 0;
+    else if (spun) spun += dt;
+    const way = Math.sign(input.steer);
+    if (on >= 0) facing = car.heading;
+    else if (!holds && !about) facing = askedAt;
+    if (holds && !spun && !along && speed0 > 2 && on < 0 && lastChance(wrap(car.heading - facing) * way, speed0) && (asked > ASKED || cornerFrom(way, speed0, 0) < 0)) turnRound(way);
+    // (Slow, Space is asking for it at once: there is no slide in it.)
+    else if (over && input.hand && !spun && !about && ((speed0 > 2 && speed0 < SLOW && car.v > 0 && cornerFrom(way, speed0, 0) < 0) || acrossIt(way, speed0))) turnRound(way);
+    if (about) {
+      const left = (about.to - car.heading) * about.way;
+      const goes = !(input.brake > 0) && (over ? way === about.way : left < NEARLY && input.steer * about.way > -0.3);
+      about.since = left < about.best - 2 * DEG ? 0 : about.since + dt;
+      about.best = Math.min(about.best, left);
+      if (left < 3 * DEG || about.since > STUCK) spun = left < 3 * DEG ? dt : STRAIGHT;
+      if (!goes || spun) about = null;
+    }
     for (let s = 0; s < steps; s++) {
       const fromX = car.x;
       const fromZ = car.z;
@@ -529,6 +601,7 @@ export function createVehicle(nav) {
       let fz = Math.cos(car.heading);
       let v = vx * fx + vz * fz;
       let slide = vx * -fz + vz * fx;
+      const [vx0, vz0, yaw0] = [vx, vz, yaw];
 
       if (swung) {
         const turn = swung * (1 - Math.exp(-h * 24));
@@ -544,7 +617,7 @@ export function createVehicle(nav) {
 
       // The wheel: quick to turn in, quicker to centre.
       const turnRate = Math.abs(input.steer) > Math.abs(wheel) || input.steer * wheel < 0 ? 4.2 : 6.5;
-      wheel += clamp(input.steer - wheel, -turnRate * h, turnRate * h);
+      wheel += clamp((spun && spun < STRAIGHT ? 0 : input.steer) - wheel, -turnRate * h, turnRate * h);
 
       // Along the nose.
       const forward = input.throttle > 0;
@@ -662,6 +735,20 @@ export function createVehicle(nav) {
       }
       vx = fx * v - fz * slide;
       vz = fz * v + fx * slide;
+      if (about) {
+        // Round on the spot: the nose at its own pace, and the way it is
+        // going brought after it.
+        const left = Math.max(0, (about.to - car.heading) * about.way);
+        const pace = left < 50 * DEG ? ABOUT[1] : ABOUT[0];
+        yaw = yaw0 + (about.way * Math.min(SPINS, 0.4 + left * 5) - yaw0) * (1 - Math.exp(-h * 14));
+        // (And off what it touches: its corners need the room.)
+        const [ax, az] = [fx * pace + offX * CLEARS - vx0, fz * pace + offZ * CLEARS - vz0];
+        offX = offZ = 0;
+        const k = Math.min(1, (GRABS * h) / Math.max(1e-6, Math.hypot(ax, az)));
+        vx = vx0 + ax * k;
+        vz = vz0 + az * k;
+        v = vx * fx + vz * fz;
+      }
       car.heading += yaw * h;
       fx = Math.sin(car.heading);
       fz = Math.cos(car.heading);
@@ -682,6 +769,8 @@ export function createVehicle(nav) {
           if (!nav.resolve(p, radius, car.y - Math.sin(car.slope) * d, CAR, 0.6)) continue;
           any = true;
           car.touching = true;
+          const out = Math.hypot(p.x - px, p.z - pz) || 1;
+          [offX, offZ] = [(p.x - px) / out, (p.z - pz) / out];
           if (p.body) {
             // Another car: clear of it, and what each was carrying shared.
             car.x += p.x - px;
@@ -749,7 +838,7 @@ export function createVehicle(nav) {
       // Held to a wall by its nose, W brings it round along it: the way the
       // wheel is turned, or the shorter; and it goes on till it is round.
       const pulling = forward && !hand && !input.above;
-      if ((wallX || wallZ) && !along && pulling && Math.hypot(vx, vz) < 3) {
+      if ((wallX || wallZ) && !along && !about && pulling && Math.hypot(vx, vz) < 3) {
         const out = Math.atan2(wallX, wallZ);
         const turns = [1, -1].map((k) => wrap(out + k * (Math.PI / 2 - 10 * DEG) - car.heading));
         const pick = Math.abs(wheel) > 0.3 ? turns.find((t) => t * wheel > 0) : null;

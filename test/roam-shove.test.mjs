@@ -55,6 +55,7 @@ function street({ moving = [], parked = [], walls = [], fps = 60 } = {}) {
     where,
     yielding,
     vehicle,
+    player,
     time: 0,
     /** Hold `input` for so long; `each` sees every frame. */
     run(seconds, input = {}, each = () => {}) {
@@ -298,4 +299,45 @@ test("held fast, it saves up no speed", () => {
     was = [s.car.x, s.car.z];
     if (still > 15) assert.ok(Math.abs(s.car.v) < 2, `standing still at ${s.car.v} m/s`);
   });
+});
+
+test("one the S4 bears down on swerves out of its way, from behind and head on, and goes home after", () => {
+  for (const v of [0, 8]) for (const x of [0, 0.7, -0.7]) {
+    const s = street({ moving: [{ x, z: 60, v }] });
+    s.vehicle.push(0, 25);
+    let knock = 0;
+    let over = 0;
+    s.run(6, HELD, () => {
+      knock = Math.max(knock, s.car.knock);
+      if (s.yielding.stats.over) over++;
+      assert.ok(cut(s) < 0.12);
+    });
+    assert.ok(s.car.z > s.where(0).z, "the S4 is by");
+    assert.equal(knock, 0, `${v} m/s, ${x} m off: touched`);
+    assert.equal(over, 1, "said once");
+    s.run(6);
+    assert.equal(s.slots[0].shove, null, "home again");
+  }
+});
+
+test("with no road to swerve to it stays in its lane, and one the S4 passes clear of does not stir", () => {
+  const walled = street({ moving: [{ x: 0, z: 60, v: 8 }], walls: [[1.3, 3, -10, 400], [-3, -1.3, -10, 400]] });
+  walled.vehicle.push(0, 25);
+  let over = 0;
+  walled.run(4, HELD, () => (over += walled.yielding.stats.over ? 1 : 0));
+  assert.equal(over, 0);
+  const beside = street({ moving: [{ x: 3.4, z: 60, v: 8 }] });
+  beside.vehicle.push(0, 25);
+  beside.run(5, HELD, () => (over += beside.yielding.stats.over ? 1 : 0));
+  assert.equal(over, 0);
+  // Nor does anybody while the player is out to hit them (Dorio's gig).
+  const rams = street({ moving: [{ x: 0, z: 60, v: 8 }] });
+  rams.player.rams = true;
+  rams.vehicle.push(0, 25);
+  let hit = false;
+  rams.run(5, HELD, () => {
+    over += rams.yielding.stats.over ? 1 : 0;
+    hit ||= rams.car.knock > 2.5;
+  });
+  assert.ok(!over && hit);
 });
