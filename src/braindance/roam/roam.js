@@ -251,7 +251,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     const fx = Math.sin(car.heading);
     const fz = Math.cos(car.heading);
     if (stance.s.left) {
-      if (!reduced) shouts.say(LIFTS, car.x + fz * stance.s.side * 2.6 + velocity.x * 0.35, car.y + 1.9, car.z - fx * stance.s.side * 2.6 + velocity.z * 0.35, { side: stance.s.side });
+      if (!reduced) shouts.say(LIFTS, car.x + fz * stance.s.side * 2.6 + velocity.x * 0.35, car.y + (bd.show ? 1.3 : 1.9), car.z - fx * stance.s.side * 2.6 + velocity.z * 0.35, { side: stance.s.side });
     }
     if (stance.s.landed) {
       crunch.thump(stance.s.landed);

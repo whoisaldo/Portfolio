@@ -45,6 +45,7 @@ const RAISED = 1.2;
 const LONG = 8; // seconds of tail on a straight, and then nose
 const FAST = 150 * KMH;
 const SLOW = 15 * KMH;
+const SLIDING = 30 * KMH; // slower than this, a slide is only a tight turn
 const SLIDE = 14 * DEG;
 const WIDE = 25 * DEG;
 const WHEEL = [1.4, 0.78]; // the front wheel, ahead and out from the middle
@@ -115,6 +116,9 @@ export function createDirector(nav, { reduced = false } = {}) {
     const h = nav.ground(x, z, car.y, CAR | WALK, 1.2);
     return h === h ? h : car.y;
   };
+  // (One the S4 is about to hit stops it, and the lens with it: only where
+  // that car is now counts.)
+  const comes = (o, p, time) => meets(o, p.x, p.y, p.z, vx, vz, time && meets(o, car.x, car.y, car.z, vx, vz, time, 0.8) ? 0 : time);
   /** Whether the lens may be at p: seen from the car with nothing between,
    *  a little air to both sides, and no car coming through it for `time`. */
   const clear = (p, time) => {
@@ -122,7 +126,7 @@ export function createDirector(nav, { reduced = false } = {}) {
     const fx = Math.sin(line);
     const fz = Math.cos(line);
     for (const s of [0.3, -0.3]) if (!nav.air(p.x - fz * s, p.y, p.z + fx * s, 0.12)) return false;
-    for (const o of near) if (meets(o, p.x, p.y, p.z, vx, vz, time)) return false;
+    for (const o of near) if (comes(o, p, time)) return false;
     return true;
   };
   const put = (p, side, off, high, road = null) => {
@@ -142,7 +146,7 @@ export function createDirector(nav, { reduced = false } = {}) {
     let beside = side;
     put(probe, side, way * off, high);
     for (const o of near) {
-      if (!meets(o, probe.x, probe.y, probe.z, vx, vz, time)) continue;
+      if (!comes(o, probe, time)) continue;
       const fx = Math.sin(line);
       const fz = Math.cos(line);
       const b = (o.z - car.z) * fx - (o.x - car.x) * fz;
@@ -337,10 +341,10 @@ export function createDirector(nav, { reduced = false } = {}) {
         }
         if (!calm && shot !== "wheel" && wheelRest <= 0) {
           if (lift && held >= SOON) cut("wheel");
-          else if (car.slip > WIDE && held >= HOLD) cut("wheel");
+          else if (car.slip > WIDE && pace > SLIDING && held >= HOLD) cut("wheel");
         }
         if (!calm && shot === "tail" && held >= HOLD) {
-          if (car.slip > SLIDE) cut("nose", 0.7);
+          if (car.slip > SLIDE) pace > SLIDING && cut("nose", 0.7);
           else {
             // (Fast enough for it, the one from above comes first.)
             const above = pace > FAST && overRest <= 0;

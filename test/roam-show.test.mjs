@@ -136,6 +136,16 @@ test("tail: bumper high, 5.2 m back, the horizon at 58 % and the car sliding acr
   assert.ok(ACROSS < 4);
 });
 
+test("tail stays low behind it when it is about to hit the car in front", () => {
+  const c = city({ traffic: false });
+  c.going(0, -680, SOUTH, 120);
+  c.run(1, {});
+  const ahead = { x: c.car.x + 0.4, y: c.car.y, z: c.car.z + 11, fx: 0, fz: 1, hl: 2.3, hw: 0.95, vx: 0, vz: 5 };
+  const velocity = { x: 0, z: 33 };
+  for (let n = 0; n < 6; n++) c.director.frame(1 / FPS, c.car, c.pose, { cars: [ahead], velocity });
+  assert.ok(c.pose.position.y - c.car.y < 0.6, `${c.pose.position.y - c.car.y}`);
+});
+
 test("a handbrake turn cuts to the wheel within a tenth of a second, and back", () => {
   const c = city({ traffic: false });
   c.going(0, -560, SOUTH, 95);
