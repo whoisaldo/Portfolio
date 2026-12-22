@@ -27,7 +27,7 @@ const FAR = 150;
 
 // In the moon's light, and out of it. It turns skin and hair blue.
 const PAINT = {
-  SKIN_D: ["#a9786a", "#3f3558"], FACE_D: ["#a9786a", "#3f3558"], HAIR_D: ["#3a2b38", "#120d1c"],
+  SKIN_D: ["#c18d77", "#574262"], FACE_D: ["#c18d77", "#574262"], HAIR_D: ["#3a2b38", "#120d1c"],
   SKIN_L: ["#e6dcea", "#8390cf"], FACE_L: ["#e6dcea", "#8390cf"], HAIR_L: ["#dcdcf6", "#8d84cf"],
   YELLOW: ["#f2e20c", "#8f6212"], BAND: ["#dfe9ea", "#7c8a9c"], PANEL: ["#5e8085", "#2c3d50"], TROUSER: ["#33233a", "#170f22"], SHIRT: ["#262233", "#110e1b"], BOOT: ["#3a3444", "#17131f"],
   WHITE: ["#eceaf6", "#8f8fc4"], HOOD: ["#2c2740", "#131022"], TOP: ["#35304a", "#171326"], LEG: ["#4a4362", "#221c36"], RED: ["#e2393c", "#7c1730"],
