@@ -24,7 +24,7 @@ import { makePose, copyPose, clamp } from "../world/shots.js";
 import { createRecording, DURATION, CHAPTERS, HOLO_AT, HOLO_RING } from "./recording.js";
 import { createLayers, LAYER_COLORS } from "./layers.js";
 import { createAudio } from "./audio.js";
-import { bakeHeights, drawMap } from "./minimap.js";
+import { bakeHeights, blankMap, drawMap, fillMap } from "./minimap.js";
 import { createScanner } from "./scanner.js";
 import { loadJournal, unlock } from "./journal.js";
 import { bd, on, set, toast } from "./store.js";
@@ -151,6 +151,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   onProgress?.(0.85);
   const layers = createLayers();
   let firstFrame = false;
+  // Free roam's player is a long way from the workshop (frame, below).
+  let farFromWorkshop = false;
   const world = mod.createWorldScene(canvas, {
     tier: "high",
     effects: [layers.effect],
@@ -166,6 +168,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     alwaysDirected: true,
     // The recording and free roam are drawn as the show draws its city.
     cel: true,
+    workshopWaits: () => farFromWorkshop,
   });
   // A braindance is a reconstruction, and the editor lights what it is
   // looking at: a soft key from over the camera's shoulder onto the car,
@@ -188,6 +191,9 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   onProgress?.(1);
   const parts = world.parts;
   const { city, camera } = parts;
+  // Free roam's chunk and its map, fetched behind the recording so that G
+  // does not wait on them (a failure here is asked for again then).
+  import("./roam/roam.js").then(({ preloadRoam }) => preloadRoam()).catch(() => {});
   const recording = createRecording(city.anchors, city.road, { garage: () => world.garage, aspect: () => camera.aspect });
   layers.setCamera(camera);
   // The car's coloured stage rims are tuned for the page's distances.
@@ -214,8 +220,10 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const heightMap = bakeHeights(parts);
   const map = { ...heightMap, canvas: drawMap(heightMap) };
   // And the whole city's, for free roam (made the first time it is asked
-  // for: the recording's map stops where the recording does).
+  // for: the recording's map stops where the recording does), drawn again
+  // once the last district is in.
   let wide = null;
+  const drawWide = () => fillMap(parts, wide, () => disposed).catch(() => {});
 
   // ---- the clock ------------------------------------------------------------
   const clock = { t: 0, est: 0, live: false };
@@ -429,6 +437,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     // Time: the recording's, or held where it was while the player roams
     // (the song then loops as the radio, on its own).
     const free = Boolean(roam?.on);
+    farFromWorkshop = free && Math.hypot(roam.player.x - 452, roam.player.z + 215) > 200;
     let t = free ? clock.t : steer(dt);
     if (!free && !gate.pending && holdForGarage(t)) t = clock.t;
     if (free && (audio?.time() ?? 0) >= DURATION - 0.1) audio.play(0, 1, 1);
@@ -629,7 +638,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     if (sounds) {
       camera.getWorldDirection(_fwd);
       sounds.update(dt, {
-        car: { x: spec.carPosition.x, y: spec.carPosition.y, z: spec.carPosition.z, v: playing || free ? spec.car.v : 0, slide: free ? roam.car.slide : 0 },
+        car: { x: spec.carPosition.x, y: spec.carPosition.y, z: spec.carPosition.z, v: playing || free ? spec.car.v : 0, slide: free ? roam.car.slide : 0, ...(free && { gear: roam.car.gear, rpm: roam.car.rpm, shifting: roam.car.shifting, slip: roam.car.slip, throttle: roam.car.throttle }) },
         cam: camera.position,
         fwd: _fwd,
         playing: playing || free,
@@ -852,9 +861,9 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     },
     /**
      * Free roam: put the recording down and take the S4 (true), or take the
-     * recording up again where it was left (false). The first time, its
-     * chunk and the builder's exports are fetched, with `bd.roamLoading`
-     * saying how far that has got; asking again meanwhile calls it off.
+     * recording up again where it was left (false). What is still to come
+     * of its map is waited for, with `bd.roamLoading` saying how far that has
+     * got; asking again meanwhile calls it off.
      */
     async setRoam(want = !(roam?.on || bd.roamLoading !== null)) {
       const job = ++roamJob;
@@ -879,14 +888,15 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
             reduced,
             city: recording.city,
             onProgress: (p) => job === roamJob && set({ roamLoading: p }),
+            onDistricts: () => wide && drawWide(),
           });
           if (disposed) {
             made.dispose();
             return false;
           }
           roam = made;
-          const all = bakeHeights(parts, made.bounds);
-          wide = { bounds: all.bounds, ppm: all.ppm, canvas: drawMap(all) };
+          wide = blankMap(made.bounds);
+          drawWide();
         }
         if (job !== roamJob) return false;
         // The tape stops where it is; the radio plays on.

@@ -38,11 +38,8 @@ const HEIGHT_FRAG = /* glsl */ `
   }
 `;
 
-/**
- * Render the kit's heights from above. Returns { width, height, heights }
- * with heights in metres per pixel (row 0 is the north edge).
- */
-export function bakeHeights(parts, bounds = MAP_BOUNDS, ppm = PPM) {
+// The kit drawn from above, on the GPU still.
+function drawHeights(parts, bounds, ppm) {
   const { renderer, scene, city } = parts;
   const w = Math.round((bounds.x1 - bounds.x0) * ppm);
   const h = Math.round((bounds.z1 - bounds.z0) * ppm);
@@ -72,16 +69,17 @@ export function bakeHeights(parts, bounds = MAP_BOUNDS, ppm = PPM) {
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.render(scene, camera);
-  const pixels = new Uint8Array(w * h * 4);
-  renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
   renderer.setRenderTarget(before.target);
   renderer.setClearColor(before.clear, before.alpha);
   scene.overrideMaterial = before.override;
   scene.background = before.background;
   for (const child of hidden) child.visible = true;
-  target.dispose();
   material.dispose();
+  return { target, pixels: new Uint8Array(w * h * 4), w, h };
+}
 
+function heightsOf({ target, pixels, w, h }, bounds, ppm) {
+  target.dispose();
   // Read back bottom-up; flip so row 0 is the north edge.
   const heights = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
@@ -91,6 +89,47 @@ export function bakeHeights(parts, bounds = MAP_BOUNDS, ppm = PPM) {
     }
   }
   return { width: w, height: h, heights, bounds, ppm };
+}
+
+/**
+ * Render the kit's heights from above. Returns { width, height, heights }
+ * with heights in metres per pixel (row 0 is the north edge).
+ */
+export function bakeHeights(parts, bounds = MAP_BOUNDS, ppm = PPM) {
+  const drawn = drawHeights(parts, bounds, ppm);
+  parts.renderer.readRenderTargetPixels(drawn.target, 0, 0, drawn.w, drawn.h, drawn.pixels);
+  return heightsOf(drawn, bounds, ppm);
+}
+
+/** The same without holding a frame up for the GPU to finish. */
+async function bakeHeightsLater(parts, bounds, ppm) {
+  const drawn = drawHeights(parts, bounds, ppm);
+  await parts.renderer.readRenderTargetPixelsAsync(drawn.target, 0, 0, drawn.w, drawn.h, drawn.pixels);
+  return heightsOf(drawn, bounds, ppm);
+}
+
+/** An empty map of `bounds`, for fillMap. */
+export function blankMap(bounds, ppm = PPM) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round((bounds.x1 - bounds.x0) * ppm);
+  canvas.height = Math.round((bounds.z1 - bounds.z0) * ppm);
+  return { bounds, ppm, canvas };
+}
+
+/** Draw the city as it is now onto `map`, a strip at a time between frames,
+ *  so none waits for it. `stop()` true gives up. */
+export async function fillMap(parts, { bounds, ppm, canvas }, stop) {
+  const ctx = canvas.getContext("2d");
+  const { width, height } = canvas;
+  const rows = 128;
+  for (let top = 0; top < height; top += rows) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (stop()) return;
+    // (A row over at each side: an edge is drawn from its neighbours.)
+    const strip = drawMap(await bakeHeightsLater(parts, { ...bounds, z0: bounds.z0 + (top - 1) / ppm, z1: bounds.z0 + (top + rows + 1) / ppm }, ppm));
+    ctx.clearRect(0, top, width, rows);
+    ctx.drawImage(strip, 0, 1, width, rows, 0, top, width, rows);
+  }
 }
 
 /** The heights drawn as the minimap's base layer, on a canvas. */

@@ -1,163 +1,54 @@
 // src/braindance/roam/nav.js: the ground under a car and a walker, asked
 // for each frame.
 //
-// nav-build.js makes the map (in a worker, once, the first time free roam
-// is entered): for every quarter-metre column of the city the floors a
+// nav-build.js makes the map (when the city is built: scripts/bake-nav.mjs):
+// for every quarter-metre column of the city the floors a
 // walker or the car can reach from where they start. This is what the
 // player's simulation asks of it: how high the ground is here, and where a
 // circle on the ground has to be moved to so that it is not over a column
 // it cannot stand on. A wall, a kerb the car cannot climb, a rail, a ledge
 // and the edge of everything are all the same answer: no floor there for
 // you.
-import * as THREE from "three";
 import { CELL, TILE, UNIT, NONE, HEAD, WALK, CAR, MORE, WALK_STEP } from "./nav-build.js";
+import { blockOf } from "./nav-pack.js";
+import { fetchUnpacked } from "../../world/fetched.js";
+import { navUrl } from "../../data/nav-asset.js";
 
 export { WALK, CAR, WALK_STEP };
 
-// Props a walker brushes through or steps over (collision.json's kinds):
-// soft, or flat on the ground.
-const SOFT = new Set(["weed", "bags", "rubbish", "drain", "grate_glow"]);
-// Kit materials that are cloth over a pavement, not a thing in the way.
-const AIRY = new Set(["awning"]);
-
-/**
- * The merged kit under `root` as one triangle list in world metres, for
- * the worker: plain copies of the buffers the city draws from (a tile's
- * mesh shares its material's vertices and has an index of its own), with
- * `parts` saying which stretch of the index belongs to which vertices. The
- * copying is some thirty megabytes, so it is done a few megabytes at a
- * time with `pause()` awaited between (a frame goes by) and no frame waits
- * on it.
- */
-export async function gatherKit(root, pause = () => Promise.resolve(), sources = []) {
-  // Traverse hidden sectors too. Reflection twins and coarse camera helpers
-  // are not another floor, and vertices under a group are not world metres.
-  root.updateWorldMatrix(true, true);
-  const meshes = [];
-  const seen = new Set();
-  const take = (mesh) => {
-    if (seen.has(mesh) || !mesh.isMesh || !mesh.geometry?.attributes.position) return;
-    seen.add(mesh);
-    if (!/^(kit_|nav_garage_floor_)/.test(mesh.name) && !mesh.userData.navGeometry) return;
-    if (AIRY.has(mesh.material?.name)) return;
-    if (mesh.name.startsWith("occ_") || mesh.userData.renderTwin) return;
-    meshes.push(mesh);
-  };
-  root.traverse(take);
-  for (const source of sources) {
-    source.updateWorldMatrix(true, true);
-    source.traverse(take);
-  }
-  const batches = [];
-  const base = new Map();
-  const local = new THREE.Matrix4();
-  let nv = 0;
-  let ni = 0;
-  for (const mesh of meshes) {
-    const pos = mesh.geometry.attributes.position;
-    const count = mesh.geometry.index?.count ?? pos.count;
-    for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
-      const matrix = mesh.matrixWorld.clone();
-      if (mesh.isInstancedMesh) {
-        mesh.getMatrixAt(i, local);
-        matrix.multiply(local);
-      }
-      let copies = base.get(pos);
-      if (!copies) base.set(pos, copies = []);
-      let copy = copies.find((c) => c.matrix.equals(matrix));
-      if (!copy) {
-        copy = { at: nv, matrix, pos };
-        copies.push(copy);
-        nv += pos.count;
-      }
-      batches.push({ mesh, copy, count });
-      ni += count;
-    }
-  }
-  const positions = new Float32Array(nv * 3);
-  const index = new Uint32Array(ni);
-  const parts = new Uint32Array(batches.length * 3);
-  const point = new THREE.Vector3();
-  let copied = 0;
-  const countBytes = async (bytes) => {
-    copied += bytes;
-    if (copied >= (4 << 20)) {
-      copied = 0;
-      await pause();
-    }
-  };
-  for (const copies of base.values()) for (const { pos, matrix, at } of copies) {
-    for (let i = 0; i < pos.count; i++) {
-      point.fromBufferAttribute(pos, i).applyMatrix4(matrix);
-      point.toArray(positions, (at + i) * 3);
-      if ((i & 65535) === 65535) await countBytes(65536 * 12);
-    }
-    await countBytes((pos.count % 65536) * 12);
-  }
-  let offset = 0;
-  for (const [n, { mesh, copy, count }] of batches.entries()) {
-    if (mesh.geometry.index) index.set(mesh.geometry.index.array, offset);
-    else for (let i = 0; i < count; i++) index[offset + i] = i;
-    parts.set([offset, count, copy.at], n * 3);
-    offset += count;
-    await countBytes(count * 4);
-  }
-  return { positions, index, parts };
-}
-
-/**
- * collision.json's boxes as the builder wants them, six floats each: the
- * props that stand in the way (`boxes`, rasterised with the kit), and the
- * buildings' own (`seals`: a building's walls are in the kit's triangles,
- * and its box only closes what a modelled doorway leaves open; see
- * nav-build.js).
- */
-export function solidBoxes(file, garage = null) {
-  const pack = (list) => Float32Array.from(list.flatMap((b) => [...b.min, ...b.max]));
-  // The stair envelope is a camera obstacle; its actual treads/slope and
-  // mezzanine geometry supply walkable triangles instead of a sealed box.
-  const obstacle = (b) => b.nav !== false && b.nav !== 0 && !SOFT.has(b.kind) && !/^(garage_)?(stair|floor)$/.test(b.kind);
-  const boxes = file.boxes.filter((b) => b.kind !== "building" && obstacle(b));
-  const seen = new Set(boxes.map((b) => [...b.min, ...b.max].join(",")));
-  const add = (box) => {
-    if (!box || box.isEmpty()) return;
-    const b = { min: box.min.toArray(), max: box.max.toArray() };
-    const key = [...b.min, ...b.max].join(",");
-    if (!seen.has(key)) {
-      seen.add(key);
-      boxes.push(b);
-    }
-  };
-  for (const solid of garage?.collision?.solids ?? []) if (obstacle(solid)) add(solid.box);
-  // S4 belongs to the driver. The parked S6 belongs to the map.
-  for (const car of garage?.collision?.cars() ?? []) if (car.carId === "s6") add(car.box);
-  return { boxes: pack(boxes), seals: pack(file.boxes.filter((b) => b.kind === "building")) };
-}
-
-/** Make the map in a worker. Resolves with createNav's object. */
-export function buildInWorker(input, onProgress = () => {}) {
+/** Fetch the map and read it in a worker. Resolves with createNav's object. */
+export async function loadNav(onProgress = () => {}) {
+  const file = await fetchUnpacked(navUrl, (got, total) => total && onProgress(got / total));
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./nav-worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = (event) => {
-      const { progress, nav, error } = event.data;
-      if (progress !== undefined) return onProgress(progress);
+    worker.onmessage = ({ data }) => {
       worker.terminate();
-      if (error) reject(new Error(error));
-      else resolve(createNav(nav));
+      if (data.error) reject(new Error(data.error));
+      else resolve(createNav(data.nav));
     };
     worker.onerror = (event) => {
       worker.terminate();
       reject(new Error(event.message || "the map's worker failed"));
     };
-    const buffers = [input.positions, input.index, input.parts, input.boxes, input.seals, input.carIn, input.carRamps]
-      .filter((a) => a?.buffer).map((a) => a.buffer);
-    worker.postMessage(input, [...new Set(buffers)]);
+    worker.postMessage(file, [file]);
   });
 }
 
-export function createNav({ x0, z0, tw, th, tiles: list, stats }) {
+export function createNav({ x0, z0, tw, th, tiles: list }) {
   const tiles = new Array(tw * th).fill(null);
   for (const t of list) tiles[t.i] = t;
+  // Who may stand on the lowest floors of each block of a tile, and then on
+  // those over them: nobody where a district that draws them is not in yet.
+  const open = (packs) => {
+    for (const t of list) {
+      t.may ??= new Uint8Array(32);
+      for (let b = 0; b < 32; b++) {
+        const n = b < 16 ? b : b + 16;
+        t.may[b] = (t.need[n] & ~packs ? 0 : WALK) | (t.need[n + 16] & ~packs ? 0 : CAR);
+      }
+    }
+  };
+  open(0);
   const W = tw * TILE;
   const H = th * TILE;
   const inv = 1 / CELL;
@@ -179,7 +70,7 @@ export function createNav({ x0, z0, tw, th, tiles: list, stats }) {
     const m = tile.m[cell];
     let best = NaN;
     let reach = tol;
-    if (m & bit) {
+    if (m & bit & tile.may[blockOf(cell)]) {
       const h = fy / UNIT;
       const d = Math.abs(h - y);
       if (d <= reach) {
@@ -188,7 +79,7 @@ export function createNav({ x0, z0, tw, th, tiles: list, stats }) {
         room = (m & HEAD) === HEAD ? Infinity : (m & HEAD) * 0.25;
       }
     }
-    if (m & MORE) {
+    if (m & MORE && bit & tile.may[16 + blockOf(cell)]) {
       const xc = tile.xc;
       let lo = 0;
       let hi = xc.length - 1;
@@ -239,7 +130,9 @@ export function createNav({ x0, z0, tw, th, tiles: list, stats }) {
   };
 
   const nav = {
-    stats,
+    /** Open the floors the city can show so far: a bit a district pack, by
+     *  its place in PACKS. The core's own (the avenue) are always open. */
+    open,
     bounds: { x0, z0, x1: x0 + W * CELL, z1: z0 + H * CELL },
     /** The floor under (x, z) nearest height y for `bit`, or NaN. */
     floor(x, z, y, bit, tol = 0.75) {

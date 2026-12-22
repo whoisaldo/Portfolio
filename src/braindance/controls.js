@@ -10,17 +10,36 @@
 // it up again. While roaming, the keys that move the recording move the
 // player instead: W A S D and the arrows, Space, Shift, F and R are roam's
 // (it is told of each by its code, down and up), and the rest (the layers,
-// the journal, photo mode, mute, the interface) stay as they are.
+// the journal, photo mode, mute, the interface) stay as they are. A
+// controller drives it too (src/braindance/gamepad.js).
 import { useEffect } from "react";
-import { bd, set } from "./store";
+import { bd, set, useBd } from "./store";
 import { DURATION } from "./recording";
 import { LAYERS } from "./layers";
 import { unlock } from "./journal";
+import { createPad } from "./gamepad";
 
 const SPEEDS = [1, 2, 4];
 const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 
 export function useControls(engineRef, on) {
+  const roaming = useBd().roam !== "off";
+  // The controller, read once a frame and only while roaming.
+  useEffect(() => {
+    if (!on || !roaming) return undefined;
+    const pad = createPad({ roam: () => engineRef.current?.roam, onUse: (used) => set({ pad: used }) });
+    let last = performance.now();
+    let raf = requestAnimationFrame(function read(now) {
+      raf = requestAnimationFrame(read);
+      pad.poll(Math.min(0.05, Math.max(0, now - last) / 1000), { afoot: bd.roam === "walk", still: bd.mode === "photo" });
+      last = now;
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      pad.letGo();
+    };
+  }, [engineRef, on, roaming]);
+
   useEffect(() => {
     if (!on) return undefined;
     const engine = () => engineRef.current;
@@ -38,6 +57,7 @@ export function useControls(engineRef, on) {
     let konami = 0;
     const onKey = (event) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      set({ pad: false });
       // Up, up, down, down, left, right, left, right, B, A: overdrive.
       const k = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       konami = k === KONAMI[konami] ? konami + 1 : k === KONAMI[0] ? 1 : 0;
@@ -189,14 +209,23 @@ export function useControls(engineRef, on) {
  * zoom the editor's orbit. Returns the handlers for the canvas's overlay.
  */
 export function pointerHandlers(engineRef) {
+  // The one press that has the view; a second finger waits its turn.
   let down = null;
+  const up = (event) => {
+    if (down && down.id !== event.pointerId) return;
+    down = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    engineRef.current?.press(false);
+    engineRef.current?.hold(false);
+  };
   const toNdc = (event) => [(event.clientX / window.innerWidth) * 2 - 1, -(event.clientY / window.innerHeight) * 2 + 1];
   return {
     onPointerDown(event) {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || down) return;
+      set({ pad: false });
       const e = engineRef.current;
       // A press on a clue scans it; anywhere else it grabs the view.
-      down = { x: event.clientX, y: event.clientY, scanning: Boolean(bd.hover) };
+      down = { id: event.pointerId, x: event.clientX, y: event.clientY, scanning: Boolean(bd.hover) };
       // On foot, a click that is not a scan holds the mouse for looking
       // (Esc lets it go). Held, a click only scans.
       if (bd.roam === "walk" && bd.mode !== "photo" && !document.pointerLockElement && !down.scanning) {
@@ -217,6 +246,7 @@ export function pointerHandlers(engineRef) {
         e?.look(event.movementX, event.movementY);
         return;
       }
+      if (down && down.id !== event.pointerId) return;
       const [x, y] = toNdc(event);
       // In free roam a press on a clue that then moves is a look, not a
       // scan: up close a tower is a clue from edge to edge of the view, and
@@ -234,12 +264,8 @@ export function pointerHandlers(engineRef) {
       down.y = event.clientY;
       e?.drag(dx, dy);
     },
-    onPointerUp(event) {
-      down = null;
-      if (!document.pointerLockElement) event.currentTarget.releasePointerCapture?.(event.pointerId);
-      engineRef.current?.press(false);
-      engineRef.current?.hold(false);
-    },
+    onPointerUp: up,
+    onPointerCancel: up,
     onPointerLeave() {
       if (!down) engineRef.current?.pointer(0, 0, false);
     },

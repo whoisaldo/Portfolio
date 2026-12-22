@@ -1,16 +1,11 @@
-// src/braindance/roam/nav-worker.js: the map is made off the main thread,
-// so the recording plays on (and no frame is late) while it is.
-import { buildNav } from "./nav-build.js";
+// src/braindance/roam/nav-worker.js: the map's file is read off the main
+// thread, so no frame of the recording is late for it.
+import { unpackNav } from "./nav-pack.js";
 
-self.onmessage = (event) => {
+self.onmessage = ({ data }) => {
   try {
-    const nav = buildNav(event.data, (p) => self.postMessage({ progress: p }));
-    const buffers = [];
-    for (const t of nav.tiles) {
-      buffers.push(t.y.buffer, t.m.buffer);
-      if (t.xc) buffers.push(t.xc.buffer, t.xy.buffer, t.xm.buffer);
-    }
-    self.postMessage({ nav }, buffers);
+    const nav = unpackNav(data);
+    self.postMessage({ nav }, [data, nav.tiles[0].y.buffer]);
   } catch (err) {
     self.postMessage({ error: String(err?.stack ?? err) });
   }

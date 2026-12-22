@@ -28,9 +28,9 @@
 // stair through it (the deck's boxes are laid over its own ramp): it is
 // left open and listed, for whoever maintains the boxes.
 //
-// This module is pure (typed arrays in, typed arrays out) and runs in a
-// worker (nav-worker.js). The other half, the questions asked of the map
-// each frame, is nav.js.
+// This module is pure (typed arrays in, typed arrays out) and runs when the
+// city is built (scripts/bake-nav.mjs). The other half, the questions asked of
+// the map each frame, is nav.js.
 
 /** A column's side, metres. */
 export const CELL = 0.25;

@@ -657,7 +657,22 @@ kbd {
   color: var(--bd-dim);
 }
 .bd-roam-foot { color: var(--bd-volt); font-size: 0.8rem; }
-.bd-roam-gear { margin-left: 0.5rem; padding: 0 0.3rem; color: #0a0a0c; background: var(--bd-red); opacity: 0; }
+.bd-roam-gear {
+  min-width: 1.6rem;
+  margin-left: 0.5rem;
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 700;
+  font-size: 2.4rem;
+  line-height: 0.9;
+  text-align: center;
+  color: var(--bd-text);
+}
+.bd-roam-gear.is-back { color: #0a0a0c; background: var(--bd-red); }
+/* The revs: twelve slats at the panel's own 45 degree cut, the last two red. */
+.bd-revs { display: flex; gap: 2px; align-self: center; width: 96px; height: 10px; padding: 0 5px; }
+.bd-revs span { flex: 1; transform: skewX(-45deg); background: rgba(236, 234, 228, 0.16); }
+.bd-revs span.is-lit { background: var(--bd-volt); }
+.bd-revs span.is-red.is-lit { background: var(--bd-red); }
 .bd-roam-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.1rem; font-size: 0.88rem; color: rgba(236, 234, 228, 0.82); }
 .bd-roam-key { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
 .bd-roam-key > span { margin-left: 0.25rem; }
@@ -683,6 +698,7 @@ kbd {
 .bd-hud.is-roam .bd-help { bottom: 8.1rem; }
 
 /* ---- photo mode ---- */
+.bd-hud.is-photo .bd-touch,
 .bd-hud.is-photo .bd-header,
 .bd-hud.is-photo .bd-minimap,
 .bd-hud.is-photo .bd-radio,

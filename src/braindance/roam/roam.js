@@ -14,18 +14,22 @@
 // corner: the car set down on the nearest lane of the road graph, facing
 // along it, with the player in it.
 //
-// Its own chunk, fetched the first time free roam is asked for, with the
-// builder's exports (the anchors, the road graph, the districts) fetched
-// then too: a visitor who only watches the recording downloads none of it.
+// Its own chunk, fetched once the braindance is up, with the map and the
+// builder's exports (the anchors, the road graph, the districts), so that G
+// has them. Nothing outside the braindance downloads any of it.
 import * as THREE from "three";
 import { bd, set } from "../store.js";
 import { clamp } from "../../world/shots.js";
 import { PACKS } from "../../world/city.js";
-import { buildInWorker, gatherKit, solidBoxes, CAR, WALK } from "./nav.js";
+import { loadNav, CAR, WALK } from "./nav.js";
 import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
+import { createMarks } from "./marks.js";
+import { createSmoke } from "./smoke.js";
+import { createShade } from "./shade.js";
 import { createWalker, BODY } from "./walker.js";
 import { createYield } from "./yield.js";
+import { REST, larger, mergeInput } from "./analog.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
 // (a conditional request: a rebuilt city never meets a stale map of itself).
@@ -38,128 +42,70 @@ const exported = (name) => fetch(`${import.meta.env?.BASE_URL || "/"}scenes/worl
 // layout).
 const HELD = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight"]);
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let files = null;
+let progress = 0;
+const told = new Set();
+/** The map and the exports, fetched once; a failure lets the next ask try
+ *  again. `onProgress` is told how far the map has got, 0 to 1. */
+export function preloadRoam(onProgress = null) {
+  if (onProgress) {
+    told.add(onProgress);
+    onProgress(progress);
+  }
+  files ??= Promise.all([
+    exported("anchors.json"),
+    exported("districts.json"),
+    exported("road-graph.json"),
+    loadNav((p) => {
+      progress = p;
+      for (const tell of told) tell(p);
+    }),
+  ]).catch((err) => {
+    files = null;
+    throw err;
+  }).finally(() => told.clear());
+  return files;
+}
 
-export async function createRoam({ parts, world, reduced = false, city = { boardSlot: 5, boardCount: 1, towers: [] }, onProgress = () => {} }) {
-  const [anchorFile, districtFile, graph, collision] = await Promise.all([exported("anchors.json"), exported("districts.json"), exported("road-graph.json"), exported("collision.json")]);
-  onProgress(0.05);
+export async function createRoam({ parts, world, reduced = false, city = { boardSlot: 5, boardCount: 1, towers: [] }, onProgress = null, onDistricts = () => {} }) {
+  const [anchorFile, districtFile, graph, nav] = await preloadRoam(onProgress);
   const anchor = (name) => anchorFile.anchors.find((a) => a.name === name);
   const spawn = anchor("spawn_drive") ?? { at: [1.85, 0, -6], yaw: Math.PI };
-  const spawnWalk = anchor("spawn_walk") ?? { at: [11.8, 0.16, -6], yaw: Math.PI };
   const districts = districtFile.districts;
   const districtAt = (x, z) => districts.find((d) => x >= d.bounds.x0 && x <= d.bounds.x1 && z >= d.bounds.z0 && z <= d.bounds.z1)?.label ?? "";
 
   // Avenue driving needs the streamed city, independently of the optional
-  // workshop. Its doorway stays sealed until a complete room map is ready.
+  // workshop. Its doorway stays sealed until the room behind it is ready.
   const workshopReady = () => world.garage?.state?.availability === "ready"
     && typeof world.garage.applyDirectedState === "function"
     && Array.isArray(world.garage.collision?.solids)
     && world.garage.collision?.cars().some((c) => c.carId === "s6" && !c.box.isEmpty());
 
   // ---- the map ----------------------------------------------------------------
-  // Made from the whole city, so every district's pack has to be in first
-  // (they stream in behind the core; half a minute is given to a slow one,
-  // and a district that never came has no ground to stand on).
-  for (let waited = 0; waited < 30000; waited += 200) {
-    const s = world.stats();
-    if (PACKS.every((name) => s.packs.includes(name))) break;
-    await sleep(200);
-  }
-  const loaded = world.stats();
-  if (!PACKS.every((name) => loaded.packs.includes(name))) throw new Error("The city is not ready for free roam");
+  // Made with the city (scripts/bake-nav.mjs). The avenue is the core's and
+  // open at once; a street whose district is still streaming in has no ground
+  // to stand on until it is drawn.
+  let arrived = -1;
+  let watching = null;
+  const openDistricts = () => {
+    const { packs } = world.stats();
+    if (packs.length === arrived) return;
+    arrived = packs.length;
+    nav.open(PACKS.reduce((bits, name, n) => (packs.includes(name) ? bits | (1 << n) : bits), 0));
+    if (!PACKS.every((name) => packs.includes(name))) return;
+    clearInterval(watching);
+    onDistricts();
+  };
   const bounds = districts.reduce(
     (b, d) => ({ x0: Math.min(b.x0, d.bounds.x0 - 8), z0: Math.min(b.z0, d.bounds.z0 - 8), x1: Math.max(b.x1, d.bounds.x1 + 8), z1: Math.max(b.z1, d.bounds.z1 + 8) }),
     { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity },
   );
-  // Where wheels may go: the carriageways (kerb to kerb, the junctions'
-  // squares, the deck and its turn) and the garage's own room and apron.
-  // Inside them the kit's kerbs and walls are what stops the car; the
-  // rectangles only keep it from a lane's mouth and off a dropped kerb.
-  const carIn = [];
-  const lot = (xa, za, xb, zb) => carIn.push(xa - 0.1, za - 0.1, xb + 0.1, zb + 0.1);
-  const streets = districtFile.streets;
-  for (const s of streets) {
-    if (s.axis === "z") lot(s.c - s.half, s.from, s.c + s.half, s.to);
-    else lot(s.from, s.c - s.half, s.to, s.c + s.half);
-    if (s.axis !== "z") continue;
-    for (const t of streets) if (t.axis === "x" && t.c >= s.from - 0.01 && t.c <= s.to + 0.01 && s.c >= t.from - 0.01 && s.c <= t.to + 0.01) lot(s.c - s.half, t.c - t.half, s.c + s.half, t.c + t.half);
-  }
-  const deck = graph.loop.deck;
-  lot(deck.x0 - deck.half, deck.z - deck.half, deck.x1, deck.z + deck.half);
+  watching = setInterval(openDistricts, 250);
+  openDistricts();
   const shelter = parts.city.anchors.get("anchor_shelter_garage");
   const bayAt = parts.city.anchors.get("anchor_garage_bay")?.position;
-  if (shelter?.extras?.size && bayAt) {
-    const [sx, , sz] = shelter.extras.size;
-    lot(shelter.position.x, shelter.position.z, shelter.position.x + sx, shelter.position.z + sz);
-    lot(shelter.position.x - 5, bayAt.z - 4.1, shelter.position.x + 1, bayAt.z + 4.1);
-  }
-  // The garage's apron: the S4's own road crosses the pavement into the bay
-  // there, and the kit builds that as a kerb like any other.
-  const carRamps = carIn.slice(-4);
-  // What the map costs, kept with it (nav.stats.main): the milliseconds on
-  // this thread gathering the kit's triangles, the bytes handed to the
-  // worker, and the wait from asking to having it.
-  const makeNav = async (includeWorkshop, progress = () => {}) => {
-    const t0 = performance.now();
-    let slices = 0;
-    const workshop = includeWorkshop ? world.garage : null;
-    // Parked navigation uses closed hoods and normal stance, independently
-    // of the recording frame that preceded the switch into free roam.
-    workshop?.applyDirectedState({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
-    const floorSources = (workshop?.collision.solids ?? []).map((s) => s.mesh).filter((m) => m?.name.startsWith("nav_garage_floor_"));
-    const kit = await gatherKit(parts.city.root, () => new Promise((resolve) => (slices++, requestAnimationFrame(resolve))), floorSources);
-    const main = { gatherMs: Math.round(performance.now() - t0), gatherSlices: slices + 1, sentBytes: kit.positions.byteLength + kit.index.byteLength };
-    const made = await buildInWorker(
-      {
-        ...kit,
-        ...solidBoxes(collision, workshop),
-        bounds,
-        walkFrom: [spawnWalk.at],
-        carFrom: [spawn.at],
-        carIn: Float32Array.from(carIn),
-        carRamps: Float32Array.from(carRamps),
-        diagnose: import.meta.env.DEV,
-        // Dev, `?navall`: the floors no flood reached are kept too, to see why.
-        keepAll: import.meta.env.DEV && new URLSearchParams(window.location.search).has("navall"),
-      },
-      progress,
-    );
-    main.waitMs = Math.round(performance.now() - t0);
-    made.stats.main = main;
-    return made;
-  };
-  let workshopNav = workshopReady();
-  const nav = await makeNav(workshopNav, (p) => onProgress(0.05 + 0.95 * p));
-  let disposed = false;
-  let navJob = 0;
-  let rebuilding = false;
-  const updateWorkshop = () => {
-    if (disposed) return;
-    if (!workshopReady()) {
-      workshopNav = false;
-      navJob++;
-      return;
-    }
-    if (workshopNav || rebuilding) return;
-    const job = ++navJob;
-    rebuilding = true;
-    makeNav(true).then((complete) => {
-      if (!disposed && job === navJob && workshopReady()) {
-        // All consumers retain this object. Publish the finished worker
-        // result in one task, then let the doorway open on the next frame.
-        Object.defineProperties(nav, Object.getOwnPropertyDescriptors(complete));
-        workshopNav = true;
-      }
-    }).catch(() => {
-      // A room-map failure only closes this doorway; avenue play continues.
-    }).finally(() => {
-      rebuilding = false;
-      if (job !== navJob) updateWorkshop();
-    });
-  };
-  const unwatchWorkshop = world.garage?.subscribe(updateWorkshop);
-  updateWorkshop();
-  Promise.resolve().then(() => world.garage?.prepare({ priority: "now" })).then(updateWorkshop, updateWorkshop);
+  // (A room that fails only leaves its doorway sealed; the streets go on.)
+  Promise.resolve().then(() => world.garage?.prepare({ priority: "now" })).catch(() => {});
 
   // ---- the traffic and the people ------------------------------------------
   // The cars brake for the player and are solid to them (yield.js): what
@@ -170,7 +116,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
   // (`self`: the S4's own, which is not pushed out of the S4 it is.)
   const portal = parts.city.anchors.get("anchor_garage_portal_door");
   const portalReady = Number(portal?.extras?.width) > 0 && Number(portal?.extras?.height) > 0;
-  const entryClosed = () => !portalReady || !workshopNav || !workshopReady();
+  const entryClosed = () => !portalReady || !workshopReady();
   // Missing portal metadata must not disable the city. Seal the known
   // street-facing envelope instead and keep garage entry unavailable.
   const x = portalReady ? portal.position.x : shelter?.position.x ?? 452;
@@ -199,6 +145,16 @@ export async function createRoam({ parts, world, reduced = false, city = { board
   const vehicle = createVehicle(withCars(true));
   const car = vehicle.car;
   const chase = createChase(nav, { reduced });
+  // What it leaves on the road: rubber, smoke (none with reduced motion)
+  // and its shadow.
+  const marks = createMarks(parts.scene);
+  const smoke = reduced ? null : createSmoke(parts.scene);
+  const shade = createShade(parts.scene);
+  const showTracks = (shown) => {
+    for (const drawn of [marks, smoke, shade]) if (drawn) drawn.mesh.visible = shown;
+    marks.clear();
+    smoke?.clear();
+  };
   const feet = createWalker(ground, { reduced });
   const walker = feet.w;
   // Where the player is and how fast, for whoever has to get out of the
@@ -207,6 +163,8 @@ export async function createRoam({ parts, world, reduced = false, city = { board
   const player = { afoot: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, car };
   const velocity = { x: 0, z: 0 };
   const input = { throttle: 0, brake: 0, steer: 0, hand: false };
+  // What a controller or the glass holds (the `analog` below).
+  const pushed = { ...REST };
   const parked = { throttle: 0, brake: 0, steer: 0, hand: true };
   const stride = { ahead: 0, side: 0, run: false };
   const keys = new Set();
@@ -274,6 +232,8 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     const lane = nearestLane(from.x, from.y, from.z);
     if (!lane) return;
     vehicle.place(lane.x, lane.z, lane.heading, lane.y);
+    marks.lift();
+    smoke?.clear();
     drive();
     jolt = reduced ? 0 : 0.7;
   };
@@ -348,9 +308,11 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     enter() {
       on = true;
       keys.clear();
+      Object.assign(pushed, REST);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
       vehicle.place(spawn.at[0], spawn.at[2], spawn.yaw ?? Math.PI, spawn.at[1]);
       mode = "drive";
+      showTracks(true);
       chase.reset();
       set({ roam: "drive", district: districtAt(car.x, car.z), prompt: "" });
     },
@@ -358,10 +320,12 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     leave() {
       on = false;
       keys.clear();
+      Object.assign(pushed, REST);
       if (document.pointerLockElement) document.exitPointerLock?.();
       parts.car?.endFree();
       yielding?.reset();
       parts.crowd?.avoid?.();
+      showTracks(false);
       set({ roam: "off", district: "", prompt: "", locked: false });
     },
     /**
@@ -386,23 +350,24 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       if (afoot) {
         // The car waits where it was left, brake on.
         vehicle.step(step, parked);
-        stride.ahead = ahead;
-        stride.side = -left;
+        stride.ahead = larger(ahead, pushed.throttle - pushed.brake);
+        stride.side = -larger(left, pushed.steer);
         stride.run = held("ShiftLeft", "ShiftRight");
         feet.step(step, stride);
         feet.pose(pose);
       } else {
         // Stopping to let the player out, unless he drives on.
-        if (stopping && ahead) stopping = false;
-        input.throttle = ahead > 0 ? 1 : 0;
-        input.brake = ahead < 0 ? 1 : 0;
-        input.steer = left;
-        input.hand = stopping || keys.has("Space");
+        mergeInput(ahead, left, keys.has("Space"), pushed, input);
+        if (stopping && (input.throttle > 0.1 || input.brake > 0.1)) stopping = false;
+        input.hand ||= stopping;
         vehicle.step(step, input);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
         if (car.knock > 2.5) chase.knock(car.knock);
         spec.roll = chase.frame(dt, car, pose, still);
       }
+      marks.frame(step, car);
+      smoke?.frame(step, car);
+      shade.frame(car, pose.position);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
       parts.car?.free(step, car);
       car.cut = false;
@@ -468,6 +433,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     setDown(x, z, heading, y = 0) {
       if (!stands({ x, y, z, heading })) return false;
       vehicle.place(x, z, heading, y);
+      marks.lift();
       drive();
       return true;
     },
@@ -478,9 +444,23 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       set({ roam: "walk" });
       return true;
     },
-    /** Every key let go (the window lost the keyboard). */
+    /**
+     * A controller's or the glass's own input, held until it is told
+     * otherwise: throttle and brake 0 to 1, steer -1 right to 1 left, hand
+     * the handbrake. Whichever of this and the keys is pushed further is
+     * what the car gets. With nothing given, all of it is let go. On foot
+     * throttle and brake are ahead and back, and steer is sideways.
+     */
+    analog({ throttle = 0, brake = 0, steer = 0, hand = false } = {}) {
+      pushed.throttle = clamp(throttle, 0, 1);
+      pushed.brake = clamp(brake, 0, 1);
+      pushed.steer = clamp(steer, -1, 1);
+      pushed.hand = Boolean(hand);
+    },
+    /** Everything let go (the window lost the keyboard). */
     release() {
       keys.clear();
+      Object.assign(pushed, REST);
     },
     /** A drag on the city: swing the camera round the car, or on foot
      *  turn the head (the way the mouse goes). */
@@ -499,14 +479,15 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       chase.zoom(delta);
     },
     dispose() {
-      disposed = true;
-      navJob++;
-      unwatchWorkshop?.();
+      clearInterval(watching);
       if (on) {
         parts.car?.endFree();
         yielding?.reset();
         parts.crowd?.avoid?.();
       }
+      marks.dispose();
+      smoke?.dispose();
+      shade.dispose();
       on = false;
     },
   };
