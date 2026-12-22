@@ -1143,7 +1143,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     const raining = env.wet && night && pour >= 0;
     shared.uRain.value = raining ? pour : 0;
     shared.uHero.value = alwaysDirected || directed ? 0 : 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(heroFit.position), 4, 24);
-    post.setBrush(shared.uHero.value);
     rain?.setCameraVelocity(shutter.fresh ? motion.vel : null, camera, dt);
     rain?.update(flow, camera, raining, pour);
     splash?.update(camera, shared.uRain.value > 0, car?.car);
@@ -1156,6 +1155,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     ncart?.update();
     megabuilding?.update();
     trauma?.update();
+    post.setBrush(shared.uHero.value, trauma?.craft);
     heroes?.update();
     crew?.update();
     traffic?.update(flow, env.traffic);
