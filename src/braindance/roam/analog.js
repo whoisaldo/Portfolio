@@ -14,11 +14,13 @@ export const larger = (a, b) => (Math.abs(b) > Math.abs(a) ? b : a);
 /**
  * The keys and the analogue controls as one input for the car. `ahead` and
  * `left` are the keys', -1, 0 or 1 each; `analog` is what roam.analog() was
- * last told. Written into `out`.
+ * last told. Written into `out`. With both pedals down (two thumbs on the
+ * glass) the brake has it.
  */
 export function mergeInput(ahead, left, hand, analog, out) {
   out.throttle = larger(ahead > 0 ? 1 : 0, analog.throttle);
   out.brake = larger(ahead < 0 ? 1 : 0, analog.brake);
+  if (out.throttle > 0.5 && out.brake > 0.5) out.throttle = 0;
   out.steer = larger(left, analog.steer);
   out.hand = Boolean(hand || analog.hand);
   return out;

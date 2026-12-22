@@ -1,8 +1,8 @@
 // src/braindance/roam/smoke.js: the S4's tyre smoke, drawn and not
 // simulated.
 //
-// Flat lilac-white puffs with a hard edge and a navy line round them, as a
-// cel would have them. Each is a handful of round lobes that swell, come
+// Flat lilac-white puffs with a hard-edged violet shadow along their feet and
+// a navy line round them, as a cel would have them. Each is a handful of round lobes that swell, come
 // apart into smaller blobs and shrink away. It moves on twos: the puffs
 // change twelve times a second and hold between, while the car they come
 // off stays at the frame rate.
@@ -15,8 +15,9 @@ import { INK } from "./marks.js";
 
 const MOST = 24;
 const TWOS = 1 / 12; // seconds a drawing holds
-const LIFE = 11; // drawings
+const LIFE = 8; // drawings
 const FILL = "#e8e4ff";
+const SHADE = "#8d84c4";
 const LINE = 0.028; // metres
 
 const fract = (v) => v - Math.floor(v);
@@ -35,7 +36,7 @@ export function createSmoke(scene) {
     name: "tyre_smoke",
     transparent: true,
     depthWrite: false,
-    uniforms: { uFill: { value: new THREE.Color(FILL) }, uInk: { value: new THREE.Color(INK) } },
+    uniforms: { uFill: { value: new THREE.Color(FILL) }, uShade: { value: new THREE.Color(SHADE) }, uInk: { value: new THREE.Color(INK) } },
     vertexShader: /* glsl */ `
       attribute vec4 place;
       attribute vec3 life;
@@ -54,6 +55,7 @@ export function createSmoke(scene) {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uFill;
+      uniform vec3 uShade;
       uniform vec3 uInk;
       varying vec2 vAt;
       varying vec3 vLife;
@@ -64,18 +66,24 @@ export function createSmoke(scene) {
         // Whole at first; from half its life the lobes draw apart and shrink.
         float apart = smoothstep(0.4, 1.0, age);
         float d = 9.0;
+        float lit = 9.0;
         for (int i = 0; i < 6; i++) {
           float n = vLife.y * 17.0 + float(i);
           float turn = (float(i) + hash(n)) * 1.0472 + vLife.y;
           float out_ = i == 0 ? 0.12 : 0.42 + 0.22 * hash(n + 0.3) + 0.55 * apart * (0.5 + hash(n + 0.7));
           float r = (i == 0 ? 0.62 : 0.3 + 0.2 * hash(n + 0.5)) * (1.0 - apart * (0.75 + 0.35 * hash(n + 0.9)));
-          if (r > 0.02) d = min(d, length(vAt - out_ * vec2(cos(turn), sin(turn) * 0.8)) - r);
+          if (r <= 0.02) continue;
+          vec2 at = vAt - out_ * vec2(cos(turn), sin(turn) * 0.8);
+          d = min(d, length(at) - r);
+          // The light is from over its left shoulder: what of each lobe it
+          // does not reach is the shadow.
+          lit = min(lit, length(at - r * vec2(-0.22, 0.38)) - r * 0.82);
         }
         float px = length(vec2(dFdx(vAt.x), dFdy(vAt.x)));
         if (vLife.z > 0.5) d -= max(${LINE.toFixed(3)} / vSize, 1.5 * px);
         float a = clamp(0.5 - d / px, 0.0, 1.0);
         if (a < 0.01) discard;
-        gl_FragColor = vec4(vLife.z > 0.5 ? uInk : uFill, a);
+        gl_FragColor = vec4(vLife.z > 0.5 ? uInk : mix(uFill, uShade, clamp(0.5 + lit / px, 0.0, 1.0)), a);
       }`,
   });
   const mesh = new THREE.Mesh(geometry, material);
@@ -127,7 +135,7 @@ export function createSmoke(scene) {
           const seed = fract(++count * 0.618);
           // Off the tyre and dragged along after it, so the cloud hangs
           // about the wheels before the car leaves it.
-          const share = 0.7 + 0.25 * seed;
+          const share = 0.45 + 0.3 * seed;
           const travel = car.heading - Math.atan2(car.slide, car.v);
           Object.assign(p, {
             age: 0,
@@ -136,7 +144,7 @@ export function createSmoke(scene) {
             z: w.z + (fract(seed * 7) - 0.5) * 0.4,
             vx: Math.sin(travel) * pace * share,
             vz: Math.cos(travel) * pace * share,
-            size: 0.46 + 0.3 * fract(seed * 13) + 0.25 * Math.min(1, pace / 25),
+            size: 0.24 + 0.2 * fract(seed * 13) + 0.12 * Math.min(1, pace / 25),
             seed,
           });
         }

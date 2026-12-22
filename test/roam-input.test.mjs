@@ -115,3 +115,9 @@ test("the tyres squeal from 6 degrees up to full at 25, and never standing", () 
   assert.equal(squealLevel(60 * rad, 20), 1);
   assert.equal(squealLevel(60 * rad, 0), 0);
 });
+
+test("with both pedals down the brake has it", () => {
+  assert.equal(merged(0, 0, false, { throttle: 1, brake: 1 }).throttle, 0);
+  assert.equal(merged(1, 0, false, { brake: 1 }).throttle, 0);
+  assert.equal(merged(1, 0, false, { brake: 0.25 }).throttle, 1);
+});
