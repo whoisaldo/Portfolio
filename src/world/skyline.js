@@ -44,6 +44,7 @@ import { ADVERT, createSkyColumns } from "./sky-columns.js";
 import { BOX, createFarStreet } from "./far-street.js";
 import { createSkyWords, LOGOS } from "./sky-words.js";
 import { LANES } from "./traffic-sky.js";
+import { createPaintedSky } from "./painted-sky.js";
 
 // Rectangles (x0, z0, x1, z1) the far city stays out of: the kit's whole
 // footprint (BIBLE.md), so it starts behind the last lot line every street
@@ -128,6 +129,10 @@ const CLOUD_H = 520;
 // foot); over it, a tower.
 const TOWER_FROM = 60;
 // What stands on a roof, by kind (see roofKits).
+// Where the city is drawn as cel animation the far city is a painting
+// (painted-sky.js). Only the first streets past the kit are still built:
+// what stands within this of its last lot line, in metres.
+const BUILT_TO = 130;
 const KIT = { home: 0, plant: 1, mast: 2, sign: 3 };
 // The rooftop signs' neon, the kit's own colours.
 const SIGN_NEON = ["#ff2e88", "#27dcf2", "#ffb254", "#a24bff", "#39ff9a", "#ff3fd2", "#2f6bff", "#fcee0a"];
@@ -570,6 +575,9 @@ export async function createSkyline(scene, shared, { count = 2600, keepOut = [],
   // And its signs' words, which ride with the adverts into every material
   // that draws a board.
   const words = createSkyWords();
+  // Drawn as cel animation, the sky and the far city are a painting: what
+  // it stands for is not built. (A phone keeps its city, and fetches none.)
+  const painted = shared.uCel.value > 0 && count >= 2000;
   // (1 for a free eye, 0 at the page's own lenses: what the far city's air
   // does past the districts' veil is for the eyes that roam.)
   const farFree = { value: 1 };
@@ -2077,6 +2085,22 @@ export async function createSkyline(scene, shared, { count = 2600, keepOut = [],
     const foot = belly < Infinity ? belly + 24 : 0;
     box(BOX.screen, x, (foot + h * 0.72) / 2, z, w * 0.8, h * 0.72 - foot, w * 0.8, (seed - 0.5) * 0.5, [seed, [0, 0, 1, 0, 2, 3][tone % 6], 0, columnHeld(x, z) ? 1 : 0]);
   }
+  if (painted) {
+    lots.forEach((b, i) => {
+      if (!b.gone && gapOf(b) > BUILT_TO) lots[i] = { ...b, gone: true };
+    });
+    // What was hung on a tower, or stood on its roof, goes with it.
+    const kept = lots.filter((b) => !b.gone);
+    const stays = (x, y, z) => gapOf({ x, z }) <= BUILT_TO && (y < 12 || kept.some((b) => b.h > y - 45 && Math.hypot(b.x - x, b.z - z) < Math.hypot(b.w, b.d) / 2 + 6));
+    const keep = (list, width, y) => {
+      let n = 0;
+      for (let i = 0; i < list.length; i += width) if (stays(list[i], y(i), list[i + 2])) for (let c = 0; c < width; c++) list[n++] = list[i + c];
+      list.length = n;
+    };
+    keep(boxes, 12, (i) => boxes[i + 1] - boxes[i + 5] / 2);
+    keep(tips, 3, (i) => tips[i + 1]);
+    columns.length = 0;
+  }
   const skyColumns = createSkyColumns(scene, shared, columns, { reduced, ads, held: columnHeld });
 
   // The dome's lamps, as GLSL the slabs share: a lamp every eleven and a
@@ -3580,11 +3604,16 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
   // The moon's disc (moon.js) is added onto whatever the dome draws behind
   // it, so the dome reads where it hangs and how big from the disc's own
   // uniforms and lights the sky round it, never under it.
+  let moonCard = null;
   let moonAt = { uMoonC: { value: new THREE.Vector3() }, uMoonR: { value: 0 } };
   scene.traverse((o) => {
-    for (const m of [].concat(o.material ?? [])) if (m.name === "moon" && m.uniforms?.uCenter) moonAt = { uMoonC: m.uniforms.uCenter, uMoonR: m.uniforms.uRadius };
+    for (const m of [].concat(o.material ?? [])) if (m.name === "moon" && m.uniforms?.uCenter) {
+      moonAt = { uMoonC: m.uniforms.uCenter, uMoonR: m.uniforms.uRadius };
+      moonCard = o;
+    }
   });
-  const sky = new THREE.Mesh(skyGeo, new THREE.ShaderMaterial({
+  const painting = painted ? createPaintedSky(scene, shared, { reduced, moonCard, moonUniforms: moonCard && { ...moonAt, uShow: moonCard.material.uniforms.uShow } }) : null;
+  const sky = painting?.sky ?? new THREE.Mesh(skyGeo, new THREE.ShaderMaterial({
     uniforms: { ...shared, ...moonAt, uHold: { value: 0 }, uFarFree: farFree, uMotion: { value: reduced ? 0 : 1 } },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -4113,7 +4142,8 @@ ${colGlow.join("\n")}
       camera.getWorldDirection(look);
       const pitch = Math.asin(Math.max(-1, Math.min(1, look.y))) * (180 / Math.PI);
       const { smoothstep } = THREE.MathUtils;
-      sky.material.uniforms.uHold.value = (1 - smoothstep(camera.position.distanceTo(CONTACT_EYE), 4, 12)) * smoothstep(camera.fov ?? 0, 28, 34) * smoothstep(pitch, 3, 5.5) * (1 - smoothstep(pitch, 19, 22));
+      painting?.update(camera);
+      if (!painting) sky.material.uniforms.uHold.value = (1 - smoothstep(camera.position.distanceTo(CONTACT_EYE), 4, 12)) * smoothstep(camera.fov ?? 0, 28, 34) * smoothstep(pitch, 3, 5.5) * (1 - smoothstep(pitch, 19, 22));
       farFree.value = Math.min(...PAGE_EYES.map((e) => smoothstep(camera.position.distanceTo(e), 2, 6)));
       beaconMat.uniforms.uPixel.value = pixelRatio;
       camera.updateMatrixWorld();
@@ -4135,6 +4165,8 @@ ${colGlow.join("\n")}
       squares.geometry.dispose();
       material.dispose();
       skyGeo.dispose();
+      painting?.dispose();
+      sky.geometry.dispose();
       sky.material.dispose();
     },
   };
