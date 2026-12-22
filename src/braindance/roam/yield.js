@@ -34,7 +34,7 @@
 // its place.
 import * as THREE from "three";
 import { KINDS, BIKES, FIXED } from "../../world/traffic-park.js";
-import { CAR } from "./nav.js";
+import { CAR, WALK } from "./nav.js";
 import { GRIP, LEAN, MOVING, PARKED, SETTLE, SHOVED, THROWN, createShove, launch, lever, moveShove, offWall, share } from "./collide.js";
 
 const SPACING = 2; // metres between the places a car looks at down its line
@@ -167,7 +167,7 @@ export function createYield(traffic, nav = null) {
     if (!nav) return true;
     for (let k = -1; k <= 1; k++) {
       const d = k * (m.hl - m.hw);
-      if (!nav.fits(at.x + at.fx * d, at.z + at.fz * d, m.hw * 0.9, m.y, CAR, 0.6)) return false;
+      if (!nav.fits(at.x + at.fx * d, at.z + at.fz * d, m.hw * 0.9, m.y, lean.wedged ? WALK : CAR, 0.6)) return false;
     }
     return true;
   };
@@ -210,8 +210,10 @@ export function createYield(traffic, nav = null) {
   // What the S4 leans on: the car, where they meet, seconds since they last
   // did, and how fast it is being pushed. `held`: seconds the S4 has got
   // nowhere from (atX, atZ) for all that; `boxed`: for so long that whatever
-  // is round it gives as well, until it is out.
-  const lean = { m: null, x: 0, z: 0, since: 0, v: 0, held: 0, atX: 0, atZ: 0, boxed: false };
+  // is round it gives as well, until it is out. `tried`: seconds it has leant
+  // on things in all without getting away from (inX, inZ), reversing or not;
+  // `wedged`: for so long that they go over the kerb.
+  const lean = { m: null, x: 0, z: 0, since: 0, v: 0, held: 0, atX: 0, atZ: 0, boxed: false, tried: 0, inX: 0, inZ: 0, wedged: false };
   let pushed = [];
   // The S4 and two metres of road ahead of it.
   const way = { x: 0, y: 0, z: 0, fx: 0, fz: 1, hl: 3.36, hw: 1 };
@@ -225,7 +227,7 @@ export function createYield(traffic, nav = null) {
   // (How many of a car's corners are off the road.)
   const kerbed = (c) => {
     let n = 0;
-    if (nav) for (const l of [-c.hl, c.hl]) for (const w of [-c.hw, c.hw]) if (!nav.fits(c.x + c.fx * l + c.fz * w, c.z + c.fz * l - c.fx * w, 0.05, c.y, CAR, 0.6)) n++;
+    if (nav) for (const l of [-c.hl, c.hl]) for (const w of [-c.hw, c.hw]) if (!nav.fits(c.x + c.fx * l + c.fz * w, c.z + c.fz * l - c.fx * w, 0.05, c.y, lean.wedged ? WALK : CAR, 0.6)) n++;
     return n;
   };
   /** The car in the way of `m` standing at `at`; "wall" if it is not a car,
@@ -390,6 +392,7 @@ export function createYield(traffic, nav = null) {
     Object.assign(way, { x: car.x + fx, y: car.y, z: car.z + fz, fx, fz });
     Object.assign(s4, { x: car.x, z: car.z, fx, fz });
     if (lean.m && lean.since > 0.12 && !(lean.v && meet(way, lean.m))) lean.m = null;
+    if (Math.hypot(car.x - lean.inX, car.z - lean.inZ) > 1.5) Object.assign(lean, { inX: car.x, inZ: car.z, tried: 0, wedged: false });
     if (!lean.m || !(car.press > LEAN) || player.afoot) {
       lean.v = lean.held = 0;
       lean.boxed = false;
@@ -400,7 +403,9 @@ export function createYield(traffic, nav = null) {
         Object.assign(lean, { atX: car.x, atZ: car.z, held: 0, boxed: false });
       }
       lean.held += dt;
-      if (lean.held > SHOVED.waits) lean.boxed = true;
+      lean.tried += dt;
+      if (lean.tried > SHOVED.wedged) lean.wedged = true;
+      if (lean.held > SHOVED.waits || lean.wedged) lean.boxed = true;
       const was = lean.v;
       lean.v = Math.min(SHOVED.most, was + SHOVED.gains * dt);
       // (One that is across the road has further to go.)
