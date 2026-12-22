@@ -268,9 +268,14 @@ export const CEL_CAR = /* glsl */ `
         }
         else if (k == 9) { col = ${c("#ffb52e")} * mix(0.6, 1.0, step(abs(vLocal.x), 0.24)); glow = 1.0; }
         else if (k == 8 && vLocal.y >= uBoxMax.y - 0.1) {
-          // The bar: red on one side, blue on the other, trading places.
+          // The bar: red on one side, blue on the other, trading places
+          // (three times in two seconds; never, under reduced motion).
+          #ifdef CALM
+          float flip = 1.0;
+          #else
           float flip = step(0.0, sin(uTime * 9.0 + vLocal.z * 0.1)) * 2.0 - 1.0;
-          col = mix(vec3(1.0, 0.04, 0.08), vec3(0.1, 0.25, 1.0), step(0.0, vLocal.x * flip)) * (1.2 + 0.8 * step(0.5, fract(uTime * 4.0)));
+          #endif
+          col = mix(vec3(1.0, 0.04, 0.08), vec3(0.1, 0.25, 1.0), step(0.0, vLocal.x * flip)) * 1.6;
           glow = 1.0;
         }
         else col = ${c("#14172a")};

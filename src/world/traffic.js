@@ -1220,7 +1220,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
       }
     `,
   };
-  if (cel) carShader.defines = { CEL: 1 };
+  if (cel) carShader.defines = reduced ? { CEL: 1, CALM: 1 } : { CEL: 1 };
   const carUniforms = { ...shared };
   // The AVs: gunmetal and tinted glass giving back the lit city under them
   // and the haze over it, most at a glancing angle; their lamps, thrusters
