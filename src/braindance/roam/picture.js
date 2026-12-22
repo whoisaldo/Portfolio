@@ -295,13 +295,15 @@ export function createPicture() {
       u("uDrag").value = plain ? 1 : 0;
       clock += dt;
       const tick = Math.floor(clock / TWOS);
-      const n = linesAt(speed);
+      // (A shove out of a slide draws as many as a good deal more speed.)
+      const felt = speed > 0 ? speed + 16 * (car?.boost ?? 0) : 0;
+      const n = linesAt(felt);
       if (tick !== last || (n && !count)) {
         count = n;
         redraw();
         last = tick;
       }
-      u("uSpeed").value = Math.min(1, Math.max(0, (speed * 3.6 - LINES_FROM) / (LINES_ALL - LINES_FROM)));
+      u("uSpeed").value = Math.min(1, Math.max(0, (felt * 3.6 - LINES_FROM) / (LINES_ALL - LINES_FROM)));
       if (to) ahead.copy(to);
       if (impact && !(u("uImpact").value > 0)) {
         hit.copy(at);
