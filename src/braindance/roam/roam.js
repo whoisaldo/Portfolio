@@ -427,6 +427,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     /** The car goes back to the recording. */
     leave() {
       on = false;
+      parts.car?.riders?.(0, null);
       keys.clear();
       Object.assign(pushed, REST);
       if (document.pointerLockElement) document.exitPointerLock?.();
@@ -482,6 +483,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       smoke?.frame(step, car);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
       parts.car?.free(step, ride.frame(car, stance.s));
+      parts.car?.riders?.(step, afoot ? null : car);
       shouts.frame(step, pose);
       const pace = Math.hypot(car.v, car.slide);
       if (pace > 1) ahead3.set(car.x + (velocity.x / pace) * 400, car.y + 1.1, car.z + (velocity.z / pace) * 400);
