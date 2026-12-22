@@ -9,7 +9,7 @@
   background: #ff8a1e;
   color: #04050f;
 }
-.drive-card-art { position: absolute; inset: 0; width: 100%; height: 86%; }
+.drive-card-art { position: absolute; inset: 0; width: 100%; height: 86%; overflow: visible; }
 .drive-card-foot {
   position: absolute;
   inset: auto 0 0;
