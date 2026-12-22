@@ -25,11 +25,14 @@
 // and turned by what moved them, and what it was carrying into the wall is
 // taken off its velocity, so it slides along a wall and does not stick to
 // it. Each frame is cut into steps no longer than a third of a metre, so no
-// speed carries it through anything, and a step that would leave its
+// speed carries it through anything (a wall met squarely gives a little
+// back). Another car is not a wall: the two share what they were carrying
+// (`strike`, collide.js), and the hit turns the nose. A step that would leave its
 // middle over ground wheels cannot stand on is not taken at all: the car
-// is put back where it stood. Its height, pitch and roll are the ground's
-// under its four wheels.
+// is put back where it stood. Its height, slope and camber are the ground's
+// under its four wheels; how the body sits on them is stance.js's.
 import { CAR } from "./nav.js";
+import { noseTurn, offWall } from "./collide.js";
 
 // The S4 B8.5: 4.72 m long, 1.83 wide, 2.81 between the axles.
 const WHEELBASE = 2.81;
@@ -106,8 +109,6 @@ export function createVehicle(nav) {
     y: 0,
     z: 0,
     heading: 0,
-    pitch: 0,
-    roll: 0,
     // Metres a second along the nose (what the speedometer shows) and to
     // its right; the ground velocity is both.
     v: 0,
@@ -129,13 +130,24 @@ export function createVehicle(nav) {
     slip: 0,
     sliding: false,
     // Where the rear wheels, left and right, stand on the ground, and how
-    // the ground lies under the car (`pitch` and `roll` have the springs in).
+    // the ground lies under the car.
     rear: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }],
     slope: 0,
     camber: 0,
-    // The hardest knock this frame, m/s into a wall, and whether it touched.
+    // What throws the body about on its springs (stance.js): m/s2 to its
+    // left, m/s2 along its nose, and the nod after a change.
+    across: 0,
+    surge: 0,
+    nod: 0,
+    // The hardest knock this frame, the m/s it took off; whether it touched;
+    // and where that knock was, which way it pushed, how fast the two met
+    // and whether it was a car. `rub` is how fast it is going along what it
+    // touches, m/s, and `at` where and which way that pushes.
     knock: 0,
     touching: false,
+    hit: { x: 0, y: 0, z: 0, nx: 0, nz: 0, closing: 0, car: false },
+    rub: 0,
+    at: { x: 0, y: 0, z: 0, nx: 0, nz: 0 },
   };
   // The ground velocity, world.
   let vx = 0;
@@ -150,7 +162,22 @@ export function createVehicle(nav) {
   let shiftFrom = 0; // the rpm a change began at
   let clutch = 0; // the revs a standing start is given, 0..1
   let bob = 9; // seconds since the last change ended
-  const p = { x: 0, z: 0, nx: 0, nz: 0 };
+  // How far the last hit has still to turn the nose.
+  let swung = 0;
+  // (`body`: the car that moved it, if it was a car and not the map.)
+  const p = { x: 0, z: 0, nx: 0, nz: 0, body: null };
+  const knocked = (off, x, z, nx, nz, closing = off, other = false) => {
+    if (off <= car.knock) return;
+    car.knock = off;
+    Object.assign(car.hit, { x, y: car.y + 0.5, z, nx, nz, closing, car: other });
+  };
+  // Along the flank of something: what is left of the way it was going.
+  const rubbed = (x, z, nx, nz) => {
+    const along = Math.abs(vx * -nz + vz * nx);
+    if (along <= car.rub) return;
+    car.rub = along;
+    Object.assign(car.at, { x, y: car.y + 0.32, z, nx, nz });
+  };
 
   const groundAt = (x, z) => {
     const h = nav.ground(x, z, car.y, CAR, 0.8);
@@ -164,7 +191,7 @@ export function createVehicle(nav) {
     car.heading = heading;
     const h = nav.ground(x, z, y, CAR, 1.5);
     car.y = h === h ? h : y;
-    car.v = car.slide = car.steer = car.ds = car.pitch = car.roll = 0;
+    car.v = car.slide = car.steer = car.ds = car.across = car.surge = car.nod = car.rub = 0;
     car.brake = car.reverse = car.knock = 0;
     car.touching = false;
     car.gear = 1;
@@ -172,7 +199,7 @@ export function createVehicle(nav) {
     car.shifting = car.throttle = car.slip = 0;
     car.sliding = drifting = false;
     car.slope = car.camber = 0;
-    vx = vz = wheel = yaw = surge = clutch = 0;
+    vx = vz = wheel = yaw = surge = clutch = swung = 0;
     bob = 9;
     car.cut = true;
   };
@@ -206,7 +233,7 @@ export function createVehicle(nav) {
    */
   const step = (dt, input) => {
     car.ds = 0;
-    car.knock = 0;
+    car.knock = car.rub = 0;
     car.touching = false;
     if (dt <= 0) return car;
     const speed0 = Math.hypot(vx, vz);
@@ -221,6 +248,12 @@ export function createVehicle(nav) {
       let fz = Math.cos(car.heading);
       let v = vx * fx + vz * fz;
       let slide = vx * -fz + vz * fx;
+
+      if (swung) {
+        const turn = swung * (1 - Math.exp(-h * 24));
+        car.heading += turn;
+        swung = Math.abs(swung - turn) < 1e-4 ? 0 : swung - turn;
+      }
 
       const speed = Math.hypot(v, slide);
       // The nose against the travel: positive with the tail out to the
@@ -329,9 +362,23 @@ export function createVehicle(nav) {
           p.z = car.z + fz * d + fx * side;
           const px = p.x;
           const pz = p.z;
-          if (!nav.resolve(p, radius, car.y - Math.sin(car.pitch) * d, CAR, 0.6)) continue;
+          p.body = null;
+          if (!nav.resolve(p, radius, car.y - Math.sin(car.slope) * d, CAR, 0.6)) continue;
           any = true;
           car.touching = true;
+          if (p.body) {
+            // Another car: clear of it, and what each was carrying shared.
+            car.x += p.x - px;
+            car.z += p.z - pz;
+            const hit = nav.strike(p.body, p.x, p.z, vx, vz);
+            rubbed(p.x - p.body.nx * radius, p.z - p.body.nz * radius, p.body.nx, p.body.nz);
+            if (!hit) continue;
+            vx += hit.nx * hit.off;
+            vz += hit.nz * hit.off;
+            swung = noseTurn((hit.z - car.z) * fx - (hit.x - car.x) * fz, hit.off) || swung;
+            knocked(hit.off, hit.x, hit.z, hit.nx, hit.nz, hit.closing, true);
+            continue;
+          }
           yaw *= Math.exp(-h * 12);
           const mx = p.x - px;
           const mz = p.z - pz;
@@ -353,9 +400,11 @@ export function createVehicle(nav) {
           const nz = mz / len;
           const into = vx * nx + vz * nz;
           if (into < 0) {
-            vx -= into * nx;
-            vz -= into * nz;
-            car.knock = Math.max(car.knock, -into);
+            const off = offWall(-into, Math.hypot(vx, vz));
+            vx += off * nx;
+            vz += off * nz;
+            knocked(off, p.x - nx * radius, p.z - nz * radius, nx, nz, -into);
+            rubbed(p.x - nx * radius, p.z - nz * radius, nx, nz);
             const scrub = Math.exp(-h * 1.2);
             vx *= scrub;
             vz *= scrub;
@@ -382,7 +431,8 @@ export function createVehicle(nav) {
         car.x = fromX;
         car.z = fromZ;
         car.heading = fromHeading;
-        car.knock = Math.max(car.knock, Math.hypot(vx, vz));
+        const was = Math.hypot(vx, vz);
+        if (was > 0) knocked(was, car.x + (vx / was) * 2.3, car.z + (vz / was) * 2.3, -vx / was, -vz / was);
         vx = vz = yaw = 0;
         car.touching = true;
         break;
@@ -410,18 +460,11 @@ export function createVehicle(nav) {
     Object.assign(car.rear[1], { x: car.x - fx * AXLE + rx, y: rr, z: car.z - fz * AXLE + rz });
     const k = 1 - Math.exp(-dt * 18);
     car.y += ((fl + fr + rl + rr) / 4 - car.y) * k;
-    // And how it sits on its springs: down at the nose under the brake, up
-    // under power, leaning out of a turn, with a nod after each change.
-    const accel = (car.v - was) / dt;
-    const lean = clamp(leaning * 0.0036, -0.045, 0.045);
-    const nod = Math.exp(-bob * 7) * Math.sin(bob * 19) * 0.016;
+    car.across = leaning;
+    car.surge = surge;
+    car.nod = -Math.exp(-bob * 7) * Math.sin(bob * 19) * 0.016;
     const slope = -Math.atan2((fl + fr - rl - rr) / 2, WHEELBASE);
     const camber = Math.atan2((fl + rl - fr - rr) / 2, TRACK);
-    const wantPitch = slope + clamp(-accel * 0.0022, -0.03, 0.03) - nod;
-    const wantRoll = camber + lean;
-    const kb = 1 - Math.exp(-dt * 10);
-    car.pitch += (wantPitch - car.pitch) * kb;
-    car.roll += (wantRoll - car.roll) * kb;
     car.slope += (slope - car.slope) * k;
     car.camber += (camber - car.camber) * k;
     car.brake = (input.brake > 0 && was > 0.4) || (input.throttle > 0 && was < -0.3) || input.hand ? 1 : 0;
@@ -438,6 +481,14 @@ export function createVehicle(nav) {
       out.x = vx;
       out.z = vz;
       return out;
+    },
+    /** Set it going, metres a second over the ground (the playtest's and
+     *  the tests' way to a speed without the road to it). */
+    push(x, z) {
+      vx = x;
+      vz = z;
+      car.v = vx * Math.sin(car.heading) + vz * Math.cos(car.heading);
+      car.slide = vz * Math.sin(car.heading) - vx * Math.cos(car.heading);
     },
     /** Take speed off (something soft in the way): the share kept. */
     slow(keep) {

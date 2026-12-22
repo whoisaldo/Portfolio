@@ -409,11 +409,6 @@ export function createSounds(audio) {
     cut() {
       burst(0.09, 0.025, 3000);
     },
-    /** The car against something, 0..1 by how hard (free roam). */
-    thud(k) {
-      burst(0.16, 0.03 + 0.08 * k, 190);
-      blip(70, 0.12, "sine", 0.03 + 0.07 * k, 0.6);
-    },
     tick() {
       blip(1600, 0.03, "square", 0.015);
     },
