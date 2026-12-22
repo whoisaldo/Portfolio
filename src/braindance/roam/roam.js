@@ -44,10 +44,11 @@ import { berth } from "./collide.js";
 import { HARD, createBeats } from "./beats.js";
 import { createStance, createRide } from "./stance.js";
 import { createSparks } from "./sparks.js";
-import { HITS, LIFTS, createShouts } from "./shouts.js";
+import { COMING, HITS, LIFTS, LOST, createShouts } from "./shouts.js";
 import { createCrunch } from "./crunch.js";
 import { REST, larger, mergeInput } from "./analog.js";
 import { createZip } from "./zip.js";
+import { createChaseBikers } from "./chase-bikers.js";
 import { ROAM, nextLight } from "./words.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
@@ -184,8 +185,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const shouts = createShouts(picture);
   const crunch = createCrunch(audio);
   const zip = createZip(audio);
+  // The two who come after it.
+  const bikers = createChaseBikers({ parts, nav, graph, yielding, reduced });
   const passes = createPasses({ picture, crunch, reduced });
   await picture.warm(parts.renderer).catch(() => {});
+  await bikers.warm(parts.renderer).catch(() => {});
   await sandevistan.load({ car: parts.car?.car, scene: parts.scene, renderer: parts.renderer }).catch(() => {});
   // The seconds of this frame the S4 moves for, and the world.
   let moving = 0;
@@ -275,6 +279,26 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       for (const d of [1.4, -1.4]) smoke?.puff(car.x + fx * d + fz * out * 0.9, car.y, car.z + fz * d - fx * out * 0.9, fz * out, -fx * out, 3, 0.85);
     }
     sparks.frame(slow, scraping ? touch : null, rub, velocity.x, velocity.z);
+  };
+  /** What the bikers did in a frame: a word as they come and as they are
+   *  lost, and their one blow each time one draws level. */
+  const fought = (pose) => {
+    for (const { what, x, y, z, nx, nz } of bikers.events) {
+      if (what === "strike") {
+        sparks.strike({ x, y, z }, nx, nz, reduced ? 0.1 : 0.45, velocity.x, velocity.z);
+        crunch.hit(0.3);
+        if (reduced) continue;
+        vehicle.push(velocity.x + nx * 1.6, velocity.z + nz * 1.6);
+        chase.kick(nx, nz, 0.35);
+      } else if (what === "down") crunch.hit(0.5);
+      else if (!reduced) {
+        const ahead = 0.3;
+        const fx = Math.sin(car.heading);
+        const fz = Math.cos(car.heading);
+        const side = (pose.target.x - pose.position.x) * fz - (pose.target.z - pose.position.z) * fx >= 0 ? 1 : -1;
+        shouts.say(what === "begin" ? COMING : LOST, x - fz * 2.2 * side + velocity.x * ahead, y + 1.7, z + fx * 2.2 * side + velocity.z * ahead, { side, big: 0.85 });
+      }
+    }
   };
   const feet = createWalker(ground, { reduced });
   const walker = feet.w;
@@ -464,6 +488,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     stance: stance.s,
     beats,
     shouts,
+    bikers,
+    /** The rear-view screen, over the finished picture. */
+    over(renderer) {
+      bikers.over(renderer, !bd.hud || bd.mode === "photo");
+    },
     /** Into the S4 at the foot of the avenue. */
     enter() {
       on = true;
@@ -474,6 +503,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       mode = "drive";
       showTracks(true);
       chase.reset();
+      bikers.enter(car);
       set({ roam: "drive", show: false, district: districtAt(car.x, car.z), prompt: "" });
       // (?light=day starts there.)
       const asked = new URLSearchParams(window.location.search).get("light") ?? "night";
@@ -492,6 +522,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       ride.clear();
       picture.clear();
       showTracks(false);
+      bikers.hide();
       lightUp("night");
       set({ roam: "off", district: "", prompt: "", locked: false });
     },
@@ -542,6 +573,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         passes.show(step, car, by, pose);
         struck(step, pose, slow);
       }
+      vehicle.velocity(velocity);
+      bikers.frame(slow, still ? 0 : dt, { car, vx: velocity.x, vz: velocity.z, pose, allowed: !afoot && !spec.garage.active && Math.hypot(car.x - bay.x, car.z - bay.z) > 45 });
+      fought(pose);
       marks.frame(step, car);
       smoke?.frame(slow, car);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
@@ -607,9 +641,14 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     /**
      * A key down or up, by its code. True if it was one of roam's: the
      * keys it holds (see HELD), R (the car back on the nearest road), F (out
-     * of the car, or into it), C (the other camera) and L (the next light).
+     * of the car, or into it), C (the other camera), L (the next light) and
+     * B (the bikers, at once).
      */
     key(code, down, repeat = false) {
+      if (code === "KeyB") {
+        if (down && !repeat && mode === "drive") bikers.call();
+        return true;
+      }
       if (code === "KeyR" || code === "KeyF" || code === "KeyC") {
         if (down && !repeat) ({ KeyR: reset, KeyF: toggleCar, KeyC: toggleShow })[code]();
         return true;
@@ -696,6 +735,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       zip.dispose();
       ride.dispose();
       picture.clear();
+      bikers.dispose();
       on = false;
     },
   };

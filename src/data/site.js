@@ -33,6 +33,10 @@ export const navSections = sections.filter((s) => s.nav);
 // goes through this, so moving it again is one line.
 export const PLAYGROUND = "/playground";
 
+// Straight into the car: the braindance's free roam with no title and no
+// recording first (src/braindance/Braindance.jsx). Desktop only.
+export const DRIVE = { label: "Drive the S4", to: "/braindance?drive" };
+
 // GitHub Pages answers /playground with a redirect to /playground/, so a
 // reader who arrives from outside lands on the trailing-slash form.
 export const atPlayground = (pathname) => pathname.replace(/\/+$/, "") === PLAYGROUND;

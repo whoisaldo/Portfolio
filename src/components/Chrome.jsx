@@ -16,6 +16,7 @@ import React, { useEffect, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { sections } from "../data/site";
 import { scrollToSection } from "../lib/scroll";
+import { setSection } from "../lib/section";
 import { getVolume, setVolume } from "../lib/audio";
 import { applyVolume } from "../lib/ambient";
 import { useSoundToggle } from "../hooks/useSoundToggle";
@@ -70,6 +71,7 @@ export default function Chrome() {
           if (r.top <= mid) current = el.id;
         }
         setActive(current);
+        setSection(current);
       });
     };
     onScroll();
@@ -78,6 +80,7 @@ export default function Chrome() {
     return () => {
       window.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
+      setSection(null);
     };
   }, []);
 
@@ -85,7 +88,8 @@ export default function Chrome() {
     <>
       {/* Reading progress. One hairline across the top of the viewport. */}
       <div
-        className="fixed top-0 left-0 right-0 z-[60] h-px bg-transparent pointer-events-none"
+        data-section={active}
+        className="hand-progress fixed top-0 left-0 right-0 z-[60] h-px bg-transparent pointer-events-none"
         aria-hidden="true"
       >
         <div
@@ -99,7 +103,8 @@ export default function Chrome() {
           all seven sections, including the two the top bar leaves out. */}
       <nav
         aria-label="Sections"
-        className="hidden xl:flex fixed right-6 top-1/2 -translate-y-1/2 z-50 flex-col gap-1 items-end"
+        data-section={active}
+        className="hand-rail hidden xl:flex fixed right-6 top-1/2 -translate-y-1/2 z-50 flex-col gap-1 items-end"
       >
         {sections.map((s) => {
           const on = s.id === active;

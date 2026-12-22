@@ -21,13 +21,17 @@ export const ROAM = {
   getIn: "Get in",
   getInFar: "Get in, from beside the car",
   reset: "Back onto the road",
-  toShow: "Show camera",
-  toChase: "Chase camera",
+  camera: "Camera",
   look: "Click the city to look with the mouse",
   unlock: "Esc frees the mouse",
   unit: "km/h",
   reverse: "R",
   implant: "Sandevistan",
+  // The two bikers (chase-bikers.js), and the screen that shows them.
+  fight: "Fight",
+  rear: "Rear cam",
+  behind: "Roadworks behind",
+  riders: ["Tug", "Heron"],
   // The light L goes to.
   light: { night: "Night", day: "Day", dusk: "Dusk" },
 };
@@ -42,6 +46,7 @@ export const ROAM_CONTROLS = [
   { keys: ["Space"], what: "Brake" },
   { keys: ["Shift"], what: "Sandevistan, held at the wheel; run, on foot" },
   { keys: ["F"], what: "Get out of the car, or back in beside it" },
+  { keys: ["B"], what: "Pick a fight with Roadworks, at the wheel" },
   { keys: ["R"], what: "Back onto the nearest road" },
   { keys: ["C"], what: "The show's camera, or the one behind the car" },
   { keys: ["L"], what: "Night, day or dusk" },

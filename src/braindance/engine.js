@@ -141,7 +141,7 @@ export function constrainGarageCamera(collision, from, into, aspect, out) {
   return true;
 }
 
-export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false } = {}) {
+export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false, drive = false } = {}) {
   // The intro's arrangement: the scene's own loop rests while this one
   // draws (world-scene.js checks stage.mode before it runs a frame).
   setStage({ mode: "cinematic" });
@@ -192,7 +192,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   fillMirror.layers.set(world.parts.mirrorLayer);
   world.parts.scene.add(fill, fill.target, fillMirror);
   await world.warm();
-  await trackLoading;
+  // (Straight to the car, the song is the radio: it comes on when it is in.)
+  if (!drive) await trackLoading;
   onProgress?.(1);
   const parts = world.parts;
   const { city, camera } = parts;
@@ -352,6 +353,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     if (audio?.ready && !audio.playing) audio.play(clock.t >= DURATION - 0.5 ? 0 : clock.t, 1, 1);
     clock.live = false;
   };
+  if (drive) trackLoading?.then(() => roam?.on && radioOn());
 
   // ---- the camera on top of the recording ---------------------------------
   // Edit mode: paused, orbiting the chapter's pivot (or the car) inside
@@ -634,6 +636,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     const carOnRoad = spec.car;
     if (free || carPlaced) spec.car = null;
     world.renderDirected(dt, spec);
+    if (free) roam.over(parts.renderer);
     spec.car = carOnRoad;
     spec.pose = recordingPose;
     if (captureNext) {

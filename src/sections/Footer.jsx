@@ -14,6 +14,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { profile, links } from "../data/profile";
 import { useReturnToDoor } from "../lib/intro";
+import { Torn } from "../components/ui/Hand";
 import sidebandMark from "../assets/Sideband/SidebandMark.png";
 
 const footerLinks = [
@@ -39,6 +40,7 @@ export default function Footer() {
           section. Two is the budget. A page striped in yellow everywhere is
           the failure mode this design is built to avoid. Both brighten with
           the kick while the track plays; see src/lib/reactive.js. */}
+      <Torn className="is-up" />
       <div className="hazard hazard-live h-1.5" data-reactive="" aria-hidden="true" />
 
       <div className="gutter py-10 flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
