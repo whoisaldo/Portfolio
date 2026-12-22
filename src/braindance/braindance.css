@@ -708,36 +708,6 @@ kbd {
 @media (min-width: 1280px) { .bd-roam-keys { flex-wrap: nowrap; gap: 0.35rem 0.8rem; font-size: 0.82rem; } .bd-roam { gap: 1.2rem; } }
 .bd-hud.is-roam .bd-help { bottom: 8.1rem; }
 
-/* ---- photo mode ---- */
-.bd-hud.is-photo .bd-touch,
-.bd-hud.is-photo .bd-header,
-.bd-hud.is-photo .bd-minimap,
-.bd-hud.is-photo .bd-radio,
-.bd-hud.is-photo .bd-timeline,
-.bd-hud.is-photo .bd-help-btn,
-.bd-hud.is-photo .bd-toasts { display: none; }
-.bd-photo { left: 50%; bottom: 1.4rem; transform: translateX(-50%); width: min(60rem, 92vw); }
-.bd-photo-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.bd-photo-hint { font-size: 0.8rem; }
-.bd-photo-grid { margin-top: 0.8rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.4rem; }
-.bd-photo-grid label { display: flex; align-items: center; gap: 0.6rem; font-family: "JetBrains Mono Variable", ui-monospace, monospace; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bd-dim); }
-.bd-photo-grid input[type="range"] { width: 8rem; accent-color: var(--bd-volt); }
-.bd-photo-check input { accent-color: var(--bd-volt); }
-.bd-photo-chips { display: flex; gap: 0.25rem; }
-.bd-photo-chips button {
-  padding: 0.3rem 0.6rem;
-  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--bd-dim);
-  border: 1px solid var(--bd-line);
-  cursor: pointer;
-}
-.bd-photo-chips button:hover { color: var(--bd-text); }
-.bd-photo-chips button.is-on { color: #0a0a0c; background: var(--bd-volt); border-color: var(--bd-volt); }
-.bd-photo-shoot { margin-top: 0; margin-left: auto; }
-
 /* ---- title, tutorial, editor, end ---- */
 .bd-title-card {
   position: absolute;
