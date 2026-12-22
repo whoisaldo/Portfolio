@@ -24,6 +24,9 @@ import { PACKS } from "../../world/city.js";
 import { buildInWorker, gatherKit, solidBoxes, CAR, WALK } from "./nav.js";
 import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
+import { createMarks } from "./marks.js";
+import { createSmoke } from "./smoke.js";
+import { createShade } from "./shade.js";
 import { createWalker, BODY } from "./walker.js";
 import { createYield } from "./yield.js";
 
@@ -199,6 +202,16 @@ export async function createRoam({ parts, world, reduced = false, city = { board
   const vehicle = createVehicle(withCars(true));
   const car = vehicle.car;
   const chase = createChase(nav, { reduced });
+  // What it leaves on the road: rubber, smoke (none with reduced motion)
+  // and its shadow.
+  const marks = createMarks(parts.scene);
+  const smoke = reduced ? null : createSmoke(parts.scene);
+  const shade = createShade(parts.scene);
+  const showTracks = (shown) => {
+    for (const drawn of [marks, smoke, shade]) if (drawn) drawn.mesh.visible = shown;
+    marks.clear();
+    smoke?.clear();
+  };
   const feet = createWalker(ground, { reduced });
   const walker = feet.w;
   // Where the player is and how fast, for whoever has to get out of the
@@ -274,6 +287,8 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     const lane = nearestLane(from.x, from.y, from.z);
     if (!lane) return;
     vehicle.place(lane.x, lane.z, lane.heading, lane.y);
+    marks.lift();
+    smoke?.clear();
     drive();
     jolt = reduced ? 0 : 0.7;
   };
@@ -351,6 +366,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
       vehicle.place(spawn.at[0], spawn.at[2], spawn.yaw ?? Math.PI, spawn.at[1]);
       mode = "drive";
+      showTracks(true);
       chase.reset();
       set({ roam: "drive", district: districtAt(car.x, car.z), prompt: "" });
     },
@@ -362,6 +378,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       parts.car?.endFree();
       yielding?.reset();
       parts.crowd?.avoid?.();
+      showTracks(false);
       set({ roam: "off", district: "", prompt: "", locked: false });
     },
     /**
@@ -403,6 +420,9 @@ export async function createRoam({ parts, world, reduced = false, city = { board
         if (car.knock > 2.5) chase.knock(car.knock);
         spec.roll = chase.frame(dt, car, pose, still);
       }
+      marks.frame(step, car);
+      smoke?.frame(step, car);
+      shade.frame(car, pose.position);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
       parts.car?.free(step, car);
       car.cut = false;
@@ -468,6 +488,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     setDown(x, z, heading, y = 0) {
       if (!stands({ x, y, z, heading })) return false;
       vehicle.place(x, z, heading, y);
+      marks.lift();
       drive();
       return true;
     },
@@ -507,6 +528,9 @@ export async function createRoam({ parts, world, reduced = false, city = { board
         yielding?.reset();
         parts.crowd?.avoid?.();
       }
+      marks.dispose();
+      smoke?.dispose();
+      shade.dispose();
       on = false;
     },
   };
