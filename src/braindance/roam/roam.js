@@ -760,7 +760,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       // faster it comes, and a little ahead of where it is.
       const fx = Math.sin(car.heading);
       const fz = Math.cos(car.heading);
-      const { ahead: lead, side } = berth(car.v);
+      const { ahead: lead, side } = berth(car.v, !afoot && lens() === director ? director.settled : 0);
       parts.crowd?.avoid?.(car.x + fx * lead, car.z + fz * lead, side, side + Math.abs(car.v) * 0.3);
       spec.afoot = afoot;
       spec.carPosition.set(car.x, car.y, car.z);

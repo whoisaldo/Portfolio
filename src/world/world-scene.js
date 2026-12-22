@@ -389,6 +389,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       count: tier === "phone" ? 1200 : 2600,
       keepOut,
       reduced,
+      page: !alwaysDirected,
       facades: [c.maps.facade_t0, c.maps.facade_t1, c.maps.facade_t2],
       between: cityBetween,
     });

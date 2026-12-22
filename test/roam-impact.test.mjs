@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { createVehicle } from "../src/braindance/roam/vehicle.js";
 import { createYield } from "../src/braindance/roam/yield.js";
 import { NOSE, PARKED, berth, createShove, launch, moveShove, share } from "../src/braindance/roam/collide.js";
+import { SHOTS } from "../src/braindance/roam/director.js";
 import { APART, DRAWN, HARD, HOLD, SLOW, createBeats, lightOf } from "../src/braindance/roam/beats.js";
 import { SETTLES, createChase } from "../src/braindance/roam/chase.js";
 import { LINES, createPicture, linesAt } from "../src/braindance/roam/picture.js";
@@ -448,8 +449,13 @@ test("a sound word is up for half a second, one at a time, never the same twice 
 });
 
 test("the room people give the S4 has the whole of it in it, whatever its speed", () => {
-  for (let v = -9; v <= 60; v += 0.5) {
-    const { ahead, side } = berth(v);
+  for (const lens of [0, 0.5, 1]) for (let v = -9; v <= 60; v += 0.5) {
+    const { ahead, side } = berth(v, lens);
     for (const x of [-0.95, 0.95]) for (const z of [-2.36, 2.36]) assert.ok(Math.hypot(x, z - ahead) < side, `${v} m/s`);
   }
+});
+
+test("stopped on the show's camera, nobody is left between the S4 and the lens", () => {
+  const { ahead, side } = berth(0, 1);
+  for (let back = 0; back <= SHOTS.tail.off; back += 0.2) assert.ok(Math.abs(-back - ahead) < side, `${back} m back`);
 });

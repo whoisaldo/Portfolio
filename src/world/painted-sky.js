@@ -45,9 +45,12 @@ export const MOON_RADIUS = 7 * DEG;
 export const MOONS = {
   avenue: { azimuth: -84.5 * DEG, elevation: 15.5 * DEG },
   east: { azimuth: 17 * DEG, elevation: 17 * DEG },
+  // The page's own avenue: over the roofs left of the hologram, in the gap
+  // between his name and her (the hero, shots.js).
+  hero: { azimuth: -103 * DEG, elevation: 19.5 * DEG },
 };
-/** Which of them an eye at x, y, z is given. */
-export const moonFor = (x, y, z) => (Math.abs(x) < 40 && z > -520 && z < 90 && y < 7 ? "avenue" : "east");
+/** Which of them an eye at x, y, z is given, on the page or at the wheel. */
+export const moonFor = (x, y, z, page = false) => (Math.abs(x) < 40 && z > -520 && z < 90 && y < 7 ? (page ? "hero" : "avenue") : "east");
 const CONTACT_EYE = new THREE.Vector3(456, 10.4, -203);
 
 // The kit's middle, and the three rows round it, nearest first: how far off,
@@ -379,7 +382,7 @@ function layCards() {
       const strip = STRIPS[strips[i % 2]];
       // Low where the moon stands over the streets' ends, and
       // elsewhere no two of one picture the same height.
-      const moonlit = Object.values(MOONS).some((m) => Math.cos(az - m.azimuth) > 0.86);
+      const moonlit = [MOONS.avenue, MOONS.east].some((m) => Math.cos(az - m.azimuth) > 0.86);
       const h = tall * (moonlit ? 0.62 : 0.86 + 0.32 * roll());
       const w = Math.max(strip.aspect * h, ((TAU * r) / many) * 1.06);
       // The pictures' lit sides are their right: turned over on the south
@@ -417,7 +420,7 @@ const LIT_APART = 0.5;
  * `sky` is the dome, for skyline.js to place and add as it does its own.
  * `moonUniforms` are Contact's moon's (moon.js), and `moonCard` its mesh.
  */
-export function createPaintedSky(scene, shared, { reduced = false, moonUniforms = null, moonCard = null } = {}) {
+export function createPaintedSky(scene, shared, { reduced = false, page = false, moonUniforms = null, moonCard = null } = {}) {
   const places = Object.fromEntries(Object.entries(MOONS).map(([k, m]) => [k, new THREE.Vector3(Math.cos(m.azimuth), Math.tan(m.elevation), Math.sin(m.azimuth)).normalize()]));
   let place = "east";
   const domeUniforms = {
@@ -495,7 +498,7 @@ export function createPaintedSky(scene, shared, { reduced = false, moonUniforms 
   const hang = (camera) => {
     const cut = stood.distanceToSquared(camera.position) > 625;
     stood.copy(camera.position);
-    const want = moonFor(camera.position.x, camera.position.y, camera.position.z);
+    const want = moonFor(camera.position.x, camera.position.y, camera.position.z, page);
     const now = performance.now();
     if (want !== place) {
       camera.getWorldDirection(looks);
