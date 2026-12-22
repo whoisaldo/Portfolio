@@ -22,7 +22,8 @@ function street({ moving = [], parked = [], walls = [], kerbs = [], fps = 60 } =
   let clock = 0;
   const box = new THREE.Box3(new THREE.Vector3(-HW, 0, -HL), new THREE.Vector3(HW, 1.5, HL));
   const slots = [
-    ...moving.map(({ x, z, v }) => ({ kind: 1, lamps: { box }, path: { P: { v, len: 4000, x }, phase: (z + 2000) / 4000 } })),
+    // (across: along x, on the line at its z.)
+    ...moving.map(({ x, z, v, across }) => ({ kind: 1, lamps: { box }, path: { P: { v, len: 4000, x, z: across ? z : null }, phase: ((across ? x : z) + 2000) / 4000 } })),
     ...parked.map(({ x, z, yaw = 0 }) => ({ kind: 1, lamps: { box }, at: new THREE.Vector3(x, 0, z), parked: { x, z, yaw } })),
   ];
   const off = (w, x, z) => [x - Math.min(w[1], Math.max(w[0], x)), z - Math.min(w[3], Math.max(w[2], z))];
@@ -40,7 +41,7 @@ function street({ moving = [], parked = [], walls = [], kerbs = [], fps = 60 } =
     return hit;
   };
   const nav = { ground: () => 0, floor: () => 0, fits };
-  const yielding = createYield({ cars: () => ({ slots, net: { cycle: 40 }, onPath: (P, d, out) => out.set(P.x, 0, d - 2000), time: () => clock }) }, nav);
+  const yielding = createYield({ cars: () => ({ slots, net: { cycle: 40 }, onPath: (P, d, out) => (P.z === null ? out.set(P.x, 0, d - 2000) : out.set(d - 2000, 0, P.z)), time: () => clock }) }, nav);
   const vehicle = createVehicle({ ...nav, resolve: (p, r, y) => Math.max(wall(p, r), yielding.push(p, r, y, true) ? 1 : 0), strike: yielding.strike, shoving: yielding.shoving });
   const { car } = vehicle;
   const player = { afoot: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, car };
@@ -320,6 +321,35 @@ test("one the S4 bears down on swerves out of its way, from behind and head on, 
     s.run(6);
     assert.equal(s.slots[0].shove, null, "home again");
   }
+});
+
+test("one going across the S4's way is out of it in time, by stopping short or by getting on", () => {
+  // 80 m on, crossing at 8 m/s: met by its nose, its middle and its tail.
+  for (const x of [-26, -24, -22, -21, -20, -18]) {
+    const s = street({ moving: [{ x, z: 80, v: 8, across: true }] });
+    s.vehicle.push(0, 25);
+    let knock = 0;
+    let over = 0;
+    s.run(5, HELD, () => {
+      knock = Math.max(knock, s.car.knock);
+      if (s.yielding.stats.over) over++;
+    });
+    assert.ok(s.car.z > 84, "the S4 is by");
+    assert.equal(knock, 0, `from ${x}: touched`);
+    assert.ok(over <= 1);
+    s.run(6);
+    assert.equal(s.slots[0].shove, null, "home again");
+  }
+});
+
+test("while the S4 is going round a bend nobody swerves into the way it has picked", () => {
+  const s = street({ moving: [{ x: -6, z: 40, v: 0 }, { x: 0, z: 46, v: 0 }, { x: 6, z: 40, v: 0 }] });
+  s.vehicle.push(0, 16);
+  let over = 0;
+  s.run(1.2, { throttle: 1, steer: 1 }, () => {
+    if (s.yielding.stats.over) over++;
+  });
+  assert.equal(over, 0);
 });
 
 test("with no road to swerve to it stays in its lane, and one the S4 passes clear of does not stir", () => {
