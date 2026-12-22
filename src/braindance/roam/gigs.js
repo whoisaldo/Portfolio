@@ -80,6 +80,10 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, home = () =>
     get busy() {
       return Boolean(job);
     },
+    /** The gig is to hit other cars. */
+    get rams() {
+      return job?.s.gig.kind === "smash";
+    },
     /** The car waits for the count. */
     get holds() {
       return job?.s.state === "count";

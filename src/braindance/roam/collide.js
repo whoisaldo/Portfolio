@@ -79,7 +79,7 @@ export function launch(s, vx, vz, by) {
  * stopped at by something in its way, or 0.
  */
 export function moveShove(s, dt, clear, open) {
-  if (dt <= 0 || !s.phase || s.phase === "push") return 0;
+  if (dt <= 0 || !s.phase || s.phase === "push" || s.phase === "aside") return 0;
   if (s.phase === "slide") {
     const v = Math.hypot(s.vx, s.vz);
     const left = Math.max(0, v - s.slow * dt);

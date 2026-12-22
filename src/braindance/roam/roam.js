@@ -247,6 +247,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   let rub = 0;
   const touch = { x: 0, y: 0, z: 0, nx: 0, nz: 0 }; // where
   let knocked = 1; // and since the last knock was heard
+  let honked = 1; // and since somebody leant on his horn
   const ahead3 = new THREE.Vector3();
   const quiet = () => {
     beats.clear();
@@ -774,7 +775,18 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const left = (held("KeyA", "ArrowLeft") ? 1 : 0) - (held("KeyD", "ArrowRight") ? 1 : 0);
       // The cars, for where the player was a frame ago: who brakes, and who
       // is near enough to be run into.
+      // (Dorio's gig is to hit them: nobody gets out of the way of it.)
+      player.rams = gigs.rams;
       yielding?.frame(slow, player);
+      // One that swerves out of the S4's way says so (not every one of a row).
+      honked += dt;
+      const over = yielding?.stats.over;
+      if (over && !fanned && honked > 0.35) {
+        honked = 0;
+        const [dx, dz] = [over.x - car.x, over.z - car.z];
+        const far = Math.hypot(dx, dz) || 1;
+        crunch.horn((dz * Math.sin(car.heading) - dx * Math.cos(car.heading)) / far, clamp(1 - far / 40, 0, 1));
+      }
       const fromX = walker.x;
       const fromZ = walker.z;
       if (afoot) {

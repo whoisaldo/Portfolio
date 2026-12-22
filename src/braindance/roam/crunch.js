@@ -12,7 +12,7 @@
 const NOTES = [173, 311, 487, 742, 1130, 1710, 2590];
 
 export function createCrunch(audio) {
-  if (!audio) return { hit() {}, thump() {}, pass() {}, scrape() {}, dispose() {} };
+  if (!audio) return { hit() {}, thump() {}, pass() {}, horn() {}, scrape() {}, dispose() {} };
   const ac = audio.context;
   const out = audio.city;
   const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
@@ -134,6 +134,36 @@ export function createCrunch(audio) {
       o.connect(tone).connect(og).connect(pan);
       o.start(t);
       o.stop(t + dur * 1.8 + 0.02);
+    },
+    /** The horn of one that swerves out of the way: two notes that nearly
+     *  agree, leant on, and falling as the S4 goes by. `side` as above,
+     *  `near` 0..1. */
+    horn(side, near) {
+      const t = ac.currentTime;
+      const dur = 0.3 + 0.3 * Math.random();
+      const root = 330 + 110 * Math.random();
+      const tone = ac.createBiquadFilter();
+      tone.type = "bandpass";
+      tone.frequency.value = 1150;
+      tone.Q.value = 0.6;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.05 + 0.08 * near, t + 0.02);
+      g.gain.setValueAtTime(0.05 + 0.08 * near, t + dur * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      const pan = ac.createStereoPanner();
+      pan.pan.value = 0.7 * side;
+      for (const note of [root, root * 1.26]) {
+        const o = ac.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(note * 1.04, t);
+        o.frequency.setValueAtTime(note * 1.04, t + dur * 0.4);
+        o.frequency.exponentialRampToValueAtTime(note * 0.93, t + dur);
+        o.connect(tone);
+        o.start(t);
+        o.stop(t + dur + 0.02);
+      }
+      tone.connect(g).connect(pan).connect(out);
     },
     /** Rubbing along something, 0 (nothing) to 1, told every frame. */
     scrape(k) {
