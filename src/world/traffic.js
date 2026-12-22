@@ -2587,7 +2587,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         c.p.copy(p);
         c.q.copy(q);
       } else if (off < BODIES_TO * BODIES_TO) put(x, shown, braking, off < DETAIL_TO * DETAIL_TO ? 0 : 1);
-      if (!x.lit && !x.parked?.hazard && !x.glow) continue;
+      if (!x.lit && !x.parked?.hazard && !x.glow && !x.shove?.hazard) continue;
       const glow = shown * seen(p, q, x.lamps.box, x.by ? BESIDE : x.parked ? NEAR : NEAR_MOVING);
       if (off < POOLS_TO * POOLS_TO && glow > 0 && (x.lit || x.glow)) {
         // Its light on the road: its lamps' if they are on (low on a car
@@ -2603,7 +2603,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         poolMode.array[pi * 4 + 3] = x.lamps.box.max.z;
         pi++;
       }
-      if (!x.lit && !x.parked?.hazard) continue;
+      if (!x.lit && !x.parked?.hazard && !x.shove?.hazard) continue;
       if (x.parked?.hazard || x.shove?.hazard) {
         // Amber at the four corners, a beat on and a beat off.
         const on = (reduced ? 0.25 : step(clock * 1.5)) * glow;

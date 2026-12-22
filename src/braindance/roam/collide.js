@@ -37,9 +37,14 @@ export const MOVING = { far: 6, turn: 35 * DEG };
 export const PARKED = { far: 1.2, turn: 9 * DEG, stays: true };
 // And one hit so hard that it is seen from over the road (overhead.js).
 export const THROWN = { near: 3, far: 6, turn: 70 * DEG };
-const GRIP = 40; // m/s2 it scrubs its shove off at
+// One the S4 leans on with the throttle held (yield.js `shoulder`): how long
+// that takes to begin, how far one hold of it can push a car on from where it
+// was, how far round, how fast along and what share of that it goes aside at.
+export const LEAN = 0.25; // seconds
+export const SHOVED = { far: 4.4, turn: 14 * DEG, most: 3.1, gains: 6, aside: 0.8 };
+export const GRIP = 40; // m/s2 it scrubs its shove off at
 export const BACK = 3; // seconds it takes to come back to its line
-const SETTLE = 3.5; // and stands, its hazards on, before it does
+export const SETTLE = 3.5; // and stands, its hazards on, before it does
 
 /** A car's shove: how far off its line it is (x, z, yaw), as traffic.js
  *  draws it, and how it is getting on with that. */
@@ -69,7 +74,7 @@ export function launch(s, vx, vz, by) {
  * stopped at by something in its way, or 0.
  */
 export function moveShove(s, dt, clear, open) {
-  if (dt <= 0 || !s.phase) return 0;
+  if (dt <= 0 || !s.phase || s.phase === "push") return 0;
   if (s.phase === "slide") {
     const v = Math.hypot(s.vx, s.vz);
     const left = Math.max(0, v - s.slow * dt);
@@ -104,7 +109,10 @@ export function moveShove(s, dt, clear, open) {
     }
     return stopped;
   }
-  if (s.most.stays) return 0;
+  if (s.most.stays) {
+    s.back += dt;
+    return 0;
+  }
   if (s.phase === "rest") {
     s.back += dt;
     if (s.back < SETTLE) return 0;

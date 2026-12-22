@@ -151,6 +151,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     && x + r > threshold.x0 && x - r < threshold.x1 && z + r > threshold.z0 && z - r < threshold.z1;
   const withCars = (self) => Object.assign(Object.create(nav), {
     strike: yielding?.strike,
+    shoving: yielding?.shoving,
     resolve(p, r, y, bit, tol, feet) {
       const hit = nav.resolve(p, r, y, bit, tol, feet);
       if (overlapsDoor(p.x, p.z, r, y)) return 2;
@@ -183,6 +184,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // stops, flashes or shouts.)
   const stance = createStance();
   const ride = createRide(parts.car?.car);
+  const rears = ["wheel_rl", "wheel_rr"].map((name) => parts.car?.car?.userData.parts?.[name]).filter(Boolean);
   const beats = createBeats({ reduced });
   const sparks = createSparks(picture);
   const shouts = createShouts(picture);
@@ -264,7 +266,17 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       touch.x += velocity.x * step;
       touch.z += velocity.z * step;
     }
-    const scraping = rubbed < 0.18 && Math.hypot(velocity.x, velocity.z) > 3.5;
+    // (Shoving one aside, a little, off the corner of the nose it is leaving
+    // by: where they meet is behind the S4.)
+    const shoving = yielding?.shoving() ?? 0;
+    if (shoving) {
+      const nx = Math.cos(car.heading) * shoving;
+      const nz = -Math.sin(car.heading) * shoving;
+      rubbed = 0;
+      rub = Math.max(rub, 0.12);
+      Object.assign(touch, { x: car.x + Math.sin(car.heading) * 2.2 + nx * 0.85, y: car.y + 0.5, z: car.z + Math.cos(car.heading) * 2.2 + nz * 0.85, nx, nz });
+    }
+    const scraping = rubbed < 0.18 && (shoving || Math.hypot(velocity.x, velocity.z) > 3.5);
     if (!scraping) rub = 0;
     crunch.scrape(rub);
     if (car.knock > 2.5 && (knocked > 0.12 || hit.closing > HARD)) {
@@ -620,6 +632,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         mergeInput(ahead, left, keys.has("Space"), pushed, input);
         if (stopping && (input.throttle > 0.1 || input.brake > 0.1)) stopping = false;
         input.hand ||= stopping;
+        // (Nothing is shoved while it is seen from over the road.)
+        input.above = overhead.on;
         vehicle.step(step, input);
         stance.frame(step, car, input.hand, bd.show ? 4 / 3 : 1);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
@@ -655,6 +669,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       // (The road's painted strokes are drawn out by speed: not in this.)
       drawn.v *= 1 - sandevistan.charge.k;
       parts.car?.free(step, drawn);
+      // (Its rear tyres, spinning for what it leans on.)
+      for (const w of rears) w.rotation.x += (10 * car.spin * step) / 0.33;
       parts.car?.riders?.(step, afoot ? null : car);
       sandevistan.frame(still ? 0 : dt, slow);
       shouts.frame(step, pose);
