@@ -489,10 +489,27 @@ export function createYield(traffic, nav = null) {
     return hit;
   };
 
+  const found = [];
   return {
     frame,
     stats,
     strike,
+    /** Every car within `reach` of (x, z) on its level: each with where it
+     *  is, the way it points, its half length and width (hl, hw), and how
+     *  fast it is going over the ground (vx, vz). For this frame only. */
+    around(x, z, y, reach) {
+      found.length = 0;
+      for (const all of [movers, parked]) {
+        for (const m of all) {
+          if (m.of || m.there === false || Math.abs(m.x - x) > reach || Math.abs(m.z - z) > reach || Math.abs(m.y - y) > 2.5) continue;
+          const v = (m.v ?? 0) * (m.rate ?? 0);
+          m.vx = v * m.fx + (m.shove?.vx ?? 0);
+          m.vz = v * m.fz + (m.shove?.vz ?? 0);
+          found.push(m);
+        }
+      }
+      return found;
+    },
     /** Move the circle at p (radius r, standing at height y) out of every
      *  car it is in (`self`: one of the S4's own, not out of the S4). True
      *  if it was in one: p.body is the car, and has the way out (nx, nz). */

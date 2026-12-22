@@ -374,12 +374,20 @@ test("a fast handbrake turn lifts the two inside wheels once, and they come down
 test("the wheels stay on the road under a leaning body, and the outside pair under a lifted one", () => {
   const model = new THREE.Group();
   model.rotation.order = "YXZ";
+  const car = new THREE.Group();
+  model.add(car);
   const parts = {};
   for (const [name, x, z] of [["steer_fl", 0.787, 1.395], ["steer_fr", -0.787, 1.395], ["wheel_rl", 0.787, -1.41], ["wheel_rr", -0.787, -1.41]]) {
     parts[name] = new THREE.Group();
-    parts[name].position.set(x, 0.343, z);
-    model.add(parts[name]);
+    // (As in the car's own file: the rear ones on an axle, and all of it, the
+    // body's lamps too, in one group.)
+    const hub = name.startsWith("wheel") ? new THREE.Group().add(parts[name]) : parts[name];
+    hub.position.set(x, 0.343, z);
+    car.add(hub);
   }
+  const lamp = new THREE.Group();
+  lamp.position.set(0.7, 0.82, -2.3);
+  car.add(new THREE.Group().add(lamp));
   model.userData.parts = parts;
   const ride = createRide(model);
   const at = new THREE.Vector3();
@@ -393,11 +401,12 @@ test("the wheels stay on the road under a leaning body, and the outside pair und
   draw({ roll: HEEL, pitch: -0.05 });
   for (const name of Object.keys(parts)) near(height(name), 2.343, 1e-6);
   near(model.rotation.z, HEEL, 1e-3);
+  assert.ok(model.worldToLocal(lamp.getWorldPosition(at)).distanceTo({ x: 0.7, y: 0.82, z: -2.3 }) < 1e-6, "the lamps lean with the body");
   draw({ roll: HEEL, lift: LIFT });
   assert.ok(height("steer_fl") > 2.343 + 0.35 && height("wheel_rl") > 2.343 + 0.35, "the inside pair is not clear");
   assert.ok(Math.abs(height("steer_fr") - 2.343) < 0.05 && Math.abs(height("wheel_rr") - 2.343) < 0.05);
   ride.dispose();
-  assert.equal(model.children.length, 4);
+  assert.deepEqual([model.children.length, car.children.length], [1, 5]);
 });
 
 // ---- what is drawn of it -----------------------------------------------------

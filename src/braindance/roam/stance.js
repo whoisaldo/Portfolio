@@ -56,20 +56,22 @@ export function createStance() {
       s.up = s.left = false;
       ready = true;
     },
-    /** One frame of `car` (vehicle.js's), `hand` its handbrake. */
-    frame(dt, car, hand) {
+    /** One frame of `car` (vehicle.js's), `hand` its handbrake. `more` of
+     *  the body's roll, for a lens that is low enough to show it. */
+    frame(dt, car, hand, more = 1) {
       s.left = false;
       s.landed = 0;
       if (dt <= 0) return s;
       const pace = Math.hypot(car.v, car.slide);
-      const roll = clamp(car.across / HEEL_AT, -1, 1) * HEEL;
+      const heel = HEEL * more;
+      const roll = clamp(car.across / HEEL_AT, -1, 1) * heel;
       const pitch = car.surge > 0 ? -SQUAT * Math.min(1, car.surge / SQUAT_AT) : DIVE * Math.min(1, -car.surge / DIVE_AT);
       // (In steps a spring is steady at, however long the frame.)
       const n = Math.ceil(dt * 120);
       const h = dt / n;
       for (let k = 0; k < n; k++) {
         rollV += (SPRING * SPRING * (roll - s.roll) - 2 * DAMP * SPRING * rollV) * h;
-        s.roll = clamp(s.roll + rollV * h, -HEEL, HEEL);
+        s.roll = clamp(s.roll + rollV * h, -heel, heel);
         pitchV += (SPRING * SPRING * (pitch + car.nod * 3 - s.pitch) - 2 * DAMP * SPRING * pitchV) * h;
         s.pitch = clamp(s.pitch + pitchV * h, -DIVE, DIVE);
       }
@@ -120,14 +122,16 @@ export function createRide(model) {
   const hubs = new THREE.Group();
   hubs.name = "s4_on_the_road";
   hubs.matrixAutoUpdate = false;
+  const homes = new Map();
   if (model) {
-    const wheels = ["steer_fl", "steer_fr", "wheel_rl", "wheel_rr"].map((name) => {
-      let o = parts[name];
-      while (o && o.parent !== model) o = o.parent;
-      return o;
-    }).filter(Boolean);
+    // (Each wheel's own hub and no more: the group they all hang in has the
+    // lamps, the glass and the floor in it too, and those lean with the body.)
+    const wheels = [parts.steer_fl, parts.steer_fr, parts.wheel_rl?.parent, parts.wheel_rr?.parent].filter(Boolean);
     model.add(hubs);
-    for (const o of wheels) hubs.add(o);
+    for (const o of wheels) {
+      homes.set(o, o.parent);
+      hubs.add(o);
+    }
   }
   const pose = {};
   const e = new THREE.Euler(0, 0, 0, "YXZ");
@@ -173,7 +177,7 @@ export function createRide(model) {
     dispose() {
       this.clear();
       if (!model) return;
-      for (const o of [...hubs.children]) model.add(o);
+      for (const [o, home] of homes) home.add(o);
       hubs.removeFromParent();
     },
   };
