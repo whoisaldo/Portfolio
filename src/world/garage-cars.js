@@ -482,12 +482,19 @@ export function createGarageCars(ctx) {
     made.s6.root.userData.setLowering(lowering * drop);
     await slice();
     measuring = false;
-    captureProbe();
+    const warmed = ctx.camera ? await lighting.warm?.(ctx.camera, slice) : null;
+    try { captureProbe(); }
+    finally { warmed?.(); }
     if (renderer.compileAsync && ctx.camera) {
       for (const m of Object.values(made)) {
+        // (Seen only while its programs are asked for, and not while they
+        // are made: the page's next frame drew it with one that was not
+        // ready, and waited for it: 67 ms as a player drove up.)
+        let making;
         m.root.visible = true;
-        try { await renderer.compileAsync(m.root, ctx.camera, scene); }
+        try { making = renderer.compileAsync(m.root, ctx.camera, scene); }
         finally { m.root.visible = false; }
+        await making;
         check();
       }
     }

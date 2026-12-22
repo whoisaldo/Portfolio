@@ -1950,6 +1950,17 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // What the probe draws has no lights on it, so it needs programs of its
   // own: for what its six faces will see (garage-lighting.js), each made and
   // used before the next, so the page's own frames never queue behind them.
+  // Only what is lit by lights, that is, or is drawn there another way (one
+  // at a time and in batches are two programs), or has never been drawn at all
+  // (three settles on a program by the first scene that draws it, and the
+  // probe is the first to see inside the workshop): the rest is drawn by the
+  // one it has. Made another all the same, it went on in the street with
+  // that one from the next frame, ready or not, and each held the page 10 to
+  // 60 ms: a second of it, as a player drove up to the workshop.
+  const wantsAnother = (m, o) => {
+    const has = renderer.properties.get(m);
+    return !has.currentProgram || has.__version !== m.version || has.needsLights !== false || Boolean(has.instancing) !== Boolean(o.isInstancedMesh) || Boolean(has.batching) !== Boolean(o.isBatchedMesh);
+  };
   const prepareProbe = async () => {
     const view = new THREE.PerspectiveCamera(90, 1, 0.1, 60);
     const frustum = new THREE.Frustum();
@@ -1962,8 +1973,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       city.visibility.prepare(view);
       city.props.update(view);
       frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
-      city.root.traverseVisible((o) => {
-        if (!o.isMesh || !o.layers.test(view.layers) || (o.frustumCulled && !frustum.intersectsObject(o))) return;
+      // (Shown at this moment or not: what is shown is the page's own lens's
+      // business, and has changed by the time the probe is taken.)
+      city.root.traverse((o) => {
+        if (!o.isMesh || ![].concat(o.material).some((m) => wantsAnother(m, o)) || !o.layers.test(view.layers) || (o.frustumCulled && !frustum.intersectsObject(o))) return;
         const key = [].concat(o.material).map((m) => m.uuid).join() + Boolean(o.isInstancedMesh) + Boolean(o.isBatchedMesh);
         if (!seen.has(key)) seen.set(key, o);
       });
@@ -1977,6 +1990,9 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       renderer.setRenderTarget(target);
       await warmPrograms();
     }
+    // (And what is drawn by the program it has may never have been drawn yet:
+    // the workshop's door, its tubes.)
+    await warmPrograms();
   };
 
   // ---- the districts behind the core ------------------------------------------
