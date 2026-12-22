@@ -231,6 +231,11 @@
 .bd-root .bd-tutorial { left: 1.8rem; transform: none; }
 .bd-hud.is-help :is(.bd-minimap, .bd-radio), .bd-hud.is-panel .bd-title-card { visibility: hidden; }
 
+/* The keys in two columns: in one the list ran off the top of the screen. */
+.bd-root .bd-help { width: min(46rem, calc(100vw - 3.6rem)); }
+.bd-root .bd-help ul { display: block; columns: 2; column-gap: 1.8rem; }
+.bd-root .bd-help li { grid-template-columns: 7.4rem 1fr; padding-bottom: 0.5rem; break-inside: avoid; }
+
 /* ---- the timeline ----------------------------------------------------------- */
 .bd-root .bd-timeline { left: 0; right: 0; bottom: 0; padding: 0.9rem 1.8rem 1rem; background: var(--sheet); border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; clip-path: none; }
 .bd-root .bd-tbtn { width: 2.2rem; color: #fff; background: var(--sheet-2); border: 0; }
