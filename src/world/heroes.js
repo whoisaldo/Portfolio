@@ -270,7 +270,7 @@ const FRAGMENT = /* glsl */ `
     vec3 light = LIT[k];
     if (sun > 0.0) {
       float dusk = duskOf();
-      shade = mix(shade, light * mix(vec3(0.52, 0.46, 0.6), vec3(0.42, 0.26, 0.46), dusk), sun);
+      shade = mix(shade, light * mix(vec3(0.52, 0.46, 0.6), vec3(0.56, 0.4, 0.42), dusk), sun);
       light = mix(light, light * mix(vec3(1.12, 1.08, 0.98), vec3(1.22, 0.86, 0.6), dusk), sun);
     }
     vec3 col = mix(shade, light, lit);
