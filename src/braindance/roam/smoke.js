@@ -151,6 +151,28 @@ export function createSmoke(scene) {
       }
       draw();
     },
+    /** `n` puffs of dust off (x, y, z) at once, thrown out along (dx, dz)
+     *  and to both sides of it: two wheels coming down, a hard hit. */
+    puff(x, y, z, dx, dz, n, big = 1) {
+      for (let k = 0; k < n; k++) {
+        const p = puffs[next];
+        next = (next + 1) % MOST;
+        const seed = fract(++count * 0.618);
+        const side = n > 1 ? (k / (n - 1)) * 2 - 1 : 0;
+        const pace = 2.2 + 2 * seed;
+        Object.assign(p, {
+          age: 0,
+          x: x - dz * side * 0.3,
+          y,
+          z: z + dx * side * 0.3,
+          vx: (dx * 0.8 - dz * side) * pace,
+          vz: (dz * 0.8 + dx * side) * pace,
+          size: (0.26 + 0.2 * fract(seed * 13)) * big,
+          seed,
+        });
+      }
+      draw();
+    },
     clear() {
       for (const p of puffs) p.age = LIFE;
       draw();

@@ -878,13 +878,14 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
      * One frame of the braindance's free roam (src/braindance/roam): the
      * car where the player's simulation has it, at `x, y, z` (its wheels'
      * contact height), turned to `heading` (0 faces +z), tipped by `pitch`
-     * and `roll` on a slope, moving at `speed` metres a second along its
+     * and `roll` (the ground under it, if the body leans on it: `ground`
+     * high, `slope` and `camber`), moving at `speed` metres a second along its
      * nose (negative backs up), its front wheels at `steer` radians, having
      * rolled `ds` metres since the last frame. `brake` and `reverse` are the
      * lamps, 0..1. `cut` is a jump (a spawn, a reset): no wheel spin across
      * it and the light trails start again. Call `endFree` on the way out.
      */
-    free(dt, { x, y = 0, z, heading, pitch = 0, roll = 0, speed = 0, steer: toSteer = 0, ds = 0, brake: toBrake = 0, reverse: toReverse = 0, cut = false }) {
+    free(dt, { x, y = 0, z, heading, pitch = 0, roll = 0, slope = pitch, camber = roll, ground: under = y, speed = 0, steer: toSteer = 0, ds = 0, brake: toBrake = 0, reverse: toReverse = 0, cut = false }) {
       clock += dt;
       held = false;
       if (mode !== "free" || cut || !placed) drift.reset();
@@ -911,9 +912,9 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       if (!cut && Math.abs(v) > 0.5) drift.pushTrails(lamps.tailL, lamps.tailR, Math.abs(v), clock);
       finish(clock, dt);
       // The shadow and the headlamps' pool lie on the ground the car is on.
-      contact.position.y = y;
-      contact.rotation.set(pitch, heading, roll, "YXZ");
-      ground.mesh.position.y = y + 0.03;
+      contact.position.y = under;
+      contact.rotation.set(slope, heading, camber, "YXZ");
+      ground.mesh.position.y = under + 0.03;
     },
 
     /** Free roam is over: the car is the road's again (`directed`, `drive`). */
