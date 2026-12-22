@@ -705,7 +705,9 @@ kbd {
 }
 /* The radio and the ? sit just over the bar, which is shorter than the timeline. */
 .bd-hud.is-roam .bd-radio, .bd-hud.is-roam .bd-help-btn { bottom: 6rem; }
-@media (min-width: 1280px) { .bd-roam-keys { flex-wrap: nowrap; gap: 0.35rem 0.8rem; font-size: 0.82rem; } .bd-roam { gap: 1.2rem; } }
+/* (One row where there is room for it: under 1536 without Space, which is in the ? panel.) */
+@media (min-width: 1440px) and (max-width: 1535px) { .bd-roam-brake { display: none; } }
+@media (min-width: 1440px) { .bd-roam-keys { flex-wrap: nowrap; gap: 0.35rem 0.8rem; font-size: 0.82rem; } .bd-roam { gap: 1.2rem; } }
 .bd-hud.is-roam .bd-help { bottom: 8.1rem; }
 
 /* ---- photo mode ---- */

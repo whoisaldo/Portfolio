@@ -132,7 +132,7 @@ export default function Roam({ engineRef }) {
         ) : (
           <>
             <Keys keys={["W", "A", "S", "D"]} what={driving ? "Drive" : "Walk"} />
-            {driving && <Keys keys={["Space"]} what="Brake" />}
+            {driving && <span className="bd-roam-brake"><Keys keys={["Space"]} what="Brake" /></span>}
             <Keys keys={["Shift"]} what={driving ? ROAM.implant : "Run"} />
             {driving && <Keys keys={["B"]} what={ROAM.fight} />}
           </>
