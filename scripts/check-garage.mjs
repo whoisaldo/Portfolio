@@ -880,7 +880,7 @@ await checkAsync("the idle head start reuses the attempted S6 load even after a 
   assert.equal(requests, 1); assert.equal(streamed, true);
 });
 
-await checkAsync("a drive starts the districts without waiting for the workshop, and asks for it once the first four are in", async () => {
+await checkAsync("a drive starts the districts without waiting for the workshop, and asks for it once they are all in", async () => {
   const source = readFileSync("src/world/world-scene.js", "utf8");
   const from = source.indexOf("    // The hero has its first frames.");
   const to = source.indexOf("\n  };", from);
@@ -893,7 +893,8 @@ await checkAsync("a drive starts the districts without waiting for the workshop,
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(events, ["districts"]);
   const body = source.slice(source.indexOf("  const streamPacks = async () => {"), source.indexOf("  const releaseStreaming = () => {"));
-  assert.match(body, /if \(alwaysDirected && i === 4 && hasGaragePack\(tier\) && !garageLoads\) void prepareGarage\(\)/);
+  const ask = body.search(/if \(!disposed && alwaysDirected && hasGaragePack\(tier\) && !garageLoads\) void prepareGarage\(\)/);
+  assert.ok(ask > body.indexOf("for (const [i, name] of order.entries())") && ask > body.indexOf("await city.addPack(name"), "after the last of them");
 });
 
 await checkAsync("after the intro the garage precedes the districts, which resume in order", async () => {
@@ -1012,7 +1013,7 @@ await checkAsync("district downloads leave network capacity and continue past in
   const roomBake = new Promise((resolve) => { finishRoom = resolve; });
   const construction = garage.createGarageBuildQueue();
   const context = {
-    disposed: false, tier: "high", reduced: false, hasGaragePack: () => true,
+    disposed: false, tier: "high", reduced: false, alwaysDirected: false, hasGaragePack: () => true,
     carRuntime: async () => ({}), garageData: async () => ({ findMod() {} }),
     garageRoom: null, garageAvailable: "idle", garageReason: null, idleUploads: { wake() {} }, publishGarage() {},
     worldAssets: { worldPackPropsUrl: { high: { garage: "fixture" } } },
@@ -1076,9 +1077,9 @@ await checkAsync("failed or stalled S6 cannot commit a room and retries stay pos
   const from = source.indexOf("  const prepareGarage = () => {");
   const to = source.indexOf("  const garageState = () =>", from);
   const executable = `${source.slice(from, to).replaceAll("import.meta", "meta")}\nprepareGarage;`;
-  for (const stall of [false, true]) {
+  for (const [stall, alwaysDirected] of [[false, false], [true, false], [false, true], [true, true]]) {
     let builds = 0, attempts = 0;
-    const context = { disposed: false, tier: "high", reduced: false, hasGaragePack: () => true,
+    const context = { disposed: false, tier: "high", reduced: false, alwaysDirected, between: async () => {}, hasGaragePack: () => true,
       carRuntime: async () => ({}), garageData: async () => ({}), garageRoom: null, garageAvailable: "idle", garageReason: null,
       publishGarage() {}, idleUploads: { wake() {} }, worldAssets: { worldPackPropsUrl: { high: { garage: "fixture" } } },
       preloadPack: async () => ({}), GARAGE_PACK: "garage", placementPromise: null, fetchUnpacked: async () => [],
@@ -1091,6 +1092,30 @@ await checkAsync("failed or stalled S6 cannot commit a room and retries stay pos
     await assert.rejects(deadlineModule.withLoadDeadline(() => prepare(), 50));
     assert.equal(context.garageAvailable, "failed"); assert.equal(context.garageRoom, null); assert.equal(builds, 0);
     await assert.rejects(deadlineModule.withLoadDeadline(() => prepare(), 50)); assert.equal(attempts, 2, "retry requests the asset again");
+  }
+});
+
+await checkAsync("on a drive the workshop's files are read one after another, and all at once on the page", async () => {
+  const source = readFileSync("src/world/world-scene.js", "utf8");
+  const from = source.indexOf("  const prepareGarage = () => {");
+  const to = source.indexOf("  const garageState = () =>", from);
+  const executable = `${source.slice(from, to).replaceAll("import.meta", "meta")}\nprepareGarage;`;
+  for (const alwaysDirected of [false, true]) {
+    let open = 0, most = 0;
+    const order = [];
+    const read = (name) => async () => { order.push(name); open++; most = Math.max(most, open); await new Promise((resolve) => setTimeout(resolve, 2)); open--; return name === "room" ? new three.Scene() : { findMod() {} }; };
+    const context = { disposed: false, tier: "high", reduced: false, alwaysDirected, between: async () => {}, hasGaragePack: () => true,
+      carRuntime: read("cars"), garageData: read("data"), garageRoom: null, garageAvailable: "idle", garageReason: null,
+      publishGarage() {}, idleUploads: { wake() {} }, worldAssets: { worldPackPropsUrl: { high: { garage: "fixture" } } },
+      preloadPack: read("room"), GARAGE_PACK: "garage", placementPromise: null, fetchUnpacked: async () => [],
+      GARAGE_PHOTOS_ENABLED: false, boardTexture: null, carModels: { s6: {} }, preloadCar: read("S6"),
+      city: {}, findMod: null, construction: { run: () => new Promise(() => {}) }, garagePaintBatch: null, garageCars: null, meta: { env: { DEV: false } },
+    };
+    void runInNewContext(executable, context)().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.deepEqual([...order].sort(), ["S6", "cars", "data", "room"]);
+    if (alwaysDirected) { assert.equal(most, 1); assert.deepEqual(order, ["room", "S6", "cars", "data"]); }
+    else assert.equal(most, 4);
   }
 });
 

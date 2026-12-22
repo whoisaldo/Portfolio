@@ -1959,8 +1959,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     const loads = pending.map((entry) => entry.ready);
     for (const [i, name] of order.entries()) {
       try {
-        // A drive has the streets round it before it has the workshop.
-        if (alwaysDirected && i === 4 && hasGaragePack(tier) && !garageLoads) void prepareGarage().catch(() => false);
         if (packsIn.includes(name)) continue;
         if (primedPacks.has(name)) {
           await primedPacks.get(name);
@@ -1997,6 +1995,11 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }
     revealTowersIfReady(true);
     void streetScreens?.show(readyToDraw, true);
+    // A drive has every street before it has the workshop, which is seven
+    // hundred metres off by road. (Reading one of its files holds the page 24 ms
+    // and cannot be cut up; while a district was built in the same frame,
+    // that was a frame of 40 to 60 with the car moving.)
+    if (!disposed && alwaysDirected && hasGaragePack(tier) && !garageLoads) void prepareGarage().catch(() => false);
     if (!disposed && city) {
       await construction.run(async () => {
         await between();
@@ -2166,13 +2169,19 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       const atlasLoad = boardsUrl && !boardTexture ? new THREE.TextureLoader().loadAsync(boardsUrl).then((texture) => (boardTexture = texture)) : Promise.resolve(boardTexture);
       // Request the cached S6 alongside the room, before either is built.
       // Observe failure now and propagate it when car preparation needs it.
-      const s6Load = carModels.s6.unavailable ? Promise.resolve() : preloadCar("s6");
+      // On a drive they come one after another, a frame or more apart, so no
+      // two of them are read in one frame.
+      const inTurn = (before, next) => (alwaysDirected ? before.then(() => {}, () => {}).then(between).then(next) : next());
+      const s6Load = carModels.s6.unavailable ? Promise.resolve() : inTurn(fetching, () => preloadCar("s6"));
+      const runtimeLoad = inTurn(s6Load, carRuntime);
+      const registryLoad = inTurn(runtimeLoad, garageData);
+      for (const load of [runtimeLoad, registryLoad]) void load.catch(() => {});
       garageLoads = [fetching, s6Load];
       void s6Load.catch(() => {});
       garageRoom = (async () => {
         // Network and module waits do not own the mutable bake buffers.
         // Once ready, the workshop precedes queued distant district builds.
-        const [packScene, placements, atlas, runtime, registry] = await Promise.all([fetching, placementLoad, atlasLoad, carRuntime(), garageData(), s6Load]);
+        const [packScene, placements, atlas, runtime, registry] = await Promise.all([fetching, placementLoad, atlasLoad, runtimeLoad, registryLoad, s6Load]);
         if (disposed || !city) return false;
         findMod = registry.findMod;
         const fixtures = await construction.run(async () => {
