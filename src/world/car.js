@@ -297,6 +297,7 @@ const CEL_CAR = /* glsl */ `
     float shoulder = step(0.62, abs(vCelAt.x)) * step(0.846, vCelAt.y) * step(vCelAt.y, 0.9 - 0.03 * along) * step(-1.98, along) * step(along, 1.0);
     cel = mix(cel, vec3(0.0721, 0.0632, 0.0980), max(boot, shoulder));
     cel = mix(cel, vec3(0.0238, 0.0243, 0.0263), step(vCelAt.y, 0.42) * step(1.85, abs(vCelAt.z)));
+    cel = mix(cel, vec3(0.0186, 0.0177, 0.0185), step(vCelAt.y, 0.27) * step(1.85, abs(vCelAt.z)));
     outgoingLight = mix(cel, outgoingLight, garageInside);
   }
   #include <opaque_fragment>`;
@@ -326,19 +327,26 @@ function celCar(car, toCar, riders) {
 
 // Under the cel S4: its shadow, one near-black shape (#05060d) a hand's width
 // past its sills, stretched a little away from the strongest light by it
-// (uAway, metres in the car's own frame), its edge brushed: bristles of
-// different lengths, leaning. On the contact shadow's own quad, a quarter
-// larger, and in the garage its own soft footprint.
+// (uAway, metres in the car's own frame). Its sides are cut clean, with a
+// slow waver as a hand has it; its two ends are where the brush ran out,
+// a few dry strokes of their own widths and lengths, all along the car. On
+// the contact shadow's own quad, a quarter larger, and in the garage its own
+// soft footprint.
 const SHADE_QUAD = 1.25;
 const CEL_SHADE = /* glsl */ `
   uniform float uInside;
   uniform vec2 uAway;
   varying vec2 vUv;
   float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-  float bristles(float t) {
-    float i = floor(t);
-    float f = t - i;
-    return hash(i) * (f < 0.8 ? f / 0.8 : (1.0 - f) * 5.0);
+  float waver(float t) {
+    float f = fract(t);
+    return mix(hash(floor(t)), hash(floor(t) + 1.0), f * f * (3.0 - 2.0 * f));
+  }
+  // How far each stroke across an end runs on: most stop short, a few go long.
+  float strokes(float t) {
+    t += 0.35 * sin(t * 1.7);
+    float h = hash(floor(t));
+    return h * h;
   }
   void main() {
     vec2 at = (vUv - 0.5) * vec2(${(3.4 * SHADE_QUAD).toFixed(3)}, ${(-5.9 * SHADE_QUAD).toFixed(3)});
@@ -350,9 +358,9 @@ const CEL_SHADE = /* glsl */ `
     float s = clamp(dot(at, uAway) / max(dot(uAway, uAway), 1e-4), 0.0, 1.0);
     vec2 q = abs(at - uAway * s) - vec2(1.02, 2.42) + 0.3;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.3;
-    float side = step(q.y, q.x);
-    float along = mix(at.x + at.y * 0.25, at.y + at.x * 0.6, side);
-    d += 0.06 - 0.1 * bristles(along * 6.0 + side * 40.0 * sign(at.x)) - 0.07 * bristles(along * 17.0 + 9.0);
+    float end = smoothstep(0.0, 0.12, q.y - q.x);
+    float run = at.x + at.y * 0.06 + 20.0 * step(0.0, at.y);
+    d += 0.03 - 0.05 * waver(at.y * 1.3 + 7.0 * step(0.0, at.x)) - end * (0.3 * strokes(run * 5.0) + 0.1 * strokes(run * 13.0 + 3.0));
     vec4 flat_ = vec4(0.0186, 0.0177, 0.0185, clamp(0.5 - d / max(fwidth(d), 1e-4), 0.0, 1.0));
     gl_FragColor = mix(flat_, soft, uInside);
   }`;

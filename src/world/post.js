@@ -411,10 +411,12 @@ const INK = /* glsl */ `
     // strokes of their own, car-lines.js.)
     float pale = 0.0;
     float own = 0.0;
+    float fins = 0.0;
     if (uInkPale > 0.0 && z < 50.0) {
       vec3 at = (uInkCar * vec4(eye, 1.0)).xyz;
       own = step(abs(at.x), 1.12) * step(abs(at.z), 2.6) * step(-0.1, at.y) * step(at.y, 1.6) * uInkPale;
       pale = own * step(0.5, at.y);
+      fins = own * step(at.y, 0.36) * step(1.85, abs(at.z));
     }
     float k = 0.0;
     if (most > 0.03 * near) {
@@ -445,7 +447,9 @@ const INK = /* glsl */ `
     // (A kerb far off is a step in the ground and not a line.)
     k *= mix(1.0, smoothstep(0.25, 0.4, dot(uInkUp, vec4(eye, 1.0))), smoothstep(15.0, 28.0, z));
     k *= (1.0 - smoothstep(0.6, 0.8, dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722)))) * uInkLine;
-    // (Its tail lamps are one flat shape: no line inside them.)
+    // (Its tail lamps are one flat shape: no line inside them. And what hangs
+    // under its bumpers is lost in its shadow, or its fins read as drips.)
+    k *= 1.0 - fins;
     k *= 1.0 - own * step(0.4, inputColor.r) * step(4.0 * inputColor.g, inputColor.r);
     // (#0b0d24 on screen, after the tone map and the grade.)
     outputColor.rgb = mix(inputColor.rgb, mix(vec3(0.0297, 0.0290, 0.0402), vec3(0.3064, 0.2860, 0.4515), pale), k);
@@ -531,10 +535,11 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
   }
   const glass = new GlassEffect({ phone: quality.name === "phone" });
   effects.push(glass);
-  if (quality.name !== "phone") {
+  // (Nor grain, nor corners that darken.)
+  if (quality.name !== "phone" && !cel) {
     noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });
-    noise.blendMode.opacity.value = cel ? 0.03 : 0.12;
-    vignette = new VignetteEffect({ offset: 0.28, darkness: cel ? 0.35 : 0.62 });
+    noise.blendMode.opacity.value = 0.12;
+    vignette = new VignetteEffect({ offset: 0.28, darkness: 0.62 });
     effects.push(noise, vignette);
   }
   // Khronos PBR Neutral rather than ACES: it keeps a tube's hue as it

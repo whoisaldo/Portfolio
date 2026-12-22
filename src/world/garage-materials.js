@@ -144,6 +144,9 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
         void main() {
           vec2 uv = vUv * uUvScale;
           vec3 albedo = texture2D(uMap, uv).rgb * uBase;
+          // Drawn, the slab is one tone: its stains and grit a tenth of what
+          // they are, and no light lies on it as a pool.
+          albedo = mix(albedo, textureLod(uMap, uv, 7.0).rgb * uBase, 0.9 * uCel);
           float rough = mix(uRoughRange.x, uRoughRange.y, texture2D(uRough, uv).g);
           vec3 V = normalize(vWorld - uCam);
           vec2 bump = uHasNormal > 0.5 ? (texture2D(uNormal, uv).xy * 2.0 - 1.0) * 0.04 : vec2(0.0);
@@ -170,7 +173,13 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
           }
           // A satin floor holds a light as a soft pool, never a mirror.
           float sheen = (1.0 - rough) * 0.55;
-          vec3 col = celLit(albedo, light * mix(1.0, 0.45, uCel)) + refl * fres * sheen;
+          // (And where the light ends on it is a cut a pixel wide.)
+          if (uCel > 0.0) {
+            float l = dot(light, vec3(0.2126, 0.7152, 0.0722)) * 0.45;
+            float cut = clamp(0.5 + (l - CEL_BASE) / max(fwidth(l), 1e-5), 0.0, 1.0);
+            light *= mix(0.2, 0.6, cut) / max(l, 1e-4);
+          }
+          vec3 col = celLit(albedo, light * mix(1.0, 0.45, uCel)) + refl * fres * sheen * (1.0 - uCel);
           col = cityFog(col, vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}

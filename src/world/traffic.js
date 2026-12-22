@@ -1726,6 +1726,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
   poolGeo.instanceCount = 0;
   const poolMat = new THREE.ShaderMaterial({
     uniforms: { ...shared },
+    defines: cel ? { CEL: 1 } : {},
     vertexShader: /* glsl */ `
       attribute vec3 aAt;
       attribute vec3 aFwd;
@@ -1761,10 +1762,25 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
       varying vec4 vMode;
       varying vec3 vW;
       varying vec3 vAxis;
+      #ifdef CEL
+      // Drawn: a flat wedge out from each headlamp, a short dry red stroke
+      // behind each tail lamp, both cut hard, and nothing under the sills.
+      float hairs(float t) { return mix(hash12(vec2(floor(t), 3.0)), hash12(vec2(floor(t) + 1.0, 3.0)), fract(t)); }
+      float cut(float d) { return clamp(0.5 - d / max(fwidth(d), 1e-4), 0.0, 1.0); }
+      #endif
       void main() {
         float ahead = vP.y - vMode.w;
         float behind = -vP.y - vMode.w;
         float hw = vAxis.z;
+        #ifdef CEL
+        float x = abs(vP.x) - hw * 0.66;
+        float rows = hairs(vP.x * 9.0 + vW.y * 7.0 + vMode.w * 31.0);
+        float beam = cut(max(abs(x) - 0.2 - 0.12 * ahead, max(ahead - 2.4 - 1.4 * rows, 0.05 - ahead)));
+        float smear = cut(max(abs(x) - 0.2, max(behind - 0.5 - 1.1 * rows, 0.1 - behind)));
+        vec3 ink = vec3(0.075, 0.085, 0.105) * beam * vMode.x + vec3(0.13, 0.004, 0.012) * smear * vMode.y;
+        gl_FragColor = vec4(ink * (1.0 - smoothstep(${(POOLS_TO * 0.55).toFixed(1)}, ${POOLS_TO.toFixed(1)}, length(uCam - vW))), 1.0);
+        return;
+        #endif
         // How wet the road is here, as the road has it.
         vec2 pr = mat2(0.8, -0.6, 0.6, 0.8) * vW.xz;
         float n1 = vnoise(pr * 0.07) * 0.7 + vnoise(pr.yx * 0.19 + 2.1) * 0.3;
