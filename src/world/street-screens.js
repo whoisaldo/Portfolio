@@ -20,7 +20,7 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { bitmapTexture, fallbackTexture } from "./pictures.js";
-import { painter, PAINT_FRAGMENT, PAINT_VERTEX } from "./street-paint.js";
+import { painter, PAINT_FRAGMENT, PAINT_VERTEX, STANDING } from "./street-paint.js";
 import { WORDS, lettering } from "./street-words.js";
 import { jackedModel } from "./jacked.js";
 import { PLACES } from "./street-places.js";
@@ -165,6 +165,7 @@ function posters(m, pictures, glow) {
 }
 
 const PICTURE_VERTEX = /* glsl */ `
+  ${STANDING}
   attribute vec4 aArt;
   attribute vec4 aWord;
   attribute vec4 aOn;
@@ -185,7 +186,7 @@ const PICTURE_VERTEX = /* glsl */ `
     vNear = aNear;
     vLife = aLife;
     vWorld = position;
-    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+    gl_Position = standing(position) * projectionMatrix * viewMatrix * vec4(position, 1.0);
   }
 `;
 
@@ -269,6 +270,7 @@ function pictureMesh(list, uniforms) {
 }
 
 const GLOW_VERTEX = /* glsl */ `
+  ${STANDING}
   attribute vec4 aCell;
   attribute vec3 aColor;
   attribute vec2 aGlow;
@@ -283,7 +285,7 @@ const GLOW_VERTEX = /* glsl */ `
     vColor = aColor;
     vGlow = aGlow;
     vWorld = position;
-    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+    gl_Position = standing(position) * projectionMatrix * viewMatrix * vec4(position, 1.0);
   }
 `;
 
@@ -332,9 +334,21 @@ const GLOW_FRAGMENT = /* glsl */ `
       float a = max(inside, rim * 0.45) * vGlow.y;
       col = vec4(vColor * a, a * 0.8);
     }
+    // In the sun a tube is a line of paint with no halo, a lamp is out and
+    // throws nothing on the ground; at dusk they are coming on.
+    float sun = sunOut(vWorld);
+    if (sun > 0.0) {
+      float dusk = duskOf();
+      vec4 day = vec4(0.0);
+      if (vGlow.x < 0.5) {
+        float solid = smoothstep(0.62, 0.8, col.a);
+        day = vec4(min(col.rgb / max(col.a, 1e-3), vec3(0.9)) * mix(0.8, 1.0, dusk) * solid, solid);
+      }
+      col = mix(col, mix(day, max(day, col * 0.7), dusk), sun);
+    }
     if (col.a < 0.004) discard;
     float k = dot(smoothstep(vec3(118.0, 205.0, 345.0), vec3(122.0, 212.0, 357.0), vec3(distance(uCam, vWorld))), vec3(0.25, 0.2, 0.12));
-    gl_FragColor = vec4(mix(col.rgb, vec3(0.03, 0.05, 0.09) * col.a, k), col.a);
+    gl_FragColor = vec4(mix(col.rgb, mix(vec3(0.03, 0.05, 0.09), vec3(0.28, 0.6, 0.56), uSun.x) * col.a, k), col.a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -401,15 +415,16 @@ export function createStreetScreens(scene, shared, { reduced = false, reflectLay
   const still = { value: reduced ? 0 : 1 };
   const art = { value: blank };
   const here = { value: 0 };
+  const all = { value: 0 };
   const paint = new THREE.Mesh(
     m.done(),
-    new THREE.ShaderMaterial({ uniforms: { ...shared, uMotion: still, uHub: { value: m.hub } }, vertexShader: PAINT_VERTEX, fragmentShader: PAINT_FRAGMENT }),
+    new THREE.ShaderMaterial({ uniforms: { ...shared, uAll: all, uMotion: still, uHub: { value: m.hub } }, vertexShader: PAINT_VERTEX, fragmentShader: PAINT_FRAGMENT }),
   );
   paint.name = "street_paint";
   const meshes = [
     paint,
-    pictureMesh(pictures, { ...shared, uArt: art, uWords: { value: words }, uMotion: still, uHere: here }),
-    glowMesh(glow, { ...shared, uWords: { value: words } }),
+    pictureMesh(pictures, { ...shared, uAll: all, uArt: art, uWords: { value: words }, uMotion: still, uHere: here }),
+    glowMesh(glow, { ...shared, uAll: all, uWords: { value: words } }),
   ];
   for (const mesh of meshes) {
     mesh.material.name = mesh.name;
@@ -437,10 +452,15 @@ export function createStreetScreens(scene, shared, { reduced = false, reflectLay
       });
       return asked;
     },
-    /** Every wall they hang on is standing (the districts stream in): show
-     *  them, once the paintings are here too. */
-    async show() {
+    /** Show them, once the paintings are here and the shaders are made
+     *  (`ready`): the bar and the pair under the deck, whose walls stand
+     *  from the first, or with `every` the posters too, once the districts
+     *  are all in. */
+    async show(ready, every = false) {
       await this.load();
+      if (!meshes[0].visible) await ready?.(meshes.map((object) => ({ object, geometry: object.geometry })));
+      if (gone) return;
+      if (every) all.value = 1;
       for (const mesh of meshes) mesh.visible = true;
     },
     dispose() {

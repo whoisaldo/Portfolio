@@ -44,3 +44,11 @@ test("nothing new stands where the car drives, and a walker cannot walk through 
   }
   for (const x of [-7.5, -3, 3, 7.5]) for (let z = 20; z > -215; z--) assert.ok(nav.fits(x, z, 1, 0, CAR, 0.6), `shut at ${x},${z}`);
 });
+
+test("no poster is shown before the wall it hangs on: only the bar and the screens under the deck are early", async () => {
+  const { EARLY, PLACES: places, SCREEN_SOLIDS: solids } = await import("../src/world/street-places.js");
+  const { JACKED_SOLIDS } = await import("../src/world/jacked.js");
+  const early = (x, z) => EARLY.some((e) => x > e.x[0] && x < e.x[1] && z > e.z[0] && z < e.z[1]);
+  for (const { ad, sign, at: [x, , z] } of places) assert.ok(!early(x, z), `${ad ?? sign} at ${x}, ${z}`);
+  for (const { min, max } of [...solids, ...JACKED_SOLIDS]) assert.ok(early(min[0], min[2]) && early(max[0], max[2]));
+});
