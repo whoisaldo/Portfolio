@@ -81,6 +81,54 @@ test("on the city's own map, a corner thrown early or late is still taken clean"
   assert.ok(clean.length >= 10, `clean from ${clean}`);
 });
 
+/** East off the avenue at the south junction with W held and the wheel alone,
+ *  turned this many metres before it: the hardest knock, the least speed and
+ *  how often its brakes came on, or null if it never got round. */
+const onTyres = (kmh, early) => {
+  const vehicle = createVehicle(nav);
+  const { car } = vehicle;
+  vehicle.place(1.85, -54, 0, 0);
+  vehicle.push(0, kmh / 3.6);
+  let [knock, least, brakes, was] = [0, 999, 0, 0];
+  for (let n = 0; n < 480 && car.x < 40; n++) {
+    const off = Math.PI / 2 - car.heading;
+    vehicle.step(1 / 60, { throttle: 1, brake: 0, steer: car.z < 1 - early ? 0 : off > 0.2 ? 1 : Math.max(-1, Math.min(1, off * 3)), hand: false });
+    knock = Math.max(knock, car.knock);
+    least = Math.min(least, car.v * 3.6);
+    if (car.brake && !was) brakes++;
+    was = car.brake;
+  }
+  return car.x >= 40 ? { knock, least, brakes } : null;
+};
+
+test("W and the wheel held take a street corner clean at any speed: one dab of its brakes, and round", () => {
+  for (const kmh of [50, 80, 110]) {
+    const clean = [];
+    for (let early = 18; early <= 40; early++) {
+      const q = onTyres(kmh, early);
+      if (q && q.knock < 1.5 && q.least > 40 && q.brakes <= 1) clean.push(early);
+    }
+    assert.ok(clean.length >= 8, `${kmh}: clean from ${clean}`);
+  }
+});
+
+test("a change of lane is never braked for, and nor is a street with no way off it", () => {
+  const brakes = (z, held) => {
+    const vehicle = createVehicle(nav);
+    vehicle.place(1.85, z, Math.PI, 0);
+    vehicle.push(0, -28);
+    let on = false;
+    for (let n = 0; n < 45; n++) {
+      vehicle.step(1 / 60, { throttle: 1, brake: 0, steer: n < held ? 1 : 0, hand: false });
+      on ||= Boolean(vehicle.car.brake);
+    }
+    return on;
+  };
+  // (A tap, all down the avenue; and held for longer, well short of the bazaar.)
+  for (let z = -20; z > -500; z -= 6) assert.ok(!brakes(z, 7), `a tap at ${z}`);
+  for (let z = -40; z > -100; z -= 6) assert.ok(!brakes(z, 20), `held at ${z}`);
+});
+
 test("nose first into a wall, W alone has it off along it", () => {
   let stuck = 0;
   let n = 0;

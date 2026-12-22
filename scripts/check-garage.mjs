@@ -1023,7 +1023,7 @@ await checkAsync("district downloads leave network capacity and continue past in
     carModels: { s6: {} }, preloadCar: async () => { events.push("S6 requested"); },
     withLoadDeadline: (fn) => fn(), garageBetween: async () => {},
     garageCars: null, createGaragePresentation: () => ({ ready: new Promise(() => {}) }),
-    scene: {}, renderer: {}, shared: {}, car: {}, camera: {},
+    scene: {}, renderer: {}, shared: {}, car: {}, camera: {}, post: { composer: { inputBuffer: {} } }, probeSource: () => null,
     construction, idle: async () => {}, between: async () => {}, readyToDraw: async () => {}, clearance: null, findMod: null, visit: null, inspectionCursor: null,
     createGarageVisit: () => ({ placeholders: [] }), garageLights: () => [],
     roomCommitted: false, packsIn: [], THREE: three,
@@ -1119,6 +1119,22 @@ await checkAsync("on a drive the workshop's files are read one after another, an
   }
 });
 
+// The drawn city's parked cars reflect a plain room: photographing the city
+// for them made some forty-five programs more, in the frames of whoever drove
+// up. And their paint is made for the buffer it is drawn into.
+check("a drawn workshop asks nothing of the city for its reflections, a lit one does", () => {
+  const source = readFileSync("src/world/world-scene.js", "utf8");
+  const from = source.indexOf("  const probeSource = () =>"), to = source.indexOf("  const prepareProbe", from);
+  assert.ok(from >= 0 && to > from);
+  const root = {};
+  const of = (cel) => runInNewContext(`${source.slice(from, to)}\nprobeSource();`, { cel, city: { root } });
+  assert.equal(of(true), null);
+  assert.equal(of(false), root);
+  assert.equal(source.match(/captureProbe\?\.\(probeSource\(\)\)/g).length, 4, "every probe asks it");
+  assert.match(source, /into: post\.composer\.inputBuffer/);
+  assert.match(readFileSync("src/world/garage-cars.js", "utf8"), /setRenderTarget\(ctx\.into\);\s+const compiled = renderer\.compileAsync\(m\.root/);
+});
+
 // A final district can arrive after the initial probe but before readiness.
 // Execute the actual readiness handoff for each side of that race.
 check("late district completion refreshes the probe before releasing the bake", () => {
@@ -1128,7 +1144,7 @@ check("late district completion refreshes the probe before releasing the bake", 
   for (const [streamed, probeStreamed] of [[false, false], [true, false], [true, true]]) {
     const events = [];
     const context = { streamed, probeStreamed, city: { root: {} }, garageAvailable: "loading",
-      garageCars: { captureProbe() { events.push("probe"); } },
+      garageCars: { captureProbe() { events.push("probe"); } }, probeSource: () => null,
       releaseStreaming() { events.push("release"); }, publishGarage() { events.push("publish"); } };
     runInNewContext(`(() => { ${source.slice(from, to)} })();`, context);
     assert.deepEqual(events, [...(streamed && !probeStreamed ? ["probe"] : []), ...(streamed ? ["release"] : []), "publish"]);

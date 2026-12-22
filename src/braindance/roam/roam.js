@@ -166,6 +166,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const withCars = (self) => Object.assign(Object.create(nav), {
     strike: yielding?.strike,
     shoving: yielding?.shoving,
+    around: yielding?.around,
     resolve(p, r, y, bit, tol, feet) {
       const hit = nav.resolve(p, r, y, bit, tol, feet);
       if (overlapsDoor(p.x, p.z, r, y)) return 2;
