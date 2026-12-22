@@ -236,7 +236,7 @@ function createRenderDiagnostics(renderer) {
   };
 }
 
-export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, reduced = false, effects = [], signs = null, alwaysDirected = false, cel = false } = {}) {
+export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, reduced = false, effects = [], signs = null, alwaysDirected = false, cel = false, workshopWaits = () => false } = {}) {
   const quality = { ...TIERS[tier] };
   // The clean 1080p master is cropped inside the letterbox. Include
   // the bars in the development renderer's budget for that take only.
@@ -1773,7 +1773,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     });
   };
   const between = async () => { if (disposed) throw cancelledBuild(); await slot(); if (disposed) throw cancelledBuild(); };
-  const garageBetween = async () => { if (disposed) throw cancelledBuild(); await slot(true); if (disposed) throw cancelledBuild(); };
+  // (Its room in, the workshop's cars and their probe can wait while a player
+  // is driving far from it: their first draws hold a frame up a tenth of a second.)
+  const garageBetween = async () => {
+    while (!disposed && roomCommitted && workshopWaits()) await new Promise((resolve) => setTimeout(resolve, 250));
+    if (disposed) throw cancelledBuild(); await slot(true); if (disposed) throw cancelledBuild();
+  };
 
   // ---- the districts behind the core ------------------------------------------
   // Once the hero can be drawn, the rest of the city: each pack fetched in

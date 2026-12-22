@@ -111,6 +111,12 @@ export default function Braindance() {
     if (!jacked || !canvasRef.current) return undefined;
     let alive = true;
     let engine = null;
+    // G before there is a city to drive in is kept until there is.
+    let roamFirst = false;
+    const early = (event) => {
+      if (!engine && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === "g") roamFirst = !roamFirst;
+    };
+    window.addEventListener("keydown", early);
     set({ status: "loading", progress: 0.1 });
     import("./engine.js")
       .then(({ createBraindance }) =>
@@ -131,6 +137,7 @@ export default function Braindance() {
         e.start();
         // Reduced motion: the recording waits for its own play button.
         if (!reducedRef.current) e.play();
+        if (roamFirst) e.setRoam(true);
       })
       .catch((err) => {
         if (import.meta.env.DEV) console.warn("[braindance] failed", err);
@@ -138,6 +145,7 @@ export default function Braindance() {
       });
     return () => {
       alive = false;
+      window.removeEventListener("keydown", early);
       engineRef.current = null;
       engine?.dispose();
     };
