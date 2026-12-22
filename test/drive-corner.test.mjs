@@ -149,3 +149,48 @@ test("nose first into a wall, W alone has it off along it", () => {
   }
   assert.ok(n > 20 && stuck <= n * 0.1, `${stuck} of ${n} still there after 3 s`);
 });
+
+/** W and the wheel held from the right-hand lane of the plaza street, going
+ *  east at `kmh` (`hand`: Space as well), until it goes the other way. */
+const back = (kmh, { hand = false, hold = Infinity, x = 55, upTo = 4 } = {}) => {
+  const vehicle = createVehicle(nav);
+  const { car } = vehicle;
+  vehicle.place(x, -175.8, Math.PI / 2);
+  vehicle.push(kmh / 3.6, 0);
+  let knock = 0;
+  for (let n = 0; n < upTo * 60; n++) {
+    vehicle.step(1 / 60, { throttle: 1, brake: 0, steer: n / 60 < hold ? 1 : 0, hand: hand && n / 60 < 0.8 });
+    knock = Math.max(knock, car.knock);
+    const by = car.heading - Math.PI / 2;
+    if (by > Math.PI - 0.15 && car.v > 7) return { s: n / 60, knock, by };
+  }
+  return { s: Infinity, knock, by: car.heading - Math.PI / 2 };
+};
+
+test("with no corner there, W and the wheel held turn it round in the street, and Space does at a crawl", () => {
+  for (const kmh of [20, 45, 60]) {
+    const b = back(kmh);
+    assert.ok(b.s < 2.2 && b.knock < 1.5, `${kmh}: ${JSON.stringify(b)}`);
+  }
+  const b = back(25, { hand: true });
+  assert.ok(b.s < 2 && b.knock < 1.5, JSON.stringify(b));
+  // (Thrown at 80 it slides across the street first, and is not left there.)
+  const fast = back(80, { hand: true });
+  assert.ok(fast.s < 3 && fast.knock < 6, JSON.stringify(fast));
+});
+
+test("held on after it is round, it goes on up the street and not round again", () => {
+  const vehicle = createVehicle(nav);
+  const { car } = vehicle;
+  vehicle.place(55, -175.8, Math.PI / 2);
+  vehicle.push(12, 0);
+  for (let n = 0; n < 114; n++) vehicle.step(1 / 60, { throttle: 1, brake: 0, steer: 1, hand: false });
+  assert.ok(Math.abs(car.heading - 1.5 * Math.PI) < 0.35 && car.v > 6, `${car.heading} at ${car.v}`);
+});
+
+test("a change of lane never turns it round", () => {
+  for (const kmh of [45, 80, 120]) for (const hold of [0.2, 0.3, 0.4]) {
+    const b = back(kmh, { hold, upTo: hold + 0.6 });
+    assert.ok(b.by < 0.6, `${kmh} held ${hold}: ${JSON.stringify(b)}`);
+  }
+});
