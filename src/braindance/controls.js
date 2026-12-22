@@ -11,8 +11,7 @@
 // player instead: W A S D and the arrows, Space, Shift, F and R are roam's
 // (it is told of each by its code, down and up), and the rest (the layers,
 // the journal, photo mode, mute, the interface) stay as they are. A
-// controller drives it too (src/braindance/gamepad.js), and on a phone the
-// glass does (src/braindance/hud/Touch.jsx).
+// controller drives it too (src/braindance/gamepad.js).
 import { useEffect } from "react";
 import { bd, set, useBd } from "./store";
 import { DURATION } from "./recording";
@@ -229,7 +228,7 @@ export function pointerHandlers(engineRef) {
       down = { id: event.pointerId, x: event.clientX, y: event.clientY, scanning: Boolean(bd.hover) };
       // On foot, a click that is not a scan holds the mouse for looking
       // (Esc lets it go). Held, a click only scans.
-      if (bd.roam === "walk" && event.pointerType !== "touch" && bd.mode !== "photo" && !document.pointerLockElement && !down.scanning) {
+      if (bd.roam === "walk" && bd.mode !== "photo" && !document.pointerLockElement && !down.scanning) {
         try {
           const asked = event.currentTarget.requestPointerLock?.();
           asked?.catch?.(() => {});

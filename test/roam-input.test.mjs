@@ -1,8 +1,8 @@
 // Free roam's analogue controls and the bar's dials: the merge with the keys,
-// the stick, the thumb on the glass, a pad coming and going, and the revs.
+// the stick, a pad coming and going, and the revs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEAD_ZONE, REST, larger, mergeInput, readPad, stick, touchSteer, touchWalk } from "../src/braindance/roam/analog.js";
+import { DEAD_ZONE, REST, larger, mergeInput, readPad, stick } from "../src/braindance/roam/analog.js";
 import { dash, revsLit } from "../src/braindance/roam/dash.js";
 import { gearing, squealLevel } from "../src/braindance/sounds.js";
 import { createPad } from "../src/braindance/gamepad.js";
@@ -33,17 +33,6 @@ test("the stick: a 0.12 dead zone, then a square from its edge to full", () => {
   near(stick(-0.56), -0.25);
   assert.ok(stick(0.13) < 0.001);
   assert.equal(stick(1.2), 1);
-});
-
-test("the thumb: 90 px is full lock, left is positive, and it is centred where it lands", () => {
-  assert.equal(touchSteer(0), 0);
-  assert.equal(touchSteer(90), -1);
-  assert.equal(touchSteer(-90), 1);
-  assert.equal(touchSteer(-45), 0.5);
-  assert.equal(touchSteer(400), -1);
-  assert.deepEqual(touchWalk(4, -6), { throttle: 0, brake: 0, steer: 0 });
-  assert.deepEqual(touchWalk(0, -90), { throttle: 1, brake: 0, steer: 0 });
-  assert.deepEqual(touchWalk(-45, 90), { throttle: 0, brake: 1, steer: 0.5 });
 });
 
 const button = (value = 0) => ({ value, pressed: value > 0.5 });

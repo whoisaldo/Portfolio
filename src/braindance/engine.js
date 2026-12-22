@@ -139,7 +139,7 @@ export function constrainGarageCamera(collision, from, into, aspect, out) {
   return true;
 }
 
-export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false, tier = "high" } = {}) {
+export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false } = {}) {
   // The intro's arrangement: the scene's own loop rests while this one
   // draws (world-scene.js checks stage.mode before it runs a frame).
   setStage({ mode: "cinematic" });
@@ -147,14 +147,14 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const audio = createAudio();
   const trackLoading = audio?.load().catch(() => null);
   const holoLoading = preloadHolocall().catch(() => null);
-  const mod = await loadWorld(tier);
+  const mod = await loadWorld("high");
   onProgress?.(0.85);
   const layers = createLayers();
   let firstFrame = false;
   // Free roam's player is a long way from the workshop (frame, below).
   let farFromWorkshop = false;
   const world = mod.createWorldScene(canvas, {
-    tier,
+    tier: "high",
     effects: [layers.effect],
     // Ali's work on a few of the avenue's signs, here and nowhere else.
     signs: SIGN_WORDS,
