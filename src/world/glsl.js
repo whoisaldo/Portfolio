@@ -100,29 +100,41 @@ export const COMMON = /* glsl */ `
   // flat bands told apart by how much of it there is, an edge between each
   // and no gradient in any: near-black with a little blue in shadow, a dark
   // slate in the base band, and lit, the light's own hue at twice its
-  // saturation, bent to its district's key, and one fixed value. What a thing is made of says how light or
-  // dark its paint is in each, drawn close together as a painter's pots are
-  // (this city's albedos run from a hundredth to three quarters).
+  // saturation, bent to its district's key, and one fixed value. What a
+  // thing is made of says how light or dark its paint is in each, drawn
+  // close together as a painter's pots are (this city's albedos run from a
+  // hundredth to three quarters).
   // (The constants are what the tone map and the grade (post.js) bring out
   // as #0c1318 and #2c3448: the tone map takes about CEL_FLOOR off a dark
   // colour's every channel, so that much is under them all.)
   const float CEL_FLOOR = 0.02;
   const float CEL_BASE = 0.4;
   const float CEL_LIT = 0.8;
-  vec3 celLit(vec3 albedo, vec3 light, vec3 world) {
+  vec3 celHue(vec3 light) {
+    vec3 hue = light / max(max(light.r, max(light.g, light.b)), 1e-4);
+    hue = max(mix(vec3(dot(hue, vec3(0.2126, 0.7152, 0.0722))), hue, 2.0), 0.0);
+    return hue / max(max(hue.r, max(hue.g, hue.b)), 1e-4);
+  }
+  // key: 0 its own colours in the light's (the garage), 1 its own paint in
+  // its district's light (a car), 2 all of it in its district's key.
+  vec3 celBands(vec3 albedo, vec3 light, vec3 world, float key) {
     if (uCel <= 0.0) return albedo * light;
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
     float v = max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
     vec3 paint = albedo / v * clamp(pow(v * 10.0, 0.35), 0.45, 2.0);
     vec3 shade = CEL_FLOOR + vec3(0.0099, 0.0100, 0.0149) * mix(vec3(1.0), paint, 0.5);
     vec3 base = CEL_FLOOR + vec3(0.0690, 0.0761, 0.1018) * paint;
-    vec3 hue = light / max(max(light.r, max(light.g, light.b)), 1e-4);
-    hue = max(mix(vec3(dot(hue, vec3(0.2126, 0.7152, 0.0722))), hue, 2.0), 0.0);
-    hue /= max(max(hue.r, max(hue.g, hue.b)), 1e-4);
-    vec3 lit = CEL_FLOOR + celKey(hue * paint, world) * 0.9;
+    vec3 lit = celHue(light);
+    if (key == 1.0) lit = celKey(lit, world);
+    lit *= paint;
+    if (key == 2.0) lit = celKey(lit, world);
+    lit = CEL_FLOOR + lit * 0.9;
     vec3 inks = mix(mix(shade, base, smoothstep(CEL_BASE - 0.0125, CEL_BASE + 0.0125, l)), lit, smoothstep(CEL_LIT - 0.0125, CEL_LIT + 0.0125, l));
     return mix(albedo * light, inks, uCel);
   }
+  vec3 celLit(vec3 albedo, vec3 light) { return celBands(albedo, light, vec3(0.0), 0.0); }
+  vec3 celLitOwn(vec3 albedo, vec3 light, vec3 world) { return celBands(albedo, light, world, 1.0); }
+  vec3 celLit(vec3 albedo, vec3 light, vec3 world) { return celBands(albedo, light, world, 2.0); }
   // What is left of a surface's fine wear (dirt, grime, grain, its tone from
   // stone to stone) in that hand: a quarter, or it is not a painted shape.
   float celFine() {

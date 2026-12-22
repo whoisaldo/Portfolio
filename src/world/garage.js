@@ -338,7 +338,7 @@ export async function createGarage(named, shared, { reduced = false, reflectLaye
           vec3 albedo = vec3(0.24, 0.25, 0.27) * dirt * mix(1.0, 0.6, streak) + vec3(0.05, 0.02, 0.0) * streak;
           vec3 n = normalize(vNormalW);
           vec3 light = vec3(0.05) + spillAt(vWorld) * 1.6;
-          vec3 col = celLit(albedo, light, vWorld) * (0.55 + 0.45 * profile);
+          vec3 col = celLit(albedo, light) * (0.55 + 0.45 * profile);
           // Coming up, the room's light blazes through the gap under it.
           float gap = smoothstep(0.03, 0.0, vUv.y - uDoor) * step(0.001, uDoor) * (1.0 - smoothstep(0.2, 0.6, uDoor));
           col += vec3(1.0, 0.8, 0.95) * gap * 2.5;

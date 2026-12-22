@@ -170,7 +170,7 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
           }
           // A satin floor holds a light as a soft pool, never a mirror.
           float sheen = (1.0 - rough) * 0.55;
-          vec3 col = celLit(albedo, light * mix(1.0, 0.45, uCel), vWorld) + refl * fres * sheen;
+          vec3 col = celLit(albedo, light * mix(1.0, 0.45, uCel)) + refl * fres * sheen;
           col = cityFog(col, vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -205,7 +205,7 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
           vec3 albedo = texture2D(uMap, vUv * uUvScale).rgb * uBase;
           vec3 n = normalize(vNormalW);
           vec3 light = vec3(0.03) + spillAt(vWorld) * 1.4 + lampsAt(vWorld, n) + garageRoom(vWorld) * 1.8;
-          vec3 col = cityFog(celLit(albedo, light, vWorld), vWorld, 0.0);
+          vec3 col = cityFog(celLit(albedo, light), vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
         }

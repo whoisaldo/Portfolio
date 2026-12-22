@@ -87,7 +87,11 @@ export const CEL_KEY = /* glsl */ `
     float h = most == colour.r ? (colour.g - colour.b) / span : (most == colour.g ? 2.0 + (colour.b - colour.r) / span : 4.0 + (colour.r - colour.g) / span);
     h /= 6.0;
     h += ${f(PULL)} * smoothstep(0.15, 0.4, span / max(most, 1e-4)) * celPlace(world.xz, h, flat_);
-    return least + span * clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+    vec3 c = least + span * clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+    // (A red turned green is three times as bright to the eye: held to near
+    // what it was.)
+    const vec3 seen = vec3(0.2126, 0.7152, 0.0722);
+    return c * pow(clamp(dot(colour, seen) / max(dot(c, seen), 1e-5), 0.2, 1.0), 0.7);
   }
   // A colour bent to its district's key.
   vec3 celKey(vec3 colour, vec3 world) {
