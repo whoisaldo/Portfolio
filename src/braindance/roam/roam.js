@@ -35,6 +35,7 @@ import { createWeather } from "../../world/rain.js";
 import { loadNav, CAR, WALK } from "./nav.js";
 import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
+import { createCapri } from "./capri.js";
 import { createRooftop } from "./rooftop.js";
 import { createDirector } from "./director.js";
 import { createPasses } from "./passes.js";
@@ -191,6 +192,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const beats = createBeats({ reduced });
   const sparks = createSparks(picture);
   const shouts = createShouts(picture);
+  // Capri, who rides along (V).
+  const capri = createCapri(picture, { nav, reduced });
+  parts.renderer.initTexture(capri.sheet);
   const crunch = createCrunch(audio);
   const zip = createZip(audio);
   // The two who come after it.
@@ -616,7 +620,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       bikers.hide();
       lightUp("night");
       world.rain?.(0);
-      set({ roam: "off", roof: false, district: "", prompt: "", locked: false });
+      set({ roam: "off", roof: false, capri: false, district: "", prompt: "", locked: false });
     },
     /**
      * One frame: step the player, put the S4 there, and write what the
@@ -708,6 +712,14 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       shouts.frame(step, pose);
       const pace = Math.hypot(car.v, car.slide);
       if (pace > 1) ahead3.set(car.x + (velocity.x / pace) * 400, car.y + 1.1, car.z + (velocity.z / pace) * 400);
+      capri.frame(still ? 0 : dt, car, pose, {
+        eyes: sandevistan.charge.on,
+        hit: beats.impact && !still,
+        thrill: sandevistan.charge.on || pace * 3.6 > 150 || stance.s.up > 0.15,
+        off: roof.on || overhead.on || spec.garage.active,
+        light: 1 - (parts.shared.uSun?.value.x ?? 0) * 0.6,
+      });
+      if (capri.here !== bd.capri) set({ capri: capri.here });
       picture.frame(step, {
         speed: afoot || roof.on || reduced || overhead.on || sandevistan.charge.k > 0 ? 0 : pace,
         to: ahead3,
@@ -715,7 +727,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         red,
         at: car.hit,
         car,
-        drawn: sparks.shown || shouts.shown || passes.shown || overhead.shown,
+        drawn: capri.shown || sparks.shown || shouts.shown || passes.shown || overhead.shown,
         plain: bd.layer === "visual",
       });
       car.cut = false;
@@ -764,7 +776,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
      * A key down or up, by its code. True if it was one of roam's: the
      * keys it holds (see HELD), R (the car back on the nearest road), F (out
      * of the car, or into it), C (the other camera), L (the next light),
-     * B (the bikers, at once) and T (up to the roof, and down).
+     * B (the bikers, at once), V (Capri, here or not) and T (up to the roof,
+     * and down).
      */
     key(code, down, repeat = false) {
       // (Over the road, either only cuts back.)
@@ -775,6 +788,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       if (code === "KeyT" || (roof.on && (code === "Escape" || code === "KeyF" || code === "KeyR" || code === "KeyC" || HELD.has(code)))) {
         // (Up there, whatever drives or walks takes the player back down.)
         if (down && !repeat) toggleRoof();
+        return true;
+      }
+      if (code === "KeyV") {
+        if (down && !repeat) capri.ask();
         return true;
       }
       if (code === "KeyB") {
@@ -799,6 +816,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     toggleShow,
     toggleRoof,
     roof,
+    capri,
     director,
     overhead,
     passes,
@@ -866,6 +884,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       smoke?.dispose();
       sparks.dispose();
       shouts.dispose();
+      capri.dispose();
       passes.dispose();
       overhead.dispose();
       crunch.dispose();

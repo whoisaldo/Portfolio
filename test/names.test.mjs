@@ -14,8 +14,10 @@ const NAMES = {
   "src/world/street-words.js": ['"JACKED"', '"AND COKE"', '"KIROSHI"', '"MILITECH"', '"TRAUMA TEAM"', '"TALES OF"', '"REAL WATER"'],
   "src/braindance/roam/sandevistan.js": ['super("Sandevistan"'],
   "src/braindance/roam/rooftop.js": ["up to David and Lucy"],
+  "src/braindance/roam/capri-art.js": ["the drawings of Capri", "export function drawCapri"],
+  "src/braindance/roam/capri.js": ["Capri, along for the ride"],
   "src/data/braindance.js": ['what: "Up to David and Lucy"'],
-  "src/braindance/roam/words.js": ['implant: "Sandevistan"', '"Sandevistan, held at the wheel'],
+  "src/braindance/roam/words.js": ['capri: "Capri"', 'implant: "Sandevistan"', '"Sandevistan, held at the wheel'],
   "src/data/world.js": ['"KIROSHI"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
 };
 const HOOKS = ["createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];

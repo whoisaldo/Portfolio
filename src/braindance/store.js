@@ -90,6 +90,8 @@ export const bd = {
   show: false,
   // Up on the roof with David and Lucy (roam/rooftop.js), nothing driven.
   roof: false,
+  // Whether Capri is riding along (roam/capri.js).
+  capri: false,
   // On foot the mouse is held (pointer lock) while this is true.
   locked: false,
   // Whether a controller was the last thing used, for the bar's key hints.
@@ -168,6 +170,7 @@ export function resetBd() {
     prompt: "",
     show: false,
     roof: false,
+    capri: false,
     locked: false,
     pad: false,
   });
