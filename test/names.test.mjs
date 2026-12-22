@@ -13,6 +13,8 @@ const NAMES = {
   "src/world/jacked.js": ["JACKED AND COKE"],
   "src/world/street-words.js": ['"JACKED"', '"AND COKE"', '"KIROSHI"', '"MILITECH"', '"TRAUMA TEAM"', '"TALES OF"', '"REAL WATER"'],
   "src/braindance/roam/sandevistan.js": ['super("Sandevistan"'],
+  "src/braindance/roam/rooftop.js": ["up to David and Lucy"],
+  "src/data/braindance.js": ['what: "Up to David and Lucy"'],
   "src/braindance/roam/words.js": ['implant: "Sandevistan"', '"Sandevistan, held at the wheel'],
   "src/data/world.js": ['"KIROSHI"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
 };

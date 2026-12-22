@@ -21,11 +21,18 @@ import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { pot, shadowOf } from "./cel-paint.js";
 import { MOONS } from "./painted-sky.js";
-import { HEAD, JOINTS, K, KINDS, P, PART_COUNT, SEAT, heroesModel } from "./heroes-model.js";
+import { HEAD, JOINTS, K, KINDS, LIFT, P, PART_COUNT, SEAT, SETTING, heroesModel } from "./heroes-model.js";
 
 /** The parapet's top, as the kit draws it: a metre over the roof, its face
  *  to the avenue at x -14. */
 export const PERCH = [-14.27, 24, -63];
+// Where they may be: that, facing the moon that hangs east of the city; and
+// on the page also the top of the lift house on the garage's roof (8 metres
+// up), before the moon its last section looks at. They are at whichever is
+// nearer the camera, so there are never two of either. (`not`: from right
+// behind and below, the loose straps of her jacket are only two dark marks.)
+const AVENUE = { at: PERCH, faces: Math.PI / 2, moon: [Math.cos(MOONS.east.azimuth), Math.tan(MOONS.east.elevation), Math.sin(MOONS.east.azimuth)], has: ["ledge", "terrace"] };
+const GARAGE = { at: [457.06, 8 + LIFT, -201.86], faces: 0.64, moon: [0.4319, 0.45, 0.921], has: ["ledge", "house"], not: ["strap"] };
 const FAR = 150;
 
 // In the moon's light, and out of it. It turns skin and hair blue.
@@ -319,7 +326,7 @@ const smooth = (a, b, v) => {
 /** Up at `on`, down at `off`, each over `ease` seconds. */
 const spell = (t, on, off, ease) => smooth(on, on + ease, t) * (1 - smooth(off - ease, off, t));
 
-const ROUND = 23; // seconds, the whole of it
+export const ROUND = 23; // seconds, the whole of it
 
 /** How they sit at `clock`: each part's turn about its joint, [x, y, z]
  *  radians, and how open their eyes are. */
@@ -345,17 +352,16 @@ export function poseAt(clock) {
   };
 }
 
-export function createHeroes(scene, shared, { reduced = false } = {}) {
+export function createHeroes(scene, shared, { reduced = false, page = false } = {}) {
   const geometry = heroesModel();
   const parts = Array.from({ length: PART_COUNT }, () => new THREE.Matrix4());
-  const { azimuth, elevation } = MOONS.east;
   const uniforms = {
     ...shared,
     uParts: { value: parts },
     uClock: { value: 0 },
     uWind: { value: reduced ? 0 : 1 },
     uBlink: { value: new THREE.Vector2(1, 1) },
-    uMoonAt: { value: new THREE.Vector3(Math.cos(azimuth), Math.tan(elevation) + 0.35, Math.sin(azimuth)).normalize() },
+    uMoonAt: { value: new THREE.Vector3() },
     uLampAt: { value: new THREE.Vector3() },
     uScreen: { value: new THREE.Vector2(1440, 900) },
   };
@@ -379,12 +385,22 @@ export function createHeroes(scene, shared, { reduced = false } = {}) {
   line.onBeforeRender = (renderer) => renderer.getDrawingBufferSize(uniforms.uScreen.value);
   const group = new THREE.Group();
   group.name = "heroes_roof";
-  group.position.set(...PERCH);
-  group.rotation.y = Math.PI / 2;
   group.add(figures, line);
   scene.add(group);
-  group.updateMatrixWorld(true);
-  uniforms.uLampAt.value.set(0, 1.3, -0.62).applyMatrix4(group.matrixWorld);
+  const places = page ? [AVENUE, GARAGE] : [AVENUE];
+  let place = null;
+  let gone = false; // in the car, and not up here
+  const stand = (where) => {
+    place = where;
+    group.position.set(...where.at);
+    group.rotation.y = where.faces;
+    group.updateMatrixWorld(true);
+    uniforms.uLampAt.value.set(0, 1.3, -0.62).applyMatrix4(group.matrixWorld);
+    const [x, y, z] = where.moon;
+    uniforms.uMoonAt.value.set(x, y + 0.35, z).normalize();
+  };
+  stand(AVENUE);
+  const _at = new THREE.Vector3();
 
   const turn = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
@@ -398,12 +414,27 @@ export function createHeroes(scene, shared, { reduced = false } = {}) {
       if (from) m.premultiply(parts[P[from]]);
     }
     uniforms.uBlink.value.fromArray(eyes);
+    // What is not here is folded away to a point.
+    for (const [name, n] of Object.entries(P)) {
+      if (SETTING.includes(name) ? !place.has.includes(name) : gone || place.not?.includes(name)) parts[n].makeScale(0, 0, 0);
+    }
   };
   pose(0);
   return {
     group,
+    /** Whether they are off in the car (free roam, at the wheel). */
+    away(is) {
+      if (is === gone) return;
+      gone = is;
+      if (reduced) pose(0);
+    },
     update() {
-      group.visible = shared.uCam.value.distanceTo(group.position) < FAR;
+      const eye = shared.uCam.value;
+      const near = places.reduce((a, b) => (eye.distanceToSquared(_at.set(...b.at)) < eye.distanceToSquared(group.position) && b !== a ? b : a), place);
+      const moved = near !== place;
+      if (moved) stand(near);
+      group.visible = eye.distanceTo(group.position) < FAR;
+      if (reduced && moved) pose(0);
       if (!group.visible || reduced) return;
       uniforms.uClock.value = shared.uTime.value;
       pose(shared.uTime.value);

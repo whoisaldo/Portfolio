@@ -40,9 +40,13 @@ const DEG = Math.PI / 180;
 //   experience  along the employers' row from further west than the kit's
 //         stand, so the first of them opens with ARASAKA behind its shoulder
 //         and not on an empty sky
+//   contact  the kit's own view from the garage's roof, a few steps further
+//         back on it, so David and Lucy have the lift house to sit on between
+//         the lens and the moon (heroes.js)
 const DRAWN = {
   hero: { at: [0.6, 1.2, 24], to: [-19.9, 1.2, -32.4], fov: 44, shift: -0.24 },
   experience: { at: [60, 30, -230], to: [130, 112, -360], atB: [270, 30, -230], toB: [340, 112, -360], fov: 38 },
+  contact: { at: [454, 10.4, -208], to: [552, 48.5, -115], fov: 42 },
 };
 const APEX_Z = 5.6;
 // The flight into the visit keeps the street's waypoints as far as the door,

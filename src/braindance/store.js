@@ -88,6 +88,8 @@ export const bd = {
   // Which camera free roam drives with: the show's (roam/director.js), or
   // the one behind the car.
   show: false,
+  // Up on the roof with David and Lucy (roam/rooftop.js), nothing driven.
+  roof: false,
   // On foot the mouse is held (pointer lock) while this is true.
   locked: false,
   // Whether a controller was the last thing used, for the bar's key hints.
@@ -165,6 +167,7 @@ export function resetBd() {
     district: "",
     prompt: "",
     show: false,
+    roof: false,
     locked: false,
     pad: false,
   });

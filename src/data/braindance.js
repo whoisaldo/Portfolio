@@ -36,6 +36,7 @@ export const DRIVE_CARD = {
     { keys: ["W"], what: "Go" },
     { keys: ["Shift"], what: "Hold for the Sandevistan" },
     { keys: ["C"], what: "Show camera" },
+    { keys: ["T"], what: "Up to David and Lucy" },
   ],
 };
 

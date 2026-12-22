@@ -14,7 +14,10 @@ import * as THREE from "three";
 export const KINDS = ["SKIN_D", "SKIN_L", "FACE_D", "FACE_L", "EAR_D", "HAIR_D", "HAIR_L", "YELLOW", "BAND", "PANEL", "TROUSER", "SHIRT", "BOOT", "WHITE", "HOOD", "TOP", "LEG", "BAND_L", "RED", "WALL", "STEEL", "CAN", "FLASK", "BULB", "WIRE"];
 export const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 
-const PARTS = ["still", "torsoD", "headD", "armDL", "foreDL", "armDR", "foreDR", "shinDL", "shinDR", "torsoL", "headL", "armLL", "foreLL", "armLR", "foreLR", "shinLL", "shinLR", "strap"];
+const PARTS = ["still", "torsoD", "headD", "armDL", "foreDL", "armDR", "foreDR", "shinDL", "shinDR", "torsoL", "headL", "armLL", "foreLL", "armLR", "foreLR", "shinLL", "shinLR", "strap", "ledge", "terrace", "house"];
+/** What is not the two of them: the board they sit on, the roof over the
+ *  avenue, and the lift house on the garage's. */
+export const SETTING = ["ledge", "terrace", "house"];
 export const P = Object.fromEntries(PARTS.map((p, i) => [p, i]));
 export const PART_COUNT = PARTS.length;
 
@@ -36,6 +39,7 @@ export const JOINTS = {
   armLR: [[L - 0.155, 0.49, 0], "torsoL"], foreLR: [[L - 0.19, 0.26, 0.05], "armLR"],
   shinLL: [[L + 0.09, 0.09, 0.45], "still"], shinLR: [[L - 0.09, 0.09, 0.45], "still"],
   strap: [[L, 0.3, -0.06], "torsoL"],
+  ledge: [[0, 0, 0], null], terrace: [[0, 0, 0], null], house: [[0, 0, 0], null],
 };
 
 function sheet() {
@@ -220,7 +224,7 @@ function head(m, k, p, [x, y, z], rows, nose, n = 44) {
 }
 
 /** Fingers: each a list of the points it bends through. */
-const fingers = (m, k, p, r, lists) => lists.forEach((l) => limb(m, k, p, l.map((q, i) => [...q, r * (1 - 0.09 * i)]), 8, true));
+const fingers = (m, k, p, r, lists) => lists.forEach((l) => limb(m, k, p, l.map((q, i) => [...q, r * (1 - 0.09 * i)]), 7, true));
 
 const box = (m, k, p, [x0, y0, z0], [x1, y1, z1]) => {
   const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
@@ -466,23 +470,47 @@ const mix = (a, b, t) => a + (b - a) * t;
 // lamps between two thin poles.
 const FLOOR = -0.97;
 function roof(m) {
-  box(m, K.WALL, P.still, [-1.35, -0.05, -0.27], [1.35, 0, 0.27]);
-  box(m, K.STEEL, P.still, [1.35, FLOOR, -1.75], [2.35, -0.2, -0.85]);
-  box(m, K.WIRE, P.still, [1.45, -0.2, -1.65], [2.25, -0.15, -0.95]);
-  limb(m, K.FLASK, P.still, [[-0.98, 0, 0.02, 0.05], [-0.98, 0.22, 0.02, 0.05], [-0.98, 0.25, 0.02, 0.034], [-0.98, 0.29, 0.02, 0.034]]);
+  box(m, K.WALL, P.ledge, [-1.35, -0.05, -0.27], [1.35, 0, 0.27]);
+  box(m, K.STEEL, P.terrace, [1.35, FLOOR, -1.75], [2.35, -0.2, -0.85]);
+  box(m, K.WIRE, P.terrace, [1.45, -0.2, -1.65], [2.25, -0.15, -0.95]);
+  limb(m, K.FLASK, P.ledge, [[-0.98, 0, 0.02, 0.05], [-0.98, 0.22, 0.02, 0.05], [-0.98, 0.25, 0.02, 0.034], [-0.98, 0.29, 0.02, 0.034]]);
   for (const [x, z] of [[0.86, 0.08], [1.0, -0.04]]) {
-    limb(m, K.CAN, P.still, [[x, 0, z, 0.03], [x, 0.012, z, 0.034], [x, 0.105, z, 0.034], [x, 0.118, z, 0.028]]);
+    limb(m, K.CAN, P.ledge, [[x, 0, z, 0.03], [x, 0.012, z, 0.034], [x, 0.105, z, 0.034], [x, 0.118, z, 0.028]]);
   }
   const poles = [-2.3, 2.3];
-  for (const x of poles) limb(m, K.WIRE, P.still, [[x, FLOOR, -0.62, 0.016], [x, 1.75, -0.62, 0.012]], 6);
+  for (const x of poles) limb(m, K.WIRE, P.terrace, [[x, FLOOR, -0.62, 0.016], [x, 1.75, -0.62, 0.012]], 6);
   for (let i = 0; i + 1 < poles.length; i++) {
     const at = (u) => [poles[i] + (poles[i + 1] - poles[i]) * u, 1.73 - 0.36 * 4 * u * (1 - u), -0.62];
-    limb(m, K.WIRE, P.still, Array.from({ length: 25 }, (_, j) => [...at(j / 24), 0.006]), 5);
+    limb(m, K.WIRE, P.terrace, Array.from({ length: 25 }, (_, j) => [...at(j / 24), 0.006]), 5);
     for (let j = 1; j < 13; j++) {
       const [x, y, z] = at(j / 13);
-      ball(m, K.BULB, P.still, [x, y - 0.04, z], [0.026, 0.034, 0.026], 8);
+      ball(m, K.BULB, P.terrace, [x, y - 0.04, z], [0.026, 0.034, 0.026], 6);
     }
   }
+}
+
+/** The lift house on the garage's roof, for the end of the page: they sit on
+ *  its top, and its back is to whoever looks up at the moon past them. A
+ *  door with a lamp over it, slats, a duct. */
+export const LIFT = 4.6; // metres, its top over the roof
+function liftHouse(m) {
+  const p = P.house;
+  const back = -0.42;
+  box(m, K.WALL, p, [-1.5, -LIFT, back], [1.5, -0.24, 1.7]);
+  box(m, K.STEEL, p, [-1.62, -0.26, back - 0.12], [1.62, -0.05, 1.82]);
+  box(m, K.WIRE, p, [-1.56, -0.36, back - 0.05], [1.56, -0.26, 1.75]);
+  // Slats, in a frame, high on the left as it is seen.
+  box(m, K.STEEL, p, [0.24, -1.72, back - 0.05], [1.26, -0.66, back]);
+  for (let i = 0; i < 6; i++) box(m, K.WIRE, p, [0.34, -1.62 + i * 0.16, back - 0.08], [1.16, -1.53 + i * 0.16, back - 0.04]);
+  // The door, its frame, and the lamp over it.
+  box(m, K.STEEL, p, [0.18, -LIFT, back - 0.05], [1.22, -2.32, back]);
+  box(m, K.TROUSER, p, [0.28, -LIFT, back - 0.09], [1.12, -2.42, back - 0.04]);
+  box(m, K.BULB, p, [0.36, -2.22, back - 0.14], [1.04, -2.12, back - 0.02]);
+  box(m, K.WIRE, p, [0.3, -2.12, back - 0.18], [1.1, -2.07, back]);
+  // A duct down its corner, and a cable off it.
+  limb(m, K.STEEL, p, [[1.38, -LIFT, back - 0.1, 0.075], [1.38, -0.5, back - 0.1, 0.075]], 10);
+  for (const y of [-3.4, -1.9, -0.9]) limb(m, K.WIRE, p, [[1.38, y - 0.03, back - 0.1, 0.09], [1.38, y + 0.03, back - 0.1, 0.09]], 10);
+  limb(m, K.WIRE, p, [[-1.3, -0.4, back - 0.04, 0.014], [-1.22, -1.6, back - 0.05, 0.014], [-1.34, -LIFT, back - 0.04, 0.014]], 4, true);
 }
 
 export function heroesModel() {
@@ -490,5 +518,6 @@ export function heroesModel() {
   david(m);
   lucy(m);
   roof(m);
+  liftHouse(m);
   return m.done();
 }
