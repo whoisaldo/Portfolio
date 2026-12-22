@@ -191,24 +191,31 @@ function pieces(far) {
     });
     shell(rows, 0.22, [0, 1.68, -0.01], false);
   }
-  // Swept up in big spikes, forward over the brow and back off the crown.
+  // Swept up in one mass: a quiff thrown forward off the brow, the crown
+  // standing, the back raked behind. Uneven, and rooted all over the crown:
+  // even spikes round the rim of the head draw a paper crown.
   hair(PIECE.spikes);
   {
-    const list = [[8, 58, 0.17, 0.052], [-22, 50, 0.16, 0.05], [38, 48, 0.15, 0.048], [0, 84, 0.18, 0.056], [70, 44, 0.14, 0.048], [-64, 44, 0.15, 0.048], [120, 38, 0.17, 0.052], [-118, 38, 0.16, 0.052], [180, 52, 0.19, 0.056], [150, 22, 0.17, 0.05], [-150, 20, 0.17, 0.05], [180, 8, 0.15, 0.05], [22, 22, 0.075, 0.034], [-12, 18, 0.07, 0.032]];
-    for (const [az, el, len, wide] of list) {
-      const a = (az * Math.PI) / 180;
-      const e = (el * Math.PI) / 180;
-      const d = [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
-      const c = [d[0] * 0.062, 1.7 + d[1] * 0.062, -0.01 + d[2] * 0.078];
-      const u = [Math.cos(a), 0, -Math.sin(a)];
+    // Where each is rooted, which way it goes, how long, how thick.
+    const list = [
+      [0.012, 1.738, 0.066, 0.12, 0.72, 0.68, 0.17, 0.062], [-0.042, 1.732, 0.056, -0.22, 0.86, 0.46, 0.14, 0.056], [0.052, 1.73, 0.05, 0.36, 0.7, 0.6, 0.12, 0.052],
+      [-0.008, 1.758, 0.004, -0.1, 0.97, 0.12, 0.19, 0.07], [0.048, 1.752, -0.006, 0.34, 0.92, 0, 0.13, 0.06], [-0.052, 1.75, -0.012, -0.42, 0.88, -0.1, 0.155, 0.06],
+      [0.01, 1.748, -0.062, 0.08, 0.76, -0.64, 0.2, 0.068], [0.05, 1.724, -0.066, 0.36, 0.56, -0.74, 0.15, 0.06], [-0.05, 1.724, -0.066, -0.3, 0.6, -0.74, 0.17, 0.06],
+      [0, 1.69, -0.088, -0.06, 0.2, -0.98, 0.14, 0.062], [0.05, 1.664, -0.078, 0.26, -0.1, -0.96, 0.1, 0.052], [-0.05, 1.664, -0.078, -0.26, -0.06, -0.96, 0.115, 0.052],
+    ];
+    for (const [x, y, z, dx, dy, dz, len, wide] of list) {
+      const l = Math.hypot(dx, dy, dz);
+      const d = [dx / l, dy / l, dz / l];
+      const flat = Math.hypot(d[0], d[2]) || 1;
+      const u = [d[2] / flat, 0, -d[0] / flat];
       const v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+      const c = [x - d[0] * 0.02, y - d[1] * 0.02, z - d[2] * 0.02];
       const n = far ? 3 : 4;
       const ring = Array.from({ length: n }, (_, i) => {
         const q = ((i + 0.5) / n) * Math.PI * 2;
         return [0, 1, 2].map((k) => c[k] + (u[k] * Math.cos(q) + v[k] * Math.sin(q) * 0.7) * wide);
       });
-      // (Each leans a little forward at its point, as if drawn in one stroke.)
-      const point = [c[0] + d[0] * len, c[1] + d[1] * len, c[2] + d[2] * len + 0.02];
+      const point = [c[0] + d[0] * len, c[1] + d[1] * len, c[2] + d[2] * len];
       for (let i = 0; i < n; i++) tri(ring[i], ring[(i + 1) % n], point, c);
     }
   }
