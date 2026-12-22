@@ -33,7 +33,7 @@ import { createCover } from "./cover.js";
 import { createKoi, preloadKoi } from "./koi.js";
 import { createPlazaKoi } from "./plaza-koi.js";
 import { createNcart } from "./ncart.js";
-import { createMedevac } from "./medevac.js";
+import { createTrauma } from "./trauma.js";
 import { createHeroes } from "./heroes.js";
 import { createCrowd } from "./crowd.js";
 import { figuresAhead } from "./crowd-people.js";
@@ -305,7 +305,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let koi = null;
   let plazaKoi = null;
   let ncart = null;
-  let medevac = null;
+  let trauma = null;
   let heroes = null;
   let cover = null;
   let crowd = null;
@@ -477,8 +477,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     plazaKoi = createPlazaKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // The hanging train over the avenue: the desktop's city only.
     if (tier === "high") ncart = createNcart(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // And the Kestrel air ambulance that drifts past it.
-    if (tier === "high") medevac = createMedevac(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // And the Trauma Team flyer that drifts past it.
+    if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And the two on the roof over the avenue, where the city is drawn.
     if (tier === "high" && cel) heroes = createHeroes(scene, shared, { reduced });
     await maybeYield();
@@ -1078,7 +1078,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     koi?.update(flow);
     plazaKoi?.update();
     ncart?.update();
-    medevac?.update();
+    trauma?.update();
     heroes?.update();
     traffic?.update(flow, env.traffic);
     city?.boards.update(dt, activeBoard());
@@ -2644,7 +2644,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     koi?.dispose();
     plazaKoi?.dispose();
     ncart?.dispose();
-    medevac?.dispose();
+    trauma?.dispose();
     heroes?.dispose();
     crowd?.dispose();
     steam?.dispose();
