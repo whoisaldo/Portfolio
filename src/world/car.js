@@ -62,6 +62,7 @@ import { createInkMarks, runUp } from "./intro-camera.js";
 import { IGNITION } from "../lib/cues.js";
 import { toFloat } from "./merge.js";
 import { createCarLines } from "./car-lines.js";
+import { RIDERS, createRiders } from "./heroes-car.js";
 import { ROAD_SPEED } from "./road.js";
 
 const FOLLOW = 4; // 1/s: how closely the car follows its goal
@@ -284,6 +285,7 @@ const CEL_CAR = /* glsl */ `
     if (diffuseColor.r < 0.012 && roughnessFactor < 0.2) {
       float across = (abs(n.x) > 0.6 ? vCelAt.z + 0.35 : vCelAt.x) + 0.9 * (vCelAt.y - 1.15);
       cel = vec3(0.0225, 0.0232, 0.0250) + vec3(0.0420, 0.0440, 0.0600) * smoothstep(0.0, 0.006, across) * (1.0 - smoothstep(0.13, 0.136, across));
+      if (uRiders.x > 0.0) cel = ridersOn(cel, (uToCar * vec4(cameraPosition, 1.0)).xyz, vCelAt);
     }
     #else
     cel = mix(cel, vec3(0.9987, 0.0614, 0.1100), step(vCelAt.z, -2.05) * step(0.3, abs(vCelAt.x)) * step(0.71, vCelAt.y) * step(vCelAt.y, 0.92));
@@ -299,7 +301,7 @@ const CEL_CAR = /* glsl */ `
   }
   #include <opaque_fragment>`;
 
-function celCar(car, toCar) {
+function celCar(car, toCar, riders) {
   const materials = new Set();
   car.traverse((o) => o.isMesh && o.material.isMeshStandardMaterial && !o.material.transparent && materials.add(o.material));
   for (const material of materials) {
@@ -309,13 +311,14 @@ function celCar(car, toCar) {
     material.onBeforeCompile = function (shader, renderer) {
       before.call(this, shader, renderer);
       shader.uniforms.uToCar = toCar;
+      shader.uniforms.uRiders = riders;
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nuniform mat4 uToCar;\nvarying vec3 vCelAt;\nvarying vec3 vCelN;")
         .replace("#include <project_vertex>", `#include <project_vertex>
         vCelAt = (uToCar * modelMatrix * vec4(transformed, 1.0)).xyz;
         vCelN = mat3(uToCar) * mat3(modelMatrix) * objectNormal;`);
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vCelAt;\nvarying vec3 vCelN;")
+        .replace("#include <common>", `#include <common>\nuniform mat4 uToCar;\nvarying vec3 vCelAt;\nvarying vec3 vCelN;\n${RIDERS}`)
         .replace("#include <opaque_fragment>", CEL_CAR);
     };
   }
@@ -473,7 +476,8 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   scopeCarLighting(car, lightInside);
   // From the world to the car's own space, for its cel paint and its lines.
   const toCar = { value: new THREE.Matrix4() };
-  if (cel) celCar(car, toCar);
+  const riders = createRiders();
+  if (cel) celCar(car, toCar, riders.uniform);
   car.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = false;
@@ -813,6 +817,8 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   return {
     car,
     toCar: toCar.value,
+    /** Who is in it (heroes-car.js): a frame of them, or null for nobody. */
+    riders: riders.frame,
     /** Resolves once a phone's car is simplified (at once elsewhere). */
     ready,
     prepareIntro,

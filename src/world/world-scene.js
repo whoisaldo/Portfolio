@@ -34,6 +34,7 @@ import { createKoi, preloadKoi } from "./koi.js";
 import { createPlazaKoi } from "./plaza-koi.js";
 import { createNcart } from "./ncart.js";
 import { createTrauma } from "./trauma.js";
+import { createHeroes } from "./heroes.js";
 import { createCrowd } from "./crowd.js";
 import { figuresAhead } from "./crowd-people.js";
 import { createSteam } from "./steam.js";
@@ -305,6 +306,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let plazaKoi = null;
   let ncart = null;
   let trauma = null;
+  let heroes = null;
   let cover = null;
   let crowd = null;
   let steam = null;
@@ -477,6 +479,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (tier === "high") ncart = createNcart(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And the Trauma Team flyer that drifts past it.
     if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // And the two on the roof over the avenue, where the city is drawn.
+    if (tier === "high" && cel) heroes = createHeroes(scene, shared, { reduced });
     await maybeYield();
     if (disposed) return c;
     // (load: the post chain's own programs first, while the GPU has nothing
@@ -1075,6 +1079,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     plazaKoi?.update();
     ncart?.update();
     trauma?.update();
+    heroes?.update();
     traffic?.update(flow, env.traffic);
     city?.boards.update(dt, activeBoard());
     city?.towers.update(dt, activeTowers());
@@ -2640,6 +2645,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     plazaKoi?.dispose();
     ncart?.dispose();
     trauma?.dispose();
+    heroes?.dispose();
     crowd?.dispose();
     steam?.dispose();
     searchlights?.dispose();
