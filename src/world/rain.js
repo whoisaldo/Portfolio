@@ -189,11 +189,12 @@ const DRAWN_VERT = /* glsl */ `
 `;
 const DRAWN_FRAG = /* glsl */ `
   ${STROKE_EDGE}
+  uniform float uAmber; // (D's: takeover.js)
   varying float vA;
   varying float vHang;
   void main() {
     float a = strokeEdge();
-    vec3 c = ${pots("#cfe6ea")};
+    vec3 c = mix(${pots("#cfe6ea")}, ${pots("#ffb52e")}, uAmber);
     if (vHang > 0.0) {
       // Hanging, a drop is cut to a facet: two flat faces and pointed ends.
       float k = abs(vAt.y) / vHalf.y;

@@ -1,18 +1,20 @@
 // src/braindance/roam/people.js: everybody and everywhere there is to find in
 // free roam, in the order the guide takes a player round them: up the avenue
 // to Maine's crew, across to Faraday, up to Arasaka's court, on to David's
-// block, over to Afterlife and the workshop, and the roof.
+// block, over to Afterlife and the workshop, back by D at the crossing, and
+// the roof.
 //
 // Plain data. `at` is where each is (x, z), `high` how far up their mark
 // hangs, `drop` near which the car is put down by whoever asks to be taken,
 // `reach` how near is there (metres, at the wheel and on foot). `cast` is who is
 // met there, and `shots` how each is shown when they are: a camera, what it
 // looks at, its lens, and for how long.
-import { CORNER, PLAZA } from "../../world/crew-places.js";
+import { CORNER, CROSSING, PLAZA } from "../../world/crew-places.js";
 import { SMASHER } from "../../world/smasher-places.js";
 
 const [cx, , cz] = CORNER.at;
 const [fx, , fz] = PLAZA.at;
+const [dx, , dz] = CROSSING.at;
 
 export const STOPS = [
   {
@@ -60,6 +62,16 @@ export const STOPS = [
     at: [450, -215], high: 6, drop: [440, -190], reach: [22, 12], place: true,
     cast: [],
     shots: [],
+  },
+  {
+    id: "crossing", title: "D and Capri", where: "At the crossing by the petrol station",
+    at: [dx, dz], high: 3.4, drop: [104, 2.85], reach: [25, 11],
+    cast: [["d", "D", "Out of 2078"], ["capri", "Capri", "A projection. D's"]],
+    shots: [
+      { who: null, at: [dx + 2.8, 1.5, dz - 2.35], to: [dx - 0.9, 1.92, dz - 1.0], fov: 56, for: 1.6 },
+      { who: "d", at: [dx + 0.85, 1.93, dz - 1.35], to: [dx, 1.91, dz], fov: 27, for: 2.0 },
+      { who: "capri", at: [dx + 2.7, 1.75, dz - 1.35], to: [dx - 0.4, 2.05, dz - 0.5], fov: 40, for: 1.8 },
+    ],
   },
   {
     id: "roof", title: "David and Lucy", where: "On the roof over the avenue. T goes up",

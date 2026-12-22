@@ -8,8 +8,11 @@ const NAMES = {
   "src/world/trauma.js": ['fillText("TRAUMA TEAM"'],
   "src/world/ncart.js": ["the NCART, Night City's rapid transit", "export function createNcart"],
   "src/world/megabuilding.js": ["Megabuilding H4, David's", 'line("MEGABUILDING"', 'line("H4"', "export function createMegabuilding"],
-  "src/world/crew-model.js": ["Maine, Dorio, Rebecca, Kiwi and Pilar", "function maine(m)", "function dorio(m)", "function rebecca(m)", "function kiwi(m)", "function pilar(m)", "function faraday(m)"],
-  "src/world/crew.js": ["Maine's crew, outside Jacked and Coke", "export const createFaraday", "vec3 faraday(vec3 col"],
+  "src/world/crew-model.js": ["Maine, Dorio, Rebecca, Kiwi and Pilar", "function maine(m)", "function dorio(m)", "function rebecca(m)", "function kiwi(m)", "function pilar(m)", "function faraday(m)", "D: long and thin", "function dee(m)"],
+  "src/world/crew.js": ["Maine's crew, outside Jacked and Coke", "export const createFaraday", "vec3 faraday(vec3 col", "D at the crossing", "export function createD"],
+  "src/world/crossing.js": ["D and Capri at the crossing", "export function createCrossing"],
+  "src/world/d-art.js": ["D's face, as the city's screens show it"],
+  "src/world/takeover.js": ["D, on every screen", "the amber rain"],
   "src/world/heroes-model.js": ["David and Lucy", "function david(m)", "function lucy(m)"],
   "src/world/heroes.js": ["vec3 davidFace(", "vec3 lucyFace("],
   "src/world/heroes-car.js": ["// David:", "// Lucy:"],
@@ -17,12 +20,12 @@ const NAMES = {
   "src/world/street-words.js": ['"JACKED"', '"AND COKE"', '"KIROSHI"', '"MILITECH"', '"TRAUMA TEAM"', '"TALES OF"', '"REAL WATER"'],
   "src/braindance/roam/sandevistan.js": ['super("Sandevistan"'],
   "src/braindance/roam/rooftop.js": ["up to David and Lucy"],
-  "src/braindance/roam/capri-art.js": ["the drawings of Capri", "export function drawCapri"],
+  "src/braindance/roam/capri-art.js": ["the drawings of Capri", "export function drawCapri", "Capri behind D at the crossing"],
   "src/braindance/roam/capri.js": ["Capri, along for the ride"],
   "src/data/braindance.js": ['what: "Up to David and Lucy"'],
   "src/braindance/roam/words.js": ['capri: "Capri"', 'implant: "Sandevistan"', '"Sandevistan, held at the wheel'],
   "src/braindance/roam/roam.js": ['"Megabuilding H4"', '"Adam Smasher", "Arasaka'],
-  "src/braindance/roam/people.js": ["Maine's crew", '"Maine", "Runs the crew"', '"Dorio"', '"Rebecca"', '"Kiwi", "Netrunner"', '"Pilar"', '"Faraday", "The fixer"', '"Adam Smasher"', '"NCPD", "Night City Police Department"', '"David Martinez"', '"Lucy"', '"Megabuilding H4"', '"Afterlife"'],
+  "src/braindance/roam/people.js": ["Maine's crew", '"Maine", "Runs the crew"', '"Dorio"', '"Rebecca"', '"Kiwi", "Netrunner"', '"Pilar"', '"Faraday", "The fixer"', '"Adam Smasher"', '"NCPD", "Night City Police Department"', '"David Martinez"', '"Lucy"', '"Megabuilding H4"', '"Afterlife"', '"D and Capri"', '"D", "Out of 2078"', '"Capri", "A projection. D\'s"'],
   "src/world/ads.js": ['"NICOLA"', '"kiroshi", "nicola"'],
   "src/world/ncpd.js": ["the NCPD, the Night City Police Department", '["NIGHT CITY"', '["POLICE"', '["DEPARTMENT"', "export function createNcpd"],
   "src/world/ncpd-letters.js": ["NCPD, as the show letters it"],
@@ -33,7 +36,7 @@ const NAMES = {
   "src/world/arasaka.js": ['letter(c, "ARASAKA"', "export function createArasaka"],
   "src/data/world.js": ['"KIROSHI"', '"NICOLA"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
 };
-const HOOKS = ["createSmasher(scene", "createNcpd(scene", "createArasaka(scene", "createCrew(scene", "createFaraday(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
+const HOOKS = ["createSmasher(scene", "createNcpd(scene", "createArasaka(scene", "createCrew(scene", "createFaraday(scene", "createCrossing(scene", "createTakeover(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
 
 for (const [file, names] of Object.entries(NAMES)) {
   test(`${file} keeps its names`, async () => {
