@@ -209,3 +209,24 @@ test("Pilar counts wheels leaving the road; Lucy minds a knock or being hurried,
   assert.deepEqual([drive(55).won, drive(55).medal, drive(55).value], [true, "gold", 0]);
   assert.equal(drive(120).why, "She got out");
 });
+
+test("Arasaka's eyes miss whoever is on the Sandevistan under them, and see whoever is not", () => {
+  const gig = gigOf("talia");
+  const road = roads.way({ x: gig.start[0], z: gig.start[1], heading: gig.start[2] }, stopOf(gig.to).at);
+  const drive = (fastAt) => {
+    const job = begin(createJob(gig, { way: road }), road.pts[0]);
+    const heard = [];
+    for (let i = 0; i < road.pts.length * 3 && job.s.state === "on"; i++) {
+      const p = road.pts[Math.min(road.pts.length - 1, Math.floor(i / 3))];
+      heard.push(...job.frame(1 / 60, { x: p.x, z: p.z, hit: true, fast: fastAt(job.s, p) }));
+    }
+    return { job, heard };
+  };
+  const all = drive((s, p) => Math.hypot(s.gates[s.gate].x - p.x, s.gates[s.gate].z - p.z) < 6);
+  assert.equal(all.job.s.result.won, true);
+  assert.equal(all.job.s.lives, gig.lives, "a knock is not being seen");
+  const none = drive(() => false);
+  assert.equal(none.job.s.result.won, false);
+  assert.equal(none.job.s.result.why, "Seen");
+  assert.equal(none.heard.filter((w) => w === "struck").length, gig.lives);
+});

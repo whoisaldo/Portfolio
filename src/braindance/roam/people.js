@@ -1,20 +1,22 @@
 // src/braindance/roam/people.js: everybody and everywhere there is to find in
 // free roam, in the order the guide takes a player round them: up the avenue
 // to Maine's crew, across to Faraday, up to Arasaka's court, on to David's
-// block, over to Afterlife and the workshop, back by D at the crossing, and
-// the roof.
+// block, over to Afterlife and the workshop, back by D at the crossing,
+// across to Maelstrom under the end of the deck, and the roof.
 //
 // Plain data. `at` is where each is (x, z), `high` how far up their mark
 // hangs, `drop` near which the car is put down by whoever asks to be taken,
 // `reach` how near is there (metres, at the wheel and on foot). `cast` is who is
 // met there, and `shots` how each is shown when they are: a camera, what it
 // looks at, its lens, and for how long.
-import { CORNER, CROSSING, PLAZA } from "../../world/crew-places.js";
+import { CORNER, CROSSING, GANG, PLAZA, TURF } from "../../world/crew-places.js";
 import { SMASHER } from "../../world/smasher-places.js";
 
 const [cx, , cz] = CORNER.at;
 const [fx, , fz] = PLAZA.at;
 const [dx, , dz] = CROSSING.at;
+const [mx, , mz] = TURF.at;
+const [tx, tz] = [mx + GANG.talia[0], mz + GANG.talia[1]];
 
 export const STOPS = [
   {
@@ -71,6 +73,16 @@ export const STOPS = [
       { who: null, at: [dx + 2.8, 1.5, dz - 2.35], to: [dx - 0.9, 1.92, dz - 1.0], fov: 56, for: 1.6 },
       { who: "d", at: [dx + 0.85, 1.93, dz - 1.35], to: [dx, 1.91, dz], fov: 27, for: 2.0 },
       { who: "capri", at: [dx + 2.7, 1.75, dz - 1.35], to: [dx - 0.4, 2.05, dz - 0.5], fov: 40, for: 1.8 },
+    ],
+  },
+  {
+    id: "turf", title: "Talia and Maelstrom", where: "The Totentanz, under the end of the deck",
+    at: [tx, tz], high: 3.0, drop: [-78.15, -20], reach: [25, 11],
+    cast: [["talia", "Talia Yang", "Maelstrom"], ["maelstrom", "Maelstrom", "More chrome than skin"]],
+    shots: [
+      { who: null, title: ["Totentanz", "Maelstrom's club"], at: [mx + 1.3, 1.15, mz + 6.4], to: [mx - 0.12, 3.15, mz - 0.8], fov: 70, for: 1.8 },
+      { who: "talia", at: [tx + 0.36, 1.74, tz + 1.42], to: [tx, 1.71, tz], fov: 27, for: 2.0 },
+      { who: "maelstrom", at: [mx - 0.2, 1.45, mz + 3.4], to: [mx - 0.42, 1.75, mz], fov: 62, for: 1.9 },
     ],
   },
   {

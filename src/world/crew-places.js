@@ -21,9 +21,21 @@ export const PLAZA = { at: [95.5, 0.15, -191.9], faces: 0 };
 export const CROSSING = { at: [137.1, 0.15, 10.0], faces: 2.66, road: -1 };
 /** Where nobody walks or waits, so the two of them can be seen. */
 export const KEPT_CLEAR = { min: [130.5, 0, 9.05], max: [142.5, 2, 13.5] };
+/** Maelstrom's: the island under the deck where the west street stops short,
+ *  the Totentanz's sign over it on two pylons. Who stands where on it: along,
+ *  toward the street, turned. */
+export const TURF = { at: [-80, 0.15, -69.6], faces: 0 };
+export const GANG = {
+  talia: [0.12, 2.3, 0.16],
+  optics: [-2.12, 0.55, 0.3],
+  brute: [1.72, -0.1, -0.24],
+  blades: [-1.02, -0.35, 0.16],
+};
 export const CREW_SOLIDS = [
   { min: [-13.3, 0, -194.6], max: [-12.0, 2, -189.65] },
   { min: [93.1, 0, -194.8], max: [98.6, 2, -191.6] },
   { min: [91.5, 0, -197.9], max: [94.0, 6, -195.4] },
   { min: [136.75, 0, 9.7], max: [137.45, 2, 10.3] },
+  { min: [-80.3, 0, -67.75], max: [-79.45, 2, -66.95] },
+  { min: [-82.6, 0, -73.3], max: [-77.2, 3, -68.6] },
 ];

@@ -13,10 +13,12 @@ import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
 import { STROKES } from "./heroes.js";
-import { CORNER, CROSSING, PLAZA, STANDS } from "./crew-places.js";
+import { CORNER, CROSSING, GANG, PLAZA, STANDS, TURF } from "./crew-places.js";
 import { OFFICERS } from "./ncpd-places.js";
 import { NCPD_GLSL } from "./ncpd-letters.js";
-import { ALL, HEADS, JOINTS, KINDS, PARTS, POLICE, RIDE, TOWER, WHO, crewModel, dModel, faradayModel, policeModel } from "./crew-model.js";
+import { MAELSTROM_FACES } from "./maelstrom-paint.js";
+import { maelstromModel } from "./maelstrom-model.js";
+import { ALL, HEADS, JOINTS, KINDS, MAELSTROM, PARTS, POLICE, RIDE, TOWER, WHO, crewModel, dModel, faradayModel, policeModel } from "./crew-model.js";
 
 const FAR = 130;
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
@@ -35,6 +37,8 @@ const PAINT = {
   FACE_1: ["#e8c9ad", "#6f5f78"], SKIN_1: ["#e8c9ad", "#6f5f78"], FACE_2: ["#f0d8c6", "#7c7391"], SKIN_2: ["#f0d8c6", "#7c7391"], FACE_3: ["#9a6644", "#3f2c44"], SKIN_3: ["#9a6644", "#3f2c44"],
   HELMET: ["#2f4f59", "#12232f"], ARMOUR: ["#28454f", "#101f2b"], SLEEVE: ["#6f8f9c", "#304858"], SLACKS: ["#a3b1c2", "#4d5b78"], KIT: ["#27313d", "#10151f"], RIFLE: ["#3a4350", "#141a25"], WAND: ["#ff4a3c", "#ff4a3c"],
   FACE_D: ["#ecdcc8", "#a5789a"], SKIN_D: ["#ecdcc8", "#a5789a"], HAIR_D: ["#22344a", "#0f1428"], DENIM: ["#3f6fc4", "#1d2c66"], COLLAR: ["#e6e8ea", "#8a90b0"], SUIT: ["#272838", "#0f0f1a"], SEAM: ["#d0433c", "#7a1f2c"], JAW: ["#1b1a24", "#0a0910"],
+  FACE_T: ["#f2b684", "#a5606a"], SKIN_T: ["#f2b684", "#a5606a"], HAIR_T: ["#f7b3c4", "#b95a7c"], PALE_T: ["#fcdbe4", "#d98aa8"], MASK_T: ["#3d3a4c", "#17151f"], PLATE_T: ["#b1add8", "#5f5890"], JACKET_T: ["#2b2936", "#100e17"], SLEEVE_T: ["#85849a", "#44425a"], VIOLET_T: ["#6a4cf0", "#352198"], RED_T: ["#e0323e", "#7a1328"], TAG_T: ["#4a9af0", "#275aa0"],
+  LEATHER: ["#2d2731", "#0e0b13"], SKIN_X: ["#c9b2ad", "#5c4358"], SKIN_Y: ["#a7806e", "#47303f"], OPTIC: ["#ff2620", "#ff2620"], CABLE: ["#1d1a24", "#0a0910"], BLADE: ["#dfe5ee", "#77809c"],
 };
 const vec = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
 const ink = (hex) => vec(pot(hex));
@@ -195,6 +199,7 @@ const FRAGMENT = /* glsl */ `
     col = line_(col, stroke(p, vec2(-0.0215, 0.0405), vec2(0.023, 0.0415), 0.0012));
     return line_(col, min(stroke(p, vec2(0.004, 0.034), vec2(0.0055, 0.0315), 0.0006), stroke(p, vec2(0.0095, 0.034), vec2(0.011, 0.032), 0.0006)));
   }
+  ${MAELSTROM_FACES}
   float grit(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
@@ -232,6 +237,7 @@ const FRAGMENT = /* glsl */ `
       else if (k == ${K.FACE_P}) col = pilar(col, vHead.xy);
       else if (k == ${K.FACE_F}) col = faraday(col, vHead.xy, open);
       else if (k == ${K.FACE_D}) col = dee(col, vHead.xy, lit, open);
+      else if (k == ${K.FACE_T}) col = taliaFace(col, vHead.xy, lit, open);
       else if (k == ${K.FACE_1}) col = officer(col, vHead.xy, open, who == ${ALL.indexOf("radio")} ? 1.0 : 0.0, SHADE[k], ${ink("#7f9fb8")});
       else if (k == ${K.FACE_2}) col = officer(col, vHead.xy, open, 1.0, SHADE[k], ${ink("#6f9a6a")});
       else if (k == ${K.FACE_3}) col = officer(col, vHead.xy, open, 0.0, SHADE[k], ${ink("#8a5a38")});
@@ -317,10 +323,21 @@ const FRAGMENT = /* glsl */ `
     } else if (k == ${K.HAIR_D} && vPart % 5 == 2) {
       // A pale edge where the light runs down a lock.
       col = mix(col, ${ink("#3a5876")}, step(0.86, fract(atan(vHead.x, vHead.z + 0.02) * 5.5 + vHead.y * 2.0)) * lit * 0.8);
+    } else if (k == ${K.MASK_T}) {
+      col = vPart % 5 == 2 && vHead.y < 0.1 ? taliaMask(col, vHead, lit) : taliaPlate(col, vBody);
+    } else if (k == ${K.CHROME} && who == ${ALL.indexOf("brute")} && vPart % 5 > 2) {
+      // His arms: plates down them, a bolt to each, a stripe of warning.
+      float y = vBody.y;
+      float cut = min(abs(abs(fract(y * 7.4) - 0.5) / 7.4) - 0.0022, max(abs(abs(vBody.x) - 0.57 + (y - 1.3) * 0.08) - 0.0022, 0.0 - vBody.z));
+      col = line_(col, cut);
+      col = line_(col, max(abs(length(vec2(abs(vBody.x) - 0.52, (fract(y * 7.4) - 0.5) / 7.4 - 0.035)) - 0.011) - 0.003, -vBody.z));
+      if (y > 1.1 && y < 1.2) col = mix(col, mix(${ink("#7a1328")}, ${ink("#e0323e")}, lit), step(0.5, fract((vBody.x + vBody.y) * 16.0)));
+    } else if (k == ${K.OPTIC}) {
+      col = optic(col, vHead, who == ${ALL.indexOf("brute")} && vHead.y > 0.2 || who == ${ALL.indexOf("blades")});
     } else if (k == ${K.CRATE}) {
       col = line_(col, min(abs(abs(vBody.x) - 0.12) - 0.004, abs(abs(vBody.z) - 0.1) - 0.004));
     }
-    float glow = k == ${K.CYAN} || k == ${K.TAIL} || k == ${K.WAND} ? 1.0 : 0.3;
+    float glow = k == ${K.CYAN} || k == ${K.TAIL} || k == ${K.WAND} || k == ${K.OPTIC} ? 1.0 : 0.3;
     vec2 c = vec2(vBody.x - ${RIDE.at[0].toFixed(3)}, vBody.y);
     if (k == ${K.CAR} && vBody.z > ${(RIDE.at[1] + 0.7).toFixed(3)} && vBody.y < 1.42 && abs(n.y) < 0.6) {
       // Its side: glass, the door's opening with its red seats, a line of
@@ -438,6 +455,27 @@ export function dAt(clock, look = 0) {
   return {
     turns: { d_torso: [0.012 * w(6), 0.02 * w(2), 0.012], d_head: [0.03 + 0.12 * down + 0.01 * w(6, 0.2), look, -0.03], d_right: [0.016 * w(6, 0.1), 0, 0.012 * w(3)], d_left: [0.02 * w(3, 0.4), 0, 0.012 * w(6)] },
     shut: ALL.map((n) => (n === "d" ? shut : 0)),
+  };
+}
+
+/** How Maelstrom stand at `clock`: Talia with her weight on one leg, looking
+ *  about and then at whoever is near (`look`, radians); the lenses that never
+ *  quite keep still; the big one breathing; the blades flexing. */
+export function maelstromAt(clock, look = 0) {
+  const t = ((clock % ROUND) + ROUND) % ROUND;
+  const w = (turns, off = 0) => Math.sin(((t / ROUND) * turns + off) * Math.PI * 2);
+  const jerk = (n, off) => Math.sin(Math.floor((t / ROUND) * n * 27 + off) * 12.9898) * 0.5;
+  const tap = spell(t, 7, 12, 0.6);
+  const test = spell(t, 16, 21, 0.7);
+  const shut = [3.7, 8.9, 14.4, 22.1].reduce((s, b) => Math.max(s, spell(t, b, b + 0.2, 0.08)), 0);
+  return {
+    turns: {
+      talia_torso: [0.012 * w(6), 0.03 * w(2), -0.035], talia_head: [0.02 + 0.012 * w(6, 0.2), look, 0.05], talia_right: [0.02 * w(6, 0.1) - 0.1 * tap * (0.5 + 0.5 * w(40)), 0, 0], talia_left: [0, 0, 0.01 * w(6)],
+      optics_torso: [0.012 * w(5, 0.3), 0, 0], optics_head: [0.05, -0.1 + 0.22 * jerk(1, 0), 0.12 * jerk(0.6, 3)], optics_right: [0.02 * w(5, 0.4), 0, 0], optics_left: [0, 0, 0.015 * w(5)],
+      brute_torso: [0.022 * w(5, 0.6), 0, 0], brute_head: [0.06, 0.16 * w(2), 0], brute_right: [0.02 * w(5, 0.7) - 0.2 * test, 0, 0], brute_left: [0.02 * w(5, 0.7) - 0.2 * test, 0, 0],
+      blades_torso: [0.07 + 0.03 * w(8), 0.1 * w(3), 0], blades_head: [-0.04, 0.3 * jerk(1.4, 1), 0.2 * jerk(0.9, 5)], blades_right: [-0.1 + 0.1 * w(8, 0.2), 0, -0.06 * w(4)], blades_left: [-0.06 + 0.1 * w(8, 0.5), 0, 0.06 * w(4)],
+    },
+    shut: ALL.map((n) => (n === "talia" ? shut : 0)),
   };
 }
 
@@ -593,5 +631,27 @@ export function createD(scene, shared, { reduced = false } = {}) {
       return dAt(clock, look);
     },
     key: [0.4, 0.5, 0.78], sign: [x - 2.6, 3.4, z + 1.4], neon: "#ff8a2e",
+  });
+}
+
+/** Maelstrom, before the Totentanz, its red sign their second light. */
+export function createGang(scene, shared, { reduced = false } = {}) {
+  const [along, out, yaw] = GANG.talia;
+  const [x, z] = [TURF.at[0] + along, TURF.at[2] + out];
+  let before = null;
+  let look = 0;
+  return figures(scene, shared, {
+    name: "maelstrom", who: MAELSTROM, geometry: maelstromModel(), spot: TURF, stands: GANG, reduced,
+    poseOf: (clock) => {
+      const dt = before === null ? 1 : Math.min(Math.max(clock - before, 0), 0.1);
+      before = clock;
+      const eye = shared.uCam.value;
+      const [dx, dz] = [eye.x - x, eye.z - z];
+      const turn = ((((Math.atan2(dx, dz) - TURF.faces - yaw) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const want = Math.hypot(dx, dz) < 16 && Math.abs(turn) < 1.7 ? Math.max(-0.95, Math.min(0.95, turn)) : 0.4 * Math.sin(clock * 0.31);
+      look += (want - look) * (1 - Math.exp(-dt * 3.4));
+      return maelstromAt(clock, look);
+    },
+    key: [-0.34, 0.5, 0.8], sign: [TURF.at[0], 5.4, TURF.at[2] - 1.4], neon: "#ff2420",
   });
 }

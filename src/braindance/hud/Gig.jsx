@@ -15,7 +15,7 @@ const worth = (gig, value) => (gig.kind === "noise" ? value.toLocaleString("en-U
 
 /** What is counted beside the clock. */
 function going(gig, job) {
-  if (gig.kind === "run" || gig.kind === "cruise") return `${GIG.gate} ${Math.min(job.gate + 1, job.gates)} / ${job.gates}`;
+  if (gig.kind === "run" || gig.kind === "cruise") return `${gig.blink ? GIG.eye : GIG.gate} ${Math.min(job.gate + 1, job.gates)} / ${job.gates}`;
   if (gig.kind === "grab") return `${gig.screens ? GIG.screens : GIG.tap} ${job.gate} / ${job.gates}`;
   if (gig.kind === "lift") return `${GIG.up} ${job.smashed} / ${gig.need}`;
   if (gig.kind === "smash") return `${GIG.cars} ${job.smashed} / ${gig.need}`;
