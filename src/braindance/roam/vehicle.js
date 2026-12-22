@@ -17,6 +17,12 @@
 // into it than out of it). Let go of either and the same hands straighten
 // it. A slide only ever starts with Space, so nobody spins by accident.
 //
+// A slide is worth holding: the longer, faster and further round it is, the
+// more it winds up (car.charge), and straightening out of it on the throttle
+// lets that go as a shove down the road (car.boost). Going close by another
+// car at speed is a smaller one (car.tow, passes.js). Neither is ever needed,
+// and driving straight is as it was.
+//
 // The gearbox (car.gear, rpm, shifting) is what the sound and the dials
 // read. A change cuts the drive for a moment, and the nose nods after it.
 //
@@ -84,6 +90,18 @@ const AGAINST = 28 * DEG;
 const HOLD = 7; // 1/s
 const SLIDING = 8 * DEG;
 const STEADY = 4; // 1/s the yaw settles to the bend the car is in
+
+// The shove out of a slide: how far round it has to be to wind up, seconds of
+// a good one for all of it, how long it keeps once the slide is over, the
+// least that is worth letting go, and what it gives: m/s2, for how long, and
+// how far past the top speed it may carry.
+const WINDS = 12 * DEG;
+const WIND = 0.95;
+const KEEPS = 0.9;
+const LEAST = 0.18;
+const SHOVE = 9;
+const LASTS = [0.45, 1.25];
+const PAST = 9;
 
 // Metres a second each gear reaches at UP rpm.
 const GEARS = [10, 14, 23, 33, 43, 53, 63];
@@ -156,6 +174,12 @@ export function createVehicle(nav) {
     // how much the tyres are spinning for it, 0..1.
     press: 0,
     spin: 0,
+    // What a slide has wound up, 0..1; the shove it gave, 1 as it begins to 0;
+    // how big a one began this frame; and what a close pass has just given.
+    charge: 0,
+    boost: 0,
+    fired: 0,
+    tow: 0,
     at: { x: 0, y: 0, z: 0, nx: 0, nz: 0 },
   };
   // The ground velocity, world.
@@ -176,6 +200,9 @@ export function createVehicle(nav) {
   let apart = 1; // seconds since something ahead of it was touched
   let fast = 0; // seconds it has been held fast with the engine pulling
   let letGo = false; // the throttle was, in the middle of a shove
+  let kept = 0; // seconds the charge still keeps
+  let size = 0; // of the shove going on, and the seconds it lasts
+  let lasts = 1;
   // (`body`: the car that moved it, if it was a car and not the map.)
   const p = { x: 0, z: 0, nx: 0, nz: 0, body: null };
   const knocked = (off, x, z, nx, nz, closing = off, other = false) => {
@@ -210,6 +237,7 @@ export function createVehicle(nav) {
     car.rpm = IDLE;
     car.shifting = car.throttle = car.slip = 0;
     car.press = car.spin = 0;
+    car.charge = car.boost = car.fired = car.tow = kept = size = 0;
     apart = 1;
     fast = 0;
     car.sliding = drifting = letGo = false;
@@ -217,6 +245,48 @@ export function createVehicle(nav) {
     vx = vz = wheel = yaw = surge = clutch = swung = 0;
     bob = 9;
     car.cut = true;
+  };
+
+  // A shove of `k`, 0..1, unless a bigger one is going on.
+  const shove = (k) => {
+    if (k <= size * car.boost) return;
+    size = k;
+    lasts = LASTS[0] + (LASTS[1] - LASTS[0]) * k;
+    car.boost = 1;
+    car.fired = Math.max(car.fired, k);
+  };
+  // Into something is no way out of a slide: a brush costs half of what it
+  // had wound up, a hit all of it.
+  const spill = (off) => {
+    if (off < 1.5) return;
+    car.charge *= off > 5 ? 0 : 0.5;
+    car.boost *= off > 5 ? 0 : 0.5;
+  };
+  /** The charge, `h` seconds on, sliding by `slip` at `speed`. Returns the
+   *  m/s2 the shove is worth now. */
+  const wind = (h, slip, speed, input) => {
+    const pulling = input.throttle > 0.4 && !input.hand && !(input.brake > 0);
+    if (slip > WINDS && speed > 7) {
+      // (Space throws it out; it is holding it on the throttle that counts.)
+      const good = smooth(WINDS, 30 * DEG, slip) * clamp(speed / 20, 0.4, 1.25) * (pulling ? 1 : 0.6);
+      car.charge = Math.min(1, car.charge + (good * h) / WIND);
+      kept = KEEPS;
+    } else {
+      if (car.charge > LEAST && slip < 7 * DEG && pulling) {
+        shove(car.charge);
+        car.charge = 0;
+      }
+      kept = Math.max(0, kept - h);
+      if (!kept) car.charge = Math.max(0, car.charge - h * 1.5);
+    }
+    if (car.tow > 0) {
+      if (pulling) shove(car.tow);
+      car.tow = 0;
+    }
+    if (!pulling && car.boost) car.boost = Math.max(0, car.boost - h * 5);
+    car.boost = Math.max(0, car.boost - h / lasts);
+    if (!car.boost) size = 0;
+    return SHOVE * size * smooth(0, 0.55, car.boost);
   };
 
   // The gearbox for `h` seconds with the driven wheels turning at `roll`
@@ -248,7 +318,7 @@ export function createVehicle(nav) {
    */
   const step = (dt, input) => {
     car.ds = 0;
-    car.knock = car.rub = 0;
+    car.knock = car.rub = car.fired = 0;
     car.touching = false;
     if (dt <= 0) return car;
     const speed0 = Math.hypot(vx, vz);
@@ -312,6 +382,8 @@ export function createVehicle(nav) {
         if (Math.abs(v) <= 0.05) v = 0;
         braking = true;
       }
+      const extra = wind(h, Math.abs(slip) * (v > 0 ? 1 : 0), speed, input);
+      if (extra && forward && v >= 0) a += extra * clamp((TOP + PAST - v) / 4, 0, 1);
       // Rolling and the air.
       const drag = (0.35 + 0.0011 * v * v) * Math.sign(v);
       const before = v;
@@ -399,6 +471,7 @@ export function createVehicle(nav) {
             if (!hit) continue;
             vx += hit.nx * hit.off;
             vz += hit.nz * hit.off;
+            spill(hit.off);
             swung = noseTurn((hit.z - car.z) * fx - (hit.x - car.x) * fz, hit.off) || swung;
             // (Leaning on one it shoves is no knock.)
             if (!nav.shoving?.()) knocked(hit.off, hit.x, hit.z, hit.nx, hit.nz, hit.closing, true);
@@ -430,6 +503,7 @@ export function createVehicle(nav) {
             vx += off * nx;
             vz += off * nz;
             knocked(off, p.x - nx * radius, p.z - nz * radius, nx, nz, -into);
+            spill(off);
             rubbed(p.x - nx * radius, p.z - nz * radius, nx, nz);
             const scrub = Math.exp(-h * 1.2);
             vx *= scrub;

@@ -5,6 +5,8 @@
 // lens is shoved an arm's breadth away from it for an eighth of a second,
 // and three or four flat pale streaks hang down that side of the picture
 // for two drawings. Nothing is counted and nothing is said.
+// It does pull the S4 along a little (vehicle.js, `tow`): the closer and the
+// faster, the more, and more off one that is moving than off a parked one.
 //
 // A car on the move is always one. A kerb parked full is one as it begins,
 // and one more every second and a bit for as long as it goes on: a whoosh
@@ -26,6 +28,13 @@ const APART = 0.22; // and between any two on a side
 const TWOS = 1 / 12;
 const DRAWINGS = 2;
 const MOST = 4;
+
+/** What going by one is worth, 0..1 (vehicle.js). */
+export const towOf = ({ gap, closing, standing }) => {
+  const near = 1 - Math.min(1, Math.max(0, gap / CLOSE));
+  const quick = Math.min(1, Math.max(0, (closing - FAST) / 30));
+  return (standing ? 0.16 : 0.34) * (0.35 + 0.65 * near) * (0.5 + 0.5 * quick);
+};
 
 export function createPasses({ picture = null, crunch = null, reduced = false } = {}) {
   const attribute = (size) => new THREE.InstancedBufferAttribute(new Float32Array(MOST * size), size).setUsage(THREE.DynamicDrawUsage);
@@ -190,6 +199,8 @@ export function createPasses({ picture = null, crunch = null, reduced = false } 
     /** The ones that went by (`watch`'s), heard, felt and drawn, once the
      *  camera is placed; and the nudge, put into `pose`. */
     show(dt, car, by, pose) {
+      // The shove out of a slide goes by as air too.
+      if (car.fired > 0.3) crunch?.pass(0.35 + 0.5 * car.fired, 0, 0.9);
       const lx = pose.target.x - pose.position.x;
       const lz = pose.target.z - pose.position.z;
       for (const o of by) {
@@ -200,6 +211,7 @@ export function createPasses({ picture = null, crunch = null, reduced = false } 
         }
         lastOn[o.side] = clock;
         count++;
+        car.tow = Math.max(car.tow ?? 0, towOf(o));
         // Over the ground, the way to it; and which side of the picture that is.
         const ax = -o.uz * o.side;
         const az = o.ux * o.side;
