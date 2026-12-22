@@ -16,12 +16,19 @@
 //
 // And the other way: every car near the player, moving or parked, is a box
 // the S4's circles and the walker's are pushed out of, as the map pushes
-// them out of a wall (nav.js `resolve`).
+// them out of a wall (nav.js `resolve`). The S4 hits it hard enough and it
+// moves (`strike`): it is sent off its line, brakes on, into whatever is
+// behind it, and comes back to its line once the way is clear; a parked one
+// stays where it was left.
 //
 // traffic.js gives the cars (`cars()`); this sets `late` and `held` on the
-// ones it holds up, and nothing else of theirs. On the way back to the
-// recording every car is put on time.
+// ones it holds up and `shove` on the ones it has moved, and nothing else of
+// theirs. On the way back to the recording every car is put on time and in
+// its place.
 import * as THREE from "three";
+import { KINDS, BIKES, FIXED } from "../../world/traffic-park.js";
+import { CAR } from "./nav.js";
+import { MOVING, PARKED, createShove, launch, lever, moveShove, offWall, share } from "./collide.js";
 
 const SPACING = 2; // metres between the places a car looks at down its line
 const LOOKS = 14;
@@ -34,6 +41,8 @@ const CATCH = 1.25; // how fast a late car goes after its timetable
 const WAITED = 6; // and how fast its waits at lights are used up
 const LEFT = 6; // seconds of green a late car needs left to cross
 const TOUCH = 16; // cars within this of the player are solid to them
+const LEANT = 1.5; // m/s of closing under which a car is only leant on
+const BUS_STOP = KINDS.length + BIKES.length + FIXED.indexOf("stop"); // it does not move
 
 const wrap = (x, m) => ((x % m) + m) % m;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -46,7 +55,8 @@ const cap = (allow, fx, fz, k, vx, vz) => {
   return Math.min(allow, Math.sqrt(along * along + 2 * HARD * Math.max(0, k * SPACING - STAND)));
 };
 
-export function createYield(traffic) {
+/** `nav`: the map, for what a car sent off its line may stand on. */
+export function createYield(traffic, nav = null) {
   const given = traffic?.cars?.();
   if (!given) return null;
   const { slots, net, onPath, time } = given;
@@ -58,9 +68,12 @@ export function createYield(traffic) {
     const b = x.lamps.box;
     const hl = Math.max(b.max.z, -b.min.z);
     const hw = Math.max(b.max.x, -b.min.x);
-    if (x.parked) parked.push({ x: x.at.x, y: 0, z: x.at.z, fx: Math.sin(x.parked.yaw), fz: Math.cos(x.parked.yaw), hl, hw });
-    else movers.push({ slot: x, x: 0, y: 0, z: 0, fx: 0, fz: 1, hl, hw, late: 0, rate: 1, v: 0, u: 0, lead: 0, lane: 0, there: true, solid: false, behind: false });
+    const home = { x: x.at?.x ?? 0, z: x.at?.z ?? 0, fx: Math.sin(x.parked?.yaw ?? 0), fz: Math.cos(x.parked?.yaw ?? 0) };
+    if (x.parked) parked.push({ slot: x, home, ...home, y: 0, hl, hw, shove: null, fixed: x.kind === BUS_STOP, of: x.lidOf ?? null });
+    else movers.push({ slot: x, home, ...home, y: 0, hl, hw, shove: null, late: 0, rate: 1, v: 0, u: 0, lead: 0, lane: 0, there: true, solid: false, behind: false });
   }
+  // (A door or a lid left open is its car's.)
+  for (const c of parked) if (c.of) c.of = parked.find((o) => o.slot === c.of) ?? null;
   // The S4 where it stands while the player is on foot.
   const own = { x: 0, y: 0, z: 0, fx: 0, fz: 1, hl: 2.36, hw: 0.92 };
 
@@ -102,6 +115,74 @@ export function createYield(traffic) {
     // (It comes and goes at its line's ends through a dither: there for
     // the player once it is mostly drawn.)
     m.there = Math.min(t, 1 - t) * P.len > 3;
+  };
+  // Where a car would stand (x, z) off its line, turned `yaw`: into `at`.
+  const at = { x: 0, y: 0, z: 0, fx: 0, fz: 1, hl: 0, hw: 0 };
+  const offLine = (m, x, z, yaw, into) => {
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    const h = m.home;
+    into.x = h.x + x;
+    into.z = h.z + z;
+    into.fx = h.fx * c + h.fz * s;
+    into.fz = h.fz * c - h.fx * s;
+    return into;
+  };
+  const boxes = (one, other) => {
+    // Two cars: one's circles in the other's box.
+    if (Math.abs(one.x - other.x) > 12 || Math.abs(one.z - other.z) > 12 || Math.abs(one.y - other.y) > 2) return false;
+    for (let k = -1; k <= 1; k++) {
+      const d = k * (one.hl - one.hw);
+      if (clear(other, one.x + one.fx * d, one.z + one.fz * d, one.hw * 0.95)) return true;
+    }
+    return false;
+  };
+  const others = (m, near = null) => {
+    for (const all of [movers, parked]) for (const o of all) if (o !== m && o !== near && !o.of && o.there !== false && o.of !== m && boxes(at, o)) return o;
+    return null;
+  };
+  /** Carry a car on with its shove, and put it where that has it. */
+  const carry = (m, dt) => {
+    const s = m.shove;
+    at.y = m.y;
+    at.hl = m.hl;
+    at.hw = m.hw;
+    let ran = null;
+    // (Two that already touched, as in a queue, may part.)
+    const stuck = offLine(m, s.x, s.z, s.yaw, at) && s.phase === "slide" ? others(m) : null;
+    const onRoad = (x, z, yaw) => {
+      offLine(m, x, z, yaw, at);
+      if (!nav) return true;
+      for (let k = -1; k <= 1; k++) {
+        const d = k * (m.hl - m.hw);
+        if (!nav.fits(at.x + at.fx * d, at.z + at.fz * d, m.hw * 0.9, m.y, CAR, 0.6)) return false;
+      }
+      return true;
+    };
+    const goingX = s.vx;
+    const goingZ = s.vz;
+    const stopped = moveShove(s, dt, (x, z, yaw) => {
+      ran = null;
+      if (!onRoad(x, z, yaw)) return false;
+      ran = others(m, stuck);
+      return !ran;
+    }, (x, z, yaw) => {
+      offLine(m, x, z, yaw, at);
+      for (let n = 0; n < nThings; n++) if (Math.abs(things[n].y - m.y) < 2 && clear(at, things[n].x, things[n].z, things[n].r + 0.4)) return false;
+      return !others(m);
+    });
+    // Into the one behind it, which goes on with most of what it had.
+    if (stopped > 3 && ran) send(ran, goingX * 0.6, goingZ * 0.6, 0);
+    s.brake = m.v !== undefined && s.phase && s.phase !== "back" ? 1 : 0;
+    s.hazard = m.v !== undefined && Boolean(s.phase);
+    if (!s.phase) m.shove = m.slot.shove = null;
+    offLine(m, s.x, s.z, s.yaw, m);
+  };
+  const send = (m, vx, vz, by) => {
+    if (m.fixed) return;
+    m.shove ??= m.slot.shove = createShove(m.v === undefined ? PARKED : MOVING);
+    launch(m.shove, vx, vz, by);
+    m.shove.hazard = m.v !== undefined;
   };
   // The places a car looks at: `s` metres on down its line.
   const lx = new Float32Array(LOOKS);
@@ -174,6 +255,11 @@ export function createYield(traffic) {
     lates.length = 0;
     for (const m of movers) {
       locate(m, clock);
+      m.home.x = m.x;
+      m.home.z = m.z;
+      m.home.fx = m.fx;
+      m.home.fz = m.fz;
+      if (m.shove) carry(m, dt);
       m.behind = m.late > 0.05 || m.rate < 0.99;
       if (m.behind) lates.push(m);
       // A car is solid to the player from the first moment it is there and
@@ -187,6 +273,18 @@ export function createYield(traffic) {
         m.solid = apart;
       } else m.solid = true;
       if (m.solid && Math.abs(m.x - px) < TOUCH && Math.abs(m.z - pz) < TOUCH) bodies.push(m);
+    }
+    for (const c of parked) {
+      if (c.shove) carry(c, dt);
+      else if (c.of?.shove) {
+        // An open door goes with its car.
+        const o = c.of;
+        const s = Math.sin(o.shove.yaw);
+        const k = Math.cos(o.shove.yaw);
+        const rx = c.home.x - o.home.x;
+        const rz = c.home.z - o.home.z;
+        offLine(c, o.home.x + o.shove.x + rx * k + rz * s - c.home.x, o.home.z + o.shove.z + rz * k - rx * s - c.home.z, o.shove.yaw, c);
+      }
     }
     for (const c of parked) if (Math.abs(c.x - px) < TOUCH && Math.abs(c.z - pz) < TOUCH) bodies.push(c);
     if (player.afoot) {
@@ -204,6 +302,15 @@ export function createYield(traffic) {
 
     for (const m of movers) {
       const x = m.slot;
+      if (m.shove && m.shove.phase !== "back") {
+        // Sent off its line: it stands on its brakes until it can go home.
+        m.rate = Math.max(0, m.rate - (HARD * dt) / Math.max(m.v, 1));
+        m.late += dt * (1 - m.rate);
+        x.late = m.late;
+        x.held = 1;
+        stats.held++;
+        continue;
+      }
       // Is there anything it could meet? The player's, and whoever is late
       // (for a late car, everyone).
       const nearPlayer = (Math.abs(m.x - car.x) < FAR && Math.abs(m.z - car.z) < FAR) || (Math.abs(m.x - px) < FAR && Math.abs(m.z - pz) < FAR);
@@ -336,12 +443,59 @@ export function createYield(traffic) {
     return true;
   };
 
+  const hit = { off: 0, closing: 0, x: 0, z: 0, nx: 0, nz: 0 };
+  /**
+   * The S4 going (vx, vz) has a circle against a car (`push` says which,
+   * and moved the circle to (x, z) clear of it). Shares what they were
+   * carrying and sends the car off. Returns what comes off the S4 and
+   * where: { off, closing, x, z, nx, nz }, or null if they are already parting.
+   */
+  const strike = (body, x, z, vx, vz) => {
+    const { nx, nz } = body;
+    const m = body.of ?? body;
+    const own_ = (m.v ?? 0) * (m.rate ?? 0);
+    const mx = own_ * m.fx + (m.shove?.vx ?? 0);
+    const mz = own_ * m.fz + (m.shove?.vz ?? 0);
+    const closing = -((vx - mx) * nx + (vz - mz) * nz);
+    if (closing <= 0) return null;
+    // Where they meet: the middle of what overlaps of the S4's width and
+    // the side of the box it is against.
+    const end = Math.abs(nx * body.fx + nz * body.fz) > 0.7;
+    const l = (x - body.x) * body.fx + (z - body.z) * body.fz;
+    const a = (z - body.z) * body.fx - (x - body.x) * body.fz;
+    const mid = (v, half) => (Math.max(-half, v - 0.92) + Math.min(half, v + 0.92)) / 2;
+    const atL = end ? Math.sign(l) * body.hl : clamp(mid(l, body.hl), -body.hl, body.hl);
+    const atA = end ? clamp(mid(a, body.hw), -body.hw, body.hw) : Math.sign(a) * body.hw;
+    Object.assign(hit, { closing, nx, nz, x: body.x + body.fx * atL - body.fz * atA, z: body.z + body.fz * atL + body.fx * atA });
+    if (closing < LEANT || m === own || m.fixed) {
+      hit.off = m === own || m.fixed ? offWall(closing, Math.hypot(vx, vz)) : closing;
+      return hit;
+    }
+    const { off, given } = share(closing);
+    hit.off = off;
+    const arm = lever(hit.x - m.x, hit.z - m.z, -nx, -nz);
+    // Which way it is thrown aside, so that the S4 has somewhere to go: the
+    // way it is off the S4's own line, or for one met dead centre, the way
+    // there is road.
+    let side = Math.sign(arm);
+    if (Math.abs(arm) < 0.12) {
+      Object.assign(at, { y: m.y, hl: m.hl, hw: m.hw });
+      const room = (w) => !nav || nav.fits(m.x - nx * 3 - nz * 2.4 * w, m.z - nz * 3 + nx * 2.4 * w, 1.1, m.y, CAR, 0.6);
+      side = room(1) || !room(-1) ? 1 : -1;
+    }
+    const aside = given > 5 ? 0.56 * given * side : 0;
+    const by = MOVING.turn * clamp(Math.abs(arm) < 0.12 ? side * 0.4 : arm / 0.9, -1, 1) * clamp(given / 12, 0, 1);
+    send(m, -nx * given - nz * aside, -nz * given + nx * aside, by);
+    return hit;
+  };
+
   return {
     frame,
     stats,
+    strike,
     /** Move the circle at p (radius r, standing at height y) out of every
      *  car it is in (`self`: one of the S4's own, not out of the S4). True
-     *  if it was in one (p.nx, p.nz is the way out). */
+     *  if it was in one: p.body is the car, and has the way out (nx, nz). */
     push(p, r, y, self = false) {
       let hit = false;
       for (const body of bodies) {
@@ -349,8 +503,9 @@ export function createYield(traffic) {
         const depth = Math.hypot(out.x, out.z) || 1;
         p.x += out.x;
         p.z += out.z;
-        p.nx = out.x / depth;
-        p.nz = out.z / depth;
+        body.nx = out.x / depth;
+        body.nz = out.z / depth;
+        p.body = body;
         hit = true;
       }
       return hit;
@@ -361,8 +516,12 @@ export function createYield(traffic) {
       for (const all of [movers, parked]) for (const body of all) if (Math.abs(body.x - x) < 6 && Math.abs(body.z - z) < 6 && Math.abs(body.y - y) <= 2 && body.there !== false && clear(body, x, z, r)) return true;
       return false;
     },
-    /** Every car on time again (the recording's cars). */
+    /** Every car on time and in its place again (the recording's cars). */
     reset() {
+      for (const m of [...movers, ...parked]) {
+        m.shove = m.slot.shove = null;
+        Object.assign(m, m.home);
+      }
       for (const m of movers) {
         m.late = 0;
         m.rate = 1;

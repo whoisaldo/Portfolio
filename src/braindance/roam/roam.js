@@ -14,6 +14,11 @@
 // corner: the car set down on the nearest lane of the road graph, facing
 // along it, with the player in it.
 //
+// What happens when the S4 meets something is spread over a few files: the
+// sums (collide.js, vehicle.js, yield.js), how long the picture stops for it
+// (beats.js), and what is drawn and heard of it (picture.js, sparks.js,
+// shouts.js, smoke.js, crunch.js). `frame` below is where they meet.
+//
 // Its own chunk, fetched once the braindance is up, with the map and the
 // builder's exports (the anchors, the road graph, the districts), so that G
 // has them. Nothing outside the braindance downloads any of it.
@@ -29,6 +34,12 @@ import { createSmoke } from "./smoke.js";
 import { createShade } from "./shade.js";
 import { createWalker, BODY } from "./walker.js";
 import { createYield } from "./yield.js";
+import { berth } from "./collide.js";
+import { HARD, createBeats } from "./beats.js";
+import { createStance, createRide } from "./stance.js";
+import { createSparks } from "./sparks.js";
+import { HITS, LIFTS, createShouts } from "./shouts.js";
+import { createCrunch } from "./crunch.js";
 import { REST, larger, mergeInput } from "./analog.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
@@ -67,7 +78,7 @@ export function preloadRoam(onProgress = null) {
   return files;
 }
 
-export async function createRoam({ parts, world, reduced = false, city = { boardSlot: 5, boardCount: 1, towers: [] }, onProgress = null, onDistricts = () => {} }) {
+export async function createRoam({ parts, world, picture, audio = null, reduced = false, city = { boardSlot: 5, boardCount: 1, towers: [] }, onProgress = null, onDistricts = () => {} }) {
   const [anchorFile, districtFile, graph, nav] = await preloadRoam(onProgress);
   const anchor = (name) => anchorFile.anchors.find((a) => a.name === name);
   const spawn = anchor("spawn_drive") ?? { at: [1.85, 0, -6], yaw: Math.PI };
@@ -112,7 +123,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
   // the S4 and the walker stand on and are stopped by is the map with the
   // cars near them added to its walls. Off a car and into a wall and back
   // into the car, and there is no room there.
-  const yielding = createYield(parts.traffic);
+  const yielding = createYield(parts.traffic, nav);
   // (`self`: the S4's own, which is not pushed out of the S4 it is.)
   const portal = parts.city.anchors.get("anchor_garage_portal_door");
   const portalReady = Number(portal?.extras?.width) > 0 && Number(portal?.extras?.height) > 0;
@@ -127,6 +138,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
   const overlapsDoor = (x, z, r, y) => entryClosed() && y < threshold.top
     && x + r > threshold.x0 && x - r < threshold.x1 && z + r > threshold.z0 && z - r < threshold.z1;
   const withCars = (self) => Object.assign(Object.create(nav), {
+    strike: yielding?.strike,
     resolve(p, r, y, bit, tol, feet) {
       const hit = nav.resolve(p, r, y, bit, tol, feet);
       if (overlapsDoor(p.x, p.z, r, y)) return 2;
@@ -150,10 +162,98 @@ export async function createRoam({ parts, world, reduced = false, city = { board
   const marks = createMarks(parts.scene);
   const smoke = reduced ? null : createSmoke(parts.scene);
   const shade = createShade(parts.scene);
+  // How it sits, and what is seen and heard when it hits something. (With
+  // reduced motion a hit is its sparks and its sound: the picture never
+  // stops, flashes or shouts.)
+  const stance = createStance();
+  const ride = createRide(parts.car?.car);
+  const beats = createBeats({ reduced });
+  const sparks = createSparks(picture);
+  const shouts = createShouts(picture);
+  const crunch = createCrunch(audio);
+  await picture.warm(parts.renderer).catch(() => {});
+  let moving = 0; // the seconds of this frame the world moves for
+  let red = false;
+  let rubbed = 0; // seconds since it last rubbed along something
+  let rub = 0;
+  const touch = { x: 0, y: 0, z: 0, nx: 0, nz: 0 }; // where
+  let knocked = 1; // and since the last knock was heard
+  const ahead3 = new THREE.Vector3();
+  const quiet = () => {
+    beats.clear();
+    stance.clear();
+    sparks.clear();
+    shouts.clear();
+    crunch.scrape(0);
+    rub = 0;
+    rubbed = 1;
+  };
   const showTracks = (shown) => {
     for (const drawn of [marks, smoke, shade]) if (drawn) drawn.mesh.visible = shown;
     marks.clear();
     smoke?.clear();
+    quiet();
+  };
+  /** What this frame's driving struck: seen, heard and felt. */
+  const struck = (step, pose) => {
+    const { hit } = car;
+    knocked += step;
+    vehicle.velocity(velocity);
+    // Rubbing along something, and for a moment after (off it and on it
+    // again is one scrape).
+    if (car.rub > 4) {
+      rubbed = 0;
+      rub = clamp((car.rub - 4) / 26, 0.08, 1);
+      Object.assign(touch, car.at);
+    } else {
+      // (Between two touches the place goes along with the car.)
+      rubbed += step;
+      touch.x += velocity.x * step;
+      touch.z += velocity.z * step;
+    }
+    const scraping = rubbed < 0.18 && Math.hypot(velocity.x, velocity.z) > 3.5;
+    if (!scraping) rub = 0;
+    crunch.scrape(rub);
+    if (car.knock > 2.5 && (knocked > 0.12 || hit.closing > HARD)) {
+      knocked = 0;
+      const k = clamp((hit.closing - 2.5) / 26, 0, 1);
+      crunch.hit(k);
+      // The way across the picture, and which side of the S4 the hit is
+      // seen on.
+      const lx = pose.target.x - pose.position.x;
+      const lz = pose.target.z - pose.position.z;
+      const l = Math.hypot(lx, lz) || 1;
+      const side = (hit.x - car.x) * lz - (hit.z - car.z) * lx >= 0 ? 1 : -1;
+      const ax = (lz / l) * side;
+      const az = (-lx / l) * side;
+      // A hit the S4 itself would hide (its nose, from behind) is drawn just
+      // clear of its side.
+      const deep = (o) => ((o.x - pose.position.x) * lx + (o.z - pose.position.z) * lz) / l;
+      const across = (o) => (o.x - pose.position.x) * ax + (o.z - pose.position.z) * az;
+      const far = deep(hit) / Math.max(1, deep(car));
+      const out = far > 1.1 ? clamp((across(car) + 1.15) * far - across(hit), 0, 2.6) : 0;
+      const seen = { x: hit.x + ax * out, y: hit.y, z: hit.z + az * out };
+      if (hit.closing > 4.5) sparks.strike(seen, hit.nx, hit.nz, k, velocity.x, velocity.z);
+      chase.kick(hit.nx, hit.nz, 0.15 + 0.85 * clamp(hit.closing / 18, 0, 1));
+      if (beats.hit(hit.closing)) {
+        // White, or for the hardest of them red.
+        red = hit.closing > 26;
+        smoke?.puff(seen.x + ax * 0.9, car.y, seen.z + az * 0.9, ax, az, 3, 1.1);
+        // Beside the hit and up over it.
+        shouts.say(HITS, seen.x + ax * 1.4 + velocity.x * 0.12, car.y + 2.4, seen.z + az * 1.4 + velocity.z * 0.12, { side, big: 1 + 0.25 * k });
+      }
+    }
+    const fx = Math.sin(car.heading);
+    const fz = Math.cos(car.heading);
+    if (stance.s.left) {
+      if (!reduced) shouts.say(LIFTS, car.x + fz * stance.s.side * 2.6 + velocity.x * 0.35, car.y + 1.9, car.z - fx * stance.s.side * 2.6 + velocity.z * 0.35, { side: stance.s.side });
+    }
+    if (stance.s.landed) {
+      crunch.thump(stance.s.landed);
+      const out = stance.s.side;
+      for (const d of [1.4, -1.4]) smoke?.puff(car.x + fx * d + fz * out * 0.9, car.y, car.z + fz * d - fx * out * 0.9, fz * out, -fx * out, 3, 0.85);
+    }
+    sparks.frame(step, scraping ? touch : null, rub, velocity.x, velocity.z);
   };
   const feet = createWalker(ground, { reduced });
   const walker = feet.w;
@@ -234,6 +334,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     vehicle.place(lane.x, lane.z, lane.heading, lane.y);
     marks.lift();
     smoke?.clear();
+    quiet();
     drive();
     jolt = reduced ? 0 : 0.7;
   };
@@ -304,6 +405,16 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     get on() {
       return on;
     },
+    /** How a frame of `dt` seconds goes for the world: all of it, or a
+     *  tenth of it for a moment after a hard hit. Once a frame, before
+     *  `frame`. */
+    pace(dt) {
+      moving = beats.step(dt);
+      return moving;
+    },
+    stance: stance.s,
+    beats,
+    shouts,
     /** Into the S4 at the foot of the avenue. */
     enter() {
       on = true;
@@ -325,6 +436,8 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       parts.car?.endFree();
       yielding?.reset();
       parts.crowd?.avoid?.();
+      ride.clear();
+      picture.clear();
       showTracks(false);
       set({ roam: "off", district: "", prompt: "", locked: false });
     },
@@ -338,7 +451,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     frame(dt, spec, pose) {
       // Photo mode holds the moment.
       const still = bd.mode === "photo";
-      const step = still ? 0 : dt;
+      const step = still ? 0 : moving;
       const afoot = mode === "walk";
       const ahead = (held("KeyW", "ArrowUp") ? 1 : 0) - (held("KeyS", "ArrowDown") ? 1 : 0);
       const left = (held("KeyA", "ArrowLeft") ? 1 : 0) - (held("KeyD", "ArrowRight") ? 1 : 0);
@@ -350,6 +463,8 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       if (afoot) {
         // The car waits where it was left, brake on.
         vehicle.step(step, parked);
+        stance.frame(step, car, false);
+        struck(step, pose);
         stride.ahead = larger(ahead, pushed.throttle - pushed.brake);
         stride.side = -larger(left, pushed.steer);
         stride.run = held("ShiftLeft", "ShiftRight");
@@ -361,15 +476,29 @@ export async function createRoam({ parts, world, reduced = false, city = { board
         if (stopping && (input.throttle > 0.1 || input.brake > 0.1)) stopping = false;
         input.hand ||= stopping;
         vehicle.step(step, input);
+        stance.frame(step, car, input.hand);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
-        if (car.knock > 2.5) chase.knock(car.knock);
-        spec.roll = chase.frame(dt, car, pose, still);
+        spec.roll = chase.frame(still ? dt : step, car, pose, still);
+        struck(step, pose);
       }
       marks.frame(step, car);
       smoke?.frame(step, car);
       shade.frame(car, pose.position);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
-      parts.car?.free(step, car);
+      parts.car?.free(step, ride.frame(car, stance.s));
+      shouts.frame(step, pose);
+      const pace = Math.hypot(car.v, car.slide);
+      if (pace > 1) ahead3.set(car.x + (velocity.x / pace) * 400, car.y + 1.1, car.z + (velocity.z / pace) * 400);
+      picture.frame(step, {
+        speed: afoot || reduced ? 0 : pace,
+        to: ahead3,
+        impact: beats.impact && !still,
+        red,
+        at: car.hit,
+        car,
+        drawn: sparks.shown || shouts.shown,
+        plain: bd.layer === "visual",
+      });
       car.cut = false;
       player.afoot = afoot;
       if (afoot) {
@@ -390,8 +519,8 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       // faster it comes, and a little ahead of where it is.
       const fx = Math.sin(car.heading);
       const fz = Math.cos(car.heading);
-      const lead = clamp(car.v * 0.25, -2, 4);
-      parts.crowd?.avoid?.(car.x + fx * lead, car.z + fz * lead, 1.9, 2.6 + Math.abs(car.v) * 0.3);
+      const { ahead: lead, side } = berth(car.v);
+      parts.crowd?.avoid?.(car.x + fx * lead, car.z + fz * lead, side, side + Math.abs(car.v) * 0.3);
       spec.afoot = afoot;
       spec.carPosition.set(car.x, car.y, car.z);
       spec.carHeading = car.heading;
@@ -488,6 +617,11 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       marks.dispose();
       smoke?.dispose();
       shade.dispose();
+      sparks.dispose();
+      shouts.dispose();
+      crunch.dispose();
+      ride.dispose();
+      picture.clear();
       on = false;
     },
   };

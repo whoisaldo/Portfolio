@@ -30,6 +30,7 @@ import { loadJournal, unlock } from "./journal.js";
 import { bd, on, set, toast } from "./store.js";
 import { createSounds } from "./sounds.js";
 import { createTag } from "./tag.js";
+import { createPicture } from "./roam/picture.js";
 import { createHolocall, preloadHolocall } from "./holocall.js";
 import { SIGN_WORDS } from "../data/braindance.js";
 import { fmt } from "./format.js";
@@ -150,12 +151,14 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const mod = await loadWorld("high");
   onProgress?.(0.85);
   const layers = createLayers();
+  // What free roam draws over the city: nothing until it is on.
+  const picture = createPicture();
   let firstFrame = false;
   // Free roam's player is a long way from the workshop (frame, below).
   let farFromWorkshop = false;
   const world = mod.createWorldScene(canvas, {
     tier: "high",
-    effects: [layers.effect],
+    effects: [layers.effect, picture.effect],
     // Ali's work on a few of the avenue's signs, here and nowhere else.
     signs: SIGN_WORDS,
     onFirstFrame: () => {
@@ -196,6 +199,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   import("./roam/roam.js").then(({ preloadRoam }) => preloadRoam()).catch(() => {});
   const recording = createRecording(city.anchors, city.road, { garage: () => world.garage, aspect: () => camera.aspect });
   layers.setCamera(camera);
+  picture.setCamera(camera, parts.car?.toCar);
   // The car's coloured stage rims are tuned for the page's distances.
   parts.car?.setRims(0.3);
 
@@ -463,7 +467,9 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     // backwards while rewinding, a jump on a scrub.
     // (What it ran on by while the player roamed comes off as the recording
     // is taken up again, so the recording's second is the city's once more.)
-    spec.flow = free ? (bd.mode === "photo" ? 0 : dt) : t - flowT - roamed;
+    // (A hard hit in free roam all but stops the world for a moment.)
+    const paced = free ? roam.pace(dt) : dt;
+    spec.flow = free ? (bd.mode === "photo" ? 0 : paced) : t - flowT - roamed;
     roamed = free ? roamed + spec.flow : 0;
     flowT = t;
     clock.t = t;
@@ -548,7 +554,6 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
       if (bd.locked && (bd.open || bd.journal || bd.help || mode === "photo")) document.exitPointerLock?.();
       if (bd.locked) scanner.move(0, 0, true);
       roam.frame(dt, spec, shown);
-      if (roam.car.knock > 2.5 && bd.mode !== "photo") sounds?.thud(clamp(roam.car.knock / 16, 0, 1));
       // On foot, a step's sound each time a foot comes down: every 0.74 m
       // walking, every 1.15 m at a run.
       const running = roam.walker.speed > 3.5;
@@ -885,6 +890,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
           const made = await createRoam({
             parts,
             world,
+            picture,
+            audio,
             reduced,
             city: recording.city,
             onProgress: (p) => job === roamJob && set({ roamLoading: p }),
@@ -945,6 +952,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
       hooks.clear();
       roamJob++;
       roam?.dispose();
+      picture.dispose();
       unhook.forEach((u) => u());
       sounds?.dispose();
       tag.dispose();

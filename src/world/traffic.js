@@ -2274,6 +2274,16 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
       p.copy(x.at);
       q.copy(x.turn);
     }
+    // (`shove`: free roam has sent it off its line; an open door or a lid
+    // goes round with its car.)
+    const off = (x.lidOf ?? x).shove;
+    if (off) {
+      const c = x.lidOf?.at ?? p;
+      tmp.copy(p).sub(c).applyQuaternion(tilt.setFromAxisAngle(UP, off.yaw));
+      p.set(c.x + tmp.x + off.x, p.y, c.z + tmp.z + off.z);
+      q.premultiply(tilt);
+      now.braking = Math.max(now.braking, off.brake);
+    }
   };
   let clock = 0;
   let frozen = false;
@@ -2524,7 +2534,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         pi++;
       }
       if (!x.lit && !x.parked?.hazard) continue;
-      if (x.parked?.hazard) {
+      if (x.parked?.hazard || x.shove?.hazard) {
         // Amber at the four corners, a beat on and a beat off.
         const on = (reduced ? 0.25 : step(clock * 1.5)) * glow;
         for (const [lx, ly, lz] of corners(x.lamps)) {
@@ -2688,7 +2698,8 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
     /** Free roam (src/braindance/roam/yield.js): the cars themselves, for
      *  the player to be stopped by and for them to stop for the player. It
      *  makes a car wait by setting its `late` (seconds behind its timetable)
-     *  and `held` (its brake lamps); nothing else ever sets them. */
+     *  and `held` (its brake lamps), and moves one it has hit by its `shove`
+     *  ({ x, z, yaw, brake, hazard } off its line); nothing else ever sets them. */
     cars: () => ({ slots, net, onPath, time: () => clock }),
     /** Dev: every car there is at this second of the clock, drawn or not
      *  (the road checks count them from a driver's seat): where it is, the
