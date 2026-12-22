@@ -130,7 +130,7 @@ export function createShutter(audio) {
   const through = (source, t, gain, dur, filter) => {
     const g = ac.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.65 * gain, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     (filter ? source.connect(filter) : source).connect(g).connect(audio.city);
     source.start(t);
