@@ -93,7 +93,8 @@ export function createCrunch(audio) {
       drop(236, 218, 0.12, 0.02 + 0.03 * k, "triangle", 0.012);
     },
     /** A car going by: `k` 0..1 by how fast the two pass, `side` -1 (left)
-     *  to 1 where it is heard, `size` how much of it. */
+     *  to 1 where it is heard, `size` how much of it: under 1 for one that is
+     *  standing. */
     pass(k, side, size = 1) {
       const t = ac.currentTime;
       const dur = 0.34 - 0.12 * k;
@@ -114,6 +115,25 @@ export function createCrunch(audio) {
       s.connect(f).connect(g).connect(pan).connect(out);
       s.start(t, Math.random() * 0.5);
       s.stop(t + dur + 0.02);
+      if (size < 1) return;
+      // Its engine, if it is running: the note falls as it goes by.
+      const o = ac.createOscillator();
+      o.type = "sawtooth";
+      const note = 120 + 70 * Math.random();
+      o.frequency.setValueAtTime(note * (1.1 + 0.16 * k), t);
+      o.frequency.setValueAtTime(note * (1.1 + 0.16 * k), t + dur * 0.2);
+      o.frequency.exponentialRampToValueAtTime(note * (0.92 - 0.14 * k), t + dur * 0.75);
+      const tone = ac.createBiquadFilter();
+      tone.type = "lowpass";
+      tone.frequency.setValueAtTime(1500, t);
+      tone.frequency.exponentialRampToValueAtTime(300, t + dur * 1.8);
+      const og = ac.createGain();
+      og.gain.setValueAtTime(0.0001, t);
+      og.gain.exponentialRampToValueAtTime(0.07 + 0.09 * k, t + dur * 0.35);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.8);
+      o.connect(tone).connect(og).connect(pan);
+      o.start(t);
+      o.stop(t + dur * 1.8 + 0.02);
     },
     /** Rubbing along something, 0 (nothing) to 1, told every frame. */
     scrape(k) {

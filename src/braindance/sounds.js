@@ -3,13 +3,14 @@
 // No recordings: everything here is oscillators and noise on the shared
 // AudioContext, so the braindance adds no download for its sound.
 //
-//   the S4     a supercharged 3.0 V6. Its firing note is three pulses a
-//              turn of the crank, from an engine speed worked out of the
-//              car's speed through six gears, so it climbs and drops a
-//              note at each change; a sub an octave down for the burble; a
-//              blower whine that rises with the revs, as a dual-pulley
-//              supercharger's does. Through a soft clipper and a filter
-//              that opens with the throttle. Tyres hiss on the wet road
+//   the S4     a supercharged 3.0 V6, built from the orders one sounds of:
+//              three firings a turn of the crank, a bank's one and a half
+//              under them for the burble, and rougher ones that come up as
+//              it pulls. Its speed is worked out of the car's through six
+//              gears, so it climbs and drops a note at each change. The air
+//              it draws comes in gulps, and the blower's rotors whine with
+//              the revs. Through a soft clipper and a filter that opens
+//              with the throttle. Tyres hiss on the wet road
 //              with speed. All of it placed where the car is, heard from
 //              where the camera is. In free roam the car says its own revs,
 //              shifts and slip: each change is a dip in the note, a lift
@@ -54,6 +55,24 @@ function clipper(ac, amount = 3) {
   return shaper;
 }
 
+// What a V6 sounds of, by half orders (once every two turns of the crank is
+// 1): 6 is its three firings a turn, 3 one bank's, and the rest is how unlike
+// each other the cylinders are. Pulling, the high ones come up.
+const EASY = { 1: 0.12, 2: 0.08, 3: 0.75, 4: 0.1, 5: 0.07, 6: 1, 7: 0.05, 9: 0.35, 12: 0.42, 15: 0.14, 18: 0.26, 24: 0.18, 30: 0.12, 36: 0.08 };
+const PULL = { 1: 0.18, 2: 0.12, 3: 0.85, 4: 0.16, 5: 0.18, 6: 1, 7: 0.18, 8: 0.1, 9: 0.72, 10: 0.12, 12: 0.7, 15: 0.5, 18: 0.48, 21: 0.3, 24: 0.32, 27: 0.18, 30: 0.18, 36: 0.14 };
+/** A wave of these harmonics, each started somewhere else so they do not all
+ *  peak at once. */
+function wave(ac, orders) {
+  const n = Math.max(...Object.keys(orders).map(Number)) + 1;
+  const real = new Float32Array(n);
+  const imag = new Float32Array(n);
+  for (const [k, a] of Object.entries(orders)) {
+    real[k] = a * Math.cos(k * k * 2.4);
+    imag[k] = a * Math.sin(k * k * 2.4);
+  }
+  return ac.createPeriodicWave(real, imag);
+}
+
 // Gears by speed, m/s: where each starts.
 const GEARS = [0, 7, 13, 20, 28, 37];
 /** The gear and revs a speed (m/s) would be at, for a car that does not say. */
@@ -92,7 +111,7 @@ export function createSounds(audio) {
   carBus.gain.value = 0;
   carBus.connect(panner).connect(out);
 
-  const ENGINE = 0.24;
+  const ENGINE = 0.21;
   const engineTone = ac.createBiquadFilter();
   engineTone.type = "lowpass";
   engineTone.frequency.value = 500;
@@ -101,32 +120,45 @@ export function createSounds(audio) {
   const engineGain = ac.createGain();
   engineGain.gain.value = ENGINE;
   clip.connect(engineTone).connect(engineGain).connect(carBus);
-  const fire = ac.createOscillator();
-  fire.type = "sawtooth";
-  const sub = ac.createOscillator();
-  sub.type = "sawtooth";
-  const odd = ac.createOscillator();
-  odd.type = "square";
-  const fireG = ac.createGain();
-  fireG.gain.value = 0.5;
-  const subG = ac.createGain();
-  subG.gain.value = 0.55;
-  const oddG = ac.createGain();
-  oddG.gain.value = 0.12;
-  fire.connect(fireG).connect(clip);
-  sub.connect(subG).connect(clip);
-  odd.connect(oddG).connect(clip);
-  // A slow wobble on the firing note, as a real idle never sits still.
+  // Two voices on the same half turn of the crank, the engine easy and the
+  // engine pulling: how far the throttle is down goes from one to the other.
+  const voice = (orders) => {
+    const o = ac.createOscillator();
+    o.setPeriodicWave(wave(ac, orders));
+    const g = ac.createGain();
+    g.gain.value = 0;
+    o.connect(g).connect(clip);
+    return { o, g: g.gain };
+  };
+  const easy = voice(EASY);
+  const pull = voice(PULL);
+  // A slow wobble on the note at idle, which never sits still.
   const wobble = ac.createOscillator();
   wobble.frequency.value = 6.5;
   const wobbleG = ac.createGain();
-  wobbleG.gain.value = 1.2;
+  wobbleG.gain.value = 14;
   wobble.connect(wobbleG);
-  wobbleG.connect(fire.frequency);
-  wobbleG.connect(sub.frequency);
+  wobbleG.connect(easy.o.detune);
+  wobbleG.connect(pull.o.detune);
 
+  // The air it draws, in gulps: noise let through by the pulling voice.
+  const intake = ac.createBufferSource();
+  intake.buffer = noise;
+  intake.loop = true;
+  const intakeTone = ac.createBiquadFilter();
+  intakeTone.type = "bandpass";
+  intakeTone.frequency.value = 500;
+  intakeTone.Q.value = 0.8;
+  const gulp = ac.createGain();
+  gulp.gain.value = 0.35;
+  pull.o.connect(gulp.gain);
+  const intakeG = ac.createGain();
+  intakeG.gain.value = 0;
+  intake.connect(intakeTone).connect(gulp).connect(intakeG).connect(engineGain);
+
+  // The blower's rotors: ten lobes a turn of the crank, and twenty.
   const whine = ac.createOscillator();
-  whine.type = "sine";
+  whine.setPeriodicWave(wave(ac, { 1: 0.8, 2: 1, 3: 0.22 }));
   const whineG = ac.createGain();
   whineG.gain.value = 0;
   whine.connect(whineG).connect(carBus);
@@ -236,7 +268,7 @@ export function createSounds(audio) {
   const UNIT = 0.085;
   let beaconAt = 0;
 
-  const running = [fire, sub, odd, wobble, whine, tyre, squeal, waver, rain, beacon];
+  const running = [easy.o, pull.o, wobble, intake, whine, tyre, squeal, waver, rain, beacon];
   for (const o of running) o.start();
 
   const lastPos = { x: 0, y: 0, z: 0 };
@@ -320,15 +352,20 @@ export function createSounds(audio) {
       lastV = v;
       const told = gearing(v / rate);
       const rpm = (car.rpm ?? told.rpm) * (rate > 1 ? 1 + (rate - 1) * 0.35 : 1);
-      const f = (rpm / 60) * 1.5;
       const t = now();
-      fire.frequency.setTargetAtTime(f, t, 0.06);
-      sub.frequency.setTargetAtTime(f / 2, t, 0.06);
-      odd.frequency.setTargetAtTime(f * 1.5, t, 0.06);
-      whine.frequency.setTargetAtTime(rpm / 3.1, t, 0.08);
-      const load = Math.min(1, Math.max(0, 0.25 + accel * 0.08));
-      engineTone.frequency.setTargetAtTime(380 + rpm * 0.18 + load * 900, t, 0.08);
-      whineG.gain.setTargetAtTime((0.012 + Math.min(1, rpm / 5000) * 0.03) * live, t, 0.1);
+      // How hard it pulls: the pedal where there is one, else the speed it gains.
+      const load = Math.min(1, Math.max(0, (car.throttle === undefined ? 0.25 : 0.12 + 0.7 * car.throttle) + accel * 0.06));
+      const revs = Math.min(1, rpm / 6500);
+      for (const one of [easy, pull]) one.o.frequency.setTargetAtTime(rpm / 120, t, 0.06);
+      wobbleG.gain.setTargetAtTime(16 * (1 - revs), t, 0.1);
+      const loud = 0.5 + 0.5 * revs;
+      easy.g.setTargetAtTime(loud * (1 - load), t, 0.06);
+      pull.g.setTargetAtTime(loud * load, t, 0.05);
+      engineTone.frequency.setTargetAtTime(640 + rpm * 0.12 + load * (700 + 1300 * revs), t, 0.07);
+      intakeTone.frequency.setTargetAtTime(320 + rpm * 0.09, t, 0.08);
+      intakeG.gain.setTargetAtTime(1.6 * load * load * (0.3 + 0.7 * revs), t, 0.06);
+      whine.frequency.setTargetAtTime(rpm / 6, t, 0.08);
+      whineG.gain.setTargetAtTime((0.006 + 0.034 * revs * (0.35 + 0.65 * load)) * live, t, 0.1);
       // (Free roam's car can go sideways: the tyres say so.)
       const scrub = Math.min(1, Math.abs(car.slide ?? 0) / 6);
       tyreG.gain.setTargetAtTime(Math.min(0.2, v * 0.006 + scrub * 0.1) * live, t, 0.1);
