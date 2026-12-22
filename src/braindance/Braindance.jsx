@@ -8,8 +8,10 @@
 // Its own shell (see App.jsx): no navbar, no
 // door, no scroll stage, no page. It mounts the city through the same lazy
 // chunk the cinematic uses, so a reader who came from the cinematic has it
-// cached already. Desktop only, by Ali's call: a phone is told so and
-// offered the other two.
+// cached already. A phone gets it with the phone's city, and drives it with
+// the glass (src/braindance/hud/Touch.jsx); a browser with no graphics card,
+// or a desktop window too narrow for the interface, is told so and offered
+// the other two.
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { PLAYGROUND } from "../data/site";
@@ -17,6 +19,7 @@ import { hasGpuAcceleration } from "../lib/gpu";
 import { unlockAudio } from "../lib/audio";
 import { stopAmbient } from "../lib/ambient";
 import { loadWorld } from "../world/load";
+import { pickTier } from "../world/quality";
 import { resetBd, set, useBd } from "./store";
 import { usePrefersReducedMotion } from "../hooks";
 import Hud from "./hud/Hud";
@@ -25,9 +28,10 @@ import { useControls } from "./controls";
 import { BOOT } from "../data/braindance";
 import "./braindance.css";
 
-function isDesktop() {
+function canPlay() {
   if (typeof window === "undefined") return false;
-  return window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 900 && hasGpuAcceleration();
+  const room = window.matchMedia("(pointer: coarse)").matches || (window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 900);
+  return room && hasGpuAcceleration();
 }
 
 function NotHere() {
@@ -48,7 +52,7 @@ function NotHere() {
 
 export default function Braindance() {
   const location = useLocation();
-  const [desktop] = useState(isDesktop);
+  const [able] = useState(canPlay);
   // The door's menu sends readers here with its own click, which is the
   // gesture audio needs; anyone arriving by the address gets one button.
   const fromDoor = location.state?.jack === true;
@@ -67,7 +71,7 @@ export default function Braindance() {
     const title = document.title;
     document.title = "Braindance · Ali Younes";
     // The city's chunk and its model, while the reader reads the boot card.
-    if (isDesktop()) loadWorld("high").catch(() => {});
+    if (canPlay()) loadWorld(pickTier()).catch(() => {});
     return () => {
       document.title = title;
     };
@@ -91,7 +95,7 @@ export default function Braindance() {
   }, [jacked]);
 
   useEffect(() => {
-    if (fromDoor && desktop) jackIn();
+    if (fromDoor && able) jackIn();
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -112,6 +116,7 @@ export default function Braindance() {
       .then(({ createBraindance }) =>
         createBraindance(canvasRef.current, {
           reduced: reducedRef.current,
+          tier: pickTier(),
           onProgress: (p) => alive && set({ progress: p }),
           onFirstFrame: () => alive && set({ status: "ready" }),
         }),
@@ -141,7 +146,7 @@ export default function Braindance() {
 
   useControls(engineRef, jacked && state.status === "ready");
 
-  if (!desktop) return <NotHere />;
+  if (!able) return <NotHere />;
 
   return (
     <div className={`bd-root ${state.status === "ready" ? "is-ready" : ""}`}>

@@ -655,7 +655,22 @@ kbd {
   color: var(--bd-dim);
 }
 .bd-roam-foot { color: var(--bd-volt); font-size: 0.8rem; }
-.bd-roam-gear { margin-left: 0.5rem; padding: 0 0.3rem; color: #0a0a0c; background: var(--bd-red); opacity: 0; }
+.bd-roam-gear {
+  min-width: 1.6rem;
+  margin-left: 0.5rem;
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 700;
+  font-size: 2.4rem;
+  line-height: 0.9;
+  text-align: center;
+  color: var(--bd-text);
+}
+.bd-roam-gear.is-back { color: #0a0a0c; background: var(--bd-red); }
+/* The revs: twelve slats at the panel's own 45 degree cut, the last two red. */
+.bd-revs { display: flex; gap: 2px; align-self: center; width: 96px; height: 10px; padding: 0 5px; }
+.bd-revs span { flex: 1; transform: skewX(-45deg); background: rgba(236, 234, 228, 0.16); }
+.bd-revs span.is-lit { background: var(--bd-volt); }
+.bd-revs span.is-red.is-lit { background: var(--bd-red); }
 .bd-roam-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.1rem; font-size: 0.88rem; color: rgba(236, 234, 228, 0.82); }
 .bd-roam-key { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
 .bd-roam-key > span { margin-left: 0.25rem; }
@@ -681,6 +696,7 @@ kbd {
 .bd-hud.is-roam .bd-help { bottom: 8.1rem; }
 
 /* ---- photo mode ---- */
+.bd-hud.is-photo .bd-touch,
 .bd-hud.is-photo .bd-header,
 .bd-hud.is-photo .bd-minimap,
 .bd-hud.is-photo .bd-radio,
@@ -811,3 +827,148 @@ kbd {
 .bd-call-head { font-family: "JetBrains Mono Variable", ui-monospace, monospace; font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bd-teal); }
 .bd-call-name { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 1.15rem; text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { .bd-call.is-ringing .bd-call-icon { animation: none; } }
+
+/* ---- on the glass ---- */
+/* Free roam's controls (src/braindance/hud/Touch.jsx): outlines over the
+   city, filled while held. */
+.bd-touch { position: absolute; inset: 0; pointer-events: none; -webkit-tap-highlight-color: transparent; }
+.bd-touch [data-touch] { position: absolute; touch-action: none; -webkit-touch-callout: none; }
+.bd-touch svg { display: block; overflow: visible; }
+.bd-touch :is(polygon, circle) { fill: transparent; stroke: var(--bd-volt); stroke-opacity: 0.45; stroke-width: 1.5; }
+.bd-touch .is-held :is(polygon, circle) { fill: rgba(252, 238, 10, 0.25); }
+.bd-touch-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  text-transform: uppercase;
+  color: var(--bd-volt);
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.95), 0 1px 2px rgba(0, 0, 0, 0.95);
+}
+.bd-pedal-gas { right: var(--bd-sr); bottom: var(--bd-sb); width: 96px; height: 150px; }
+.bd-pedal-brake { right: calc(var(--bd-sr) + 106px); bottom: var(--bd-sb); width: 72px; height: 96px; }
+.bd-pedal-hand { right: calc(var(--bd-sr) + 110px); bottom: calc(var(--bd-sb) + 108px); width: 64px; height: 64px; }
+/* The wheel is wherever the thumb lands in the left half, low down; at rest
+   it waits at the bottom of it. */
+.bd-wheel { left: 0; bottom: 0; width: 50%; height: 60%; }
+.bd-wheel-at {
+  position: absolute;
+  left: var(--bd-sl);
+  bottom: var(--bd-sb);
+  width: 180px;
+  height: 56px;
+}
+.bd-wheel.is-held .bd-wheel-at { left: var(--x); top: var(--y); bottom: auto; transform: translate(-50%, -50%); }
+.bd-wheel-thumb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 40px;
+  margin: -20px 0 0 -1.5px;
+  background: var(--bd-volt);
+  opacity: 0;
+  transform: translate(var(--dx, 0), var(--dy, 0));
+}
+.bd-wheel.is-held .bd-wheel-thumb { opacity: 1; }
+.bd-wheel.is-held .bd-touch-label { opacity: 0; }
+
+@media (pointer: coarse) {
+  .bd-root {
+    --bd-st: max(10px, env(safe-area-inset-top, 0px));
+    --bd-sr: max(10px, env(safe-area-inset-right, 0px));
+    --bd-sb: max(12px, env(safe-area-inset-bottom, 0px));
+    --bd-sl: max(10px, env(safe-area-inset-left, 0px));
+    overscroll-behavior: none;
+    -webkit-touch-callout: none;
+  }
+  /* Nothing here is a page to scroll or pinch; the few lists that scroll
+     say so themselves. */
+  .bd-hud { touch-action: none; }
+  .bd-card, .bd-journal-body { touch-action: pan-y; }
+  /* Keys nobody has. */
+  .bd-roam-in kbd, .bd-gigs-key, .bd-help-btn, .bd-tutorial { display: none; }
+
+  .bd-header { top: var(--bd-st); left: var(--bd-sl); max-width: calc(100% - 150px); }
+  .bd-rec { font-size: 0.62rem; letter-spacing: 0.1em; }
+  .bd-chapter-title { margin-top: 0.4rem; font-size: 1.35rem; }
+  .bd-chapter-line { font-size: 0.85rem; }
+  .bd-minimap { top: var(--bd-st); right: var(--bd-sr); }
+  .bd-minimap canvas { width: 112px !important; height: 112px !important; }
+  .bd-gigs { font-size: 0.66rem; }
+  .bd-radio { left: var(--bd-sl); bottom: calc(var(--bd-sb) + 14.2rem); }
+  .bd-toasts { left: var(--bd-sl); top: calc(30% + 5rem); }
+
+  .bd-timeline { left: var(--bd-sl); right: var(--bd-sr); bottom: var(--bd-sb); }
+  .bd-transport { flex-wrap: wrap; }
+  .bd-tbtn, .bd-tbtn-main { width: 44px; height: 44px; }
+  .bd-chapter-name { display: none; }
+  .bd-roam-in { justify-content: center; height: 44px; margin-left: auto; }
+  .bd-transport .bd-roam-in { flex: 1 0 auto; }
+  /* A tap leaves its hover behind: lit only while it is pressed. */
+  .bd-roam-in:not(:active, .is-loading):hover { color: var(--bd-volt); background: rgba(252, 238, 10, 0.06); }
+
+  /* Free roam: the bar goes to the top, out of both thumbs' way, and the
+     rest of the interface hangs from it. */
+  .bd-roam {
+    --bd-bar: 8.4rem;
+    top: var(--bd-st);
+    bottom: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    height: var(--bd-bar);
+    padding: 0.55rem 0.7rem 0.6rem;
+  }
+  .is-roam { --bd-under: calc(var(--bd-st) + 8.4rem + 10px); }
+  .bd-roam-read { position: absolute; left: 0.8rem; top: 0.75rem; display: grid; grid-template-columns: auto auto auto; justify-content: start; gap: 0.45rem 0.4rem; min-width: 0; }
+  .bd-roam-speed, .bd-roam-gear { font-size: 2.1rem; }
+  .bd-roam-gear { margin-left: 0.2rem; }
+  .bd-revs { grid-column: 1 / -1; justify-self: start; }
+  .bd-roam-foot { line-height: 44px; }
+  .bd-roam-side { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 0.6rem 0.4rem; height: 100%; margin: 0; align-content: space-between; }
+  .bd-roam-layers { grid-column: 1 / -1; justify-self: end; gap: 0.7rem; }
+  .bd-roam-layers .bd-track-name { min-height: 44px; font-size: 0.6rem; letter-spacing: 0.06em; }
+  .bd-roam .bd-roam-in, .bd-roam .bd-roam-out { margin: 0; padding: 0 0.4rem; font-size: 0.68rem; letter-spacing: 0.06em; }
+  .bd-roam-in:disabled { opacity: 0.45; }
+  .is-roam .bd-header { top: var(--bd-under); }
+  .is-roam .bd-layer-name { display: none; }
+  .is-roam .bd-minimap { top: var(--bd-under); }
+  .bd-hud.is-roam .bd-radio { top: calc(var(--bd-under) + 4rem); bottom: auto; max-width: calc(100% - 150px); }
+  .is-roam .bd-toasts { top: calc(var(--bd-under) + 7.6rem); }
+
+  /* A clue's card, the journal and the end, on a phone. */
+  .bd-card { left: var(--bd-sl); right: var(--bd-sr); top: 10.6rem; width: auto; max-width: 25rem; max-height: calc(100dvh - 24rem); }
+  .bd-journal { width: calc(100% - 20px); max-height: 80dvh; }
+  .bd-journal-body, .bd-journal-body > div { grid-template-columns: 1fr; }
+  .is-roam .bd-card { top: var(--bd-under); }
+  .bd-card-close { flex: none; width: 44px; height: 44px; }
+  /* There is no room beside a card for the line to its clue, or for a toast
+     that says the same thing. */
+  .bd-leader, .bd-hud:has(.bd-card, .bd-journal) .bd-toasts { display: none; }
+  .bd-end { overflow: auto; }
+  .bd-end-stats { gap: 1.2rem; }
+}
+
+/* A phone on its side: one row for the bar. */
+@media (pointer: coarse) and (min-aspect-ratio: 1/1) {
+  .bd-roam { --bd-bar: 4.2rem; flex-direction: row; align-items: center; padding: 0 0.8rem; }
+  .is-roam { --bd-under: calc(var(--bd-st) + 4.2rem + 6px); }
+  .bd-roam-read { position: static; }
+  .bd-roam-side { display: flex; height: auto; margin-left: auto; }
+  .bd-roam-layers { margin-right: 0.6rem; }
+  .bd-roam .bd-roam-in, .bd-roam .bd-roam-out { padding: 0 0.8rem; }
+  .bd-minimap { grid-auto-flow: column; align-items: start; }
+  .bd-gigs { order: -1; }
+  .bd-radio { bottom: calc(var(--bd-sb) + 10.6rem); }
+  .bd-radio .bd-dim { display: none; }
+  .bd-toasts { left: auto; right: var(--bd-sr); top: calc(var(--bd-st) + 7.6rem); }
+  .is-roam .bd-chapter-title { margin-top: 0.2rem; font-size: 1.2rem; }
+  .bd-hud.is-roam .bd-radio { top: calc(var(--bd-under) + 2.75rem); line-height: 1.15; }
+  .is-roam .bd-toasts { left: 40%; right: auto; top: var(--bd-under); }
+  .bd-card { left: auto; right: calc(var(--bd-sr) + 190px); top: var(--bd-under, 1rem); max-height: calc(100dvh - 7rem); }
+}

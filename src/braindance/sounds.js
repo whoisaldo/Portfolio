@@ -11,7 +11,9 @@
 //              supercharger's does. Through a soft clipper and a filter
 //              that opens with the throttle. Tyres hiss on the wet road
 //              with speed. All of it placed where the car is, heard from
-//              where the camera is.
+//              where the camera is. In free roam the car says its own revs,
+//              shifts and slip: each change is a dip in the note, a lift
+//              off the throttle up high burbles, and a slide squeals.
 //   the rain   pink-ish noise, louder at street level.
 //   the roof   somebody's beacon, keying ALDO in Morse, there to be found.
 //   the editor the scanner charging, a scan landing, a layer switching, an
@@ -54,15 +56,23 @@ function clipper(ac, amount = 3) {
 
 // Gears by speed, m/s: where each starts.
 const GEARS = [0, 7, 13, 20, 28, 37];
-function rpmFor(v) {
+/** The gear and revs a speed (m/s) would be at, for a car that does not say. */
+export function gearing(v) {
   const s = Math.abs(v);
-  if (s < 0.3) return 780;
+  if (s < 0.3) return { gear: 1, rpm: 780 };
   let g = 0;
   while (g + 1 < GEARS.length && s >= GEARS[g + 1]) g++;
   const lo = GEARS[g];
   const hi = GEARS[g + 1] ?? lo + 14;
   const k = (s - lo) / (hi - lo);
-  return 1500 + k * (g === 0 ? 2600 : 1900) + g * 120;
+  return { gear: g + 1, rpm: 1500 + k * (g === 0 ? 2600 : 1900) + g * 120 };
+}
+
+/** How loud the tyres squeal, 0..1, for a slip in radians: nothing under 6
+ *  degrees, all of it at 25, and nothing from a car all but standing. */
+export function squealLevel(slip, speed) {
+  const degrees = (Math.abs(slip) * 180) / Math.PI;
+  return Math.min(1, Math.max(0, (degrees - 6) / 19)) * Math.min(1, speed / 5);
 }
 
 export function createSounds(audio) {
@@ -82,13 +92,14 @@ export function createSounds(audio) {
   carBus.gain.value = 0;
   carBus.connect(panner).connect(out);
 
+  const ENGINE = 0.24;
   const engineTone = ac.createBiquadFilter();
   engineTone.type = "lowpass";
   engineTone.frequency.value = 500;
   engineTone.Q.value = 1.2;
   const clip = clipper(ac, 2.6);
   const engineGain = ac.createGain();
-  engineGain.gain.value = 0.24;
+  engineGain.gain.value = ENGINE;
   clip.connect(engineTone).connect(engineGain).connect(carBus);
   const fire = ac.createOscillator();
   fire.type = "sawtooth";
@@ -131,6 +142,59 @@ export function createSounds(audio) {
   tyreG.gain.value = 0;
   tyre.connect(tyreTone).connect(tyreG).connect(carBus);
 
+  // The squeal: a narrow band of the same noise, its pitch never quite
+  // still.
+  const squeal = ac.createBufferSource();
+  squeal.buffer = noise;
+  squeal.loop = true;
+  const squealTone = ac.createBiquadFilter();
+  squealTone.type = "bandpass";
+  squealTone.frequency.value = 1100;
+  squealTone.Q.value = 14;
+  const SQUEAL = 4;
+  const squealG = ac.createGain();
+  squealG.gain.value = 0;
+  squeal.connect(squealTone).connect(squealG).connect(carBus);
+  const waver = ac.createOscillator();
+  waver.frequency.value = 5.3;
+  const waverG = ac.createGain();
+  waverG.gain.value = 45;
+  waver.connect(waverG).connect(squealTone.frequency);
+
+  // A change of gear: the drive goes out of the note for 60 ms, and the top
+  // off it with it.
+  const dip = () => {
+    const t = now();
+    for (const [param, up, down] of [[engineGain.gain, ENGINE, ENGINE * 0.3], [engineTone.detune, 0, -1400]]) {
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(up, t);
+      param.linearRampToValueAtTime(down, t + 0.012);
+      param.setValueAtTime(down, t + 0.042);
+      param.linearRampToValueAtTime(up, t + 0.06);
+    }
+  };
+  // Lifting off up high: 8 to 14 soft pops over the next 0.6 s, no two the
+  // same.
+  const burble = () => {
+    for (let n = 8 + Math.floor(Math.random() * 7); n > 0; n--) {
+      const at = now() + Math.random() * 0.6;
+      const dur = 0.018 + Math.random() * 0.025;
+      const s = ac.createBufferSource();
+      s.buffer = noise;
+      const f = ac.createBiquadFilter();
+      f.type = "bandpass";
+      f.frequency.value = 140 + Math.random() * 260;
+      f.Q.value = 0.9;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(2.2 + Math.random() * 1.4, at + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      s.connect(f).connect(g).connect(carBus);
+      s.start(at, Math.random());
+      s.stop(at + dur + 0.01);
+    }
+  };
+
   // ---- the rain ----
   const rain = ac.createBufferSource();
   rain.buffer = noise;
@@ -172,10 +236,17 @@ export function createSounds(audio) {
   const UNIT = 0.085;
   let beaconAt = 0;
 
-  for (const o of [fire, sub, odd, wobble, whine, tyre, rain, beacon]) o.start();
+  const running = [fire, sub, odd, wobble, whine, tyre, squeal, waver, rain, beacon];
+  for (const o of running) o.start();
 
   const lastPos = { x: 0, y: 0, z: 0 };
   let lastV = 0;
+  // The change being made, the gear, when the last dip was, and whether the
+  // throttle has been down.
+  let lastShift = 0;
+  let lastGear = 0;
+  let dipped = -1;
+  let onThrottle = false;
   let live = 0;
 
   const setListener = (cam, fwd) => {
@@ -235,8 +306,9 @@ export function createSounds(audio) {
 
   return {
     /**
-     * Once a frame: `car` { x, y, z, heading, v } in recording time,
-     * `cam` and `fwd` the camera, `rate` the tape's speed (1, 2, 4), and
+     * Once a frame: `car` { x, y, z, heading, v } in recording time (and
+     * in free roam { gear, rpm, shifting, slip, throttle }, each worked out
+     * of the speed or left out while it is undefined), `cam` and `fwd` the camera, `rate` the tape's speed (1, 2, 4), and
      * whether it is playing.
      */
     update(dt, { car, cam, fwd, playing, rate = 1, beaconAt: roof }) {
@@ -246,7 +318,8 @@ export function createSounds(audio) {
       const v = Math.abs(car.v) * rate;
       const accel = dt > 0 ? (v - lastV) / dt : 0;
       lastV = v;
-      const rpm = rpmFor(v / rate) * (rate > 1 ? 1 + (rate - 1) * 0.35 : 1);
+      const told = gearing(v / rate);
+      const rpm = (car.rpm ?? told.rpm) * (rate > 1 ? 1 + (rate - 1) * 0.35 : 1);
       const f = (rpm / 60) * 1.5;
       const t = now();
       fire.frequency.setTargetAtTime(f, t, 0.06);
@@ -260,6 +333,21 @@ export function createSounds(audio) {
       const scrub = Math.min(1, Math.abs(car.slide ?? 0) / 6);
       tyreG.gain.setTargetAtTime(Math.min(0.2, v * 0.006 + scrub * 0.1) * live, t, 0.1);
       tyreTone.frequency.setTargetAtTime(900 + scrub * 700, t, 0.1);
+      const ground = Math.hypot(v, car.slide ?? 0);
+      squealG.gain.setTargetAtTime(squealLevel(car.slip ?? Math.atan2(car.slide ?? 0, v), ground) * SQUEAL * live, t, 0.05);
+      const gear = car.gear ?? told.gear;
+      const changed = car.shifting === undefined ? lastGear && gear !== lastGear : car.shifting > lastShift + 0.01;
+      lastShift = car.shifting ?? 0;
+      lastGear = gear;
+      if (changed && playing && t - dipped > 0.15) {
+        dipped = t;
+        dip();
+      }
+      if (car.throttle > 0.3) onThrottle = true;
+      else if (onThrottle && !(car.throttle > 0.1)) {
+        onThrottle = false;
+        if (playing && car.throttle !== undefined && rpm > 4000) burble();
+      }
       carBus.gain.setTargetAtTime(0.9 * live, t, 0.05);
       // The rain: louder down in the street, a hush when paused.
       const street = 1 - Math.min(1, Math.max(0, (cam.y - 4) / 40));
@@ -336,7 +424,7 @@ export function createSounds(audio) {
       burst(0.03, 0.006 + 0.004 * k, 2600);
     },
     dispose() {
-      for (const o of [fire, sub, odd, wobble, whine, tyre, rain, beacon]) {
+      for (const o of running) {
         try {
           o.stop();
         } catch {

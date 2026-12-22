@@ -26,6 +26,7 @@ import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
 import { createWalker, BODY } from "./walker.js";
 import { createYield } from "./yield.js";
+import { REST, larger, mergeInput } from "./analog.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
 // (a conditional request: a rebuilt city never meets a stale map of itself).
@@ -207,6 +208,8 @@ export async function createRoam({ parts, world, reduced = false, city = { board
   const player = { afoot: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, car };
   const velocity = { x: 0, z: 0 };
   const input = { throttle: 0, brake: 0, steer: 0, hand: false };
+  // What a controller or the glass holds (the `analog` below).
+  const pushed = { ...REST };
   const parked = { throttle: 0, brake: 0, steer: 0, hand: true };
   const stride = { ahead: 0, side: 0, run: false };
   const keys = new Set();
@@ -348,6 +351,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     enter() {
       on = true;
       keys.clear();
+      Object.assign(pushed, REST);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
       vehicle.place(spawn.at[0], spawn.at[2], spawn.yaw ?? Math.PI, spawn.at[1]);
       mode = "drive";
@@ -358,6 +362,7 @@ export async function createRoam({ parts, world, reduced = false, city = { board
     leave() {
       on = false;
       keys.clear();
+      Object.assign(pushed, REST);
       if (document.pointerLockElement) document.exitPointerLock?.();
       parts.car?.endFree();
       yielding?.reset();
@@ -386,18 +391,16 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       if (afoot) {
         // The car waits where it was left, brake on.
         vehicle.step(step, parked);
-        stride.ahead = ahead;
-        stride.side = -left;
+        stride.ahead = larger(ahead, pushed.throttle - pushed.brake);
+        stride.side = -larger(left, pushed.steer);
         stride.run = held("ShiftLeft", "ShiftRight");
         feet.step(step, stride);
         feet.pose(pose);
       } else {
         // Stopping to let the player out, unless he drives on.
-        if (stopping && ahead) stopping = false;
-        input.throttle = ahead > 0 ? 1 : 0;
-        input.brake = ahead < 0 ? 1 : 0;
-        input.steer = left;
-        input.hand = stopping || keys.has("Space");
+        mergeInput(ahead, left, keys.has("Space"), pushed, input);
+        if (stopping && (input.throttle > 0.1 || input.brake > 0.1)) stopping = false;
+        input.hand ||= stopping;
         vehicle.step(step, input);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
         if (car.knock > 2.5) chase.knock(car.knock);
@@ -478,9 +481,23 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       set({ roam: "walk" });
       return true;
     },
-    /** Every key let go (the window lost the keyboard). */
+    /**
+     * A controller's or the glass's own input, held until it is told
+     * otherwise: throttle and brake 0 to 1, steer -1 right to 1 left, hand
+     * the handbrake. Whichever of this and the keys is pushed further is
+     * what the car gets. With nothing given, all of it is let go. On foot
+     * throttle and brake are ahead and back, and steer is sideways.
+     */
+    analog({ throttle = 0, brake = 0, steer = 0, hand = false } = {}) {
+      pushed.throttle = clamp(throttle, 0, 1);
+      pushed.brake = clamp(brake, 0, 1);
+      pushed.steer = clamp(steer, -1, 1);
+      pushed.hand = Boolean(hand);
+    },
+    /** Everything let go (the window lost the keyboard). */
     release() {
       keys.clear();
+      Object.assign(pushed, REST);
     },
     /** A drag on the city: swing the camera round the car, or on foot
      *  turn the head (the way the mouse goes). */
