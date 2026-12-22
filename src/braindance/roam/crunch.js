@@ -1,14 +1,16 @@
-// src/braindance/roam/crunch.js: what a hit sounds like in free roam.
+// src/braindance/roam/crunch.js: what a hit sounds like in free roam, and a
+// car going by.
 //
 // Made on the braindance's own bus (audio.js), so its mute, its volume and
 // its layers have it as they have the engine. A hit is dull: a thump, a
 // panel's few notes that do not agree with each other and are choked at
 // once, and a burst of low noise. A scrape is the same noise through two
-// narrow bands that never sit still, up and down with how fast it rubs.
+// narrow bands that never sit still, up and down with how fast it rubs. A car
+// that whips past is a short breath of it, falling in pitch as it goes.
 const NOTES = [118, 187, 263, 391, 548];
 
 export function createCrunch(audio) {
-  if (!audio) return { hit() {}, thump() {}, scrape() {}, dispose() {} };
+  if (!audio) return { hit() {}, thump() {}, pass() {}, scrape() {}, dispose() {} };
   const ac = audio.context;
   const out = audio.city;
   const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
@@ -83,6 +85,29 @@ export function createCrunch(audio) {
     thump(k) {
       drop(78, 42, 0.16, 0.08 + 0.12 * k);
       burst(420, 0.1, 0.05 + 0.06 * k);
+    },
+    /** A car going by: `k` 0..1 by how fast the two pass, `side` -1 (left)
+     *  to 1 where it is heard, `size` how much of it. */
+    pass(k, side, size = 1) {
+      const t = ac.currentTime;
+      const dur = 0.34 - 0.12 * k;
+      const s = ac.createBufferSource();
+      s.buffer = noise;
+      const f = ac.createBiquadFilter();
+      f.type = "bandpass";
+      f.Q.value = 1.6;
+      f.frequency.setValueAtTime(520 + 700 * k, t);
+      f.frequency.exponentialRampToValueAtTime(1050 + 1300 * k, t + dur * 0.3);
+      f.frequency.exponentialRampToValueAtTime(260 + 240 * k, t + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime((0.22 + 0.3 * k) * size, t + dur * 0.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      const pan = ac.createStereoPanner();
+      pan.pan.value = 0.85 * side;
+      s.connect(f).connect(g).connect(pan).connect(out);
+      s.start(t, Math.random() * 0.5);
+      s.stop(t + dur + 0.02);
     },
     /** Rubbing along something, 0 (nothing) to 1, told every frame. */
     scrape(k) {
