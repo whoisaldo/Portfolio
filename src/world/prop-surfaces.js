@@ -228,7 +228,7 @@ export function createPropSurfaces(dressed) {
             light = vec3(0.03) * (0.7 + 0.3 * up) + spillAt(vWorld) * 0.25 + side * 0.7 + lamps + uHazeColor * 0.1 * rim * uHaze;
           }
           light += (uHazeColor * 0.22 + uGlowColor * 0.12) * (max(up, 0.0) + 0.5 * thin) * uHaze * 1.5;
-          vec3 col = cityFog(celLit(albedo, light), vWorld, 0.0);
+          vec3 col = cityFog(celLit(albedo, light, vWorld), vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -502,7 +502,7 @@ export function createPropSurfaces(dressed) {
             vec3 n = normalize(vNormalW) * (gl_FrontFacing ? 1.0 : -1.0);
             vec3 toward = spillAt(vWorld + vec3(n.x, 0.0, n.z) * 1.3);
             col = celLit(albedo, vec3(0.035) + (spill * 0.3 + toward * 0.7) * (0.6 + 0.4 * max(n.y, 0.0)) + uHazeColor * 0.05 * max(n.y, 0.0) * uHaze
-              + SODIUM * santoAt(vWorld.xz) * uHaze * (0.5 + 0.5 * max(n.y, 0.0)) * exp(-max(vWorld.y, 0.0) * 0.02));
+              + SODIUM * santoAt(vWorld.xz) * uHaze * (0.5 + 0.5 * max(n.y, 0.0)) * exp(-max(vWorld.y, 0.0) * 0.02), vWorld);
           } else if (abs(kind - 8.5) < 0.1) {
             // A bin bag: plastic creased from its neck, the street's light
             // a glint on each crease. Or a heap of what was swept up.
@@ -517,7 +517,7 @@ export function createPropSurfaces(dressed) {
             vec3 n = normalize(vNormalW);
             vec3 toward = spillAt(vWorld + vec3(n.x, 0.0, n.z) * 1.3);
             vec3 light = vec3(0.03) + (spill * 0.3 + toward * 0.7) * (0.6 + 0.4 * max(n.y, 0.0));
-            col = celLit(mix(plastic * (1.0 - 0.4 * smoothstep(0.8, 0.9, uv.y)), heap, vColor.b), light) + toward * 0.035 * crease * (1.0 - vColor.b) * (1.0 - uCel);
+            col = celLit(mix(plastic * (1.0 - 0.4 * smoothstep(0.8, 0.9, uv.y)), heap, vColor.b), light, vWorld) + toward * 0.035 * crease * (1.0 - vColor.b) * (1.0 - uCel);
           } else if (kind < 1.5) {
             // A crossing's signal: the walking figure lit, the seconds left
             // in bars over it. At a junction with lights its deal says what
@@ -830,6 +830,7 @@ export function createPropSurfaces(dressed) {
             col = mix(col, vec3(0.2, 1.0, 0.5) * 1.4, rect(p, vec2(0.848, 0.79), vec2(0.858, 0.8)) * near);
             lit = max(max(head, win * 0.8), max(strip, screen));
           }
+          if (lit > 0.0) col = mix(col, celGlow(col, vWorld, 0.0), min(lit, 1.0));
           col = cityFog(col, vWorld, lit);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -1145,7 +1146,7 @@ export function createPropSurfaces(dressed) {
           vec3 light = vec3(0.05) * (0.6 + 0.4 * up) + spill * (0.9 + 0.1 * up) + lampsAt(vWorld, n) * 5.0;
           light += (uHazeColor * 0.22 + uGlowColor * 0.12) * uHaze * up * 1.5;
           light += SODIUM * santoAt(vWorld.xz) * uHaze * (0.5 + 0.5 * up) * exp(-max(vWorld.y, 0.0) * 0.02);
-          vec3 col = celLit(albedo, light);
+          vec3 col = celLit(albedo, light, vWorld);
           // (Drawn as cel, none of the wet's soft lights: gloss is theirs.)
           gloss *= 1.0 - uCel;
           // Wet: the lit sky at a glance and a glint of every lamp near it,

@@ -221,7 +221,7 @@ export function createWetFloor(shared, { kind = "roof", reduced = false } = {}) 
           float h = max(R.y, 0.0);
           refl += (uHazeColor * 0.5 * exp(-h * 9.0) * uHaze + cityGlow(R, h * 900.0) * 0.8) * 0.5;
         }
-        vec3 col = celLit(albedo, light) + refl * fres * gloss * (1.0 + 0.3 * uBass);
+        vec3 col = celLit(albedo, light, vWorld) + refl * fres * gloss * (1.0 + 0.3 * uBass);
         col = cityFog(col, vWorld, 0.0);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>

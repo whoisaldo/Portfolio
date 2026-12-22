@@ -25,6 +25,11 @@
 //                in the same place and as bright, so a street does not
 //                change its nature when the mirror is shed or was never on.
 //
+// Drawn as cel animation (uCel, glsl.js: the braindance) it is another road
+// altogether, CEL below: two flat tones of tar, hard-edged puddles with a
+// crisp stepped reflection in them, flat paint, and nothing photographic. It
+// is a define, so the page's road and the film's are the program they were.
+//
 // The `wet` switch in env.js takes the water, the mirror and the rain away
 // together and leaves a dry, dark road.
 import * as THREE from "three";
@@ -67,7 +72,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
-    defines: { MIRROR: reflection ? 1 : 0, PAINT: paint ? 1 : 0 },
+    defines: { MIRROR: reflection ? 1 : 0, PAINT: paint ? 1 : 0, CEL: shared.uCel.value ? 1 : 0 },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
       varying vec2 vUv;
@@ -185,6 +190,126 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
       }
       #endif
 
+      #if CEL == 1
+      // How much of the ground at p is water: a field, over its brim where a
+      // puddle stands. Puddles lie along the street they are in, about three
+      // times as long as they are wide, a junction's along both at once, and
+      // more of them near the kerbs. (Every number of colour below is what
+      // the tone map and the grade bring out as the one beside it.)
+      float celPool(vec2 p, float zk) {
+        float bend = vnoise(p * 1.28 + 3.7) - 0.5;
+        float f = 0.0;
+        if (zk > 0.0) f += zk * (vnoise(vec2(p.x * 1.15 + bend * 0.5, p.y * 0.38 + bend * 0.25)) * 0.74 + vnoise(vec2(p.x * 2.7, p.y * 0.88) + 9.1) * 0.26);
+        if (zk < 1.0) f += (1.0 - zk) * (vnoise(vec2(p.x * 0.38 + bend * 0.25, p.y * 1.15 + bend * 0.5)) * 0.74 + vnoise(vec2(p.x * 0.88, p.y * 2.7) + 9.1) * 0.26);
+        return f;
+      }
+      void main() {
+        vec2 p = vWorld.xz;
+        vec3 toEye = uCam - vWorld;
+        float dist = length(toEye);
+        vec3 V = toEye / dist;
+
+        // Where this is in its street, or on the deck and its ramp over them.
+        vec4 se;
+        vec4 sf = streetAt(p, se);
+        float grade = step(vWorld.y, 0.3);
+        float zk = smoothstep(-0.5, 1.5, sf.x);
+        float inJ = smoothstep(0.0, 1.5, min(sf.x, sf.y));
+        float kerbIn = mix(max(max(sf.x, sf.y), 0.0), 6.0, inJ);
+        if (grade < 0.5) {
+          bool ramp = p.y < -84.6;
+          zk = ramp ? 1.0 : 0.0;
+          kerbIn = max(ramp ? min(-75.4 - p.x, p.x + 83.7) : min(p.y + 84.6, -76.3 - p.y), 0.0);
+        }
+
+        // The tar: two flat tones in patches a few strides across.
+        float patch_ = vnoise(mat2(0.8, -0.6, 0.6, 0.8) * p * 0.15 + 4.0) - 0.5;
+        float pw = max(fwidth(patch_), 1e-5);
+        // #121722, #1b2230
+        vec3 col = mix(vec3(0.0412, 0.0419, 0.0467), vec3(0.0538, 0.0568, 0.0662), clamp(patch_ / pw + 0.5, 0.0, 1.0));
+
+        // The water on it. (Far off a puddle is less than a pixel deep on
+        // the screen, and the road is a third water.)
+        float brim = mix(0.51, 0.615, smoothstep(0.3, 4.5, kerbIn));
+        float level = celPool(p, zk) - brim;
+        vec2 slope = vec2(dFdx(level), dFdy(level));
+        float lw = max(length(slope), 1e-5);
+        float deep = level / lw;
+        float finer = smoothstep(0.1, 0.35, lw);
+        float water = mix(clamp(deep + 0.5, 0.0, 1.0), 0.33, finer) * uWet;
+        #if PAINT == 1
+        // The plaza's square and its terraces are stone, wet as the street is.
+        float stone = step(44.0, p.x) * step(p.x, 134.0) * step(-330.0, p.y) * step(p.y, -180.0)
+          * max(smoothstep(0.15, 0.7, abs(vWorld.y)), step(47.5, p.x) * step(p.x, 108.5) * step(-264.5, p.y) * step(p.y, -189.5));
+        // Lane lines pale (#c3cad8); what is painted yellow, the crossings
+        // and the edge lines, #e0a01e; the walk figure's green.
+        float span = max(vPaint.r, max(vPaint.g, vPaint.b)) - min(vPaint.r, min(vPaint.g, vPaint.b));
+        vec3 paint = span < 0.25 ? vec3(0.5380, 0.5798, 0.6538) : (vPaint.r > vPaint.g ? vec3(0.6503, 0.3767, 0.0903) : vec3(0.0700, 0.4400, 0.2200));
+        col = stone > 0.5 ? celLit(vPaint, vec3(0.13) + spillGround(vWorld) * 1.6, vWorld) : paint;
+        // (Water lies over paint thinner than over tar.)
+        water *= stone > 0.5 ? 1.0 : 0.45;
+        #endif
+
+        // What the wet gives back.
+        vec3 R = vec3(-V.x, V.y, -V.z);
+        vec3 sharp = vec3(0.0);
+        vec3 soft = vec3(0.0);
+        vec3 smear = vec3(0.0);
+        float mk = 0.0;
+        #if MIRROR == 1
+        mk = uReflectOn * clamp(uReflectGain / ${MIRROR_FULL.toFixed(1)}, 0.0, 1.0) * (1.0 - smoothstep(0.15, 0.7, abs(vWorld.y - uMirrorY)));
+        if (mk > 0.001) {
+          vec4 a = uReflectMatrix * vec4(R, 0.0);
+          vec4 b = uReflectMatrix[1];
+          if (water > 0.01) sharp = textureLod(uReflect, a.xy / a.w, 0.0).rgb;
+          // A lamp, a headlight or a tail lamp (what the mirror's alpha
+          // counts past one: traffic.js, shafts.js) is drawn out down the
+          // road toward the eye; everything else is a breath of its colour.
+          if (water < 0.99) {
+            float low = max(-0.15, 0.012 - R.y);
+            for (int i = 0; i < 6; i++) {
+              float t = (float(i) + 0.5) / 6.0;
+              vec4 s = textureLod(uReflect, (a.xy + b.xy * mix(0.015, low, t)) / (a.w + b.w * mix(0.015, low, t)), 3.6);
+              soft += s.rgb / 6.0;
+              smear += s.rgb * clamp(s.a - 1.0, 0.0, 1.0) * (1.0 - t) / 3.0;
+            }
+          }
+        }
+        #endif
+        if (mk < 0.999) {
+          // No mirror: the baked light along the ray.
+          vec3 baked = tame(spillReflect(vWorld, R) * 0.3, 0.7);
+          sharp = mix(baked, sharp, mk);
+          soft = mix(baked, soft, mk);
+        }
+        soft *= mk;
+        smear *= mk;
+        #if PAINT == 0
+        col += min(soft, vec3(1.0)) * 0.03 * uWet;
+        #endif
+        col += smear / (1.0 + max(smear.r, max(smear.g, smear.b))) * 0.8 * uWet;
+
+        // In a puddle the street upside down, crisp, in four flat steps over
+        // the night's blue (#0d2c55), and its far shore a thin lit line
+        // (#3a4a66) one pixel wide.
+        if (water > 0.0) {
+          float v = max(sharp.r, max(sharp.g, sharp.b));
+          float x = min(sqrt(v * 0.9), 1.0) * 4.0;
+          float xw = clamp(fwidth(x) * 0.7, 0.02, 0.5);
+          float q = (floor(x) + smoothstep(0.5 - xw, 0.5 + xw, fract(x))) * 0.25;
+          vec3 night = vec3(0.0386, 0.0609, 0.1095);
+          vec3 pool = mix(night, max(sharp / max(v, 1e-3) * q * q, night), 0.8);
+          col = mix(col, pool, water);
+          float shore = clamp(1.25 - abs(deep - 0.6), 0.0, 1.0) * smoothstep(0.1, -0.1, slope.y / lw) * (1.0 - smoothstep(0.03, 0.1, lw));
+          col = mix(col, max(col, vec3(0.0991, 0.1193, 0.1627)), shore * uWet);
+        }
+
+        col = cityFog(col, vWorld, 0.35);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+      #else
       void main() {
         vec2 p = vWorld.xz;
         vec3 toEye = uCam - vWorld;
@@ -292,8 +417,6 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         float seal = has * (1.0 - smoothstep(0.02, 0.05 + px, abs(pm)));
         seal = max(seal, (1.0 - smoothstep(0.004, 0.011 + px * 0.25, abs(vnoise(p * 0.31 + 17.0) - 0.5))) * step(0.42, n2)) * near;
         albedo *= mix(1.0, 0.86 + 0.12 * hash12(pi + 8.8), mended) * (1.0 - 0.65 * seal);
-        // (Drawn as cel, one flat tar: a quarter of its grain is left.)
-        albedo = mix(vec3(0.034), albedo, celFine());
         // The wheel tracks, polished paler; oil down the middle of a lane
         // and in blots where cars stand; silt in the gutter.
         float mid = smoothstep(0.55, 0.0, lane) * framed * (1.0 - inJ);
@@ -469,8 +592,8 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // Road paint over the same asphalt: worn through where the stones
         // stand proud and where the wheels run, pale, and lit by the whole
         // street's glow, so it reads as the line down the middle.
-        float worn = smoothstep(0.3, 0.75, vnoise(p * 2.3) * 0.55 + lng * 0.3 + 0.3 * track + (rough - 0.46) * 1.2) * celFine();
-        float painted = mix(0.85 * cracked, 0.9, uCel) * (1.0 - 0.8 * worn * near);
+        float worn = smoothstep(0.3, 0.75, vnoise(p * 2.3) * 0.55 + lng * 0.3 + 0.3 * track + (rough - 0.46) * 1.2);
+        float painted = 0.85 * cracked * (1.0 - 0.8 * worn * near);
         // (The square's slabs and its terraces' are stone, not paint on
         // tar: no tar through them, which from a terrace read as grime
         // stains and holes.)
@@ -496,7 +619,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // takes a little of it, greyed, and the pools its slabs hold.)
         lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.5, 0.2))) * vec3(1.0, 0.92, 0.84) * 0.42, square);
         lit = mix(lit, mix(vec3(dot(lit, vec3(0.3, 0.55, 0.15))), lit, 0.45) * 0.62, coloured);
-        vec3 col = celLit(albedo, (vec3(0.13, 0.14, 0.18) * mix(1.0, 0.45, coloured) + lit) * mix(1.0, 4.0, uCel));
+        vec3 col = albedo * (vec3(0.13, 0.14, 0.18) * mix(1.0, 0.45, coloured) + lit);
         #else
         albedo *= mix(1.0, 0.72, wet);
         // (Away from the hero's lens the asphalt takes the light it stands
@@ -514,11 +637,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         float sl = dot(spill, vec3(0.3, 0.5, 0.2));
         float mag = clamp((min(spill.r, spill.b) - spill.g) / max(sl, 1e-3), 0.0, 1.0);
         vec3 lightIn = mix(spill, vec3(sl) * mix(vec3(1.0), vec3(0.85, 0.97, 1.15), mag), eye * (0.35 + 0.4 * mag * (1.0 - smoothstep(0.2, 0.9, sl))));
-        vec3 took = take * (mix(vec3(0.07 + 0.05 * eye), vec3(0.03), uCel) + lightIn * mix(1.0, 0.45, puddle) * (1.0 + 1.5 * aerial));
-        // (As cel, tar is never in the lit band: what is bright on it is what
-        // the wet gives back.)
-        if (uCel > 0.0) took *= min(1.0, 0.6 / max(dot(took, vec3(0.2126, 0.7152, 0.0722)), 1e-3));
-        vec3 col = celLit(albedo, took) + albedo * cityGlow(-V, 0.0) * 0.12;
+        vec3 col = albedo * take * (vec3(0.07 + 0.05 * eye) + lightIn * mix(1.0, 0.45, puddle) * (1.0 + 1.5 * aerial)) + albedo * cityGlow(-V, 0.0) * 0.12;
         // Santo Domingo's sodium air on its own yards' tar, as on its walls.
         col += albedo * SODIUM * santoAt(p) * uHaze * 2.4 * eye;
         #endif
@@ -527,7 +646,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // is wider than one, or they would shimmer.
         // (A little more than a twentieth of it: at that, the road at a
         // walker's feet was black beside a lit doorway.)
-        col += spill * 0.07 * (1.0 - rough) * uWet * celFine();
+        col += spill * 0.07 * (1.0 - rough) * uWet;
         vec2 gcell = p * 24.0;
         float glint = step(0.997, hash12(floor(gcell))) * smoothstep(0.25, 0.05, length(fract(gcell) - 0.5)) * (1.0 - smoothstep(0.015, 0.04, px));
 
@@ -672,6 +791,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
+      #endif
     `,
   });
   material.name = "asphalt";
