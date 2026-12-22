@@ -1053,6 +1053,9 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
           col += (uHazeColor * 0.6 + side * 0.9) * smoothstep(0.004, 0.02, crease) * (1.0 - smoothstep(0.02, 0.05, crease)) * flank * 0.1 * drawn;
           col += (uHazeColor * 0.9 + side * 0.7) * pow(1.0 - ndv, 4.0) * (0.2 + 0.15 * unlit);
           col += vec3(0.5, 0.52, 0.56) * (0.03 + side * 0.4) * handle * step(-0.004, hd.y);
+          // (Drawn as cel, the paint alone in its bands: none of the wet's
+          // soft lights over it.)
+          col = mix(col, celLit(body, light * ao * turn), uCel);
           // A strip of bright trim along the waist, under the glass.
           float waist = (1.0 - smoothstep(0.011, 0.011 + aa, abs(vLocal.y - uSeam.w + 0.014))) * flank * step(uBoxMin.z + 0.55, vLocal.z) * step(vLocal.z, uBoxMax.z - 0.85) * drawn;
           col = mix(col, vec3(0.5, 0.53, 0.58) * (0.035 + side * 0.55 + spill * 0.25) + env * 0.45, waist * 0.85);
@@ -1265,7 +1268,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
           // Its paint, lit by the haze over it and the street's light under
           // it, under the city given back.
           vec3 paint = max(vLivery.rgb, vec3(0.014, 0.015, 0.019));
-          col = paint * (vec3(0.04) + uHazeColor * 0.45 * max(n.y, 0.0) + uGlowColor * 0.2 + spill * 0.3) + env * (0.14 + 0.82 * F);
+          col = celLit(paint, vec3(0.04) + uHazeColor * 0.45 * max(n.y, 0.0) + uGlowColor * 0.2 + spill * 0.3) + env * (0.14 + 0.82 * F) * (1.0 - uCel);
           glow = 0.0;
           // A liner's flanks: a row of lit windows between thin frames.
           if (kind == 3 && abs(nl.x) > 0.55 && vLocal.y > 0.6 && vLocal.y < 0.86 && vLocal.z > -1.7 && vLocal.z < 1.0) {
@@ -1974,7 +1977,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
           if (door > 0.5 && y > 0.62 && y < 2.9) paint = uLivery * 0.9;
           float seam = door * step(0.62, y) * step(y, 2.9) * max(step(abs(dq - 0.68), 0.03), step(dq, 0.015));
           paint = mix(paint, vec3(0.004), seam);
-          col = paint * light * 1.1 + env * (0.04 + 0.6 * F) * gloss;
+          col = celLit(paint, light * 1.1) + env * (0.04 + 0.6 * F) * gloss * (1.0 - uCel);
           // A lit strip along the cant rail and one under the windows.
           float strip = max(step(abs(y - 2.72), 0.03), step(abs(y - 1.42), 0.025)) * step(2.5, end) * (1.0 - door) * step(abs(nl.x), 0.5);
           col = mix(col, uLivery * 1.5, strip);

@@ -197,13 +197,21 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         void main() {
           vec3 albedo = uColor;
           if (uTinted > 0.5) albedo *= vColor.rgb;
-          if (uHasMap > 0.5) albedo *= texture2D(uMap, vUv).rgb * 2.0;
+          if (uHasMap > 0.5) {
+            vec3 grain = texture2D(uMap, vUv).rgb;
+            if (uCel > 0.0) grain = mix(textureLod(uMap, vUv, 9.0).rgb, grain, celFine());
+            albedo *= grain * 2.0;
+          }
           vec3 n = normalize(vNormalW);
           // Metres a pixel covers here.
           float px = max(fwidth(vWorld.x) + fwidth(vWorld.z), fwidth(vWorld.y));
           vec3 glowing = vec3(0.0);
           float wear = 0.0;
-          if (uKind > 0) albedo = dress(albedo, vWorld, n, px, wear);
+          if (uKind > 0) {
+            vec3 bare = albedo * 0.85;
+            albedo = dress(albedo, vWorld, n, px, wear);
+            albedo = mix(bare, albedo, celFine());
+          }
           vec3 nh = vec3(0.0);
           vec2 q = vec2(0.0);
           float id = 0.0;
@@ -234,6 +242,8 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               // pasted, stuck and sprayed on it.
               float low = smoothstep(0.75, 0.25, q.y + 0.3 * vnoise(vec2(q.x * 2.7, id)));
               float run = smoothstep(0.5, 0.8, vnoise(vec2(q.x * 8.0, q.y * 0.3 + id))) * smoothstep(1.6, 4.2, q.y);
+              low *= celFine();
+              run *= celFine();
               albedo *= (1.0 - 0.5 * low) * (1.0 - 0.45 * run);
               vec3 fit = wallFittings(q, id, px);
               albedo = mix(albedo, vec3(0.2, 0.09, 0.04) * 0.5, fit.z * 0.7);
@@ -372,6 +382,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float weed = step(1.0 - mix(0.22, 0.5, santoAt(p)) * verge * (1.0 - tidy(p)), hw) * (1.0 - smoothstep(0.03 + 0.05 * blades * fract(hw * 3.0 + 0.4), 0.06 + 0.07 * blades, length(wd))) * fine;
               albedo = mix(albedo, vec3(0.035, 0.055, 0.02) * (0.7 + 0.6 * blades), weed);
               scrap = max(scrap, weed);
+              albedo = mix(mix(mix(vec3(0.075), vec3(0.088, 0.09, 0.096), band), vec3(0.05, 0.052, 0.06), sett), albedo, celFine());
               // The wet: water standing in the low places, more of it in a
               // yard or a lane than on laid flags, thinning to damp at its
               // shore; damp everywhere else, evenly, as rain leaves it.
@@ -398,7 +409,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float stone = hash12(vec2(floor(along / 0.9), floor(vWorld.x * 0.11 + vWorld.z * 0.13)));
               float fine = 1.0 - smoothstep(0.02, 0.08, px);
               float joint = (1.0 - smoothstep(0.006, 0.012 + px, (0.5 - abs(fract(along / 0.9) - 0.5)) * 0.9)) * fine;
-              albedo *= (0.8 + 0.4 * stone) * (0.85 + 0.3 * vnoise(vWorld.xz * 40.0) * fine) * (1.0 - 0.6 * joint);
+              albedo *= mix(1.0, (0.8 + 0.4 * stone) * (0.85 + 0.3 * vnoise(vWorld.xz * 40.0) * fine) * (1.0 - 0.6 * joint), celFine());
               albedo *= 1.0 - 0.5 * (1.0 - step(0.7, n.y)) * smoothstep(0.13, 0.0, vWorld.y);
               sheen = 0.6 * step(0.7, n.y);
             }
@@ -483,7 +494,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // from each pool of light and the dark between them is dark.
           float santo = santoAt(vWorld.xz) * uHaze;
           light += SODIUM * santo * (0.5 + 0.5 * up) * exp(-max(vWorld.y, 0.0) * 0.02) * 1.6 * mix(0.3, 1.0, smoothstep(0.02, 0.3, dot(spill, vec3(0.5, 0.4, 0.1))));
-          vec3 col = albedo * light + glowing;
+          vec3 col = celLit(albedo, light) + glowing;
           // And at a grazing angle every edge holds a little of the haze
           // behind it, so a dark shape stands off the dark behind it.
           vec3 V = normalize(uCam - vWorld);
@@ -496,12 +507,12 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // (Less of it away from the hero's lens: there the air's own depth
           // is in the fog, and a body seen at a glance was a flat mid teal
           // where the show keeps it blue-black and lets its lights carry it.)
-          col += (hazeV * 1.5 + glowV * 0.45) * rim * 0.5 * uHaze * (1.0 - up) * smoothstep(12.0, 50.0, length(uCam - vWorld)) * mix(1.0, 0.45, freeEye());
+          col += (hazeV * 1.5 + glowV * 0.45) * rim * 0.5 * uHaze * (1.0 - up) * smoothstep(12.0, 50.0, length(uCam - vWorld)) * mix(1.0, 0.45, freeEye()) * (1.0 - uCel);
           // No roof is a hole: whatever it is made of, the rain on it holds
           // the lit cloud, a little from overhead and more at a glance.
           float top = up * smoothstep(2.5, 6.0, vWorld.y) * (1.0 - vProp) * (1.0 - onDeck);
-          col += (skyLight * 4.0 + SODIUM * santo * 0.5) * top * (0.045 + 0.5 * rim);
-          if (uKind > 0) {
+          col += (skyLight * 4.0 + SODIUM * santo * 0.5) * top * (0.045 + 0.5 * rim) * (1.0 - uCel);
+          if (uKind > 0 && uCel < 1.0) {
             // Wet sheet metal: it gives back the lit sky at a glancing angle
             // and a highlight of every lamp near it, both broken by the seams
             // and the grime (the panel's wear), which is what shows it at night.
@@ -518,7 +529,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float hl = pow(max(dot(R, d * inversesqrt(d2)), 0.0), 40.0);
               glint += uLampColors[i] * hl * (1.0 - d2 / r2);
             }
-            col += (skyR * F * 0.9 + glint * 0.9) * (0.35 + 0.65 * shine) * (1.0 - onDeck);
+            col += (skyR * F * 0.9 + glint * 0.9) * (0.35 + 0.65 * shine) * (1.0 - onDeck) * (1.0 - uCel);
           }
           if (uPaving > 0.5 || uKerb > 0.5) {
             if (sheen + water > 0.0) {
@@ -637,7 +648,9 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           }
           vec3 col = tex * uGain * lit * (0.9 + 1.6 * room * room * (1.0 - 0.8 * far));
           col += tex * spillAt(vWorld) * 2.2 * (1.0 - room) + spillAt(vWorld) * 0.02;
-          col += tex * lampsAt(vWorld, normalize(vNormalW)) * 3.0 * (1.0 - room);
+          vec3 lamps = lampsAt(vWorld, normalize(vNormalW)) * 3.0;
+          col += tex * lamps * (1.0 - room);
+          if (uCel > 0.0) col = mix(col, mix(celLit(tex, vec3(0.03) + spillAt(vWorld) * 2.2 + lamps), tex * uGain * lit * 2.2, room), uCel);
           col = cityFog(col, vWorld, room * 0.7);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -785,7 +798,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // along its slats, and at its foot a line of the shop's own.
             float leak;
             vec3 steel = shutterAt(vec3(0.1, 0.1, 0.115), vec2(along, vWorld.y), wall * 7.0 + floor(dot(vWorld, n) * 0.37 + 0.123), px, tidy(vWorld.xz) > 0.5 ? -1.0 : 0.4, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), leak);
-            col = steel * (vec3(0.14) + street * 1.15) + L * leak * 0.9;
+            col = celLit(steel, vec3(0.14) + street * 1.15) + L * leak * 0.9;
           } else if (px > 0.6) {
             // Too far to see into: the light in its window.
             col = away * power * 0.52;
@@ -841,7 +854,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float foot = GLASS * (0.45 + 0.3 * fract(drop * 31.0));
               if (drop < 0.14 && py > foot) {
                 vec3 slat = vec3(0.1, 0.1, 0.115) * (0.7 + 0.3 * smoothstep(0.0, 0.6, fract(py / 0.085))) * (1.0 + 0.5 * step(py, foot + 0.06));
-                col = mix(col, slat * (vec3(0.14) + street * 1.15), gl);
+                col = mix(col, celLit(slat, vec3(0.14) + street * 1.15), gl);
               }
             }
             // Mullions down the glass and a transom rail across it.

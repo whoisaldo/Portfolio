@@ -62,6 +62,9 @@ export function createSharedUniforms(THREE) {
     // of bulbs, a rooftop sign. xyz and reach, and colour times power.
     uLamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -1e4, 0, 0)) },
     uLampColors: { value: Array.from({ length: LAMPS }, () => new THREE.Color(0, 0, 0)) },
+    // The braindance's hand (celLit in COMMON): 1 where the city is drawn as
+    // cel animation, 0 on the page and in the film, which are as they were.
+    uCel: { value: 0 },
   };
 }
 
@@ -88,6 +91,41 @@ export const COMMON = /* glsl */ `
   uniform vec3 uDoorColor;
   uniform vec4 uLamps[${LAMPS}];
   uniform vec3 uLampColors[${LAMPS}];
+  uniform float uCel;
+
+  // How a surface takes the light that falls on it. On the page and in the
+  // film, albedo times light. As cel animation (uCel 1) light comes in three
+  // flat bands told apart by how much of it there is, an edge between each
+  // and no gradient in any: near-black with a little blue in shadow, a dark
+  // slate in the base band, and lit, the light's own hue at twice its
+  // saturation and one fixed value. What a thing is made of says how light or
+  // dark its paint is in each, drawn close together as a painter's pots are
+  // (this city's albedos run from a hundredth to three quarters).
+  // (The constants are what the tone map and the grade (post.js) bring out
+  // as #0c1318 and #2c3448: the tone map takes about CEL_FLOOR off a dark
+  // colour's every channel, so that much is under them all.)
+  const float CEL_FLOOR = 0.02;
+  const float CEL_BASE = 0.4;
+  const float CEL_LIT = 0.8;
+  vec3 celLit(vec3 albedo, vec3 light) {
+    if (uCel <= 0.0) return albedo * light;
+    float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
+    float v = max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
+    vec3 paint = albedo / v * clamp(pow(v * 10.0, 0.35), 0.45, 2.0);
+    vec3 shade = CEL_FLOOR + vec3(0.0079, 0.0080, 0.0119) * mix(vec3(1.0), paint, 0.5);
+    vec3 base = CEL_FLOOR + vec3(0.0575, 0.0634, 0.0848) * paint;
+    vec3 hue = light / max(max(light.r, max(light.g, light.b)), 1e-4);
+    hue = max(mix(vec3(dot(hue, vec3(0.2126, 0.7152, 0.0722))), hue, 2.0), 0.0);
+    hue /= max(max(hue.r, max(hue.g, hue.b)), 1e-4);
+    vec3 lit = CEL_FLOOR + hue * paint * 0.9;
+    vec3 inks = mix(mix(shade, base, smoothstep(CEL_BASE - 0.0125, CEL_BASE + 0.0125, l)), lit, smoothstep(CEL_LIT - 0.0125, CEL_LIT + 0.0125, l));
+    return mix(albedo * light, inks, uCel);
+  }
+  // What is left of a surface's fine wear (dirt, grime, grain, its tone from
+  // stone to stone) in that hand: a quarter, or it is not a painted shape.
+  float celFine() {
+    return 1.0 - 0.75 * uCel;
+  }
 
   float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -765,11 +803,13 @@ export const WINDOWS = /* glsl */ `
     // took a quarter of its wash and was a pale card from the street.)
     float graze = pow(1.0 - min(rd.z, 1.0), 4.0) * fe;
     vec3 glass = vec3(0.01, 0.013, 0.02) * (1.0 - 0.35 * fe) + spill * mix(0.25, 0.1, fe) + uHazeColor * 0.05 * (1.0 - 0.6 * fe) * (0.4 + qy) * (0.5 + hash12(mix(cell, vec2(runId, cell.y), sys) + 1.9)) + uHazeColor * 0.16 * graze;
-    vec3 wall = wallTint(tint) * (0.75 + 0.5 * hash12(cell * 0.31 + 0.7));
+    vec3 wall = wallTint(tint) * (1.0 + (0.5 * hash12(cell * 0.31 + 0.7) - 0.25) * celFine());
+    vec3 celWall = celLit(wall, vec3(0.03) + spill * 3.2);
     // (A sign's light on the wall is the sign's colour: the wall's tint is
     // for what the night lights, greyed under the signs, or a teal wall
     // under the street's white was a teal plane.)
     wall = wall * vec3(0.6 - 0.36 * fe) + mix(wall, vec3(dot(wall, vec3(0.2126, 0.7152, 0.0722)) * 1.1), 0.6 * fe) * spill * 3.2;
+    wall = mix(wall, celWall, uCel);
 
     // The frame and its bars, 9 cm, only while they are wider than about a
     // pixel.
@@ -849,7 +889,7 @@ export const WINDOWS = /* glsl */ `
       float hs = hash12(vec2(sx, cell.x * 3.1 + cell.y * 7.7) + seed);
       float len = (0.15 + 0.55 * fract(hs * 13.0)) / 3.4;
       float run = step(0.55, hs) * smoothstep(m0.y - len, m0.y, f.y) * (1.0 - smoothstep(0.02, 0.06, px));
-      detail *= 1.0 - 0.45 * run;
+      detail *= 1.0 - 0.45 * run * celFine();
     }
     // A line of shadow under each floor's edge, and a zone's first floor
     // stands on a ledge: its lit top edge and the shadow it throws down.

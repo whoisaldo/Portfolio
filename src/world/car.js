@@ -257,6 +257,59 @@ function chaseLight(paint) {
   return sweep;
 }
 
+// The S4 drawn as cel animation (the braindance, glsl.js celLit): a near-
+// black silhouette in two flat tones, its paint seen only where the street's
+// light falls full on it and there in that light's own hue, glass blacker
+// still with one hard diagonal across each side of it, and each tail lamp
+// one flat red shape. Its pale lines are the ink's (post.js). Every number is
+// what the tone map and the grade bring out as the show's own colour
+// (KvMY1uzSC1E@83). In the garage it is lit by the room and drawn as it was.
+const CEL_CAR = /* glsl */ `
+  if (garageInside < 1.0) {
+    vec3 took = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(material.diffuseContribution, vec3(1e-5));
+    float l = dot(took, vec3(0.2126, 0.7152, 0.0722));
+    vec3 n = normalize(vCelN);
+    vec3 cel = mix(vec3(0.0230, 0.0239, 0.0256), vec3(0.0370, 0.0335, 0.0455), smoothstep(0.1875, 0.2125, l));
+    vec3 hue = took / max(max(took.r, max(took.g, took.b)), 1e-4);
+    hue = max(mix(vec3(dot(hue, vec3(0.2126, 0.7152, 0.0722))), hue, 2.0), 0.0);
+    float dark = clamp(pow(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) * 10.0, 0.35), 0.45, 2.0);
+    cel = mix(cel, 0.02 + hue * dark * 0.18, smoothstep(0.5875, 0.6125, l));
+    // (Its plate stays a plate, pale enough to read.)
+    cel = mix(cel, vec3(0.1500, 0.1450, 0.1900), smoothstep(0.6, 0.65, min(diffuseColor.r, diffuseColor.b)));
+    #ifndef USE_MAP
+    if (diffuseColor.r < 0.012 && roughnessFactor < 0.2) {
+      float across = (abs(n.x) > 0.6 ? vCelAt.z + 0.35 : vCelAt.x) + 0.9 * (vCelAt.y - 1.15);
+      cel = vec3(0.0225, 0.0232, 0.0250) + vec3(0.0420, 0.0440, 0.0600) * smoothstep(0.0, 0.006, across) * (1.0 - smoothstep(0.13, 0.136, across));
+    }
+    #else
+    cel = mix(cel, vec3(0.9987, 0.0614, 0.1100), step(vCelAt.z, -2.05) * step(0.3, abs(vCelAt.x)) * step(0.71, vCelAt.y) * step(vCelAt.y, 0.92));
+    #endif
+    outgoingLight = mix(cel, outgoingLight, garageInside);
+  }
+  #include <opaque_fragment>`;
+
+function celCar(car, toCar) {
+  const materials = new Set();
+  car.traverse((o) => o.isMesh && o.material.isMeshStandardMaterial && !o.material.transparent && materials.add(o.material));
+  for (const material of materials) {
+    const before = material.onBeforeCompile;
+    const key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => key + ":cel";
+    material.onBeforeCompile = function (shader, renderer) {
+      before.call(this, shader, renderer);
+      shader.uniforms.uToCar = toCar;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform mat4 uToCar;\nvarying vec3 vCelAt;\nvarying vec3 vCelN;")
+        .replace("#include <project_vertex>", `#include <project_vertex>
+        vCelAt = (uToCar * modelMatrix * vec4(transformed, 1.0)).xyz;
+        vCelN = mat3(uToCar) * mat3(modelMatrix) * objectNormal;`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vCelAt;\nvarying vec3 vCelN;")
+        .replace("#include <opaque_fragment>", CEL_CAR);
+    };
+  }
+}
+
 function nightEnvironment() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x010102);
@@ -313,7 +366,7 @@ async function lighten(car) {
   }
 }
 
-export function createCar(scene, renderer, { road, anchors, light, layer, mirrorLayer, tier = "high", reduced = false }) {
+export function createCar(scene, renderer, { road, anchors, light, layer, mirrorLayer, tier = "high", reduced = false, cel = false }) {
   const car = createObject();
   car.name = "ali_s4_world";
   const rig = createRig(car);
@@ -343,6 +396,9 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   const rake = chaseLight(slimmed.material);
   const lightInside = { value: 0 };
   scopeCarLighting(car, lightInside);
+  // From the world to the car's own space, for its cel paint and its lines.
+  const toCar = { value: new THREE.Matrix4() };
+  if (cel) celCar(car, toCar);
   car.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = false;
@@ -604,6 +660,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       for (let i = 0; i < inspection.steers.length; i++) inspection.steers[i].rotation.y = rig.steers[i].rotation.y;
     }
     car.updateMatrixWorld(true);
+    toCar.value.copy(car.matrixWorld).invert();
     shadow.update();
     ground.update(car, lamps, car.position);
     lights.position.copy(car.position);
@@ -633,6 +690,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
 
   return {
     car,
+    toCar: toCar.value,
     /** Resolves once a phone's car is simplified (at once elsewhere). */
     ready,
     prepareIntro,

@@ -292,6 +292,8 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         float seal = has * (1.0 - smoothstep(0.02, 0.05 + px, abs(pm)));
         seal = max(seal, (1.0 - smoothstep(0.004, 0.011 + px * 0.25, abs(vnoise(p * 0.31 + 17.0) - 0.5))) * step(0.42, n2)) * near;
         albedo *= mix(1.0, 0.86 + 0.12 * hash12(pi + 8.8), mended) * (1.0 - 0.65 * seal);
+        // (Drawn as cel, one flat tar: a quarter of its grain is left.)
+        albedo = mix(vec3(0.034), albedo, celFine());
         // The wheel tracks, polished paler; oil down the middle of a lane
         // and in blots where cars stand; silt in the gutter.
         float mid = smoothstep(0.55, 0.0, lane) * framed * (1.0 - inJ);
@@ -467,8 +469,8 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // Road paint over the same asphalt: worn through where the stones
         // stand proud and where the wheels run, pale, and lit by the whole
         // street's glow, so it reads as the line down the middle.
-        float worn = smoothstep(0.3, 0.75, vnoise(p * 2.3) * 0.55 + lng * 0.3 + 0.3 * track + (rough - 0.46) * 1.2);
-        float painted = 0.85 * cracked * (1.0 - 0.8 * worn * near);
+        float worn = smoothstep(0.3, 0.75, vnoise(p * 2.3) * 0.55 + lng * 0.3 + 0.3 * track + (rough - 0.46) * 1.2) * celFine();
+        float painted = mix(0.85 * cracked, 0.9, uCel) * (1.0 - 0.8 * worn * near);
         // (The square's slabs and its terraces' are stone, not paint on
         // tar: no tar through them, which from a terrace read as grime
         // stains and holes.)
@@ -494,7 +496,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // takes a little of it, greyed, and the pools its slabs hold.)
         lit = mix(lit, vec3(dot(lit, vec3(0.3, 0.5, 0.2))) * vec3(1.0, 0.92, 0.84) * 0.42, square);
         lit = mix(lit, mix(vec3(dot(lit, vec3(0.3, 0.55, 0.15))), lit, 0.45) * 0.62, coloured);
-        vec3 col = albedo * (vec3(0.13, 0.14, 0.18) * mix(1.0, 0.45, coloured) + lit);
+        vec3 col = celLit(albedo, (vec3(0.13, 0.14, 0.18) * mix(1.0, 0.45, coloured) + lit) * mix(1.0, 4.0, uCel));
         #else
         albedo *= mix(1.0, 0.72, wet);
         // (Away from the hero's lens the asphalt takes the light it stands
@@ -512,7 +514,11 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         float sl = dot(spill, vec3(0.3, 0.5, 0.2));
         float mag = clamp((min(spill.r, spill.b) - spill.g) / max(sl, 1e-3), 0.0, 1.0);
         vec3 lightIn = mix(spill, vec3(sl) * mix(vec3(1.0), vec3(0.85, 0.97, 1.15), mag), eye * (0.35 + 0.4 * mag * (1.0 - smoothstep(0.2, 0.9, sl))));
-        vec3 col = albedo * take * (vec3(0.07 + 0.05 * eye) + lightIn * mix(1.0, 0.45, puddle) * (1.0 + 1.5 * aerial)) + albedo * cityGlow(-V, 0.0) * 0.12;
+        vec3 took = take * (mix(vec3(0.07 + 0.05 * eye), vec3(0.03), uCel) + lightIn * mix(1.0, 0.45, puddle) * (1.0 + 1.5 * aerial));
+        // (As cel, tar is never in the lit band: what is bright on it is what
+        // the wet gives back.)
+        if (uCel > 0.0) took *= min(1.0, 0.6 / max(dot(took, vec3(0.2126, 0.7152, 0.0722)), 1e-3));
+        vec3 col = celLit(albedo, took) + albedo * cityGlow(-V, 0.0) * 0.12;
         // Santo Domingo's sodium air on its own yards' tar, as on its walls.
         col += albedo * SODIUM * santoAt(p) * uHaze * 2.4 * eye;
         #endif
@@ -521,7 +527,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // is wider than one, or they would shimmer.
         // (A little more than a twentieth of it: at that, the road at a
         // walker's feet was black beside a lit doorway.)
-        col += spill * 0.07 * (1.0 - rough) * uWet;
+        col += spill * 0.07 * (1.0 - rough) * uWet * celFine();
         vec2 gcell = p * 24.0;
         float glint = step(0.997, hash12(floor(gcell))) * smoothstep(0.25, 0.05, length(fract(gcell) - 0.5)) * (1.0 - smoothstep(0.015, 0.04, px));
 
