@@ -31,7 +31,8 @@ import { createObject as createBaseCar, KINDS as BASE_KINDS } from "./traffic-ca
 import { createObject as createShowCar, KINDS as SHOW_KINDS } from "./traffic-cars-nc.js";
 import { nearBody, NEAR_KINDS } from "./traffic-near-build.js";
 import { createNetwork, roadVents } from "./traffic-net.js";
-import { createStanding, wardrobe, KINDS as CAR_KINDS, BIKES, FIXED, TAG } from "./traffic-park.js";
+import { CEL_CAR, CEL_PAINTS, CEL_TAXI } from "./traffic-cel.js";
+import { createStanding, dealer, wardrobe, KINDS as CAR_KINDS, BIKES, FIXED, TAG } from "./traffic-park.js";
 import { creased, coarse, drum, joined } from "./traffic-lod.js";
 import { createCraft, craftAt, padAt, PAD_STANDING, CRAFT } from "./traffic-sky.js";
 import { createSignals } from "./signals.js";
@@ -663,6 +664,8 @@ const madeAhead = (key, make) => {
 };
 
 export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, police = false, reduced = false, reflectLayer = 2, rail = null, elevated = [], deckCars = 0, props = null, visibleSphere = null } = {}) {
+  // Whether the cars are drawn as cel animation: as the city is (glsl.js).
+  const cel = shared.uCel.value > 0;
   const avGeo = madeAhead("av", avGeometry);
   const full = cars >= 4;
   if (full) prepareNearModels();
@@ -691,7 +694,15 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
       varying vec4 vState;
       varying vec3 vLocal;
       varying vec3 vViewL;
+      #ifdef CEL
+      varying vec3 vAt;
+      varying vec3 vAcross;
+      #endif
       void main() {
+        #ifdef CEL
+        vAt = instanceMatrix[3].xyz;
+        vAcross = instanceMatrix[0].xyz;
+        #endif
         vState = aState;
         vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
         vWorld = w.xyz;
@@ -742,6 +753,10 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
       varying vec4 vState;
       varying vec3 vLocal;
       varying vec3 vViewL;
+      #ifdef CEL
+      varying vec3 vAt;
+      varying vec3 vAcross;
+      #endif
       // (The close-up model's, uNear: called on its branches only.)
       // The cabin behind the close-up model's glass, found by following the
       // lens' ray on through the pane (all in the car's own frame): the
@@ -926,6 +941,9 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         if (vFade < 0.999 && hash12(floor(gl_FragCoord.xy)) > vFade) discard;
         vec3 n = normalize(vNormalW);
         vec3 nl = normalize(vNormalL);
+        #ifdef CEL
+        ${CEL_CAR}
+        #else
         vec3 V = normalize(vWorld - uCam);
         vec3 R = reflect(V, n);
         float ndv = abs(dot(V, n));
@@ -1053,9 +1071,6 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
           col += (uHazeColor * 0.6 + side * 0.9) * smoothstep(0.004, 0.02, crease) * (1.0 - smoothstep(0.02, 0.05, crease)) * flank * 0.1 * drawn;
           col += (uHazeColor * 0.9 + side * 0.7) * pow(1.0 - ndv, 4.0) * (0.2 + 0.15 * unlit);
           col += vec3(0.5, 0.52, 0.56) * (0.03 + side * 0.4) * handle * step(-0.004, hd.y);
-          // (Drawn as cel, the paint alone in its bands: none of the wet's
-          // soft lights over it.)
-          col = mix(col, celLit(body, light * ao * turn), uCel);
           // A strip of bright trim along the waist, under the glass.
           float waist = (1.0 - smoothstep(0.011, 0.011 + aa, abs(vLocal.y - uSeam.w + 0.014))) * flank * step(uBoxMin.z + 0.55, vLocal.z) * step(vLocal.z, uBoxMax.z - 0.85) * drawn;
           col = mix(col, vec3(0.5, 0.53, 0.58) * (0.035 + side * 0.55 + spill * 0.25) + env * 0.45, waist * 0.85);
@@ -1195,6 +1210,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
           col = vec3(0.05, 0.04, 0.03) * (0.5 + smoothstep(uSeam.z, uBoxMax.y, vLocal.y));
           glow = 0.0;
         }
+        #endif
         col = cityFog(col, vWorld, glow);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -1202,6 +1218,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
       }
     `,
   };
+  if (cel) carShader.defines = { CEL: 1 };
   const carUniforms = { ...shared };
   // The AVs: gunmetal and tinted glass giving back the lit city under them
   // and the haze over it, most at a glancing angle; their lamps, thrusters
@@ -1448,8 +1465,10 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
   }
   const UPRIGHT = new THREE.Vector3(0, 1, 0);
   const ALONG = new THREE.Vector3(0, 0, 1);
+  const celPaint = dealer(CEL_PAINTS.length, 4, 53);
   for (const x of slots) {
     x.paint = new THREE.Color(x.body);
+    if (cel) x.lidOf ? x.paint.copy(x.lidOf.paint) : x.paint.setRGB(...(x.tag === TAG.taxi ? CEL_TAXI : CEL_PAINTS[celPaint()]));
     x.neon = new THREE.Color(x.accent);
     // A taxi waits and a patrol car stands with their lamps on; the rest of
     // the parked are dark.
@@ -1563,6 +1582,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
   lampGeo.instanceCount = 0;
   const lampMat = new THREE.ShaderMaterial({
     uniforms: { ...shared },
+    defines: cel ? { CEL: 1 } : {},
     vertexShader: /* glsl */ `
       attribute vec3 aPos;
       attribute vec4 aCol;
@@ -1577,7 +1597,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         float k = smoothstep(8.0, 70.0, -mv.z);
         mv.xy += position.xy * aCol.a * mix(0.5, 1.0, k);
         gl_Position = projectionMatrix * mv;
-        vCol = vec4(aCol.rgb * mix(0.42, 1.0, k * k), aCol.a);
+        vCol = vec4(aCol.rgb * mix(0.42, 1.0, k * k), k);
         vUv = uv;
       }
     `,
@@ -1590,6 +1610,10 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
         // The halo gone before the quad's edge, so a lamp seen close is a
         // glow and not a square.
         float halo = exp(-d * d * 2.2) * 0.35 * smoothstep(1.0, 0.75, d);
+        #ifdef CEL
+        // (Close to, the lamp is a flat shape of the car's: only its halo.)
+        core *= vCol.a;
+        #endif
         gl_FragColor = vec4(vCol.rgb * (core * 3.0 + halo), 1.0);
       }
     `,

@@ -53,11 +53,15 @@
 // pace and a half clear and whoever stands free steps back from it, and
 // nobody is ever drawn within 1.2 m of it (an umbrella's holder a little
 // further): whoever cannot keep that far is gone, whole and all at once.
+//
+// Where the city is drawn as cel animation (uCel, glsl.js) they are flat
+// shapes with a line round them, in clothes of their own: crowd-cel.js.
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { preloadProps } from "./props.js";
 import { createStreetLight, PROP_LIGHTS } from "./crowd-light.js";
 import { crossingsOf, createCrossers } from "./crowd-cross.js";
+import { CEL_FRAGMENT, CEL_FRAGMENT_HEAD, CEL_VERTEX_HEAD, CEL_VERTEX_HULL, CEL_VERTEX_PAINT, LEGS, outfit, POT, pots, withForm } from "./crowd-cel.js";
 import { figureGeometry, RIG, PART, TAG, STYLE, STYLE_COUNT, CARRIED, HOLD, POSES, POSE_TABLE, PHONE_AT, EMBER_AT, RIM_HALF, CANOPY } from "./crowd-people.js";
 
 const RIMS = ["#27dcf2", "#ff2e88", "#eceae4", "#fcee0a"];
@@ -353,7 +357,7 @@ const bits = (...tags) => tags.reduce((m, t) => m + 2 ** t, 0);
 // a seed) and their colours (jacket, trousers, skin, hair).
 const STRIDE = 20;
 /** Who is in the city: every walker of every walk, then everyone standing. */
-function populate({ phone, walks, standers, benches = [], rails = [], bare = false, ahead = [], crossings = [] }) {
+function populate({ phone, walks, standers, benches = [], rails = [], bare = false, ahead = [], crossings = [], cel = false }) {
   const people = [];
   const FREE_TALK = POSES.indexOf("talk");
   // One of a list of [what, odds] pairs, of those `ok` lets through.
@@ -460,12 +464,20 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
     worn.build = build;
     worn.hair = hairColour;
     const tall = (r() + r()) * 0.5;
-    return {
+    const d = {
       height: (kid ? 1.02 + 0.42 * tall : old ? 1.52 + 0.26 * tall : 1.6 + 0.38 * tall) / RIG.height,
       build,
       look: [mask, flags, Math.floor(r() * RIMS.length) + 4 * bagColour, r()],
       wear: [jacket, trousers + 8 * shirt, Math.floor(r() * SKINS.length), hairColour],
     };
+    if (cel) {
+      // (Out of a draw of its own, so the rest of them is who they were.)
+      const [top, legs, under] = outfit(where < corpo ? "corpo" : where < corpo + santo ? "santo" : "street", near.slice(0, -1), rng(Math.floor(d.look[3] * 2 ** 32)));
+      worn.top = top;
+      d.wear[0] = top;
+      d.wear[1] = legs + 16 * under;
+    }
+    return d;
   };
 
   // The walks: this module's own, then the rest of the network's pavements
@@ -917,7 +929,7 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
       p.d.look[0] = bits(TAG.hair, TAG.brim, TAG.collar, TAG.trim, TAG.hivis);
       p.d.look[1] = GARMENTS.jacket + 4 + FLAG.gloves;
       p.d.look[2] = 0;
-      p.d.wear = [17, 0 + 8 * 1, p.d.wear[2], 0];
+      p.d.wear = cel ? [9, 13 + 16 * 13, p.d.wear[2], 0] : [17, 0 + 8 * 1, p.d.wear[2], 0];
       p.d.build = Math.max(p.d.build, 1.04);
       p.d.height = Math.max(p.d.height, 1.8 / RIG.height);
     } else if (p.officer === "guard") {
@@ -926,7 +938,7 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
       p.d.look[1] = GARMENTS.jacket + 8;
       p.d.look[2] = 0;
       p.d.look[3] = 0.031;
-      p.d.wear = [16, 0 + 8 * 0, p.d.wear[2], 0];
+      p.d.wear = cel ? [13, 13 + 16 * 8, p.d.wear[2], 0] : [16, 0 + 8 * 0, p.d.wear[2], 0];
     }
     p.worn = worn[worn.length - 1];
     if (Math.floor(p.d.look[0] / 2 ** TAG.umbrella) % 2 === 1) sheltered.add(i);
@@ -1396,6 +1408,9 @@ const HEAD = /* glsl */ `
 
 const VERTEX = /* glsl */ `
   attribute vec4 aRig;
+  #ifdef CEL
+  uniform float uTwos;
+  #endif
   // Which figure this draw is: 2 the closest, 1 the one with a face, 0 the
   // far one (a uniform, not a define: the three are one program, see
   // materials.js surface()).
@@ -1405,11 +1420,18 @@ const VERTEX = /* glsl */ `
   varying vec2 vFade;
   ${HEAD}
 
-  const float HIP_Y = ${f(RIG.hipY)};
-  const float KNEE_Y = ${f(RIG.kneeY)};
-  const float ANKLE_Y = ${f(RIG.ankleY)};
-  const float THIGH = ${f(RIG.thigh)};
-  const float SHIN = ${f(RIG.shin)};
+  // How much longer than built a leg is.
+  #ifdef CEL
+  ${CEL_VERTEX_HEAD}
+  const float LEGS = ${f(LEGS)};
+  #else
+  const float LEGS = 1.0;
+  #endif
+  const float HIP_Y = ${f(RIG.hipY)} * LEGS;
+  const float KNEE_Y = ${f(RIG.kneeY)} * LEGS;
+  const float ANKLE_Y = ${f(RIG.ankleY)} * LEGS;
+  const float THIGH = ${f(RIG.thigh)} * LEGS;
+  const float SHIN = ${f(RIG.shin)} * LEGS;
 
   // Forward by a about the x axis through o: what hangs swings toward +z.
   void swing(inout vec3 p, inout vec3 n, vec3 o, float a) {
@@ -1502,6 +1524,10 @@ const VERTEX = /* glsl */ `
     // An umbrella's edge is a line of light only on the few that have one.
     else if (int(aRig.y + 0.5) == ${PART.rim} && bit(aLook.y, 14.0) < 0.5) worn = false;
     else if (tag > 31.5) worn = bit(aLook.x, ${f(TAG.hair)}) > 0.5 && bit(aLook.y, 2.0) + bit(aLook.y, 3.0) + bit(aLook.x, ${f(TAG.hardhat)}) < 0.5 && abs(styleOf(aLook.w) + ${f(STYLE.parted)} - tag) < 0.5;
+    #ifdef CEL
+    // (A nostril is not drawn.)
+    if (int(aRig.y + 0.5) == ${PART.line} && position.y > 1.612 && position.y < 1.64) worn = false;
+    #endif
     if (!worn) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vColor = vec3(0.0);
@@ -1528,6 +1554,18 @@ const VERTEX = /* glsl */ `
     float gone;
     float eye;
     place(root, face, fade, gone, eye);
+    #ifdef CEL
+    // Drawn on twos, twelve poses a second (each person on a frame of their
+    // own), while they go along the ground as smoothly as ever: 'lag' is
+    // how far the body is ahead of its pose, and the feet are
+    // put back by it, so they stay where they were put.
+    float lag = gone;
+    if (uMotion > 0.0 && eye > uTwos) {
+      t = (floor(t * 12.0 + seed) + 0.5 - seed) / 12.0;
+      if (walking) gone = abs(pace) * t + (0.3 + 0.15 * floor(aWalk.w * 0.5)) * sin(t * 0.21 + fract(aWalk.w * 2.0) * 6.2832);
+    }
+    lag = (lag - gone) / h;
+    #endif
     // Standing under cover they have put the umbrella away (a walker passing
     // under an awning keeps theirs up, as people do).
     if (umbrella > 0.5 && !walking && coveredAt(root) > 0.5) {
@@ -1579,6 +1617,9 @@ const VERTEX = /* glsl */ `
       // bob more than others, a child most.
       drop = mix(0.048, 0.012, 0.5 - 0.5 * cos(12.5664 * ph)) * (0.75 + 0.6 * rnd(seed * 31.7) + 0.3 * kid);
       vec3 fall = footfall(fract(ph + (side > 0.0 ? 0.5 : 0.0)), q);
+      #ifdef CEL
+      fall.x -= lag;
+      #endif
       vec2 T = vec2(fall.x, fall.y - (HIP_Y - drop));
       float d = min(length(T), THIGH + SHIN - 0.004);
       knee = 3.14159 - acos(clamp((THIGH * THIGH + SHIN * SHIN - d * d) / (2.0 * THIGH * SHIN), -1.0, 1.0));
@@ -1754,7 +1795,13 @@ const VERTEX = /* glsl */ `
     // The normal's length is the shade the figure was built with: a socket,
     // an armpit, the inside of a hood.
     float shade = length(normal);
+    #ifdef HULL
+    vec3 n = aHull;
+    #elif defined(CEL)
+    vec3 n = aForm;
+    #else
     vec3 n = normal / shade;
+    #endif
     float wide = aBody.y;
     float garment = mod(aLook.y, 4.0);
     float px = uPass.y * eye / h;
@@ -1762,6 +1809,18 @@ const VERTEX = /* glsl */ `
     float frame = rnd(seed * 11.3) * 2.0 - 1.0;
     // (Square in the shoulder: a grown-up's are a little wider than built.)
     float shoulderX = side * ${f(RIG.shoulderX)} * (1.0 + (wide - 1.0) * 0.9) * (1.0 + 0.1 * frame) * (1.0 + 0.05 * (1.0 - kid));
+    #ifdef CEL
+    // Drawn, not measured: shoulders a little wider on the broad ones, a
+    // head a little smaller (below), eyes larger than life.
+    float square = 1.0 + 0.04 * step(0.2, frame) * (1.0 - kid);
+    shoulderX *= square;
+    if ((part == ${PART.sclera} || part == ${PART.eye} || part == ${PART.line}) && p.y > 1.65) {
+      float ex = side * 0.031;
+      p = vec3(ex + (p.x - ex) * 1.12, 1.667 + (p.y - 1.667) * 1.4, p.z + 0.0012);
+    }
+    if (seg > 4.5) p.y *= LEGS;
+    drop *= LEGS;
+    #endif
     float elbowX = shoulderX + side * ${f(RIG.elbowX - RIG.shoulderX)} * wide;
     if (part == ${PART.rim}) p.y += aux * max(0.75 * px - ${f(RIM_HALF)}, 0.0);
     else if (part == ${PART.phone}) p = ${v3(PHONE_AT)} + (p - ${v3(PHONE_AT)}) * clamp(1.3 * px / 0.036, 1.0, 5.0);
@@ -1790,11 +1849,20 @@ const VERTEX = /* glsl */ `
       // sixth.
       p = vec3(0.0, ${f(RIG.headY)}, 0.0) + (p - vec3(0.0, ${f(RIG.headY)}, 0.0)) * (pow(h, -0.35) * (0.92 + 0.08 * kid) + 1.1 * max(0.86 - h, 0.0));
       p.xz *= mix(1.0, wide, 0.3);
+      #ifdef CEL
+      p = vec3(0.0, ${f(RIG.headY)}, 0.0) + (p - vec3(0.0, ${f(RIG.headY)}, 0.0)) * (1.0 - 0.04 * (1.0 - kid));
+      #endif
     } else if ((tag < ${f(TAG.umbrella - 0.5)} || tag > ${f(TAG.umbrella + 0.5)}) && tag < ${f(CARRIED - 0.5)}) {
       if (garment > 1.5 && garment < 2.5 && part == ${PART.jacket}) p.xz += normalize(p.xz + 1e-5) * 0.024 * aux;
       p.x *= wide * (1.0 + 0.1 * frame * (smoothstep(1.1, 1.35, p.y) - 1.0 + smoothstep(0.95, 1.15, p.y)));
       if (kid < 0.5) p.x *= 1.0 + 0.05 * smoothstep(1.25, 1.4, p.y) + 0.1 * smoothstep(1.4, 1.44, p.y) * (1.0 - smoothstep(1.455, 1.475, p.y)) - 0.075 * exp(-pow((p.y - 1.06) / 0.08, 2.0));
       p.z *= mix(1.0, wide, 0.85) * 0.93;
+      #ifdef CEL
+      p.x *= mix(1.0, square, smoothstep(1.2, 1.38, p.y));
+      // (A strap lies on the cloth, and a jacket's hem clear of the legs.)
+      if (part == ${PART.dark} && seg > 0.5) p.xz += normalize(p.xz + 1e-5) * 0.014;
+      if (part == ${PART.jacket} || part == ${PART.band}) p.xz *= 1.0 + 0.07 * (1.0 - smoothstep(0.86, 1.02, p.y));
+      #endif
       // A paunch on some, under the jacket's front, and on everyone heavy.
       p.z += max(p.z, 0.0) * 9.0 * min(max(rnd(seed * 13.7) - 0.62, 0.0) * 0.2 + max(wide - 1.12, 0.0) * 0.22, 0.08) * smoothstep(0.86, 1.02, p.y) * (1.0 - smoothstep(1.12, 1.34, p.y));
       // A coat's skirt goes with the leg under it; a long one on past the
@@ -1834,6 +1902,10 @@ const VERTEX = /* glsl */ `
       lift(p, n, vec3(0.0, ${f(RIG.waistY)}, 0.0), tilt);
       p.y += rise * smoothstep(1.05, 1.4, p.y);
     }
+    #ifdef CEL
+    // (The trunk sits on the longer legs.)
+    if (seg < 4.5) p.y += ${f(RIG.hipY)} * (LEGS - 1.0);
+    #endif
     turn(p, n, vec3(0.0), hips);
     p.x += shift;
     p.y -= drop;
@@ -1844,6 +1916,10 @@ const VERTEX = /* glsl */ `
     vec3 world = root + vec3(face.y * p.x + face.x * p.z, p.y, face.y * p.z - face.x * p.x);
     vec3 N = normalize(vec3(face.y * n.x + face.x * n.z, n.y, face.y * n.z - face.x * n.x));
 
+    #ifdef HULL
+    #elif defined(CEL)
+    ${CEL_VERTEX_PAINT}
+    #else
     // What it is made of.
     float flags = aLook.y;
     vec3 jacket = uPal[${PAL.jacket} + int(aWear.x + 0.5)];
@@ -2033,6 +2109,7 @@ const VERTEX = /* glsl */ `
     col *= min(1.0, 0.84 / max(max(col.r, max(col.g, col.b)), 1e-4));
     col = mix(col, lit, glow);
     vColor = cityFog(col, world, glow);
+    #endif
 
     // The trades: the near figure keeps the pixels the far one has not
     // taken yet, and the far one those the card has not.
@@ -2041,10 +2118,16 @@ const VERTEX = /* glsl */ `
     else if (uFigure == 1) vFade = vec2(min(fade, smoothstep(uClose.x - uClose.y, uClose.x + uClose.y, eye)), trade);
     else vFade = vec2(min(fade, trade), smoothstep(uLod.z - uLod.w, uLod.z + uLod.w, eye));
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+    #ifdef HULL
+    ${CEL_VERTEX_HULL}
+    #endif
   }
 `;
 
 const FRAGMENT = /* glsl */ `
+  #ifdef CEL
+  ${CEL_FRAGMENT_HEAD}
+  #endif
   varying vec3 vColor;
   varying vec2 vFade;
   float hash12(vec2 p) {
@@ -2055,7 +2138,12 @@ const FRAGMENT = /* glsl */ `
   void main() {
     float dither = hash12(floor(gl_FragCoord.xy));
     if (dither > vFade.x || dither < vFade.y) discard;
+    #if defined(CEL) && !defined(HULL)
+    ${CEL_FRAGMENT}
+    gl_FragColor = vec4(col, 1.0);
+    #else
     gl_FragColor = vec4(vColor, 1.0);
+    #endif
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -2085,6 +2173,9 @@ const CARD_VERTEX = /* glsl */ `
   // An umbrella's cloth, and whether its edge is lit.
   varying vec4 vCloth;
   ${HEAD}
+  #ifdef CEL
+  uniform vec3 uPot[${POT.size}];
+  #endif
 
   void main() {
     vec3 root;
@@ -2147,6 +2238,15 @@ const CARD_VERTEX = /* glsl */ `
     float kind = mod(floor(flags / 128.0), 4.0);
     vCloth = vec4(kind > 2.5 ? vec3(0.035, 0.04, 0.05) : uPal[${PAL.canopy} + int(mod(floor(flags / 32768.0), 8.0) + 0.5)], bit(flags, 14.0));
     if (vCloth.a > 0.5 && abs(mod(aLook.z, 4.0) - 2.0) < 0.5) vTint.rgb = uPal[${PAL.rim}];
+    #ifdef CEL
+    // As cel, their flat colours; the side the light is not on is dark.
+    vJacket.rgb = uPot[int(aWear.x + 0.5)];
+    vLegs.rgb = uPot[int(mod(aWear.y, 16.0) + 0.5)];
+    vSkin.rgb = uPot[${POT.skin} + int(aWear.z + 0.5)];
+    vHair.rgb = uPot[bit(mask, ${f(TAG.hardhat)}) > 0.5 ? ${POT.helmet} + int(mod(floor(aLook.z / 4.0), 3.0) + 0.5) : bit(mask, ${f(TAG.hood)}) > 0.5 ? int(floor(aWear.y / 16.0) + 0.5) : bit(flags, 2.0) > 0.5 ? ${POT.bag} + int(floor(aLook.z / 4.0) + 0.5) : ${POT.hair} + int(aWear.w + 0.5)];
+    vCloth.rgb = uPot[${POT.canopy} + int(mod(floor(flags / 32768.0), 8.0) + 0.5)];
+    vLight.rgb = vec3(dot(dir, right) < 0.0 ? -1.0 : 1.0);
+    #endif
     // The card keeps the pixels the far figure has given up; in the mirror
     // it has them all.
     float trade = uPass.x > 0.5 ? 1.0 : smoothstep(uLod.z - uLod.w, uLod.z + uLod.w, eye);
@@ -2209,7 +2309,11 @@ const CARD_FRAGMENT = /* glsl */ `
     if (dBody <= 0.0 || dCoat <= 0.0) albedo = vJacket.rgb;
     if (dHead <= 0.0) albedo = lit > 3.5 || p.y > 1.7 ? vHair.rgb : vSkin.rgb;
     if (canopy <= 0.0) albedo = vCloth.rgb;
+    #ifdef CEL
+    vec3 col = p.y < 0.1 ? vec3(0.03) : albedo * (p.x * vLight.r < -0.04 ? 0.24 : 1.0);
+    #else
     vec3 col = byNight(albedo, vLight.rgb) * vLight.rgb;
+    #endif
     float glow = 1.0;
     if (rim <= 0.0) col = vTint.rgb * 3.2 * (1.0 + 0.2 * uBass);
     else if (mod(lit, 2.0) > 0.5 && dBody <= 0.0 && abs(p.y - 0.93) < max(0.007, 0.5 * px)) col = vTint.rgb * 1.25;
@@ -2263,8 +2367,14 @@ const GROUND_VERTEX = /* glsl */ `
 const GROUND_FRAGMENT = /* glsl */ `
   varying vec3 vAt;
   void main() {
+    #ifdef CEL
+    // (A flat shape, as every shadow is.)
+    float r = length(vAt.xy);
+    float a = 0.72 * (1.0 - smoothstep(0.72 - fwidth(r), 0.72, r)) * vAt.z;
+    #else
     float a = 1.0 - smoothstep(0.16, 1.0, length(vAt.xy));
     a *= sqrt(a) * 0.82 * vAt.z;
+    #endif
     if (a < 0.004) discard;
     gl_FragColor = vec4(0.0, 0.001, 0.004, a);
   }
@@ -2274,6 +2384,12 @@ const _frustum = new THREE.Frustum();
 // The frustum's six planes as numbers (normal x, y, z, constant).
 const _planes = new Float64Array(24);
 const _vp = new THREE.Matrix4();
+// As cel animation: the line round everyone within LINE_TO metres (it is
+// gone by then, crowd-cel.js), in pixels at 900 tall, and how near the eye
+// a pose stops being drawn on twos.
+const LINE = 1.5;
+const LINE_TO = 41;
+const TWOS = 0;
 const NAMES = ["aWalk", "aPath", "aBody", "aLook", "aWear"];
 
 export function createCrowd(scene, shared, { phone = false, reduced = false, reflectLayer = 2, walks = [], standers = [], cover = null, traffic: given = null, visibleSphere = null } = {}) {
@@ -2282,6 +2398,8 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // kerb and never cross.
   let traffic = given;
   const motion = reduced ? 0 : 1;
+  // Whether they are drawn as cel animation: as the city is (glsl.js).
+  const cel = shared.uCel.value > 0;
   // What is overhead: the scene's cover map if it was handed over, or else
   // the one the rain was given (its uniforms are found in the scene).
   const overhead = { uCover: { value: null }, uCoverBox: { value: new THREE.Vector4() }, uCoverScale: { value: new THREE.Vector2() } };
@@ -2324,9 +2442,14 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     uClose: { value: new THREE.Vector2(TRADES[2], TRADES[2] * BAND) },
     uAvoid: { value: new THREE.Vector4() },
   };
+  if (cel) {
+    const { lit, shade } = pots();
+    Object.assign(base, { uPot: { value: lit }, uPotShade: { value: shade }, uLine: { value: 1 }, uTwos: { value: TWOS } });
+  }
   const material = (name, vertexShader, fragmentShader, figure = 0) => {
     const m = new THREE.ShaderMaterial({ uniforms: { ...base, uPass: { value: new THREE.Vector2(0, 0.001) }, uFigure: { value: figure } }, vertexShader, fragmentShader });
     m.name = name;
+    if (cel) m.defines = { CEL: 1 };
     return m;
   };
   // The draws: the closest figure, the figure with a face, the far figure,
@@ -2335,21 +2458,32 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // (load: the closest figure is a few dozen milliseconds to build and
   // nobody is that near the hero's lens, so the figure with a face stands in
   // for it until the city's first frame is drawn and the page is idle.)
-  const near = figureGeometry(false);
-  const shapes = [near, near, figureGeometry(true), flat, flat];
+  const figure = (far, close) => (cel ? withForm(figureGeometry(far, close)) : figureGeometry(far, close));
+  const PARTS = cel ? ["position", "normal", "aRig", "aForm", "aHull"] : ["position", "normal", "aRig"];
+  const near = figure(false);
+  const shapes = [near, near, figure(true), flat, flat];
   let closeMade = 0;
   const makeClose = () => {
     if (over || closeMade > 1) return;
     closeMade = 2;
-    const g = figureGeometry(false, true);
+    const g = figure(false, true);
     shapes[0] = g;
     const d = drawn[0];
     if (!d) return;
     d.geometry.index = g.index;
-    for (const name of ["position", "normal", "aRig"]) d.geometry.setAttribute(name, g.attributes[name]);
+    for (const name of PARTS) d.geometry.setAttribute(name, g.attributes[name]);
     d.triangles = g.index.count / 3;
   };
   const materials = [material("crowd_close", VERTEX, FRAGMENT, 2), material("crowd", VERTEX, FRAGMENT, 1), material("crowd_far", VERTEX, FRAGMENT, 0), material("crowd_card", CARD_VERTEX, CARD_FRAGMENT), material("crowd_ground", GROUND_VERTEX, GROUND_FRAGMENT)];
+  // Their lines (crowd-cel.js): each figure's draw once more, inside out.
+  const lines = cel
+    ? [2, 1, 0].map((which) => {
+        const m = material("crowd_line", VERTEX, FRAGMENT, which);
+        m.defines = { CEL: 1, HULL: 1 };
+        m.side = THREE.BackSide;
+        return m;
+      })
+    : [];
   Object.assign(materials[4], { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const group = new THREE.Group();
   group.name = "crowd";
@@ -2366,12 +2500,13 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   const fill = () => {
     for (const d of drawn) {
       group.remove(d.mesh);
+      if (d.line) group.remove(d.line);
       d.geometry.dispose();
     }
     drawn = shapes.map((shape, k) => {
       const geometry = new THREE.InstancedBufferGeometry();
       geometry.index = shape.index;
-      for (const name of k < 3 ? ["position", "normal", "aRig"] : ["position"]) geometry.setAttribute(name, shape.attributes[name]);
+      for (const name of k < 3 ? PARTS : ["position"]) geometry.setAttribute(name, shape.attributes[name]);
       const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(Math.max(1, people.count) * STRIDE), STRIDE, 1).setUsage(THREE.DynamicDrawUsage);
       NAMES.forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
       geometry.instanceCount = 0;
@@ -2389,11 +2524,25 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
         const main = (camera.layers.mask & 1) === 1;
         if (main) eye = camera;
         const target = renderer.getRenderTarget();
-        materials[k].uniforms.uPass.value.set(main ? 0 : 1, 2 / (camera.projectionMatrix.elements[5] * (target ? target.height : renderer.domElement.height)));
+        const tall = target ? target.height : renderer.domElement.height;
+        materials[k].uniforms.uPass.value.set(main ? 0 : 1, 2 / (camera.projectionMatrix.elements[5] * tall));
+        if (cel) base.uLine.value = (LINE * tall) / 900;
         materials[k].uniformsNeedUpdate = true;
         geometry.instanceCount = main ? d.count : d.all;
       };
       group.add(mesh);
+      if (cel && k < 3) {
+        // The same people out of the same buffers; of the far figure only
+        // those near enough to have a line, who are first in its list.
+        d.line = new THREE.Mesh(geometry, lines[k]);
+        Object.assign(d.line, { name: "crowd_line", frustumCulled: false, matrixAutoUpdate: false, raycast: () => {} });
+        d.line.onBeforeRender = () => {
+          lines[k].uniforms.uPass.value.copy(materials[k].uniforms.uPass.value);
+          lines[k].uniformsNeedUpdate = true;
+          geometry.instanceCount = k === 2 ? d.na : d.count;
+        };
+        group.add(d.line);
+      }
       return d;
     });
     drawn[3].mesh.layers.enable(reflectLayer);
@@ -2419,6 +2568,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     d.count = na;
     d.all = na + nb;
     d.mesh.visible = d.all > 0;
+    if (d.line) d.line.visible = na > 0;
     if (sig === d.sig) return;
     d.sig = sig;
     const out = d.buffer.array;
@@ -2463,11 +2613,12 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     base.uLod.value.set(t0, t0 * BAND, t1, t1 * BAND);
     base.uClose.value.set(tc, tc * BAND);
     const { data, count } = people;
-    if (!lists.length || lists[0].length < count) lists = [0, 1, 2, 3, 4].map(() => new Uint16Array(Math.max(1, count)));
-    const [near, far, cards, rest, close] = lists;
+    if (!lists.length || lists[0].length < count) lists = [0, 1, 2, 3, 4, 5].map(() => new Uint16Array(Math.max(1, count)));
+    const [near, far, cards, rest, close, outlined] = lists;
     let nx = 0;
     let nn = 0;
     let nf = 0;
+    let no = 0;
     let nc = 0;
     let nr = 0;
     for (let i = 0; i < count; i++) {
@@ -2508,13 +2659,19 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
       const d = Math.sqrt(dx * dx + dz * dz + dy * dy);
       if (d < tc * (1 + BAND)) close[nx++] = i;
       if (d > tc * (1 - BAND) && d < t0 * (1 + BAND)) near[nn++] = i;
-      if (d > t0 * (1 - BAND) && d < t1 * (1 + BAND)) far[nf++] = i;
+      if (d > t0 * (1 - BAND) && d < t1 * (1 + BAND)) {
+        if (cel && d < LINE_TO) outlined[no++] = i;
+        else far[nf++] = i;
+      }
       if (d > t1 * (1 - BAND)) cards[nc++] = i;
       else rest[nr++] = i;
     }
     pack(drawn[0], close, nx, rest, 0);
     pack(drawn[1], near, nn, rest, 0);
-    pack(drawn[2], far, nf, rest, 0);
+    if (cel) {
+      pack(drawn[2], outlined, no, far, nf);
+      drawn[2].count = no + nf;
+    } else pack(drawn[2], far, nf, rest, 0);
     // The cards' list ends with everyone nearer: the mirror draws to its end.
     pack(drawn[3], cards, nc, rest, nr);
     pack(drawn[4], rest, nr, rest, 0);
@@ -2580,7 +2737,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     .catch(() => {})
     .then(async () => {
       if (over) return;
-      const nextPeople = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow() });
+      const nextPeople = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow(), cel });
       await nextFrame();
       if (over) return;
       people = nextPeople;
@@ -2619,7 +2776,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
       const had = traffic;
       traffic = t;
       if (!had && t && people.count && !people.crossers.length) {
-        people = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow() });
+        people = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow(), cel });
         fill();
         lay();
         begin();
@@ -2637,7 +2794,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
       scene.remove(group);
       for (const d of drawn) d.geometry.dispose();
       for (const g of new Set(shapes)) g.dispose();
-      for (const m of materials) m.dispose();
+      for (const m of [...materials, ...lines]) m.dispose();
       base.uLanes.value?.dispose();
       light.dispose();
       over = true;
@@ -2649,7 +2806,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     // rest of the network out, `bare` this module's own people too.
     api.debugStand = (list, { only = false, bare = false, ahead = [] } = {}) => {
       const t0 = performance.now();
-      people = populate({ phone, walks: only || bare ? [] : walks, standers: [...(only || bare ? [] : standers), ...list], benches: only || bare ? [] : benches, rails: only || bare ? [] : rails, bare, ahead, crossings: only || bare ? [] : crossingsNow() });
+      people = populate({ phone, walks: only || bare ? [] : walks, standers: [...(only || bare ? [] : standers), ...list], benches: only || bare ? [] : benches, rails: only || bare ? [] : rails, bare, ahead, crossings: only || bare ? [] : crossingsNow(), cel });
       const t1 = performance.now();
       lay();
       const t2 = performance.now();
