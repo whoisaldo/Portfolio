@@ -503,7 +503,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     if (him.here) {
       if (shown < 1 && him.since > FALL) {
         shown = 1;
-        jolt = reduced ? 0 : 0.8;
+        jolt = reduced ? 0 : 0.5;
       }
       if (shown < 2 && him.since > WAKES) {
         shown = 2;
