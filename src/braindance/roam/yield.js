@@ -28,7 +28,7 @@
 import * as THREE from "three";
 import { KINDS, BIKES, FIXED } from "../../world/traffic-park.js";
 import { CAR } from "./nav.js";
-import { MOVING, PARKED, createShove, launch, lever, moveShove, offWall, share } from "./collide.js";
+import { MOVING, PARKED, THROWN, createShove, launch, lever, moveShove, offWall, share } from "./collide.js";
 
 const SPACING = 2; // metres between the places a car looks at down its line
 const LOOKS = 14;
@@ -494,6 +494,15 @@ export function createYield(traffic, nav = null) {
     frame,
     stats,
     strike,
+    /** The car just sent off at (x, y, z) goes 3 to 6 m, and 40 to 70 degrees
+     *  round. */
+    throw(x, y, z) {
+      let m = null;
+      for (const c of this.around(x, z, y, 4)) if (c.shove?.phase === "slide" && !(m && Math.hypot(c.x - x, c.z - z) > Math.hypot(m.x - x, m.z - z))) m = c;
+      if (!m) return;
+      m.shove.most = { ...THROWN, stays: m.shove.most.stays };
+      launch(m.shove, 0, 0, (Math.sign(m.shove.spin) || 1) * (40 + 30 * Math.random()) * (Math.PI / 180));
+    },
     /** Every car within `reach` of (x, z) on its level: each with where it
      *  is, the way it points, its half length and width (hl, hw), and how
      *  fast it is going over the ground (vx, vz). For this frame only. */

@@ -145,8 +145,9 @@ export function createRide(model) {
   const place = (m, x, y, z, pitch, yaw, roll) => m.compose(at.set(x, y, z), q.setFromEuler(e.set(pitch, yaw, roll)), one);
   return {
     pose,
-    /** This frame's, from the simulation's `car` and the stance's `s`. */
-    frame(car, s) {
+    /** This frame's, from the simulation's `car` and the stance's `s`.
+     *  `thrown`: what a crash does to all of it (overhead.js), or null. */
+    frame(car, s, thrown = null) {
       Object.assign(pose, car);
       // The wheels: on the ground, or tipped up about the outside pair's.
       place(road, car.x, car.y, car.z, car.slope, car.heading, car.camber);
@@ -154,6 +155,7 @@ export function createRide(model) {
         const edge = -Math.sign(s.lift) * TIP;
         road.multiply(tip.makeTranslation(edge, 0, 0)).multiply(lean.makeRotationZ(s.lift)).multiply(tip.makeTranslation(-edge, 0, 0));
       }
+      if (thrown) road.multiply(thrown);
       // The body, leaning about a line low down between them.
       const body = tip.copy(road).multiply(place(lean, 0, 0.25, 0, s.pitch, 0, s.roll)).multiply(hubs.matrix.makeTranslation(0, -0.25, 0));
       body.decompose(at, q, size);

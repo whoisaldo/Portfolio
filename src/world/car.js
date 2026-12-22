@@ -501,6 +501,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   // The shadow's own group, the last thing it added: free roam (`free`)
   // carries it up the ramp with the car.
   const contact = scene.children[scene.children.length - 1];
+  contact.name = "s4_contact_shadow";
   const lines = cel ? createCarLines(lightInside) : null;
   const away = { value: new THREE.Vector2() };
   if (cel) {
@@ -522,6 +523,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   const lamps = createLamps(car, { depthTest: true, lift: 0.5, layer, reverse: true, directional: true, glow: 0.55, near: [6, 16], ahead: [0.55, 0.92], beam: 0.028 });
   const pool = 0.6;
   const ground = createGroundLight(scene, { size: 70, fade: [14, 34], y: 0.03, follow: true, lamps: pool });
+  ground.mesh.name = "s4_lamps_on_road";
   if (cel) {
     ground.material.fragmentShader = CEL_LAMPS;
     Object.assign(ground.material, {
