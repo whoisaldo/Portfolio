@@ -25,6 +25,7 @@ import { clipper, noiseBuffer } from "../sounds.js";
 const TOP = 190 / 3.6; // m/s, the most they ride (chase-bikers.js)
 const SOUND = 343; // m/s
 const CUT = 90; // m/s of closing that is the camera being moved, not a bike
+const LAG = 0.25; // seconds an engine is behind the speed it is given
 export const HEARD = [45, 90]; // metres: from where it fades, to nothing
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -242,11 +243,13 @@ export function createBikeSounds(audio) {
 
     // Down until he has it upright again.
     const down = r.mode === "down" && !(r.rest > 3.2);
-    const pull = down ? 0 : clamp(0.28 + 0.3 * (r.v / TOP) ** 2 + (r.v - b.v) / dt / 9, 0, 1);
-    b.v = r.v;
+    // (His speed is found in steps of his place on the line, and twitches: an
+    // engine has weight.)
+    const pull = down ? 0 : clamp(0.28 + 0.3 * (b.v / TOP) ** 2 + (r.v - b.v) / LAG / 9, 0, 1);
+    b.v += (r.v - b.v) * (1 - Math.exp(-dt / LAG));
     b.throttle += (pull - b.throttle) * (1 - Math.exp(-dt * 14));
 
-    const gear = down ? b.gear : gearAt(bike, r.v, b.gear);
+    const gear = down ? b.gear : gearAt(bike, b.v, b.gear);
     if (gear !== b.gear) {
       b.gear = gear;
       b.from = b.rpm;
@@ -276,7 +279,7 @@ export function createBikeSounds(audio) {
       }
       b.lit = Math.min(1, b.lit + dt / 0.7);
       const flare = Math.sin(Math.PI * b.lit);
-      const road = revsAt(bike, r.v, b.gear, b.throttle);
+      const road = revsAt(bike, b.v, b.gear, b.throttle);
       b.rpm = Math.min(bike.top, road + (b.from - road) * b.shift + bike.top * (0.16 * blip + 0.3 * flare));
       load = Math.max(load, 0.8 * flare);
     }

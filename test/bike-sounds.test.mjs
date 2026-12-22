@@ -99,7 +99,7 @@ function fake() {
   const node = () => {
     count.nodes++;
     const params = Object.fromEntries(["gain", "frequency", "detune", "Q", "positionX", "positionY", "positionZ"].map((k) => [k, param()]));
-    return { ...params, to: null, connect(into) { this.to = into; return into; }, disconnect() { this.to = null; }, start: () => count.started++, stop: () => count.stopped++, setPeriodicWave() {} };
+    return { ...params, to: null, connect(into) { this.to ??= into; return into; }, disconnect() { this.to = null; }, start: () => count.started++, stop: () => count.stopped++, setPeriodicWave() {} };
   };
   const made = [];
   const make = () => {
@@ -151,6 +151,32 @@ test("nothing is made before a chase, and nothing done once both are gone", (t) 
   sounds.dispose();
   assert.equal(count.stopped, count.started);
   assert.equal(all.to, null);
+});
+
+test("a speed that twitches does not shake the throttle or the note", () => {
+  const { audio } = fake();
+  const oscillators = [];
+  const create = audio.context.createOscillator;
+  audio.context.createOscillator = () => {
+    const o = create();
+    oscillators.push(o);
+    return o;
+  };
+  const sounds = createBikeSounds(audio);
+  let last = null;
+  for (let i = 0; i < 240; i++) {
+    // (Half a metre of place, three frames of every seven.)
+    const v = 27 + (i % 7 < 3 ? 0.4 : 0);
+    sounds.frame(DT, DT, { riders: [rider({ v }), rider({ v })], hook, camera });
+    // Tug's pulling voice: how hard, and its note.
+    const pull = oscillators[2];
+    const now = [pull.to.gain.value, pull.frequency.value];
+    if (i > 60) {
+      assert.ok(Math.abs(now[0] - last[0]) < 0.03, `throttle ${last[0]} to ${now[0]}`);
+      assert.ok(Math.abs(now[1] / last[1] - 1) < 0.005, `note ${last[1]} to ${now[1]}`);
+    }
+    last = now;
+  }
 });
 
 test("without sound it is all still there to be called", () => {
