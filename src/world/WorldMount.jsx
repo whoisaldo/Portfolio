@@ -51,6 +51,11 @@ import { coverWorld, setStage, setWorld, stage, useStage } from "./stage";
 import { loadWorld, waitWorldBoot } from "./load";
 import { pickTier } from "./quality";
 
+/** Desktops get the city drawn as cel animation (glsl.js celLit), and the
+ *  page the flat panels that go with it (<html data-cel>, index.css). A phone
+ *  keeps the lit city. */
+const drawn = (tier) => tier === "high";
+
 export default function WorldMount({ gated = false } = {}) {
   const env = useEnv();
   const reduced = usePrefersReducedMotion();
@@ -83,7 +88,9 @@ export default function WorldMount({ gated = false } = {}) {
     const root = document.documentElement;
     root.dataset.world = full ? "on" : "off";
     if (garageOnly) root.dataset.worldGarage = "on";
+    root.toggleAttribute("data-cel", (full || garageOnly) && drawn(pickTier()));
     return () => {
+      delete root.dataset.cel;
       delete root.dataset.world;
       delete root.dataset.worldGarage;
     };
@@ -141,6 +148,7 @@ export default function WorldMount({ gated = false } = {}) {
           if (!alive || !canvasRef.current) return;
           world = mod.createWorldScene(canvasRef.current, {
             tier,
+            cel: drawn(tier),
             reduced,
             onFirstFrame: () => alive && setLive(true),
             // A lost context shows the poster, and the city is not ready
