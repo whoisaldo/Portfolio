@@ -273,6 +273,7 @@ export function createOverhead({ parts, picture, nav, sparks, crunch, roadAt = (
   let t = 0;
   let slew = 0;
   let slammed = false;
+  let shut = 0; // seconds the lens has been in something
   let off = 0;
   let mid = -LOW; // and how far to the right of its line the picture's middle is
   let wide = 25;
@@ -305,10 +306,14 @@ export function createOverhead({ parts, picture, nav, sparks, crunch, roadAt = (
   const room = (side, far) => {
     const from = { x: 0, y: 0, z: 0 };
     const at = { x: 0, y: 0, z: 0 };
-    for (let a = 0; a <= far; a += 2) {
-      Object.assign(from, { x: line.x + line.fx * a, y: line.y + 1.6, z: line.z + line.fz * a });
+    // (The map's columns are a quarter of a metre: a post up there is one.)
+    for (let n = 0; n <= far * 5; n++) {
+      const a = n / 5;
       lensAt(a, side, at);
-      if (!nav.air(at.x, at.y, at.z, 0.3) || nav.sight(from, at, 0.3) < 1) return false;
+      if (!nav.air(at.x, at.y, at.z, 0.3)) return false;
+      if (n % 10) continue;
+      Object.assign(from, { x: line.x + line.fx * a, y: line.y + 1.6, z: line.z + line.fz * a });
+      if (nav.sight(from, at, 0.3) < 1) return false;
     }
     return true;
   };
@@ -397,7 +402,7 @@ export function createOverhead({ parts, picture, nav, sparks, crunch, roadAt = (
       line.fz = Math.cos(line.way);
       Object.assign(line, { x: car.x, y: car.y, z: car.z });
       const pace = Math.max(0, vx * line.fx + vz * line.fz);
-      const far = Math.min(30, pace * PACE * LASTS + 4);
+      const far = Math.min(34, pace * PACE * LASTS + 8);
       if (!room(0, far)) return false;
       off = ASIDE.find((side) => !side || room(side, far));
       const over = (vz * line.fx - vx * line.fz) * PACE * LASTS;
@@ -408,6 +413,7 @@ export function createOverhead({ parts, picture, nav, sparks, crunch, roadAt = (
       went = pace * PACE;
       t = since = 0;
       slammed = false;
+      shut = 0;
       on = true;
       colour.value.set(SHADE[light] ?? SHADE.night);
       papers.light(light);
@@ -435,7 +441,9 @@ export function createOverhead({ parts, picture, nav, sparks, crunch, roadAt = (
       const ahead = along(car.x, car.z);
       line.at += lensSpeed(t, ahead - line.at, went, wide) * dt;
       const eye = lensAt(line.at, off, v3);
-      if (t >= LASTS || Math.abs(across(car.x, car.z) - mid) > LOST || Math.abs(ahead - line.at) > wide / 2 || !nav.air(eye.x, eye.y, eye.z, 0.1)) {
+      // (A wire it goes through is nothing.)
+      shut = nav.air(eye.x, eye.y, eye.z, 0.1) ? 0 : shut + dt;
+      if (shut > 0.1 || t >= LASTS || Math.abs(across(car.x, car.z) - mid) > LOST || Math.abs(ahead - line.at) > wide / 2) {
         stop();
         return false;
       }
