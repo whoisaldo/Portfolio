@@ -93,8 +93,19 @@ export const bd = {
   roof: false,
   // Whether Capri is riding along (roam/capri.js).
   capri: false,
-  // On foot the mouse is held (pointer lock) while this is true.
+  // The mouse is the player's head (pointer lock) while this is true.
   locked: false,
+  // Whether the guide's way is shown, the stop it leads to (people.js), the
+  // stops found so far, and the city's map up over everything (Tab).
+  guided: true,
+  goal: null,
+  met: [],
+  atlas: false,
+  // Whose name is across the picture just now: { name, line }, or null.
+  cast: null,
+  // The guide's own figures, written every frame without a render: how far is
+  // left, the next turn, and where on the screen its mark hangs.
+  lead: { left: 0, turn: null, x: 0.5, y: 0.5, off: false, angle: 0, shown: false },
   // Whether a controller was the last thing used, for the bar's key hints.
   pad: false,
 };
@@ -174,6 +185,9 @@ export function resetBd() {
     roof: false,
     capri: false,
     locked: false,
+    goal: null,
+    atlas: false,
+    cast: null,
     pad: false,
   });
   notify();

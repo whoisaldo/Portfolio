@@ -28,7 +28,7 @@
 // builder's exports (the anchors, the road graph, the districts), so that G
 // has them. Nothing outside the braindance downloads any of it.
 import * as THREE from "three";
-import { bd, set, toast } from "../store.js";
+import { bd, emit, set, toast } from "../store.js";
 import { clamp } from "../../world/shots.js";
 import { PACKS } from "../../world/city.js";
 import { createWeather } from "../../world/rain.js";
@@ -38,6 +38,9 @@ import { createChase } from "./chase.js";
 import { createCapri } from "./capri.js";
 import { createRooftop } from "./rooftop.js";
 import { ENDS, LEAD, NEAR, SLOW, createSlam, theArrival } from "./smasher-cuts.js";
+import { createLeads } from "./leads.js";
+import { rollcallOf } from "./rollcall.js";
+import { stopOf } from "./people.js";
 import { createDirector } from "./director.js";
 import { createPasses } from "./passes.js";
 import { createOverhead } from "./overhead.js";
@@ -56,8 +59,6 @@ import { createZip } from "./zip.js";
 import { createStatic } from "./static.js";
 import { createChaseBikers } from "./chase-bikers.js";
 import { ROAM, nextLight } from "./words.js";
-import { CORNER, PLAZA } from "../../world/crew-places.js";
-import { POST } from "../../world/ncpd-places.js";
 import { FALL, WAKES } from "../../world/smasher.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
@@ -418,6 +419,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   };
   // The glitch a jump lands with (a reset), for the engine's frame.
   let jolt = 0;
+  let looked = 0; // pixels the mouse has gone under the show's camera
   // F at speed: the car is braking itself to a stand to let the player out.
   let stopping = false;
   // L: the light over the city, night, day and dusk in turn.
@@ -447,23 +449,57 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // F with nowhere to stand beside the car: said on the bar for this long.
   let noRoom = 0;
   let told = false; // of the way into the megabuilding
-  // Whoever is known by name, said once: slow by them at the wheel, or a few
-  // steps from them on foot.
-  const strangers = [
-    [CORNER.at, "Maine's crew", "Maine, Dorio, Rebecca, Kiwi and Pilar, outside Jacked and Coke."],
-    [PLAZA.at, "Faraday", "The fixer, by his car at the edge of the plaza."],
-    [POST, "NCPD", "The Night City Police Department, at the foot of Arasaka Tower."],
-  ];
-  const meet = (x, z, reach) => {
-    const i = strangers.findIndex(([at]) => Math.hypot(x - at[0], z - at.at(-1)) < reach);
-    if (i >= 0) toast("hint", ...strangers.splice(i, 1)[0].slice(1), 7000);
+  // Everybody there is to find, the way to them, and who has been found
+  // (leads.js). `call` is a roll call that is up, and how far into it.
+  const leads = createLeads({ parts, graph, nav, reduced });
+  let call = null;
+  let called = 0;
+  let ledOn = 0; // seconds until the guide goes on to the next
+  const find = (stop, seen) => {
+    if (!leads.found(stop.id)) return;
+    emit("found", stop.id);
+    if (seen && !reduced && stop.shots.length) {
+      call = { ...rollcallOf(stop), stop };
+      called = 0;
+      toggleRoof(call);
+      return;
+    }
+    toast("found", stop.title, stop.where, 5200);
+    ledOn = bd.goal === stop.id ? 1.6 : 0;
+  };
+  // Whose name is across the picture: whoever the roll call is on; Smasher as
+  // his eyes come on; and the two on the roof, the first time up there.
+  let greeted = -1;
+  const named = (dt) => {
+    let cast = null;
+    if (roof.on && call) {
+      called += dt;
+      const cut = call.at(called);
+      cast = cut.title ? { name: cut.title[0], line: cut.title[1] } : cut.who ? leads.card(cut.who) : null;
+    } else if (roof.on && roof.theirs) {
+      if (greeted < 0 && !bd.met.includes("roof")) greeted = 0;
+      if (greeted >= 0) {
+        greeted += dt;
+        if (greeted > 0.5) cast = leads.card(greeted < 2.5 ? "david" : "lucy");
+        if (greeted > 4.6) {
+          greeted = -1;
+          cast = null;
+          leads.found("roof");
+          if (bd.goal === "roof") ledOn = 0.1;
+        }
+      }
+    } else if (roof.on && parts.smasher?.since > WAKES) cast = leads.card("smasher");
+    if (cast?.name !== bd.cast?.name) set({ cast });
+    if (ledOn > 0) {
+      ledOn -= dt;
+      if (ledOn <= 0) leads.next();
+    }
   };
   const drive = () => {
     mode = "drive";
     stopping = false;
     lens().reset();
-    if (document.pointerLockElement) document.exitPointerLock?.();
-    set({ roam: "drive", locked: false });
+    set({ roam: "drive" });
   };
   // R: the car on the nearest lane to wherever the player is, and the
   // player in it.
@@ -479,18 +515,26 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     jolt = reduced ? 0 : 0.7;
   };
   const toggleRoof = (way) => {
-    if (roof.on) roof.stop();
-    else {
+    if (roof.on) {
+      roof.stop();
+      if (call) {
+        if (bd.goal === call.stop.id) ledOn = 0.3;
+        call = null;
+      }
+      if (parts.crowd) parts.crowd.mesh.visible = true;
+      if (bd.cast) set({ cast: null });
+    } else {
       if (overhead.on) land();
       quiet();
       passes.clear();
       stopping = false;
-      if (document.pointerLockElement) document.exitPointerLock?.();
       roof.go(way?.cuts ? way : undefined);
+      // (Nobody walks through the middle of being introduced.)
+      if (call && parts.crowd) parts.crowd.mesh.visible = false;
     }
     lens().reset();
     keys.clear();
-    set({ roof: roof.on && (roof.theirs || "court"), locked: false });
+    set({ roof: roof.on && (roof.theirs || (call ? "call" : "court")) });
     jolt = reduced ? 0 : 0.5;
   };
   // Adam Smasher comes down off the tower when the player comes near his
@@ -507,7 +551,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       }
       if (shown < 2 && him.since > WAKES) {
         shown = 2;
-        toast("hint", "Adam Smasher", "Arasaka's. Whatever is left of the man is behind that mask.", 7000);
+        if (leads.found("court")) emit("found", "court");
+        toast("found", "Adam Smasher", "Arasaka's. Whatever is left of the man is behind that mask.", 6000);
+        if (bd.goal === "court") ledOn = ENDS - WAKES + 0.4;
       }
       if (roof.on && !roof.theirs && him.since > ENDS) toggleRoof();
       return;
@@ -639,7 +685,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       chase.reset();
       bikers.enter(car);
       roof.stop();
-      set({ roam: "drive", roof: false, show: false, ...standing(districtAt(car.x, car.z)), prompt: "" });
+      call = null;
+      set({ roam: "drive", roof: false, show: false, cast: null, ...standing(districtAt(car.x, car.z)), prompt: "" });
+      leads.start();
       // (?light=day starts there.)
       const query = new URLSearchParams(window.location.search);
       const asked = query.get("light") ?? "night";
@@ -665,7 +713,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       bikers.hide();
       lightUp("night");
       world.rain?.(0);
-      set({ roam: "off", roof: false, capri: false, ...standing(), prompt: "", locked: false });
+      call = null;
+      bd.lead.shown = false;
+      if (parts.crowd) parts.crowd.mesh.visible = true;
+      set({ roam: "off", roof: false, capri: false, atlas: false, cast: null, ...standing(), prompt: "", locked: false });
     },
     /**
      * One frame: step the player, put the S4 there, and write what the
@@ -676,7 +727,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
      */
     frame(dt, spec, pose) {
       // Photo mode holds the moment.
-      const still = bd.mode === "photo";
+      // (And so does the city's map.)
+      const still = bd.mode === "photo" || bd.atlas;
       const step = still ? 0 : moving;
       const slow = still ? 0 : worldly;
       const afoot = mode === "walk" && !roof.on;
@@ -697,7 +749,6 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         stride.run = held("ShiftLeft", "ShiftRight");
         feet.step(step, stride);
         feet.pose(pose);
-        meet(walker.x, walker.z, 9);
       } else if (roof.on) {
         // The car stops where it is, and waits.
         vehicle.step(step, parked);
@@ -714,7 +765,6 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         vehicle.step(step, input);
         stance.frame(step, car, input.hand, bd.show ? 4 / 3 : 1);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
-        if (!overhead.on && Math.abs(car.v) < 8) meet(car.x, car.z, 18);
         // Slow before David's megabuilding: said once, that it can be gone into.
         if (!told && !overhead.on && Math.abs(car.v) < 6 && Math.abs(car.x) < 16 && car.z < -690 && car.z > -745) {
           told = true;
@@ -760,7 +810,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       parts.car?.riders?.(step, out ? null : car);
       parts.heroes?.away(!out);
       if (!still) smasherComes(player.x, player.z, mode === "walk", Math.hypot(car.v, car.slide));
-      if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
+      if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
+      if (call && called > call.ends) toggleRoof();
+      const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, still });
+      if (come) find(come, !bikers.on && !sandevistan.charge.on);
+      if (!still) named(dt);
       sandevistan.frame(still ? 0 : dt, slow);
       shouts.frame(step, pose);
       const pace = Math.hypot(car.v, car.slide);
@@ -919,7 +973,48 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     },
     /** The held mouse (pointer lock): the head, on foot. */
     look(dx, dy) {
-      if (mode === "walk") feet.look(dx, dy);
+      if (roof.on) roof.drag(dx * 0.6, dy * 0.6);
+      else if (mode === "walk") feet.look(dx, dy);
+      else {
+        // (The show's camera is nobody's to turn: a real look takes it back.)
+        looked = bd.show ? looked + Math.abs(dx) + Math.abs(dy) : 0;
+        if (looked > 160) toggleShow();
+        if (!bd.show) chase.look(dx, dy);
+      }
+    },
+    /** The guide: lead to a stop, or put the car down near it. */
+    leads,
+    /** The city's map, up or away: everything waits while it is read. */
+    toggleMap() {
+      if (roof.on) return;
+      keys.clear();
+      Object.assign(pushed, REST);
+      set({ atlas: !bd.atlas });
+    },
+    guideTo(id) {
+      leads.choose(id);
+    },
+    dropAt(id) {
+      const stop = stopOf(id);
+      if (!stop) return false;
+      const [dx, dz] = stop.drop;
+      const spot = lanes.reduce((best, lane) => {
+        // Near there, and facing whoever it is.
+        const ahead = Math.sin(lane.heading) * (stop.at[0] - lane.x) + Math.cos(lane.heading) * (stop.at[1] - lane.z);
+        const d = Math.hypot(lane.x - dx, lane.z - dz) + (ahead < 0 ? 60 : 0) + Math.abs(lane.y) * 4;
+        return d < (best?.d ?? 90) && stands(lane) ? { d, lane } : best;
+      }, null)?.lane;
+      if (!spot) return false;
+      if (roof.on) toggleRoof();
+      if (overhead.on) land();
+      vehicle.place(spot.x, spot.z, spot.heading, spot.y);
+      marks.lift();
+      smoke?.clear();
+      quiet();
+      drive();
+      leads.choose(id);
+      jolt = reduced ? 0 : 0.7;
+      return true;
     },
     hold(isHeld) {
       chase.hold(isHeld);
@@ -944,6 +1039,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       crunch.dispose();
       zip.dispose();
       slam.dispose();
+      leads.dispose();
       tearing.dispose();
       ride.dispose();
       picture.clear();

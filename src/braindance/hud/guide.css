@@ -1,0 +1,85 @@
+/* src/braindance/hud/guide.css: who to find, where they are, and their name
+   when they are found (Guide.jsx, CityMap.jsx, Cast.jsx). By the same hand as
+   the rest (hand.css): flat ink, one colour, hard edges. */
+.bd-face { display: inline-grid; place-items: center; flex: none; background-repeat: no-repeat; background-color: var(--sheet-2); border: 3px solid var(--ink); box-sizing: content-box; }
+.bd-face.is-sign { font: 700 1rem/1 "Chakra Petch", sans-serif; }
+
+/* ---- who to look for ------------------------------------------------------- */
+.bd-lead {
+  position: absolute;
+  top: 1.4rem;
+  left: 50%;
+  display: flex;
+  align-items: stretch;
+  color: #fff;
+  background: var(--sheet);
+  box-shadow: 0 0 0 4px var(--ink), 6px 7px 0 4px var(--bd-volt);
+  opacity: 0;
+  transform: translate(-50%, -140%);
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.12s;
+}
+.bd-lead.is-shown { opacity: 1; transform: translate(-50%, 0); }
+.bd-lead-body { display: grid; align-content: center; min-width: 13.5rem; padding: 0.2rem 1rem 0.3rem 0.9rem; }
+.bd-lead-kicker { font: 700 0.75rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: 0.04em; color: var(--bd-volt); }
+.bd-lead-name { font: 700 1.35rem/1.1 "Chakra Petch", sans-serif; white-space: nowrap; }
+.bd-lead-way { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.1rem; font: 600 0.875rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-lead-way svg { width: 0.95rem; height: 0.95rem; fill: var(--bd-volt); transform: rotate(var(--turn, 0deg)); transition: transform 0.16s; }
+.bd-lead-map { display: grid; grid-auto-flow: column; align-items: center; align-content: center; gap: 0.35rem; padding: 0 0.9rem; font: 600 0.875rem/1 "JetBrains Mono Variable", ui-monospace, monospace; background: var(--ink); }
+.bd-lead-map b { font-size: 1.15rem; color: var(--bd-volt); }
+.bd-lead-map kbd { margin-left: 0.4rem; }
+
+/* Their mark in the city: a face on a point, or at the picture's edge turned
+   the way they are. */
+.bd-tag { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; }
+.bd-tag.is-shown { opacity: 1; }
+.bd-tag-body { position: absolute; left: 0; bottom: 14px; display: flex; align-items: center; background: var(--bd-volt); transform: translateX(-50%); box-shadow: 0 0 0 3px var(--ink); }
+.bd-tag-far { padding: 0 0.6rem; font: 700 0.9375rem/1 "JetBrains Mono Variable", ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.bd-tag-point { position: absolute; left: -10px; top: -14px; width: 20px; height: 20px; fill: var(--bd-volt); stroke: var(--ink); stroke-width: 3; paint-order: stroke; transform: rotate(180deg); }
+.bd-tag.is-off .bd-tag-body { bottom: auto; top: 0; transform: translate(-50%, -50%); }
+.bd-tag.is-off .bd-tag-point { left: -13px; top: -13px; width: 26px; height: 26px; transform: rotate(var(--turn, 0rad)) translateY(-46px); }
+.bd-hud.is-roof :is(.bd-lead, .bd-tag), .bd-hud:is(.is-panel, .is-photo) :is(.bd-lead, .bd-tag) { opacity: 0; visibility: hidden; transition: none; }
+
+/* ---- a name across the picture --------------------------------------------- */
+.bd-cast { position: absolute; left: 6vw; bottom: 17vh; }
+.bd-cast-name { position: relative; width: fit-content; margin: 0; font: 700 clamp(3.4rem, 8.2vw, 8rem)/0.95 "Chakra Petch", sans-serif; font-style: italic; text-transform: uppercase; color: #fff; animation: bd-paint 0.25s steps(3, start); }
+.bd-cast-name > span { position: relative; -webkit-text-stroke: 0.13em var(--ink); paint-order: stroke fill; text-shadow: 0.04em 0.05em 0 var(--ink), 0.06em 0.08em 0 var(--ink); }
+.bd-cast-name > svg { position: absolute; left: -9%; top: 8%; width: 122%; height: 108%; fill: var(--bd-volt); transform: rotate(-2deg); }
+.bd-cast-line { width: fit-content; margin: 0.5rem 0 0 0.6rem; padding: 0.25rem 0.8rem; font: 700 1.125rem/1.3 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #fff; box-shadow: 0 0 0 3px var(--ink); animation: bd-paint 0.3334s steps(4, start) 0.08s backwards; }
+
+/* ---- the city's map -------------------------------------------------------- */
+.bd-atlas { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; gap: 1.6rem; padding: 1.6rem 2rem; background: rgb(4 5 15 / 0.86); pointer-events: auto; animation: bd-paint 0.25s steps(3, start); }
+.bd-atlas-map { position: relative; flex: none; height: min(100%, 58rem); aspect-ratio: 610 / 830; box-shadow: 0 0 0 6px var(--ink), -8px 9px 0 6px var(--bd-teal); }
+.bd-atlas-map canvas { display: block; width: 100%; height: 100%; }
+.bd-atlas-pins { position: absolute; inset: 0; }
+.bd-pin { position: absolute; left: calc(50% + var(--u) * 100%); top: calc(50% + var(--v) * 100%); padding: 0; border: 0; background: none; transform: translate(-50%, -50%); cursor: pointer; }
+.bd-pin .bd-face { display: grid; transition: transform 0.12s; }
+.bd-pin.is-met .bd-face { filter: grayscale(0.85) brightness(0.72); }
+.bd-pin.is-goal { z-index: 2; }
+.bd-pin.is-goal .bd-face { outline: 4px solid var(--bd-volt); transform: scale(1.22); }
+.bd-atlas-side { display: flex; flex-direction: column; width: min(38rem, 48vw); max-height: min(100%, 58rem); color: #fff; }
+.bd-atlas-side header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.8rem; }
+.bd-atlas-side h2 { margin: 0; font: 700 2.2rem/1 "Chakra Petch", sans-serif; }
+.bd-atlas-side header p { margin: 0; font: 600 0.9375rem/1 "JetBrains Mono Variable", ui-monospace, monospace; }
+.bd-atlas-side header b { font-size: 1.5rem; color: var(--bd-volt); }
+.bd-atlas-side ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.bd-atlas-side li { display: flex; background: var(--sheet); box-shadow: inset 0 0 0 3px var(--ink); }
+.bd-atlas-side li:is(.is-over, :focus-within) { background: var(--sheet-2); }
+.bd-atlas-side li.is-goal { box-shadow: inset 8px 0 0 var(--bd-volt); }
+.bd-atlas-who { display: grid; flex: 1; grid-template-columns: auto 1fr auto; gap: 0 0.8rem; align-items: center; padding: 0.5rem 0.8rem 0.55rem 1.1rem; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.bd-atlas-faces { display: flex; grid-row: 1 / 3; }
+.bd-atlas-faces .bd-face + .bd-face { margin-left: -14px; }
+.bd-atlas-name { font: 700 1.15rem/1.15 "Chakra Petch", sans-serif; }
+.bd-atlas-where { grid-column: 2; font: 500 0.875rem/1.3 "Barlow", system-ui, sans-serif; color: #dde0ec; }
+.bd-atlas-state { grid-row: 1 / 3; grid-column: 3; font: 700 0.8125rem/1 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--bd-volt); white-space: nowrap; }
+.bd-atlas-side li.is-met .bd-atlas-state { color: #9fe8c8; }
+.bd-atlas-drop { align-self: center; margin-right: 0.7rem; padding: 0.45rem 0.7rem; font: 700 0.8125rem/1.15 "JetBrains Mono Variable", ui-monospace, monospace; color: #fff; background: var(--sheet-2); border: 0; white-space: nowrap; cursor: pointer; }
+.bd-atlas-drop:is(:hover, :focus-visible) { color: var(--ink); background: var(--bd-volt); }
+.bd-atlas-side footer { display: flex; align-items: center; justify-content: space-between; margin-top: 0.9rem; font: 500 0.9375rem/1.3 "Barlow", system-ui, sans-serif; }
+.bd-atlas-side footer label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.bd-atlas-side footer input { width: 1.1rem; height: 1.1rem; accent-color: var(--bd-volt); }
+.bd-atlas :focus-visible { outline: 3px solid var(--bd-volt); outline-offset: 2px; }
+
+/* The mouse let go: how to have it back. */
+.bd-take { position: absolute; left: 50%; bottom: 7.2rem; padding: 0.4rem 0.9rem; font: 700 0.9375rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: var(--bd-volt); box-shadow: 0 0 0 3px var(--ink); transform: translateX(-50%); }
+.bd-hud:is(.is-panel, .is-photo, .is-roof) .bd-take { display: none; }
+@media (prefers-reduced-motion: reduce) { .bd-lead, .bd-lead-way svg, .bd-pin .bd-face { transition: none; } .bd-cast-name, .bd-cast-line, .bd-atlas { animation: none; } }

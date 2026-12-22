@@ -27,6 +27,8 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // crowds it, and the nearest it comes to the car's middle.
 const PITCH = 9 * DEG;
 const RADIUS = 6.2;
+const LEVEL = 3 * DEG;
+const UP = 34 * DEG; // how far the hand can look up over the road
 const FOCUS = 1; // metres over the ground
 const STEEPER = [0, 14 * DEG, 30 * DEG, 48 * DEG, 66 * DEG];
 const NEAR = 3.4;
@@ -88,7 +90,7 @@ export function createKick(reduced) {
 }
 
 export function createChase(nav, { reduced = false } = {}) {
-  const hand = { yaw: 0, pitch: PITCH, held: false, idle: 9 };
+  const hand = { yaw: 0, pitch: PITCH, held: false, idle: 9, wait: 1.2 };
   let yaw = 0;
   let radius = RADIUS;
   let out = RADIUS;
@@ -122,8 +124,17 @@ export function createChase(nav, { reduced = false } = {}) {
     },
     drag(dx, dy) {
       hand.yaw -= dx * 0.005;
-      hand.pitch = clamp(hand.pitch + dy * 0.004, 3 * DEG, 62 * DEG);
+      hand.pitch = clamp(hand.pitch + dy * 0.004, -UP, 62 * DEG);
       hand.idle = 0;
+      hand.wait = 1.2;
+    },
+    /** The mouse, held by nothing: the same, finer, and it is left where it
+     *  was put a while longer before the road has the picture again. */
+    look(dx, dy) {
+      hand.yaw -= dx * 0.0024;
+      hand.pitch = clamp(hand.pitch + dy * 0.002, -UP, 62 * DEG);
+      if (Math.abs(dx) + Math.abs(dy) > 0) hand.idle = 0;
+      hand.wait = 2.4;
     },
     hold(held) {
       hand.held = held;
@@ -163,7 +174,7 @@ export function createChase(nav, { reduced = false } = {}) {
       const speed = Math.abs(car.v);
       // The hand's swing goes back to nothing once the car is under way.
       hand.idle = hand.held || still ? 0 : hand.idle + dt;
-      if (!still && !hand.held && hand.idle > 1.2 && speed > 1.5) {
+      if (!still && !hand.held && hand.idle > hand.wait && speed > 1.5) {
         const back = Math.exp(-dt * 2.4);
         hand.yaw = wrap(hand.yaw) * back;
         hand.pitch = PITCH + (hand.pitch - PITCH) * back;
@@ -200,7 +211,7 @@ export function createChase(nav, { reduced = false } = {}) {
       let bestAt = 0;
       const az = yaw + hand.yaw + (ASIDE + ARC * Math.abs(swing)) * aside;
       for (const more of STEEPER) {
-        const pitch = Math.min(80 * DEG, Math.max(1 * DEG, hand.pitch - LOW * low - ASIDE_LOW * off + ARC_UP * arc) + more);
+        const pitch = Math.min(80 * DEG, Math.max(1 * DEG, Math.max(hand.pitch, LEVEL) - LOW * low - ASIDE_LOW * off + ARC_UP * arc) + more);
         want.x = focus.x + Math.sin(az) * Math.cos(pitch) * reach;
         want.y = focus.y + Math.sin(pitch) * reach;
         want.z = focus.z + Math.cos(az) * Math.cos(pitch) * reach;
@@ -214,7 +225,7 @@ export function createChase(nav, { reduced = false } = {}) {
       const k = fresh || dt <= 0 ? 1 : 1 - Math.exp(-dt * 6);
       lift += (bestAt - lift) * (bestAt > lift ? 1 - Math.exp(-dt * 14) : k * 0.5);
       if (fresh || dt <= 0) lift = bestAt;
-      const pitch = Math.min(80 * DEG, Math.max(1 * DEG, hand.pitch - LOW * low - ASIDE_LOW * off + ARC_UP * arc) + lift);
+      const pitch = Math.min(80 * DEG, Math.max(1 * DEG, Math.max(hand.pitch, LEVEL) - LOW * low - ASIDE_LOW * off + ARC_UP * arc) + lift);
       // The line again at the pitch it is at, for how far out it may be.
       want.x = focus.x + Math.sin(az) * Math.cos(pitch) * reach;
       want.y = focus.y + Math.sin(pitch) * reach;
@@ -228,6 +239,8 @@ export function createChase(nav, { reduced = false } = {}) {
       // Looking a little ahead of the car, so it sits low in the frame.
       const lead = (1.6 + Math.min(3, speed * 0.06)) * (1 - off) - ASIDE_LOOK * off - ARC_LOOK * arc;
       pose.target.set(car.x + fx * lead + fz * swing * SWING * (1 - off), car.y + 1.05 + 0.12 * low, car.z + fz * lead - fx * swing * SWING * (1 - off));
+      // Looked up past level, it stays where it is over the road and tips.
+      if (hand.pitch < LEVEL) pose.target.y += Math.tan(LEVEL - hand.pitch) * pose.position.distanceTo(pose.target);
       pose.fov = 55 + WIDEN * rush;
       pose.shift = 0;
       if (reduced) return 0;

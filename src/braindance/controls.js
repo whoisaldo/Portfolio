@@ -92,6 +92,18 @@ export function useControls(engineRef, on) {
         return;
       }
       if (e.roam?.on) {
+        if (key === "Tab" && bd.mode !== "photo") {
+          handled();
+          if (!event.repeat) e.roam.toggleMap();
+          return;
+        }
+        if (bd.atlas) {
+          if (key === "Escape") {
+            handled();
+            e.roam.toggleMap();
+          }
+          return;
+        }
         if (bd.mode !== "photo" && e.roam.key(event.code, true, event.repeat)) {
           handled();
           return;
@@ -186,8 +198,9 @@ export function useControls(engineRef, on) {
       if (roam?.on && roam.key(event.code, false)) event.preventDefault();
     };
     const onBlur = () => engine()?.roam?.release();
-    // On foot a click on the city holds the mouse (pointer lock); the
-    // browser lets it go on Esc, and the store is told either way.
+    // In free roam the mouse is the player's head (pointer lock, asked for
+    // as they start and by a click on the city); the browser lets it go on
+    // Esc, and the store is told either way.
     const onLock = () => set({ locked: Boolean(document.pointerLockElement) });
     document.addEventListener("keydown", onKey);
     document.addEventListener("keyup", onKeyUp);
@@ -201,6 +214,32 @@ export function useControls(engineRef, on) {
       if (document.pointerLockElement) document.exitPointerLock?.();
     };
   }, [engineRef, on]);
+}
+
+/** Take the mouse for looking with. The browser may say no (it wants a click
+ *  first): then the next click on the city asks again. */
+export function takeMouse() {
+  const city = document.querySelector(".bd-look");
+  if (!city || document.pointerLockElement || !window.matchMedia?.("(pointer: fine)").matches) return;
+  try {
+    city.requestPointerLock?.()?.catch?.(() => {});
+  } catch {
+    // No lock here: a drag looks instead.
+  }
+}
+
+/** The mouse is the player's for as long as they play: taken as free roam
+ *  begins and as a panel over it closes, given back while one is up. */
+export function useMouse(on) {
+  const state = useBd();
+  const playing = on && state.roam !== "off" && !state.atlas && !state.journal && !state.help && state.open === null && state.mode !== "photo" && state.hud;
+  useEffect(() => {
+    if (!playing) {
+      if (document.pointerLockElement) document.exitPointerLock?.();
+      return;
+    }
+    takeMouse();
+  }, [playing]);
 }
 
 /**
@@ -226,16 +265,9 @@ export function pointerHandlers(engineRef) {
       const e = engineRef.current;
       // A press on a clue scans it; anywhere else it grabs the view.
       down = { id: event.pointerId, x: event.clientX, y: event.clientY, scanning: Boolean(bd.hover) };
-      // On foot, a click that is not a scan holds the mouse for looking
+      // In free roam a click that is not a scan takes the mouse for looking
       // (Esc lets it go). Held, a click only scans.
-      if (bd.roam === "walk" && bd.mode !== "photo" && !document.pointerLockElement && !down.scanning) {
-        try {
-          const asked = event.currentTarget.requestPointerLock?.();
-          asked?.catch?.(() => {});
-        } catch {
-          // No lock here: a drag looks instead.
-        }
-      }
+      if (bd.roam !== "off" && bd.mode !== "photo" && !down.scanning) takeMouse();
       try {
         if (!document.pointerLockElement) event.currentTarget.setPointerCapture?.(event.pointerId);
       } catch {

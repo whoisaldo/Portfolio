@@ -12,6 +12,9 @@ import Timeline from "./Timeline";
 import Markers from "./Markers";
 import ScanCard from "./ScanCard";
 import Toasts from "./Toasts";
+import Guide from "./Guide";
+import CityMap from "./CityMap";
+import Cast from "./Cast";
 import Journal from "./Journal";
 import Minimap from "./Minimap";
 import Radio from "./Radio";
@@ -79,6 +82,9 @@ function Help() {
   );
 }
 
+// (A finger has no mouse to give.)
+const FINE = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: fine)").matches);
+
 export default function Hud({ engineRef }) {
   const state = useBd();
   const handlers = React.useMemo(() => pointerHandlers(engineRef), [engineRef]);
@@ -89,7 +95,7 @@ export default function Hud({ engineRef }) {
     <>
       <div className={`bd-look ${state.mode === "edit" ? "is-edit" : ""} ${state.hover ? "is-scan" : ""} ${state.roam === "walk" ? "is-walk" : ""}`} {...handlers} aria-hidden="true" />
       <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""} ${state.roof ? "is-roof" : ""} ${state.help ? "is-help" : ""} ${state.help || state.journal ? "is-panel" : ""}`} style={{ "--place": place }}>
-        {state.locked && <span className="bd-cross" aria-hidden="true" />}
+        {state.locked && state.roam === "walk" && <span className="bd-cross" aria-hidden="true" />}
         <Markers engineRef={engineRef} />
         {!roaming && <TitleCard />}
         <Header engineRef={engineRef} />
@@ -97,6 +103,9 @@ export default function Hud({ engineRef }) {
         <Radio engineRef={engineRef} />
         {roaming ? <Roam engineRef={engineRef} /> : <Timeline engineRef={engineRef} clues={windows} />}
         {roaming && <Rearview engineRef={engineRef} />}
+        {roaming && <Guide engineRef={engineRef} />}
+        {roaming && <Cast />}
+        {roaming && !state.locked && !state.pad && !state.atlas && FINE && <span className="bd-take">{ROAM.take}</span>}
         {!roaming && <Tutorial />}
         <Call />
         <EditHint />
@@ -106,6 +115,7 @@ export default function Hud({ engineRef }) {
         <Journal engineRef={engineRef} windows={windows} />
         <Toasts />
         <Help />
+        {roaming && <CityMap engineRef={engineRef} />}
         <button type="button" className="bd-help-btn" data-bd-ui="" onClick={() => set({ help: !bd.help, journal: false })} aria-label="Controls">
           ?
         </button>
