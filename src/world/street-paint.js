@@ -105,8 +105,8 @@ export function painter() {
       outer.forEach((p, i) => {
         const q = outer[(i + 1) % 8];
         const [s, t] = [inner[i], inner[(i + 1) % 8]];
-        m.quad(P(p, face), P(q, face), P(t, face), P(s, face), i === 0 || i === 7 ? ink.frameLit : i === 4 || i === 3 ? ink.frameDark : ink.frame);
-        m.quad(P(s, face), P(t, face), P(t.map((x) => x * 0.996), out - 0.005), P(s.map((x) => x * 0.996), out - 0.005), i === 4 ? ink.frameLit : ink.ink);
+        m.quad(P(s, face), P(t, face), P(q, face), P(p, face), i === 0 || i === 7 ? ink.frameLit : i === 4 || i === 3 ? ink.frameDark : ink.frame);
+        m.quad(P(s.map((x) => x * 0.996), out - 0.005), P(t.map((x) => x * 0.996), out - 0.005), P(t, face), P(s, face), i === 4 ? ink.frameLit : ink.ink);
         m.quad(P(p, face), P(q, face), P(q, out - deep), P(p, out - deep), i === 0 ? ink.frameLit : i === 4 ? ink.ink : ink.frameDark);
       });
       m.quad(P([-a, -b], out - 0.02), P([a, -b], out - 0.02), P([a, b], out - 0.02), P([-a, b], out - 0.02), back);

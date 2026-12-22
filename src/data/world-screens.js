@@ -15,7 +15,7 @@ export const worldScreens = {
   inks: {
     ink: "#302f32", // #0b0d18
     frame: "#4d464f", // #2e2438
-    frameLit: "#6f6573", // #5e4e68
+    frameLit: "#786d7e", // #6a5876
     frameDark: "#373336", // #15101c
     wall: "#595b5f", // #3c414c
     wallLit: "#6f737c", // #5b6272
@@ -67,7 +67,7 @@ export const worldScreens = {
     cyanCore: "#ceffff", // #c8fbff
     neonOrange: "#fe8157", // #ff6a2a
     neonOrangeCore: "#ffe7a0", // #ffe08a
-    red: "#c54f59", // #e0283c
+    red: "#ec6168", // #ff3f4c
     white: "#ffffff", // #f8fff4
     titleYellow: "#fff65a", // #ffee2e
     titleGold: "#dbab49", // #e8a80a

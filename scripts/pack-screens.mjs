@@ -40,7 +40,7 @@ const PICTURES = {
 
 const INKS = {
   // The frames, the walls and the ceiling under the deck.
-  ink: "#0b0d18", frame: "#2e2438", frameLit: "#5e4e68", frameDark: "#15101c",
+  ink: "#0b0d18", frame: "#2e2438", frameLit: "#6a5876", frameDark: "#15101c",
   wall: "#3c414c", wallLit: "#5b6272", wallDark: "#22262f",
   planter: "#6d6f86", planterDark: "#454860",
   bench: "#a8541c", benchLit: "#d88a2c", benchDark: "#4e2410",
@@ -56,7 +56,7 @@ const INKS = {
   // Tubes, lamps, and the light they throw.
   tube: "#fff6a0", tubeEdge: "#ffe93a", pink: "#ff2f9e", pinkCore: "#ffc0e4",
   strip: "#fff4dc", green: "#5cf0a8", amber: "#ff9a4a", cyan: "#22e0ff", cyanCore: "#c8fbff",
-  neonOrange: "#ff6a2a", neonOrangeCore: "#ffe08a", red: "#e0283c", white: "#f8fff4",
+  neonOrange: "#ff6a2a", neonOrangeCore: "#ffe08a", red: "#ff3f4c", white: "#f8fff4",
   titleYellow: "#ffee2e", titleGold: "#e8a80a", mint: "#9fdcb4", ice: "#bfe0ee", pale: "#e6f2ff", lemon: "#e6f03c",
 };
 

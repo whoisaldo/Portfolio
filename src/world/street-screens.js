@@ -33,7 +33,7 @@ const TURN = Math.PI / 2;
 // screen: it pans, cuts and tears; 0 a poster).
 const ADS = {
   arms: { shape: 3.125, live: 1, near: [0.36, 0.3, 0.42, 0.42] },
-  water: { shape: 3.125, live: 1, near: [0.12, 0.02, 0.26, 0.26] },
+  water: { shape: 3.125, live: 1, near: [0.08, 0, 0.34, 0.34] },
   eye: { shape: 1.86, live: 1, near: [0.5, 0.25, 0.4, 0.4] },
   tales: { shape: 2.76, live: 1, near: [0.02, 0.05, 0.36, 0.36] },
   medics: { shape: 2 / 3, live: 0 },
@@ -56,7 +56,7 @@ function underDeck(m, pictures, glow) {
     m.at([x, 0, z], UNDER.yaw + LEAN);
     m.box(-2.72, 0.14, -0.5, 2.72, 1.2, 0, wall, 1);
     m.box(-2.78, 1.1, -0.55, 2.78, 1.22, 0.05, [ink.wallLit, ink.planter, ink.wallDark]);
-    m.frame(0, 2.22, 5.2, 1.664, { bar: 0.15, deep: 0.36, out: 0.1, notch: true });
+    m.frame(0, 2.22, 5.2, 1.664, { bar: 0.19, deep: 0.36, out: 0.1, notch: true });
     pictures.push({ ad, at: [0, 2.22, 0.1], w: 5.2, base: m.basis() });
     // Its bench: a slab with a lit top, on dark feet.
     m.box(-1.05, 0.44, 0.2, 1.05, 0.56, 0.66, [ink.bench, ink.benchLit, ink.benchDark]);
@@ -415,6 +415,7 @@ export function createStreetScreens(scene, shared, { reduced = false, reflectLay
     mesh.material.name = mesh.name;
     mesh.matrixAutoUpdate = false;
     mesh.layers.enable(reflectLayer);
+    mesh.visible = false;
     scene.add(mesh);
   }
   let gone = false;
@@ -435,6 +436,12 @@ export function createStreetScreens(scene, shared, { reduced = false, reflectLay
         asked = null;
       });
       return asked;
+    },
+    /** Every wall they hang on is standing (the districts stream in): show
+     *  them, once the paintings are here too. */
+    async show() {
+      await this.load();
+      for (const mesh of meshes) mesh.visible = true;
     },
     dispose() {
       gone = true;

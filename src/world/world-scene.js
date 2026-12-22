@@ -1863,6 +1863,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       }
     }
     revealTowersIfReady(true);
+    void streetScreens?.show();
     if (!disposed && city) {
       await construction.run(async () => {
         await between();

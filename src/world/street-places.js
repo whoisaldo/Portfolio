@@ -6,15 +6,15 @@ const TURN = Math.PI / 2;
 /** Where the city's posters hang: which, its middle in world metres, the way
  *  it faces (0 is +z, a quarter turn +x), and how wide it is. */
 export const PLACES = [
-  { ad: "medics", at: [-16.9, 10.6, -9.6], yaw: 0, w: 4.5 },
+  { ad: "medics", at: [-16.9, 10.6, -8.5], yaw: 0, w: 4.5 },
   { ad: "medics", at: [17.6, 11.4, -470.3], yaw: 2 * TURN, w: 4.6 },
   { ad: "eye", at: [18.1, 9.6, -187.5], yaw: 0, w: 6.6, sign: "kiroshi" },
   { ad: "eye", at: [103.9, 9.8, -168.4], yaw: 2 * TURN, w: 6.6, sign: "kiroshi" },
-  { ad: "tales", at: [18.8, 22.6, -45.3], yaw: 2 * TURN, w: 8 },
+  { ad: "tales", at: [137, 10.6, -9.4], yaw: 0, w: 7.4 },
   { ad: "tales", at: [-61.7, 11.6, -168.4], yaw: 2 * TURN, w: 7.8 },
   { ad: "mil", at: [-97.2, 15, -78.2], yaw: 0, w: 4.4 },
-  { ad: "mil", at: [17.2, 11.6, -9.6], yaw: 0, w: 4.4 },
-  { ad: "moon", at: [-13.6, 14, 19.5], yaw: TURN, w: 5 },
+  { ad: "mil", at: [17.2, 11.6, -9.1], yaw: 0, w: 4.4 },
+  { ad: "moon", at: [-12.8, 14, 19.5], yaw: TURN, w: 5 },
   { ad: "moon", at: [-63, 17, -343.6], yaw: 2 * TURN, w: 5.2 },
   { sign: "hotel", at: [20.5, 12.5, -513.7], yaw: 0, w: 8.6 },
   { sign: "hotel", at: [103.2, 9.3, -9.6], yaw: 0, w: 7.6 },
