@@ -30,6 +30,7 @@ import { preloadAds } from "./ads.js";
 import { preloadAdverts } from "./materials.js";
 import { preloadLogos } from "./logos.js";
 import { createCover } from "./cover.js";
+import { createDaylight } from "./daylight.js";
 import { createKoi, preloadKoi } from "./koi.js";
 import { createPlazaKoi } from "./plaza-koi.js";
 import { createNcart } from "./ncart.js";
@@ -310,6 +311,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let heroes = null;
   let streetScreens = null;
   let cover = null;
+  // Night, day and dusk (daylight.js): the drawn city's alone.
+  let daylight = null;
   let crowd = null;
   let steam = null;
   // (load: what compileFor asked the GPU for as the city was finished.)
@@ -380,6 +383,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     cover = createCover(renderer, LIGHT_BOUNDS, { size: tier === "phone" ? 1024 : 2048 });
     cover.render(c.root);
     rain.setCover(cover);
+    if (cel && tier === "high") daylight = createDaylight(renderer, shared, LIGHT_BOUNDS, { reduced });
     bolt = createBolt(scene, shared);
     const shelter = c.anchors.get("anchor_shelter_garage");
     const size = shelter?.extras?.size;
@@ -950,7 +954,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const storm = { next: 14 + Math.random() * 16, pulses: [], t: 0 };
   const _strikeDir = new THREE.Vector3();
   const flash = (dt) => {
-    if (reduced) return;
+    if (reduced || (daylight && daylight.night < 1)) return;
     storm.t += dt;
     if (storm.t >= storm.next) {
       storm.t = 0;
@@ -989,7 +993,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }
     shared.uBass.value = bass;
     shared.uLevel.value = level;
-    shared.uHaze.value += ((env.haze ? 1 : 0) - shared.uHaze.value) * Math.min(1, dt * 4);
+    // (The wet air is the night's: glsl.js has the day's and the dusk's own.)
+    shared.uHaze.value += ((env.haze && !(daylight && daylight.name !== "night") ? 1 : 0) - shared.uHaze.value) * Math.min(1, dt * 4);
     if (city) {
       city.setSignsVisible(env.signs);
       city.setWet(env.wet);
@@ -1061,6 +1066,41 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       for (const node of hidden) node.visible = true;
     }
   };
+  // The hour (daylight.js), once a frame. By day nothing that is only light
+  // is drawn at all, and nothing blooms but the sun; at dusk a sign has a
+  // tight halo and no more.
+  const lightOnly = new Set();
+  // (One district's clipped shrubs, cards no material was ever made for: a
+  // black block each at night, and by day cut to leaves as a planter's are.)
+  const shrubs = new Map();
+  let litPacks = -1;
+  let lightsOut = false;
+  const lightUp = () => {
+    daylight.update(city.root, performance.now() / 1000, packsIn.length);
+    const { x: day, y: dusk } = shared.uSun.value;
+    post.bloom.intensity = 0.55 * (1 - 0.8 * day - 0.45 * dusk);
+    post.bloom.luminanceMaterial.threshold = 0.9 + 0.3 * day + 0.2 * dusk;
+    const sun = day + dusk > 0;
+    if (sun && litPacks !== packsIn.length) {
+      litPacks = packsIn.length;
+      let leaf = null;
+      scene.traverse((o) => {
+        for (const m of [].concat(o.material ?? [])) {
+          if (m.name === "plant" && m.isShaderMaterial && m.vertexShader.includes("instanceMatrix;")) leaf ??= m;
+          if (m.name === "NCW_plant") shrubs.set(o, { night: m });
+          if (!m.visible || lightOnly.has(m) || !(m.blending === THREE.AdditiveBlending || m.blendSrc === THREE.DstColorFactor) || /spark|over|shout|smoke/.test(o.name)) continue;
+          lightOnly.add(m);
+          m.visible = !lightsOut;
+        }
+      });
+      for (const s of shrubs.values()) if (leaf) s.sun ??= new THREE.ShaderMaterial({ name: "shrub", uniforms: leaf.uniforms, vertexShader: leaf.vertexShader.replace("instanceMatrix", "mat4(1.0)"), fragmentShader: leaf.fragmentShader, side: THREE.DoubleSide });
+    }
+    for (const [mesh, s] of shrubs) mesh.material = (sun && s.sun) || s.night;
+    if (lightsOut !== day > 0.5) {
+      lightsOut = day > 0.5;
+      for (const m of lightOnly) m.visible = !lightsOut;
+    }
+  };
   const draw = (dt, flow = dt) => {
     const began = performance.now();
     renderer.info.reset();
@@ -1073,12 +1113,14 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     applyGarageState(dt);
     camera.updateMatrixWorld();
     city?.visibility.prepare(camera);
-    rain?.update(flow, camera, env.wet);
+    if (daylight) lightUp();
+    const night = !daylight || daylight.night > 0.5;
+    rain?.update(flow, camera, env.wet && night);
     rain?.setCameraVelocity(shutter.fresh ? motion.vel : ZERO);
     bolt?.update();
     shafts?.update(shared.uHaze.value);
     // Searchlights: off the page, or in a directed frame that asks.
-    searchlights?.update(directed ? !!directed.searchlights : stage.view !== "page", shared.uHaze.value);
+    searchlights?.update(night && (directed ? !!directed.searchlights : stage.view !== "page"), shared.uHaze.value);
     koi?.update(flow);
     plazaKoi?.update();
     ncart?.update();
@@ -2643,6 +2685,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     skyline?.dispose();
     rain?.dispose();
     cover?.dispose();
+    daylight?.dispose();
     bolt?.dispose();
     traffic?.dispose();
     car?.dispose();
@@ -2787,6 +2830,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     },
     renderDirected,
     placeCamera,
+    /** Go to "night", "day" or "dusk" (the drawn city's alone, daylight.js);
+     *  with nothing given, which it is. */
+    light(name) {
+      if (name) daylight?.go(name, performance.now() / 1000);
+      return daylight?.name ?? "night";
+    },
     pause,
     resume,
     setQuality,

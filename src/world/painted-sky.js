@@ -15,12 +15,18 @@
 // 1400 and 2200 m from the city's middle, so the rows slide against each
 // other as the car moves; the stars and the clouds go with the eye.
 //
+// By day and at dusk (uSun, daylight.js) it is the same sky painted again: by
+// day three hard bands of cyan about a blown-out sun with no disc, pale flat
+// clouds and three rows of hazy teal with no light in them, at dusk the
+// sunset low in the west and lamps lit in the rows; no star and no moon.
+//
 // The pictures are masks (scripts/pack-sky.mjs) and the edges are cut here,
 // so they are hard at any size. They are fetched after the first frame is
 // up, at low priority, and only by this file: until they land there is the
 // sky without its clouds or its far rows.
 import * as THREE from "three";
 import { CLOUDS, INKS, STRIPS, worldPaintedSkyUrl } from "../data/world-sky.js";
+import { pot } from "./cel-paint.js";
 import { DRAWN_MOON } from "./moon.js";
 import { bitmapTexture } from "./pictures.js";
 
@@ -72,6 +78,8 @@ const SKY = [
 const DRIFT = [0.022 * DEG, 0.045 * DEG];
 const STARS = 60;
 
+const ink = (hex) => vec(pot(hex));
+const WHITE = "vec3(1.22, 1.24, 1.2)";
 const vec = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
 
 const SKY_VERTEX = /* glsl */ `
@@ -91,6 +99,8 @@ const SKY_FRAGMENT = /* glsl */ `
   uniform vec3 uContactTo;
   uniform float uContactSize;
   uniform float uContact;
+  uniform vec2 uSun;
+  uniform vec3 uSunTo;
   varying vec3 vDir;
   ${DRAWN_MOON}
   float dice(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -118,6 +128,45 @@ const SKY_FRAGMENT = /* glsl */ `
     }
     return col;
   }
+  // How far round the sky b is from a, in degrees.
+  float round_(vec3 a, vec3 b) { return degrees(acos(clamp(dot(normalize(a.xz + 1e-5), normalize(b.xz)), -1.0, 1.0))); }
+  // The day: how deep the blue is goes by how far from the sun and how high,
+  // cut in three; the sun is a hole in it.
+  vec3 daySky(vec3 dir, float el, float turn) {
+    float off = degrees(acos(clamp(dot(dir, uSunTo), -1.0, 1.0)));
+    float deep = off * 0.45 + el * 0.8 + 5.0 * cut(turn, 13.0, 5.0) + 2.0 * cut(turn, 41.0, 9.0);
+    vec3 col = ${ink("#d8fff6")};
+    col = mix(col, ${ink("#6ffef0")}, over(38.0, deep));
+    col = mix(col, ${ink("#3df3ea")}, over(70.0, deep));
+    col = mix(col, ${ink("#1fe6e0")}, over(96.0, deep));
+    col = mix(${WHITE}, col, over(17.0, off + 4.0 * cut(turn, 23.0, 2.0)));
+    // Three thin upright streaks of light far off, broken as lettering is.
+    for (int i = 0; i < 3; i++) {
+      float at = (i == 0 ? -101.0 : i == 1 ? -72.0 : -9.0);
+      float lean = i == 1 ? -0.05 : 0.07;
+      float x = mod(degrees(atan(dir.z, dir.x)) - at + 180.0, 360.0) - 180.0 - el * lean;
+      float wide = i == 0 ? 0.95 : 0.5;
+      float glyph = floor(el / 1.3);
+      float k = 1.0 - over(wide * (0.8 + 0.4 * dice(glyph + float(i) * 7.0)), abs(x));
+      k *= step(0.24, dice(glyph * 3.1 + float(i))) * (1.0 - over(i == 0 ? 47.0 : 34.0, el));
+      col = mix(col, ${WHITE}, k * 0.6);
+    }
+    return col;
+  }
+  // The dusk: five flats from the light low in the west to a violet overhead,
+  // the light standing higher the nearer the sun.
+  vec3 duskSky(vec3 dir, float el, float turn) {
+    float near = 1.0 - smoothstep(10.0, 120.0, round_(dir, uSunTo));
+    float up = el / mix(0.62, 1.7, near) + 2.4 * cut(turn, 17.0, 5.0) + 1.0 * cut(turn, 53.0, 9.0);
+    vec3 col = ${ink("#ffd9a8")};
+    col = mix(col, ${ink("#f0ae82")}, over(8.0, up));
+    col = mix(col, ${ink("#d98a6a")}, over(15.0, up));
+    col = mix(col, ${ink("#a0655f")}, over(24.0, up));
+    col = mix(col, ${ink("#74505f")}, over(35.0, up));
+    col = mix(col, ${ink("#54405e")}, over(48.0, up));
+    float off = degrees(acos(clamp(dot(dir, uSunTo), -1.0, 1.0)));
+    return mix(vec3(1.25, 1.12, 0.86), col, over(15.0, off + 5.0 * cut(turn, 29.0, 2.0)));
+  }
   void main() {
     vec3 dir = normalize(vDir);
     float el = asin(clamp(dir.y, -1.0, 1.0)) * 57.29578;
@@ -132,6 +181,12 @@ const SKY_FRAGMENT = /* glsl */ `
       vec4 moon = drawnMoon(vec2(dot(dir, side), dot(dir, cross(side, uMoonTo))) / uMoonSize);
       col = mix(col, moon.rgb, moon.a * (1.0 - uContact));
     }
+    float sun = min(uSun.x + uSun.y, 1.0);
+    if (sun > 0.0) {
+      vec3 lit = uSun.x > 0.0 ? daySky(dir, el, turn) : vec3(0.0);
+      if (uSun.y > 0.0) lit = mix(lit, duskSky(dir, el, turn), uSun.y / (uSun.x + uSun.y));
+      col = mix(col, lit, sun);
+    }
     // Below the horizon, what is past the last building: the ground, flat,
     // and the streets across it while they are more than a line.
     if (dir.y < 0.0) {
@@ -140,6 +195,7 @@ const SKY_FRAGMENT = /* glsl */ `
       vec2 off = abs(fract(p + 0.5) - 0.5) * 46.0;
       float street = 1.0 - over(6.0, min(off.x, off.y));
       vec3 ground = mix(${vec(INKS.ground)}, ${vec(INKS.road)}, street * (1.0 - smoothstep(500.0, 800.0, away)));
+      ground = mix(ground, mix(mix(${ink("#8fd8d2")}, ${ink("#d5dcbf")}, street), mix(${ink("#6b4a48")}, ${ink("#3c3238")}, street), uSun.y / max(uSun.x + uSun.y, 1e-3)), sun);
       col = mix(col, ground, over(0.0, -dir.y));
     }
     gl_FragColor = vec4(col, 1.0);
@@ -197,6 +253,7 @@ const CARD_FRAGMENT = /* glsl */ `
   uniform sampler2D uArt;
   uniform float uIn;
   uniform float uLit;
+  uniform vec2 uSun;
   varying vec2 vUv;
   varying vec4 vKind;
   varying float vK;
@@ -209,18 +266,20 @@ const CARD_FRAGMENT = /* glsl */ `
     return mix(dice(vec2(row, floor(x))), dice(vec2(row, floor(x) + 1.0)), smoothstep(0.0, 1.0, fract(x)));
   }
   void main() {
+    float sun = min(uSun.x + uSun.y, 1.0);
+    float dusk = uSun.y / max(uSun.x + uSun.y, 1e-3);
     if (vKind.x < 0.5) {
       // Four points, their sides drawn in.
       vec2 p = abs(vUv - 0.5) * 2.0;
       float d = sqrt(p.x) + sqrt(p.y);
-      float a = 1.0 - smoothstep(0.92, 1.0, d);
+      float a = (1.0 - smoothstep(0.92, 1.0, d)) * (1.0 - sun);
       if (vK * a < 0.01) discard;
       gl_FragColor = vec4(${vec(INKS.star)}, a);
       return;
     }
     if (vKind.x > 2.5) {
       vec2 p = vUv * 2.0 - 1.0;
-      float a = clamp((0.9 - length(p)) / max(fwidth(p.x) * 1.4, 1e-4) + 0.5, 0.0, 1.0) * vK * uIn;
+      float a = clamp((0.9 - length(p)) / max(fwidth(p.x) * 1.4, 1e-4) + 0.5, 0.0, 1.0) * vK * uIn * (1.0 - uSun.x);
       if (a < 0.01) discard;
       gl_FragColor = vec4(${vec(INKS.lamp)}, a);
       return;
@@ -243,6 +302,10 @@ const CARD_FRAGMENT = /* glsl */ `
     if (vKind.x < 1.5) {
       col = mix(${vec(INKS.cloud)}, mix(${vec(INKS.underFar)}, ${vec(INKS.under)}, vK), cutout(m.g, 0.5));
       if (abs(vKind.y - uLit) < 0.5) col = ${vec(INKS.flash)};
+      if (sun > 0.0) {
+        float under = cutout(m.g, 0.5);
+        col = mix(col, mix(mix(${ink("#e4fff8")}, ${ink("#b4f4ec")}, under), mix(${ink("#7d5665")}, ${ink("#f0a47c")}, under), dusk), sun);
+      }
     } else {
       vec3 front = vKind.y < 0.5 ? ${vec(INKS.city[0])} : vKind.y < 1.5 ? ${vec(INKS.city[1])} : ${vec(INKS.city[2])};
       vec3 side = vKind.y < 0.5 ? ${vec(INKS.side[0])} : vKind.y < 1.5 ? ${vec(INKS.side[1])} : ${vec(INKS.side[2])};
@@ -250,6 +313,14 @@ const CARD_FRAGMENT = /* glsl */ `
       float second = cutout(m.g, 0.5);
       col = mix(front, side, second * (1.0 - window));
       col = mix(col, mix(${vec(INKS.amber)}, ${vec(INKS.cyan)}, second) * (vKind.y < 0.5 ? 1.0 : 0.8), window);
+      if (sun > 0.0) {
+        // (Its second side is the one the light is on.)
+        vec3 day = vKind.y < 0.5 ? ${ink("#8fd8d2")} : vKind.y < 1.5 ? ${ink("#a9e6de")} : ${ink("#c4f3ea")};
+        vec3 eve = vKind.y < 0.5 ? ${ink("#6b4650")} : vKind.y < 1.5 ? ${ink("#966060")} : ${ink("#c98a72")};
+        day = mix(day, day * 1.13, second);
+        eve = mix(mix(eve, eve * 1.3, second), ${ink("#ffb868")}, window * step(vKind.y, 1.5) * step(0.5, dice(floor(vUv * 300.0))));
+        col = mix(col, mix(day, eve, dusk), sun);
+      }
     }
     gl_FragColor = vec4(col, a);
   }
@@ -357,6 +428,8 @@ export function createPaintedSky(scene, shared, { reduced = false, moonUniforms 
     uContactTo: { value: new THREE.Vector3(1, 0, 0) },
     uContactSize: { value: 1 },
     uContact: { value: 0 },
+    uSun: shared.uSun,
+    uSunTo: shared.uSunTo,
   };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(2200, 32, 16), new THREE.ShaderMaterial({
     uniforms: domeUniforms,
@@ -374,6 +447,7 @@ export function createPaintedSky(scene, shared, { reduced = false, moonUniforms 
     uArt: { value: null },
     uIn: { value: 0 },
     uLit: { value: -1 },
+    uSun: shared.uSun,
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -456,7 +530,7 @@ export function createPaintedSky(scene, shared, { reduced = false, moonUniforms 
         contact.subVectors(moonUniforms.uMoonC.value, camera.position);
         domeUniforms.uContactSize.value = Math.min(1, (moonUniforms.uMoonR.value * 0.4) / contact.length());
         domeUniforms.uContactTo.value.copy(contact.normalize());
-        moonUniforms.uShow.value = k;
+        moonUniforms.uShow.value = k * (1 - Math.min(1, shared.uSun.value.x + shared.uSun.value.y));
         moonCard.visible = k > 0;
       }
       domeUniforms.uContact.value = k;

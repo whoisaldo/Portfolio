@@ -499,7 +499,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 col = ((uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0 ? celFloor(albedo, light, vWorld) : celLit(albedo, light, vWorld)) + (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
           // (A manhole's lid, drawn, is one tone up from the tar round it: lit
           // as steel is it was a black hole in the road.)
-          if (uCel > 0.0 && uKind > 0 && vProp < 0.5 && n.y > 0.9 && vWorld.y > 0.01 && vWorld.y < 0.03) col = vec3(0.0660, 0.0720, 0.0890);
+          if (uCel > 0.0 && uKind > 0 && vProp < 0.5 && n.y > 0.9 && vWorld.y > 0.01 && vWorld.y < 0.03) col = mix(vec3(0.0660, 0.0720, 0.0890), col, sunOut(vWorld));
           // And at a grazing angle every edge holds a little of the haze
           // behind it, so a dark shape stands off the dark behind it.
           vec3 V = normalize(uCam - vWorld);

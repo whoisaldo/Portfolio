@@ -65,6 +65,8 @@ export const bd = {
   // the S4) or "walk" (on foot). `roamLoading` is how far its first load
   // has got, 0..1, or null when nothing is loading.
   roam: "off",
+  // The light over it: "night", "day" or "dusk" (src/world/daylight.js).
+  light: "night",
   roamLoading: null,
   // The two bikers are on the S4's tail (roam/chase-bikers.js).
   chase: false,

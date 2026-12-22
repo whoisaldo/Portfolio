@@ -1,11 +1,13 @@
 // src/braindance/roam/crunch.js: what a hit sounds like in free roam.
 //
 // Made on the braindance's own bus (audio.js), so its mute, its volume and
-// its layers have it as they have the engine. A hit is dull: a thump, a
-// panel's few notes that do not agree with each other and are choked at
-// once, and a burst of low noise. A scrape is the same noise through two
-// narrow bands that never sit still, up and down with how fast it rubs.
-const NOTES = [118, 187, 263, 391, 548];
+// its layers have it as they have the engine. A hit is a deep thump, sheet
+// metal folding in three quick bites, a panel's notes that do not agree with
+// each other ringing on after it, and from a hard one bits landing on the
+// road. A scrape is noise through three narrow bands that never sit still,
+// the lowest of them the body of it, up and down with how fast it rubs.
+// (harness: crunch.mjs renders each to a file and measures it.)
+const NOTES = [173, 311, 487, 742, 1130, 1710, 2590];
 
 export function createCrunch(audio) {
   if (!audio) return { hit() {}, thump() {}, scrape() {}, dispose() {} };
@@ -20,7 +22,7 @@ export function createCrunch(audio) {
   loop.loop = true;
   const level = ac.createGain();
   level.gain.value = 0;
-  const bands = [[1250, 5, 0.9], [2900, 7, 0.55]].map(([frequency, q, gain]) => {
+  const bands = [[560, 3, 1.5], [1350, 4, 1], [2900, 7, 0.3]].map(([frequency, q, gain]) => {
     const f = ac.createBiquadFilter();
     f.type = "bandpass";
     f.frequency.value = frequency;
@@ -42,8 +44,8 @@ export function createCrunch(audio) {
   grate.start();
   let was = 0;
 
-  const drop = (from, to, dur, gain, type = "sine") => {
-    const t = ac.currentTime;
+  const drop = (from, to, dur, gain, type = "sine", after = 0) => {
+    const t = ac.currentTime + after;
     const o = ac.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(from, t);
@@ -56,14 +58,15 @@ export function createCrunch(audio) {
     o.start(t);
     o.stop(t + dur + 0.02);
   };
-  const burst = (frequency, dur, gain) => {
-    const t = ac.currentTime;
+  const burst = (frequency, dur, gain, after = 0, type = "lowpass", q = 0.7) => {
+    const t = ac.currentTime + after;
     const s = ac.createBufferSource();
     s.buffer = noise;
     const f = ac.createBiquadFilter();
-    f.type = "lowpass";
+    f.type = type;
+    f.Q.value = q;
     f.frequency.setValueAtTime(frequency, t);
-    f.frequency.exponentialRampToValueAtTime(frequency * 0.25, t + dur);
+    f.frequency.exponentialRampToValueAtTime(frequency * (type === "lowpass" ? 0.25 : 0.7), t + dur);
     const g = ac.createGain();
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -75,21 +78,24 @@ export function createCrunch(audio) {
   return {
     /** Metal into something, `k` 0..1 by how hard. */
     hit(k) {
-      drop(92, 38, 0.2 + 0.14 * k, 0.1 + 0.22 * k);
-      burst(900 + 1500 * k, 0.12 + 0.16 * k, 0.07 + 0.17 * k);
-      NOTES.forEach((note, n) => drop(note * (0.95 + 0.1 * Math.random()), note * 0.93, 0.07 + (0.2 * k) / (1 + n * 0.5), (0.02 + 0.045 * k) / (1 + n * 0.3), "triangle"));
+      drop(96, 36, 0.3 + 0.25 * k, 0.12 + 0.26 * k);
+      burst(700 + 900 * k, 0.16 + 0.2 * k, 0.12 + 0.2 * k);
+      [0, 0.036, 0.085].forEach((after, n) => burst((1500 - n * 380) * (0.9 + 0.2 * Math.random()), 0.07 + 0.07 * k, (0.22 + 0.5 * k) / (1 + n * 0.35), after, "bandpass", 1.4));
+      NOTES.forEach((note, n) => drop(note * (0.95 + 0.1 * Math.random()), note * 0.96, (0.22 + 0.55 * k) / (1 + n * 0.18), (0.022 + 0.06 * k) / (1 + n * 0.22), "triangle", 0.004 * n));
+      if (k > 0.5) for (let n = 0; n < 6; n++) burst(2200 + 2600 * Math.random(), 0.03 + 0.03 * Math.random(), 0.16 * k * (1 - n * 0.12), 0.16 + n * 0.075 + 0.05 * Math.random(), "bandpass", 6);
     },
     /** Two wheels back on the road. */
     thump(k) {
-      drop(78, 42, 0.16, 0.08 + 0.12 * k);
-      burst(420, 0.1, 0.05 + 0.06 * k);
+      drop(84, 40, 0.24, 0.14 + 0.2 * k);
+      burst(520, 0.14, 0.12 + 0.14 * k);
+      drop(236, 218, 0.12, 0.02 + 0.03 * k, "triangle", 0.012);
     },
     /** Rubbing along something, 0 (nothing) to 1, told every frame. */
     scrape(k) {
       if (k === was) return;
       was = k;
       const t = ac.currentTime;
-      level.gain.setTargetAtTime(k > 0 ? 0.05 + 0.13 * k : 0, t, k > 0 ? 0.02 : 0.05);
+      level.gain.setTargetAtTime(k > 0 ? 0.16 + 0.42 * k : 0, t, k > 0 ? 0.02 : 0.05);
       loop.playbackRate.setTargetAtTime(0.7 + 0.5 * k, t, 0.05);
     },
     dispose() {

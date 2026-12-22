@@ -704,7 +704,8 @@ kbd {
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
 }
 /* The radio and the ? sit just over the bar, which is shorter than the timeline. */
-.bd-hud.is-roam .bd-radio, .bd-hud.is-roam .bd-help-btn { bottom: 5.6rem; }
+.bd-hud.is-roam .bd-radio, .bd-hud.is-roam .bd-help-btn { bottom: 6rem; }
+@media (min-width: 1280px) { .bd-roam-keys { flex-wrap: nowrap; gap: 0.35rem 0.8rem; font-size: 0.82rem; } .bd-roam { gap: 1.2rem; } }
 .bd-hud.is-roam .bd-help { bottom: 8.1rem; }
 
 /* ---- photo mode ---- */
@@ -839,3 +840,11 @@ kbd {
 .bd-call-head { font-family: "JetBrains Mono Variable", ui-monospace, monospace; font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bd-teal); }
 .bd-call-name { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 1.15rem; text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { .bd-call.is-ringing .bd-call-icon { animation: none; } }
+
+/* By day and at dusk the street behind the HUD is pale: what it writes stands
+   on flat ink and not on the picture. */
+.bd-hud.is-sunlit .bd-rec,
+.bd-hud.is-sunlit .bd-chapter-title,
+.bd-hud.is-sunlit .bd-layer-name { width: fit-content; background: #070a1c; box-shadow: 0 0 0 0.4rem #070a1c; }
+.bd-hud.is-sunlit .bd-radio { background: #070a1c; box-shadow: 0 0 0 0.5rem #070a1c; }
+.bd-hud.is-sunlit .bd-roam { background: #070a1c; }

@@ -669,7 +669,8 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
             // (It turns, or he has had his time: he drops back.)
             if (r.beside > r.stay || turning > REACT || braking || v4 < 5 || r.t > 6 || (r.t > 1 && r.gap > 30)) {
               r.mode = "ride";
-              attack = 6 + 4 * random();
+              // (Not let up to it, he tries again soon.)
+              attack = r.struck ? 6 + 4 * random() : 1.5;
             }
           }
           r.raise = toward(r.raise, raise, dt * 3.4);
