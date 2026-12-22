@@ -274,3 +274,28 @@ test("the same at 30, 60 and 144 frames a second, within a tenth", () => {
     }
   }
 });
+
+// Four cars as a crash left them round it, each [x, z, yaw].
+const BOXES = {
+  "a neighbour in the way of the one ahead": [[0.35, 4.94, 0.12], [2.24, 1.64, 0.1], [-2.31, -0.02, 0.1], [-2.15, 6.89, 0.61]],
+  "one across the nose": [[1.14, 4.57, -0.58], [2.29, -0.52, 0.11], [-2.34, 1.08, -0.11], [2.22, 8.16, -0.72]],
+  "one as far as a shove goes": [[-0.4, 5.11, 0.55], [2.33, 1.26, -0.05], [-2.37, 0.39, -0.07], [-1.81, 7.79, 0.38]],
+};
+test("boxed in, whatever is round the S4 gives as well, and W has it out", () => {
+  for (const [name, box] of Object.entries(BOXES)) {
+    const s = street({ parked: box.map(([x, z, yaw]) => ({ x, z, yaw })) });
+    s.run(6, HELD);
+    assert.ok(Math.hypot(s.car.x, s.car.z) > 5, `${name}: ${Math.hypot(s.car.x, s.car.z)} m on after 6 s`);
+  }
+});
+
+test("held fast, it saves up no speed", () => {
+  const s = street({ parked: [[0.22, 5.01, 1.03], [2.21, -0.31, -0.09], [-2.32, 0.14, -0.06], [-1.05, 8.42, -0.85]].map(([x, z, yaw]) => ({ x, z, yaw })), walls: [[-9, -5.2, -40, 60], [5.2, 9, -40, 60]] });
+  let still = 0;
+  let was = [0, 0];
+  s.run(6, HELD, () => {
+    still = Math.hypot(s.car.x - was[0], s.car.z - was[1]) < 0.01 ? still + 1 : 0;
+    was = [s.car.x, s.car.z];
+    if (still > 15) assert.ok(Math.abs(s.car.v) < 2, `standing still at ${s.car.v} m/s`);
+  });
+});

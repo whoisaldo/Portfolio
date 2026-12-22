@@ -40,8 +40,10 @@ export const THROWN = { near: 3, far: 6, turn: 70 * DEG };
 // One the S4 leans on with the throttle held (yield.js `shoulder`): how long
 // that takes to begin, how far one hold of it can push a car on from where it
 // was, how far round, how fast along and what share of that it goes aside at.
+// Boxed in: how long the S4 is held up before all of it gives, and how far
+// round a car goes then.
 export const LEAN = 0.25; // seconds
-export const SHOVED = { far: 4.4, turn: 14 * DEG, most: 3.1, gains: 6, aside: 0.8 };
+export const SHOVED = { far: 4.4, turn: 14 * DEG, most: 3.1, gains: 6, aside: 0.8, waits: 0.6, boxed: 60 * DEG };
 export const GRIP = 40; // m/s2 it scrubs its shove off at
 export const BACK = 3; // seconds it takes to come back to its line
 export const SETTLE = 3.5; // and stands, its hazards on, before it does

@@ -1158,6 +1158,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     ncart?.update();
     megabuilding?.update();
     trauma?.update();
+    post.setBrush(shared.uHero.value, trauma?.craft);
     heroes?.update();
     crew?.update();
     faraday?.update();

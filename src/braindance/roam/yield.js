@@ -201,11 +201,15 @@ export function createYield(traffic, nav = null) {
   };
 
   // What the S4 leans on: the car, where they meet, seconds since they last
-  // did, and how fast it is being pushed.
-  const lean = { m: null, x: 0, z: 0, since: 0, v: 0 };
+  // did, and how fast it is being pushed. `held`: seconds the S4 has got
+  // nowhere from (atX, atZ) for all that; `boxed`: for so long that whatever
+  // is round it gives as well, until it is out.
+  const lean = { m: null, x: 0, z: 0, since: 0, v: 0, held: 0, atX: 0, atZ: 0, boxed: false };
   let pushed = [];
   // The S4 and two metres of road ahead of it.
   const way = { x: 0, y: 0, z: 0, fx: 0, fz: 1, hl: 3.36, hw: 1 };
+  // And the S4 itself, which one beside it is not pushed into.
+  const s4 = { x: 0, z: 0, fx: 0, fz: 1, hl: 2.36, hw: 0.92 };
   const cornerIn = (one, o) => {
     for (const l of [-one.hl, one.hl]) for (const w of [-one.hw, one.hw]) if (clear(o, one.x + one.fx * l + one.fz * w, one.z + one.fz * l - one.fx * w, 0.05)) return true;
     return false;
@@ -238,11 +242,16 @@ export function createYield(traffic, nav = null) {
     const stand = (x, z, yaw) => {
       Object.assign(at, { y: m.y, hl: m.hl, hw: m.hw });
       offLine(m, x, z, yaw, at);
+      if (row && meet(at, s4) && Math.hypot(at.x - s4.x, at.z - s4.z) < Math.hypot(m.x - s4.x, m.z - s4.z)) return "wall";
       return inWay(m);
     };
     if (s.phase !== "push") {
       s.most = { ...s.most, far: Math.max(s.most.far, Math.hypot(s.x, s.z) + SHOVED.far), turn: Math.max(s.most.turn, SHOVED.turn) };
       Object.assign(s, { phase: "push", pushed: true, side: 0, round: Math.max(Math.abs(s.yaw), SHOVED.turn), crossed: false, spin: 0, back: 0 });
+    }
+    if (lean.boxed) {
+      s.most.far = Math.max(s.most.far, Math.hypot(s.x, s.z) + 1);
+      s.round = Math.max(s.round, SHOVED.boxed);
     }
     if (aside) {
       // Off centre it goes the way it is pushed; else out of the way the S4
@@ -280,10 +289,15 @@ export function createYield(traffic, nav = null) {
       return false;
     };
     if (go(v, s.side)) return v;
-    // The next in the row is pushed on before it, slower.
+    // The next in the row is pushed on before it, slower. (Boxed in, so is
+    // one beside it, away from it.)
     let on = 0;
-    if (met?.hl && !met.fixed && row < 4 && (met.x - m.x) * dx + (met.z - m.z) * dz > 0.7 * Math.hypot(met.x - m.x, met.z - m.z)) {
-      on = shoulder(met, dx, dz, v * 0.75, dt, 0, 0, 0, 0, row + 1);
+    const tox = met?.hl ? met.x - m.x : 0;
+    const toz = met?.hl ? met.z - m.z : 0;
+    const to = Math.hypot(tox, toz) || 1;
+    const next = tox * dx + toz * dz > 0.7 * to;
+    if (met?.hl && !met.fixed && row < 4 && (next || lean.boxed)) {
+      on = shoulder(met, next ? dx : tox / to, next ? dz : toz / to, v * 0.75, dt, 0, 0, 0, 0, row + 1);
       if (on && go(on, s.side)) return on;
     }
     if (aside) {
@@ -307,9 +321,19 @@ export function createYield(traffic, nav = null) {
     // it goes for as long as it is in the S4's way.
     const { car } = player;
     Object.assign(way, { x: car.x + fx, y: car.y, z: car.z + fz, fx, fz });
+    Object.assign(s4, { x: car.x, z: car.z, fx, fz });
     if (lean.m && lean.since > 0.12 && !(lean.v && meet(way, lean.m))) lean.m = null;
-    if (!lean.m || !(car.press > LEAN) || player.afoot) lean.v = 0;
-    else {
+    if (!lean.m || !(car.press > LEAN) || player.afoot) {
+      lean.v = lean.held = 0;
+      lean.boxed = false;
+    } else {
+      // (Out is a car's width and more from where it was held.)
+      const got = Math.hypot(car.x - lean.atX, car.z - lean.atZ);
+      if (!lean.held || got > (lean.boxed ? 2 : 0.3)) {
+        Object.assign(lean, { atX: car.x, atZ: car.z, held: 0, boxed: false });
+      }
+      lean.held += dt;
+      if (lean.held > SHOVED.waits) lean.boxed = true;
       const was = lean.v;
       lean.v = Math.min(SHOVED.most, was + SHOVED.gains * dt);
       // (One that is across the road has further to go.)
