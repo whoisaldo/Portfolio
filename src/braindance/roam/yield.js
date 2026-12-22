@@ -21,6 +21,10 @@
 // behind it, and comes back to its line once the way is clear; a parked one
 // stays where it was left.
 //
+// Leant on with the throttle held it gives too (`shoulder`): it is pushed
+// along and swung aside until the S4 is by, and in a row each pushes the one
+// ahead of it.
+//
 // traffic.js gives the cars (`cars()`); this sets `late` and `held` on the
 // ones it holds up and `shove` on the ones it has moved, and nothing else of
 // theirs. On the way back to the recording every car is put on time and in
@@ -28,7 +32,7 @@
 import * as THREE from "three";
 import { KINDS, BIKES, FIXED } from "../../world/traffic-park.js";
 import { CAR } from "./nav.js";
-import { MOVING, PARKED, THROWN, createShove, launch, lever, moveShove, offWall, share } from "./collide.js";
+import { GRIP, LEAN, MOVING, PARKED, SETTLE, SHOVED, THROWN, createShove, launch, lever, moveShove, offWall, share } from "./collide.js";
 
 const SPACING = 2; // metres between the places a car looks at down its line
 const LOOKS = 14;
@@ -150,6 +154,15 @@ export function createYield(traffic, nav = null) {
     }
     return false;
   };
+  // Whether the map has `m` stand at `at`.
+  const onRoad = (m) => {
+    if (!nav) return true;
+    for (let k = -1; k <= 1; k++) {
+      const d = k * (m.hl - m.hw);
+      if (!nav.fits(at.x + at.fx * d, at.z + at.fz * d, m.hw * 0.9, m.y, CAR, 0.6)) return false;
+    }
+    return true;
+  };
   /** Carry a car on with its shove, and put it where that has it. */
   const carry = (m, dt) => {
     const s = m.shove;
@@ -159,20 +172,12 @@ export function createYield(traffic, nav = null) {
     let ran = null;
     // (Two that already touched, as in a queue, may part.)
     const stuck = offLine(m, s.x, s.z, s.yaw, at) && s.phase === "slide" ? others(m) : null;
-    const onRoad = (x, z, yaw) => {
-      offLine(m, x, z, yaw, at);
-      if (!nav) return true;
-      for (let k = -1; k <= 1; k++) {
-        const d = k * (m.hl - m.hw);
-        if (!nav.fits(at.x + at.fx * d, at.z + at.fz * d, m.hw * 0.9, m.y, CAR, 0.6)) return false;
-      }
-      return true;
-    };
     const goingX = s.vx;
     const goingZ = s.vz;
     const stopped = moveShove(s, dt, (x, z, yaw) => {
       ran = null;
-      if (!onRoad(x, z, yaw)) return false;
+      offLine(m, x, z, yaw, at);
+      if (!onRoad(m)) return false;
       ran = others(m, stuck);
       return !ran && !(s.most.near && corners(m, stuck));
     }, (x, z, yaw) => {
@@ -183,7 +188,7 @@ export function createYield(traffic, nav = null) {
     // Into the one behind it, which goes on with most of what it had.
     if (stopped > 3 && ran) send(ran, goingX * 0.6, goingZ * 0.6, 0);
     s.brake = m.v !== undefined && s.phase && s.phase !== "back" ? 1 : 0;
-    s.hazard = m.v !== undefined && Boolean(s.phase);
+    s.hazard = Boolean(s.phase) && (m.v !== undefined || (Boolean(s.pushed) && s.back < SETTLE));
     if (!s.phase) m.shove = m.slot.shove = null;
     offLine(m, s.x, s.z, s.yaw, m);
   };
@@ -192,6 +197,126 @@ export function createYield(traffic, nav = null) {
     m.shove ??= m.slot.shove = createShove(m.v === undefined ? PARKED : MOVING);
     launch(m.shove, vx, vz, by);
     m.shove.hazard = m.v !== undefined;
+  };
+
+  // What the S4 leans on: the car, where they meet, seconds since they last
+  // did, and how fast it is being pushed.
+  const lean = { m: null, x: 0, z: 0, since: 0, v: 0 };
+  let pushed = [];
+  // The S4 and two metres of road ahead of it.
+  const way = { x: 0, y: 0, z: 0, fx: 0, fz: 1, hl: 3.36, hw: 1 };
+  const cornerIn = (one, o) => {
+    for (const l of [-one.hl, one.hl]) for (const w of [-one.hw, one.hw]) if (clear(o, one.x + one.fx * l + one.fz * w, one.z + one.fz * l - one.fx * w, 0.05)) return true;
+    return false;
+  };
+  const meet = (one, o) => boxes(one, o) || cornerIn(one, o) || cornerIn(o, one);
+  // (How many of a car's corners are off the road.)
+  const kerbed = (c) => {
+    let n = 0;
+    if (nav) for (const l of [-c.hl, c.hl]) for (const w of [-c.hw, c.hw]) if (!nav.fits(c.x + c.fx * l + c.fz * w, c.z + c.fz * l - c.fx * w, 0.05, c.y, CAR, 0.6)) n++;
+    return n;
+  };
+  /** The car in the way of `m` standing at `at`; "wall" if it is not a car,
+   *  null if nothing is. (One it already touches may be left, not entered.) */
+  const inWay = (m) => {
+    if (!onRoad(m) || kerbed(at) > kerbed(m)) return "wall";
+    for (const all of [movers, parked]) for (const o of all) {
+      if (o === m || o.of || o.there === false || Math.abs(at.x - o.x) > 12 || Math.abs(at.z - o.z) > 12 || Math.abs(at.y - o.y) > 2 || !meet(at, o)) continue;
+      if (Math.hypot(at.x - o.x, at.z - o.z) < Math.hypot(m.x - o.x, m.z - o.z) || !meet(m, o)) return o;
+    }
+    return null;
+  };
+  /**
+   * Push a car on along (dx, dz) at `v` m/s for `dt`, `aside` as fast again
+   * to the side it has room on (0: only on, as the next one in a row). It
+   * turns about where it is pushed, (rx, rz) from its middle. Returns how
+   * fast it went along.
+   */
+  const shoulder = (m, dx, dz, v, dt, aside, rx = 0, rz = 0, steer = 0, row = 0) => {
+    const s = (m.shove ??= m.slot.shove = createShove(m.v === undefined ? PARKED : MOVING));
+    const stand = (x, z, yaw) => {
+      Object.assign(at, { y: m.y, hl: m.hl, hw: m.hw });
+      offLine(m, x, z, yaw, at);
+      return inWay(m);
+    };
+    if (s.phase !== "push") {
+      s.most = { ...s.most, far: Math.max(s.most.far, Math.hypot(s.x, s.z) + SHOVED.far), turn: Math.max(s.most.turn, SHOVED.turn) };
+      Object.assign(s, { phase: "push", pushed: true, side: 0, round: Math.max(Math.abs(s.yaw), SHOVED.turn), crossed: false, spin: 0, back: 0 });
+    }
+    if (aside) {
+      // Off centre it goes the way it is pushed; else out of the way the S4
+      // is steering, and where there is room for it.
+      const arm = lever(rx, rz, dx, dz);
+      const room = (w) => stand(s.x + dx * 1.2 + dz * 2.2 * w, s.z + dz * 1.2 - dx * 2.2 * w, s.yaw) === null;
+      const steered = Math.abs(steer) > 0.2 && Math.abs(arm) < 0.5 ? -Math.sign(steer) : 0;
+      if (!s.side) {
+        const to = steered || (arm < -0.12 ? -1 : 1);
+        s.side = room(to) || !room(-to) ? to : -to;
+      } else if (steered === -s.side && !s.crossed && room(steered)) {
+        s.crossed = true;
+        s.side = steered;
+      }
+    }
+    pushed.push(m);
+    let met = null;
+    const go = (on, w) => {
+      const across = w * aside * v;
+      let x = s.x + (dx * on + dz * across) * dt;
+      let z = s.z + (dz * on - dx * across) * dt;
+      // (As far as it goes it can still go round.)
+      const over = Math.max(1, Math.hypot(x, z) / s.most.far);
+      x /= over;
+      z /= over;
+      const turned = clamp(s.yaw + (across / Math.max(1.2, Math.hypot(rx, rz))) * dt, -s.round, s.round);
+      for (const yaw of [turned, s.yaw]) {
+        met = stand(x, z, yaw);
+        if (met) continue;
+        Object.assign(s, { vx: (x - s.x) / dt, vz: (z - s.z) / dt, x, z, yaw });
+        offLine(m, x, z, yaw, m);
+        return true;
+      }
+      s.vx = s.vz = 0;
+      return false;
+    };
+    if (go(v, s.side)) return v;
+    // The next in the row is pushed on before it, slower.
+    let on = 0;
+    if (met?.hl && !met.fixed && row < 4 && (met.x - m.x) * dx + (met.z - m.z) * dz > 0.7 * Math.hypot(met.x - m.x, met.z - m.z)) {
+      on = shoulder(met, dx, dz, v * 0.75, dt, 0, 0, 0, 0, row + 1);
+      if (on && go(on, s.side)) return on;
+    }
+    if (aside) {
+      if (go(0, s.side)) return 0;
+      if (!s.crossed) {
+        // No more room that side: the other, once.
+        s.crossed = true;
+        s.side = -s.side;
+        if (go(on || v, s.side)) return on || v;
+      }
+    }
+    if (go(v, 0)) return v;
+    return on && go(on, 0) ? on : 0;
+  };
+  /** The S4 has the throttle held against a car, or has let go of it. */
+  const leaning = (dt, player, fx, fz) => {
+    const before = pushed;
+    pushed = [];
+    lean.since += dt;
+    // It has the throttle held against it for long enough; and from then on
+    // it goes for as long as it is in the S4's way.
+    const { car } = player;
+    Object.assign(way, { x: car.x + fx, y: car.y, z: car.z + fz, fx, fz });
+    if (lean.m && lean.since > 0.12 && !(lean.v && meet(way, lean.m))) lean.m = null;
+    if (!lean.m || !(car.press > LEAN) || player.afoot) lean.v = 0;
+    else {
+      const was = lean.v;
+      lean.v = Math.min(SHOVED.most, was + SHOVED.gains * dt);
+      // (One that is across the road has further to go.)
+      const across = (lean.m.fx * fz - lean.m.fz * fx) ** 2;
+      shoulder(lean.m, fx, fz, (was + lean.v) / 2, dt, SHOVED.aside * (1 + 0.45 * across), lean.x - lean.m.x, lean.z - lean.m.z, car.steer);
+    }
+    // One no longer pushed stops where it is.
+    for (const { shove: s } of before) if (s?.phase === "push" && !pushed.some((m) => m.shove === s)) Object.assign(s, { phase: "slide", slow: GRIP, spin: 0 });
   };
   // The places a car looks at: `s` metres on down its line.
   const lx = new Float32Array(LOOKS);
@@ -308,6 +433,7 @@ export function createYield(traffic, nav = null) {
     stats.held = 0;
     stats.most = 0;
     if (dt <= 0) return;
+    leaning(dt, player, fx, fz);
 
     for (const m of movers) {
       const x = m.slot;
@@ -459,7 +585,7 @@ export function createYield(traffic, nav = null) {
    * carrying and sends the car off. Returns what comes off the S4 and
    * where: { off, closing, x, z, nx, nz }, or null if they are already parting.
    */
-  const strike = (body, x, z, vx, vz) => {
+  const strike = (body, x, z, vx, vz, heading = Math.atan2(vx, vz)) => {
     const { nx, nz } = body;
     const m = body.of ?? body;
     const own_ = (m.v ?? 0) * (m.rate ?? 0);
@@ -476,7 +602,10 @@ export function createYield(traffic, nav = null) {
     const atL = end ? Math.sign(l) * body.hl : clamp(mid(l, body.hl), -body.hl, body.hl);
     const atA = end ? clamp(mid(a, body.hw), -body.hw, body.hw) : Math.sign(a) * body.hw;
     Object.assign(hit, { closing, nx, nz, x: body.x + body.fx * atL - body.fz * atA, z: body.z + body.fz * atL + body.fx * atA });
-    if (closing < LEANT || m === own || m.fixed) {
+    // (Nor is one it is already shoving struck again.)
+    const ahead = m !== own && !m.fixed && nx * Math.sin(heading) + nz * Math.cos(heading) < -0.15;
+    if (ahead && (closing < LEANT || m === lean.m)) Object.assign(lean, { m, x: hit.x, z: hit.z, since: 0 });
+    if (closing < (m === lean.m ? 4 : LEANT) || m === own || m.fixed) {
       hit.off = m === own || m.fixed ? offWall(closing, Math.hypot(vx, vz)) : closing;
       return hit;
     }
@@ -503,6 +632,9 @@ export function createYield(traffic, nav = null) {
     frame,
     stats,
     strike,
+    /** The side of the S4 the car it is shoving goes off to (1 left, -1
+     *  right), or 0 if it is shoving none. */
+    shoving: () => (lean.v && lean.m?.shove?.side) || 0,
     /** The car just sent off at (x, y, z) goes 3 to 6 m, and 40 to 70 degrees
      *  round. */
     throw(x, y, z) {
@@ -565,6 +697,8 @@ export function createYield(traffic, nav = null) {
         m.slot.held = 0;
       }
       bodies.length = 0;
+      pushed = [];
+      lean.m = null;
     },
   };
 }
