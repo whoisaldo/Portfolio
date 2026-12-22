@@ -797,6 +797,14 @@ html[data-cel][data-world="on"] .on-city {
 /* On navy over a lit sign the two quietest greys were under 4.5 to 1. */
 html[data-cel][data-world="on"] .text-faint { color: rgb(236 234 228 / 0.62); }
 html[data-cel][data-world="on"] .text-dim { color: rgb(236 234 228 / 0.68); }
+/* And so were the darkest of the colours: each keeps its hue, no darker
+   than this. */
+html[data-cel][data-world="on"] .text-fuchsia { color: #ff5a9f; }
+html[data-cel][data-world="on"] :is(.text-accent, .group:hover .group-hover\:text-accent) { color: oklch(from rgb(var(--accent)) max(l, 0.68) c h); }
+html[data-cel][data-world="on"] #experience dd > span:first-child { color: oklch(from rgb(var(--accent)) max(l, 0.68) c h) !important; }
+/* (No hairlines over the city: one was drawn across the moon.) */
+html[data-cel][data-world="on"] section.world-clear > :not([data-glass]) .edge-rule { visibility: hidden; }
+html[data-cel][data-world="on"] section.world-clear { border-color: transparent; }
 /* A heading's ink: sixteen copies of it round itself, no blur in any. */
 html[data-cel][data-world="on"] [data-shot] :is(.prose-dark, .mono-label, h2, h3) { text-shadow: none; }
 html[data-cel][data-world="on"] :is(h1.font-display, [data-shot] h2.font-display:not([data-glass] *), .ink-type) {

@@ -199,7 +199,7 @@ function Screen({ p, index, total, expanded, shot, setShot, demo, setDemo, idBas
                   model's own header instead (DemoFrame.jsx). */}
               {!showDemo && (
                 <div className="absolute inset-x-0 top-0 flex items-center gap-3 p-4">
-                  <span className="mono-micro text-dim tabular-nums">{pad(index + 1)} / {pad(total)}</span>
+                  <span className="mono-micro text-dim tabular-nums on-city">{pad(index + 1)} / {pad(total)}</span>
                   <span
                     className="chamfer chamfer-sm mono-micro px-2 py-1 text-ink font-bold"
                     style={{ backgroundColor: "rgb(var(--accent))" }}
