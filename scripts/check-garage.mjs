@@ -842,10 +842,10 @@ await checkAsync("slow but steady model bytes are not a stall", async () => {
 await checkAsync("district inactivity retries once, with fresh requests and a finite failure budget", async () => {
   const source = readFileSync("src/world/world-scene.js", "utf8");
   const from = source.indexOf("    let nextPack = 0;");
-  const to = source.indexOf("    for (const [i, name] of PACKS.entries())", from);
+  const to = source.indexOf("    for (const [i, name] of order.entries())", from);
   const calls = new Map();
   const loads = runInNewContext(`(() => { ${source.slice(from, to)} return loads; })();`, {
-    PACKS: ["transient", "permanent", "http-failure"], tier: "high", disposed: false,
+    order: ["transient", "permanent", "http-failure"], tier: "high", disposed: false,
     retryStalledLoad: deadlineModule.retryStalledLoad,
     preloadPack: async (tier, name) => {
       const count = (calls.get(name) ?? 0) + 1; calls.set(name, count);
@@ -870,7 +870,7 @@ await checkAsync("the idle head start reuses the attempted S6 load even after a 
   let requests = 1, streamed = false;
   const failed = Promise.reject(new Error("S6 failed")); void failed.catch(() => {});
   runInNewContext(source.slice(from, to), {
-    disposed: false, tier: "high", idle: async () => {}, hasGaragePack: () => true,
+    disposed: false, tier: "high", alwaysDirected: false, idle: async () => {}, hasGaragePack: () => true,
     garageLoads: [Promise.resolve(), failed], carModels: { s6: {} }, GARAGE_PACK: "garage",
     prepareGarage: () => { requests++; return Promise.reject(new Error("do not restart a completed failure")); },
     preloadPack: async () => {}, preloadCar: async () => { requests++; },
@@ -878,6 +878,22 @@ await checkAsync("the idle head start reuses the attempted S6 load even after a 
   });
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(requests, 1); assert.equal(streamed, true);
+});
+
+await checkAsync("a drive starts the districts without waiting for the workshop, and asks for it once the first four are in", async () => {
+  const source = readFileSync("src/world/world-scene.js", "utf8");
+  const from = source.indexOf("    // The hero has its first frames.");
+  const to = source.indexOf("\n  };", from);
+  const events = [];
+  runInNewContext(source.slice(from, to), {
+    disposed: false, tier: "high", alwaysDirected: true, idle: async () => {}, hasGaragePack: () => true, garageLoads: null,
+    prepareGarage: () => { events.push("workshop"); return new Promise(() => {}); },
+    setTimeout, clearTimeout, streamPacks: () => { events.push("districts"); },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(events, ["districts"]);
+  const body = source.slice(source.indexOf("  const streamPacks = async () => {"), source.indexOf("  const releaseStreaming = () => {"));
+  assert.match(body, /if \(alwaysDirected && i === 4 && hasGaragePack\(tier\) && !garageLoads\) void prepareGarage\(\)/);
 });
 
 await checkAsync("after the intro the garage precedes the districts, which resume in order", async () => {
@@ -941,7 +957,7 @@ for (const mode of ["settled", "failed", "stalled"]) {
     let deadline;
     const load = () => mode === "stalled" ? new Promise(() => {}) : mode === "failed" ? Promise.reject(new Error("network")) : Promise.resolve();
     const context = {
-      disposed: false, tier: "high", idle: async () => {}, hasGaragePack: () => true, garageLoads: null,
+      disposed: false, tier: "high", alwaysDirected: false, idle: async () => {}, hasGaragePack: () => true, garageLoads: null,
       carModels: { s6: {} }, GARAGE_PACK: "garage", preloadPack: load, preloadCar: load,
       setTimeout: (fn, ms) => { assert.equal(ms, 4000); deadline = fn; return 1; }, clearTimeout() {},
       prepareGarage: () => { events.push("room requested"); context.garageLoads = [load(), load()]; return new Promise(() => {}); },
@@ -961,11 +977,11 @@ for (const mode of ["settled", "failed", "stalled"]) {
 await checkAsync("district downloads leave network capacity and continue past individual faults", async () => {
   const source = readFileSync("src/world/world-scene.js", "utf8");
   const from = source.indexOf("    let nextPack = 0;");
-  const to = source.indexOf("    for (const [i, name] of PACKS.entries())", from);
+  const to = source.indexOf("    for (const [i, name] of order.entries())", from);
   assert.ok(from >= 0 && to > from);
   const asked = [], release = new Map(), PACKS = Array.from({ length: 9 }, (_, i) => `district-${i}`);
   const loads = runInNewContext(`(() => { ${source.slice(from, to)} return loads; })();`, {
-    PACKS, tier: "high", disposed: false, retryStalledLoad: deadlineModule.retryStalledLoad,
+    order: PACKS, tier: "high", disposed: false, retryStalledLoad: deadlineModule.retryStalledLoad,
     preloadPack: (tier, name) => { asked.push(name); return new Promise((resolve, reject) => release.set(name, { resolve, reject })); },
   });
   assert.equal(asked.length, 3, "distant downloads leave connections for critical dependencies");
