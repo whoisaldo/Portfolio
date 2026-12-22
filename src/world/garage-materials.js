@@ -219,7 +219,11 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
             at.y = 3.0;
             const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
             vec3 hue = garageRoom(at) + vec3(1e-4);
-            light = mix(light, hue * dot(light, LUMA) / dot(hue, LUMA) * 0.78, uCel);
+            // (And ends on a cut, a pixel wide, not a fade.)
+            float l = dot(light, LUMA) * 0.78;
+            float cut = clamp(0.5 + (l - CEL_LIT) / max(fwidth(l), 1e-5), 0.0, 1.0);
+            if (l > 0.6) l = mix(0.7, 0.9, cut);
+            light = mix(light, hue * l / dot(hue, LUMA), uCel);
             albedo *= mix(1.0, 0.1, uCel);
           }
           vec3 col = cityFog(celLit(albedo, light), vWorld, 0.0);
