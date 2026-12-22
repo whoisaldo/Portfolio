@@ -36,6 +36,7 @@ import { createPlazaKoi } from "./plaza-koi.js";
 import { createNcart } from "./ncart.js";
 import { createMegabuilding } from "./megabuilding.js";
 import { createTrauma } from "./trauma.js";
+import { createRoofBulbs } from "./roof-bulbs.js";
 import { createHeroes } from "./heroes.js";
 import { createCrew, createFaraday } from "./crew.js";
 import { createCrossing } from "./crossing.js";
@@ -323,6 +324,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let megabuilding = null;
   let trauma = null;
   let heroes = null;
+  let bulbs = null;
   let crew = null;
   let faraday = null;
   let crossing = null;
@@ -521,6 +523,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // And the Trauma Team flyer that drifts past it.
     if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And the two on the roof over the avenue, where the city is drawn.
+    if (tier === "high" && cel) bulbs = createRoofBulbs(scene, { reflectLayer: REFLECT_LAYER });
     if (tier === "high" && cel) heroes = createHeroes(scene, shared, { reduced, page: !alwaysDirected });
     // Maine's crew, outside Jacked and Coke.
     if (tier === "high" && cel) crew = createCrew(scene, shared, { reduced });
@@ -2903,6 +2906,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     megabuilding?.dispose();
     trauma?.dispose();
     heroes?.dispose();
+    bulbs?.dispose();
     crew?.dispose();
     faraday?.dispose();
     crossing?.dispose();

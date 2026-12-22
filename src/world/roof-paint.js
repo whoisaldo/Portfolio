@@ -33,10 +33,14 @@ export const ROOF_PAINT = /* glsl */ `
     // Whose light it is: the club's pink, the door's and the bulbs' green, or
     // the clinic's white, which on a wet roof is lavender.
     vec3 hue = light / max(max(light.r, max(light.g, light.b)), 1e-4);
-    vec3 own = hue.g < 0.45 ? ${ink("#7c2a6c")} : (hue.b < 0.72 ? ${ink("#1c6a58")} : ${ink("#5f5f9c")});
+    vec3 own = hue.g < 0.45 ? ${ink("#7c2a6c")} : (hue.b < 0.72 ? ${ink("#174f55")} : ${ink("#5f5f9c")});
     c = mix(c, own, step(CEL_LIT, l));
-    float near_ = distance(p, ${at(DOOR)}) + rag * 0.25;
-    c = mix(c, ${ink("#3fc48e")}, step(near_, 1.5) * step(CEL_LIT, l));
+    // The lamp over the hut's door throws a cone down its wall and a pool
+    // at its foot.
+    vec3 lamp = p - ${at(DOOR)};
+    float wall = step(lamp.x, -0.75) * step(lamp.y, 0.0) * step(abs(lamp.z) + rag * 0.05, 0.22 - lamp.y * 0.46);
+    float pool = up * step(length(lamp.xz * vec2(0.8, 1.0)) + rag * 0.2, 1.7);
+    c = mix(c, ${ink("#3fc48e")}, max(wall * (1.0 - up), pool));
     return c * clamp(pow(v * 10.0, 0.22), 0.7, 1.2);
   }`;
 

@@ -369,6 +369,12 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
           thickness *= 0.55 + 0.9 * drag;
           density = smoothstep(0.0, 0.34, thickness) * min(1.0, vDensity * 2.4);
           paler = smoothstep(0.16, 0.5, thickness);
+          // (Over a roof there is nothing behind it to lose a round puff in.)
+          if (vRoof > 0.5) {
+            thickness *= 0.25 + 1.5 * smoothstep(0.35, 0.7, drag);
+            density = smoothstep(0.03, 0.42, thickness) * min(1.0, vDensity * 1.7);
+            paler = smoothstep(0.3, 0.7, thickness);
+          }
         }
         if (density < 0.003) discard;
         float thick = smoothstep(0.1, 0.7, body * held);

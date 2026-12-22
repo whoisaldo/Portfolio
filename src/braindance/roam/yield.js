@@ -53,6 +53,8 @@ const LEANT = 1.5; // m/s of closing under which a car is only leant on
 // than the car, how many seconds off; what it leaves between them, how far it
 // goes at most, how fast sideways, how far round, and how long it then waits.
 const OVER = { from: 6, closing: 4, sees: 0.8, room: 0.4, most: 2.8, pace: 4.5, gains: 14, turn: 0.14, after: 0.5 };
+const CROSSING = { sees: 1, room: 1.2, most: 4.6, pace: 7, after: 1.4 }; // and one going across the S4's way
+const TURNING = 0.25; // rad/s the S4's way turns by, and nobody swerves: it has picked its way round them
 const BUS_STOP = KINDS.length + BIKES.length + FIXED.indexOf("stop"); // it does not move
 
 const wrap = (x, m) => ((x % m) + m) % m;
@@ -195,7 +197,7 @@ export function createYield(traffic, nav = null) {
     });
     // Into the one behind it, which goes on with most of what it had.
     if (stopped > 3 && ran) send(ran, goingX * 0.6, goingZ * 0.6, 0);
-    s.brake = m.v !== undefined && s.phase && s.phase !== "back" ? 1 : 0;
+    s.brake = m.v !== undefined && s.phase && s.phase !== "back" && !s.to?.on ? 1 : 0;
     s.hazard = Boolean(s.phase) && (m.v !== undefined || (Boolean(s.pushed) && s.back < SETTLE));
     if (!s.phase) m.shove = m.slot.shove = null;
     offLine(m, s.x, s.z, s.yaw, m);
@@ -321,17 +323,45 @@ export function createYield(traffic, nav = null) {
     if (go(v, 0)) return v;
     return on && go(on, 0) ? on : 0;
   };
+  const line = { dx: 0, dz: 0, turning: 0 };
+  const met = { left: 0, same: 0, half: 0 };
+  /** Whether `m` and the S4 going `pace` along (dx, dz), (x, z) from it,
+   *  meet if both go on as they are: how, into `met`. */
+  const meeting = (m, x, z, dx, dz, pace) => {
+    const v = m.v * m.rate;
+    const same = m.fx * dx + m.fz * dz;
+    const cross = Math.abs(m.fx * dz - m.fz * dx);
+    const half = m.hl * cross + m.hw * Math.abs(same);
+    const long = m.hl * Math.abs(same) + m.hw * cross + 2.36;
+    if (pace - v * same < OVER.closing) return false;
+    for (let t = 0.1; t < CROSSING.sees + 0.05; t += 0.1) {
+      const px = x + (m.fx * v - dx * pace) * t;
+      const pz = z + (m.fz * v - dz * pace) * t;
+      const left = px * dz - pz * dx;
+      if (Math.abs(left) > half + 0.92 + OVER.room || Math.abs(px * dx + pz * dz) > long) continue;
+      Object.assign(met, { left, same, half });
+      return true;
+    }
+    return false;
+  };
   /**
    * The S4 comes up on a car, from behind or head on, faster than it goes:
    * its driver sees it in the mirror and pulls over, brakes on, as far as
    * lets the S4 by, if there is road for that. Off the S4's own line, or
-   * for one dead ahead, away from the way the S4 is steering.
+   * for one dead ahead, away from the way the S4 is steering. One going
+   * across the S4's way stops short, or gets on out of it. (In a bend they
+   * all keep on: the S4 has picked its way round them as they go, and one
+   * that swerved was in it.)
    */
   const pullOver = (dt, player) => {
     const { car, vx, vz } = player;
     const pace = player.afoot || player.rams ? 0 : Math.hypot(vx, vz);
     const dx = pace > 1 ? vx / pace : 0;
     const dz = pace > 1 ? vz / pace : 0;
+    const turned = pace > OVER.from && (line.dx || line.dz) ? Math.atan2(dx * line.dz - dz * line.dx, dx * line.dx + dz * line.dz) / dt : 0;
+    line.turning += (clamp(turned, -3, 3) - line.turning) * (1 - Math.exp(-dt * 12));
+    Object.assign(line, { dx, dz });
+    const straight = pace >= OVER.from && Math.abs(line.turning) < TURNING;
     for (const m of movers) {
       let s = m.shove;
       const over = s?.phase === "aside";
@@ -342,7 +372,12 @@ export function createYield(traffic, nav = null) {
       const left = x * dz - z * dx;
       const same = m.fx * dx + m.fz * dz;
       const closing = pace - m.v * m.rate * same;
-      const due = pace >= OVER.from && on > 0 && on < FAR && Math.abs(m.y - car.y) < 2 && Math.abs(same) > 0.85 && Math.abs(left) < m.hw + 0.92 + OVER.room && closing > OVER.closing && on - m.hl - 2.36 < closing * OVER.sees;
+      const near = straight && on > 0 && on < FAR && Math.abs(m.y - car.y) < 2;
+      let due = near;
+      if (near && Math.abs(same) > 0.85) {
+        Object.assign(met, { left, same, half: m.hw });
+        due = Math.abs(left) < m.hw + 0.92 + OVER.room && closing > OVER.closing && on - m.hl - 2.36 < closing * OVER.sees;
+      } else if (near) due = meeting(m, x, z, dx, dz, pace);
       const stand = (ox, oz, yaw) => {
         Object.assign(at, { y: m.y, hl: m.hl, hw: m.hw });
         offLine(m, ox, oz, yaw, at);
@@ -350,30 +385,31 @@ export function createYield(traffic, nav = null) {
       };
       if (!over) {
         if (!due) continue;
-        const need = m.hw + 0.92 + OVER.room;
-        const first = Math.abs(left) > 0.3 ? Math.sign(left) : Math.abs(car.steer) > 0.2 ? -Math.sign(car.steer) : same > 0 ? -1 : 1;
+        const how = Math.abs(met.same) > 0.85 ? OVER : CROSSING;
+        const need = met.half + 0.92 + how.room;
+        const first = Math.abs(met.left) > 0.3 ? Math.sign(met.left) : Math.abs(car.steer) > 0.2 ? -Math.sign(car.steer) : met.same > 0 ? -1 : 1;
         let to = null;
         for (const [side, k] of [[first, 1], [-first, 1], [first, 0.6]]) {
-          const by = (need - left * side) * k * side;
-          if (Math.abs(by) > OVER.most || !stand(dz * by, -dx * by, 0)) continue;
-          to = { x: dz * by, z: -dx * by, turn: Math.sign(by * same) };
+          const by = (need - met.left * side) * k * side;
+          if (Math.abs(by) > how.most || !stand(dz * by, -dx * by, 0)) continue;
+          to = { x: dz * by, z: -dx * by, turn: Math.sign(by) * (how === OVER ? Math.sign(met.same) : met.same), on: how === CROSSING && (m.fx * dz - m.fz * dx) * by > 0 };
           break;
         }
         if (!to) continue;
         s = m.shove = m.slot.shove = createShove(MOVING);
-        Object.assign(s, { phase: "aside", hazard: true, to, still: 0 });
+        Object.assign(s, { phase: "aside", hazard: true, to, still: 0, by: how });
         stats.over = m;
       }
       // (Until the S4 is by, or has thought better of it.)
       s.still = due ? 0 : s.still + dt;
-      if (s.still > OVER.after) {
-        Object.assign(s, { phase: "rest", vx: 0, vz: 0, still: 0, back: SETTLE - 0.4 });
+      if (s.still > s.by.after) {
+        Object.assign(s, { phase: "rest", to: null, vx: 0, vz: 0, still: 0, back: SETTLE - 0.4 });
         continue;
       }
       const gx = s.to.x - s.x;
       const gz = s.to.z - s.z;
       const go = Math.hypot(gx, gz);
-      const v = Math.min(OVER.pace, Math.hypot(s.vx, s.vz) + OVER.gains * dt, Math.sqrt(2 * OVER.gains * go));
+      const v = Math.min(s.by.pace, Math.hypot(s.vx, s.vz) + OVER.gains * dt, Math.sqrt(2 * OVER.gains * go));
       const k = go > 0.01 ? Math.min(1, (v * dt) / go) : 0;
       const yaw = s.yaw + (s.to.turn * OVER.turn * Math.min(1, go / 0.8) - s.yaw) * (1 - Math.exp(-dt * 8));
       if (stand(s.x + gx * k, s.z + gz * k, yaw)) Object.assign(s, { vx: dt ? (gx * k) / dt : 0, vz: dt ? (gz * k) / dt : 0, x: s.x + gx * k, z: s.z + gz * k, yaw });
@@ -537,6 +573,8 @@ export function createYield(traffic, nav = null) {
 
     for (const m of movers) {
       const x = m.slot;
+      // (One that gets on out of the S4's way does not brake.)
+      if (m.shove?.phase === "aside" && m.shove.to.on) continue;
       if (m.shove && m.shove.phase !== "back") {
         // Sent off its line: it stands on its brakes until it can go home.
         m.rate = Math.max(0, m.rate - (HARD * dt) / Math.max(m.v, 1));

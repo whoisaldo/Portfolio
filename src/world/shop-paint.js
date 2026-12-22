@@ -51,6 +51,22 @@ export const SHOP_FRONT = /* glsl */ `
     return c * clamp(pow(v * 4.0, 0.3), 0.55, 1.15);
   }`;
 
+/** The office over the parts room and its stair, in celBands (glsl.js): the
+ *  room's own steel, with the walls' orange along the deck's edge. The light
+ *  map gave it the street's lilac and the door's green, in shards. */
+export const SHOP_LOFT = /* glsl */ `
+  bool shopLoft(vec3 p) {
+    return p.x > ${n(FRONT.x1 + 0.95)} && p.x < 463.0 && p.z > -207.75 && p.z < -200.4 && p.y > 0.05 && p.y < 6.3;
+  }
+  // l: how much light, as celBands has it.
+  vec3 shopLoftPaint(float v, float l, vec3 p) {
+    vec3 c = mix(${ink("#13263a")}, ${ink("#294a58")}, step(CEL_BASE, l));
+    c = mix(c, ${ink("#4b8c8f")}, step(CEL_LIT, l));
+    c *= clamp(pow(v * 10.0, 0.25), 0.62, 1.12);
+    float edge = step(abs(p.y - 2.98), 0.235) * max(step(abs(p.x - 458.2), 0.03), step(abs(p.z + 207.5), 0.03));
+    return mix(c, mix(${ink("#7a2f17")}, ${ink("#b5431a")}, step(CEL_BASE, l)), edge);
+  }`;
+
 /** The room's walls and its floor (garage-materials.js). */
 export const SHOP_ROOM = /* glsl */ `
   // The room coming up as its tubes strike: once, never in the tubes' own
