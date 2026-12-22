@@ -13,8 +13,9 @@ export const WHO = ["maine", "dorio", "rebecca", "kiwi", "pilar"];
 const LIMBS = ["still", "torso", "head", "right", "left"];
 /** The police at their post on the avenue (ncpd.js). */
 export const POLICE = ["waver", "rifle", "talker", "radio", "watcher"];
-/** And those who are not of the crew: Faraday with his car, and the police. */
-export const ALL = [...WHO, "faraday", ...POLICE];
+/** And those who are not of the crew: Faraday with his car, the police, and D,
+ *  of 2078, at the crossing (crossing.js). */
+export const ALL = [...WHO, "faraday", ...POLICE, "d"];
 export const PARTS = ALL.flatMap((who) => LIMBS.map((l) => `${who}_${l}`));
 const P = Object.fromEntries(PARTS.map((p, i) => [p, i]));
 export const KINDS = [
@@ -25,11 +26,12 @@ export const KINDS = [
   "BLACK", "LIME", "GUN", "CRATE",
   "FACE_F", "SKIN_F", "GREY_HAIR", "RED_COAT", "LAPEL", "SHIRT", "CAR", "GLASS", "DOOR", "TAIL", "TYRE", "RING", "DRUM", "POOL",
   "FACE_1", "FACE_2", "FACE_3", "SKIN_1", "SKIN_2", "SKIN_3", "HELMET", "ARMOUR", "SLEEVE", "SLACKS", "KIT", "RIFLE", "WAND",
+  "FACE_D", "SKIN_D", "HAIR_D", "DENIM", "COLLAR", "SUIT", "SEAM", "JAW",
 ];
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 
 /** The chin of each, and the joints its parts turn about. */
-export const HEADS = { maine: [0, 1.8, 0.05], dorio: [0, 1.73, 0.03], rebecca: [0, 1.52, 0.03], kiwi: [0, 1.5, 0.03], pilar: [0, 1.76, 0.05], faraday: [0, 1.62, 0.04], ...Object.fromEntries(POLICE.map((who) => [who, [0, 1.56, 0.035]])) };
+export const HEADS = { maine: [0, 1.8, 0.05], dorio: [0, 1.73, 0.03], rebecca: [0, 1.52, 0.03], kiwi: [0, 1.5, 0.03], pilar: [0, 1.76, 0.05], faraday: [0, 1.62, 0.04], d: [0, 1.6, 0.045], ...Object.fromEntries(POLICE.map((who) => [who, [0, 1.56, 0.035]])) };
 export const JOINTS = {
   maine: { torso: [0, 1.08, 0], head: [0, 1.8, 0], right: [-0.33, 1.62, 0], left: [0.33, 1.62, 0] },
   dorio: { torso: [0, 1.02, 0], head: [0, 1.72, 0], right: [-0.26, 1.54, 0], left: [0.26, 1.54, 0] },
@@ -37,6 +39,7 @@ export const JOINTS = {
   kiwi: { torso: [0, 0.94, 0], head: [0, 1.5, 0], right: [-0.15, 1.38, 0], left: [0.15, 1.38, 0] },
   pilar: { torso: [0, 1.02, 0], head: [0, 1.75, 0], right: [-0.2, 1.58, 0], left: [0.2, 1.58, 0] },
   faraday: { torso: [0, 1.0, 0], head: [0, 1.62, 0], right: [-0.2, 1.48, 0], left: [0.2, 1.48, 0] },
+  d: { torso: [0, 1.0, 0], head: [0, 1.6, 0.01], right: [-0.19, 1.47, 0], left: [0.19, 1.47, 0] },
   ...Object.fromEntries(POLICE.map((who) => [who, { torso: [0, 0.98, 0], head: [0, 1.56, 0], right: [-0.2, 1.42, 0], left: [0.2, 1.42, 0] }])),
 };
 
@@ -400,5 +403,107 @@ export function policeModel() {
 export function faradayModel() {
   const m = sheet();
   faraday(m);
+  return m.done();
+}
+
+// D: long and thin under a mass of blue-black hair that stands straight up off
+// the head and hangs in two long locks past the jaw; a blue denim jacket with a
+// wide white collar and white edges, open over a black suit in plates with red
+// seams, to the chin; hands bare past the knuckle.
+function dee(m) {
+  const [still, torso, top, right, left] = LIMBS.map((l) => P[`d_${l}`]);
+  for (const s of [1, -1]) {
+    const x = s * 0.125;
+    limb(m, K.SUIT, still, [[s * 0.078, 1.0, 0, 0.09], [s * 0.104, 0.76, 0.018, 0.083], [s * 0.114, 0.54, 0.03, 0.064], [s * 0.12, 0.34, 0.0, 0.066], [x, 0.12, -0.02, 0.046]], 13, true);
+    limb(m, K.SUIT, still, [[x, 0.1, -0.055, 0.044, 0.05], [x + s * 0.008, 0.085, 0.05, 0.047, 0.05], [x + s * 0.016, 0.055, 0.15, 0.04, 0.034]], 10, true);
+    limb(m, K.BLACK, still, [[x, 0.018, -0.085, 0.044, 0.018], [x + s * 0.008, 0.018, 0.05, 0.05, 0.018], [x + s * 0.017, 0.018, 0.175, 0.04, 0.016]], 10, true);
+    limb(m, K.SEAM, still, [[x - s * 0.02, 0.135, 0.03, 0.006], [x + s * 0.026, 0.135, 0.026, 0.006]], 6, true);
+    // The suit's plates: over the thigh, the knee, the shin.
+    limb(m, K.SUIT, still, [[s * 0.1, 0.86, 0.055, 0.062, 0.045], [s * 0.112, 0.74, 0.07, 0.07, 0.046], [s * 0.112, 0.63, 0.062, 0.052, 0.04]], 8, false);
+    limb(m, K.SUIT, still, [[s * 0.113, 0.6, 0.075, 0.05, 0.036], [s * 0.114, 0.53, 0.092, 0.056, 0.04], [s * 0.118, 0.45, 0.07, 0.042, 0.034]], 8, false);
+    limb(m, K.SUIT, still, [[s * 0.119, 0.43, 0.062, 0.046, 0.03], [s * 0.121, 0.31, 0.05, 0.05, 0.03], [s * 0.124, 0.17, 0.028, 0.032, 0.026]], 8, false);
+    limb(m, K.SEAM, still, [[s * 0.166, 0.84, 0.05, 0.006], [s * 0.18, 0.7, 0.045, 0.006], [s * 0.172, 0.6, 0.05, 0.006]], 6, true);
+  }
+  limb(m, K.SUIT, still, [[0, 0.9, 0, 0.142, 0.1], [0, 1.02, 0, 0.138, 0.1]], 22);
+  limb(m, K.SUIT, torso, [[0, 0.98, 0, 0.138, 0.1], [0, 1.12, 0.004, 0.132, 0.1], [0, 1.3, 0.012, 0.165, 0.118], [0, 1.44, 0.004, 0.176, 0.108], [0, 1.51, -0.004, 0.1, 0.082]], 26);
+  // A plate over the breastbone, and the collar of it up to the chin.
+  limb(m, K.SUIT, torso, [[0, 1.2, 0.094, 0.05, 0.022], [0, 1.31, 0.112, 0.088, 0.026], [0, 1.41, 0.1, 0.096, 0.024], [0, 1.47, 0.07, 0.06, 0.02]], 8, false);
+  limb(m, K.SUIT, torso, [[0, 1.46, 0.0, 0.082, 0.08], [0, 1.53, 0.012, 0.066, 0.068], [0, 1.6, 0.022, 0.066, 0.07]], 18);
+  wrap(m, K.SEAM, torso, [0, 0.022], [[1.586, 0.069, 0.073], [1.601, 0.07, 0.074]], 0.02, 0.01);
+  for (const s of [1, -1]) limb(m, K.SEAM, torso, [[s * 0.034, 1.592, 0.086, 0.0052], [s * 0.042, 1.52, 0.078, 0.0052], [s * 0.026, 1.45, 0.096, 0.0052], [s * 0.04, 1.36, 0.134, 0.0052]], 6, true);
+  // The jacket, loose, to the hip, open a hand's width, its hem uneven.
+  const loose = (u, y) => [0.2 * Math.max(0, 1 - Math.abs(y - 1.0) / 0.22), u * 2.6 + y * 9];
+  wrap(m, K.DENIM, still, [0, -0.008], [[0.79, 0.212, 0.156], [0.85, 0.208, 0.153], [1.0, 0.192, 0.142]], 0.5, 0.018, null, loose);
+  wrap(m, K.DENIM, torso, [0, -0.006], [[0.98, 0.193, 0.143], [1.1, 0.188, 0.142], [1.32, 0.212, 0.156], [1.43, 0.206, 0.142], [1.5, 0.13, 0.1]], 0.52, 0.018, null, (u, y) => [0.16 * Math.max(0, 1 - Math.abs(y - 1.14) / 0.12), u * 2.2 + y * 8]);
+  wrap(m, K.COLLAR, still, [0, -0.008], [[0.772, 0.215, 0.159], [0.794, 0.215, 0.159]], 0.5, 0.022);
+  for (const s of [1, -1]) {
+    // Its white edges down the front, and the collar, broad and pointed.
+    limb(m, K.COLLAR, still, [[s * 0.106, 0.775, 0.134, 0.014, 0.012], [s * 0.1, 1.0, 0.124, 0.014, 0.012]], 6, false);
+    limb(m, K.COLLAR, torso, [[s * 0.1, 0.99, 0.124, 0.014, 0.012], [s * 0.1, 1.14, 0.128, 0.015, 0.012], [s * 0.11, 1.3, 0.136, 0.02, 0.012]], 6, false);
+    limb(m, K.COLLAR, torso, [[s * 0.106, 1.235, 0.152, 0.006, 0.01], [s * 0.142, 1.33, 0.158, 0.05, 0.012], [s * 0.15, 1.42, 0.128, 0.066, 0.014], [s * 0.128, 1.5, 0.07, 0.056, 0.016], [s * 0.092, 1.56, 0.02, 0.03, 0.02]], 8, false);
+    // A pocket on the chest and one at the hip, a white corner turned over
+    // on each.
+    for (const [p, y0, y1, x, z] of [[torso, 1.13, 1.24, 0.152, 0.121], [still, 0.83, 0.93, 0.152, 0.126]]) {
+      limb(m, K.DENIM, p, [[s * x, y0, z, 0.046, 0.016], [s * x, y1, z, 0.048, 0.016]], 4, false);
+      limb(m, K.COLLAR, p, [[s * (x - 0.004), y1 - 0.062, z + 0.013, 0.003, 0.005], [s * x, y1 - 0.012, z + 0.013, 0.036, 0.007], [s * x, y1 + 0.012, z + 0.012, 0.038, 0.007]], 4, false);
+    }
+  }
+  wrap(m, K.COLLAR, torso, [0, -0.018], [[1.49, 0.128, 0.1], [1.545, 0.104, 0.086], [1.585, 0.098, 0.084]], 1.15, 0.016);
+  // The arms hang, one hand half shut and out from the side.
+  for (const [s, p] of [[-1, right], [1, left]]) {
+    ball(m, K.DENIM, p, [s * 0.2, 1.445, 0], [0.074, 0.07, 0.078], 16);
+    const [e, w] = s < 0 ? [[-0.3, 1.19, -0.035], [-0.318, 0.945, 0.06]] : [[0.3, 1.2, -0.05], [0.345, 0.98, 0.09]];
+    arm(m, p, K.DENIM, [[s * 0.218, 1.42, 0], e, w], [0.07, 0.058, 0.05]);
+    const on = (t) => [0, 1, 2].map((c) => w[c] + (w[c] - e[c]) * t);
+    limb(m, K.DENIM, p, [[...on(-0.16), 0.055], [...on(0.02), 0.057]], 14);
+    limb(m, K.COLLAR, p, [[...on(-0.02), 0.0585], [...on(0.03), 0.0585]], 14);
+    limb(m, K.SUIT, p, [[...on(0.02), 0.04], [...on(0.14), 0.036, 0.028], [...on(0.3), 0.044, 0.025]], 10, true);
+    // Bare from the knuckles on.
+    const tip = [...on(0.33)];
+    const go = [0, 1, 2].map((c) => (w[c] - e[c]) * 0.16);
+    fingers(m, K.SKIN_D, p, 0.0108, [0, 1, 2, 3].map((i) => {
+      const o = 0.032 - i * 0.021;
+      const a = [tip[0], tip[1] + 0.01, tip[2] + o];
+      const b = [a[0] - s * 0.012 + go[0], a[1] + go[1], a[2] + go[2] * 0.6];
+      return [a, b, [b[0] - s * 0.03, b[1] - 0.026, b[2] - 0.002]];
+    }));
+    fingers(m, K.SKIN_D, p, 0.0118, [[[...on(0.18).map((v, c) => v + [-s * 0.01, 0, 0.03][c])], [tip[0] - s * 0.018, tip[1] - 0.006, tip[2] + 0.054], [tip[0] - s * 0.03, tip[1] - 0.034, tip[2] + 0.052]]]);
+  }
+  const [, hy, hz] = HEADS.d;
+  limb(m, K.SKIN_D, torso, [[0, 1.56, 0.014, 0.055], [0, 1.68, 0.02, 0.052]], 14);
+  head(m, K.FACE_D, top, [0, hy, hz], skull(0.079, 0.1, 1.04), [0.06, 0.074, 0.122, 0.025, 0.0115], 36, 3);
+  // The implant, from the ear along the jaw.
+  limb(m, K.JAW, top, [[-0.079, hy + 0.108, hz - 0.004, 0.012, 0.017], [-0.082, hy + 0.07, hz + 0.008, 0.013, 0.015], [-0.069, hy + 0.03, hz + 0.03, 0.01, 0.012]], 6, false);
+  // The hair: a cap of it parted in the middle, a crown standing straight up,
+  // points out behind and to the sides, two long locks, and strands across.
+  ball(m, K.HAIR_D, top, [0, hy + 0.17, hz - 0.018], [0.096, 0.105, 0.12], 22, 0.42, 1);
+  wrap(m, K.HAIR_D, top, [0, hz - 0.018], [[hy + 0.03, 0.08, 0.1], [hy + 0.1, 0.092, 0.114], [hy + 0.18, 0.096, 0.12]], 1.2, 0.02);
+  const lock = (at, way, long, wide, bend = 0) => spike(m, K.HAIR_D, top, [at[0], hy + at[1], hz + at[2]], way, long, wide, bend);
+  for (const [x, z, dx, dz, long, wide] of [
+    [-0.05, 0.05, -0.34, 0.3, 0.2, 0.05], [-0.008, 0.066, -0.1, 0.34, 0.25, 0.056], [0.042, 0.054, 0.26, 0.26, 0.23, 0.052],
+    [-0.066, 0.0, -0.46, 0.02, 0.25, 0.058], [-0.018, 0.012, -0.12, 0.08, 0.31, 0.064], [0.03, 0.006, 0.14, 0.02, 0.34, 0.064], [0.07, -0.008, 0.48, -0.06, 0.24, 0.056],
+    [-0.046, -0.052, -0.34, -0.36, 0.28, 0.058], [0.006, -0.058, 0.02, -0.42, 0.31, 0.062], [0.052, -0.05, 0.4, -0.34, 0.25, 0.056],
+  ]) lock([x, 0.21, z], [dx, 1, dz], long, wide, 0.02);
+  for (const [x, y, z, dx, dy, dz, long] of [
+    [-0.082, 0.19, -0.03, -1, 0.42, -0.3, 0.2], [0.082, 0.19, -0.03, 1, 0.42, -0.3, 0.2], [-0.088, 0.14, -0.05, -1, 0.02, -0.45, 0.19], [0.088, 0.14, -0.05, 1, 0.02, -0.45, 0.19],
+    [-0.084, 0.09, -0.05, -0.9, -0.5, -0.4, 0.17], [0.084, 0.09, -0.05, 0.9, -0.5, -0.4, 0.17],
+    [-0.05, 0.19, -0.11, -0.5, 0.3, -1, 0.21], [0.0, 0.2, -0.12, 0, 0.35, -1, 0.23], [0.05, 0.19, -0.11, 0.5, 0.3, -1, 0.21],
+    [-0.045, 0.12, -0.12, -0.4, -0.35, -1, 0.2], [0.012, 0.11, -0.125, 0.05, -0.4, -1, 0.21], [0.05, 0.12, -0.12, 0.4, -0.35, -1, 0.2],
+    [-0.04, 0.06, -0.11, -0.3, -1, -0.45, 0.17], [0.0, 0.05, -0.115, 0, -1, -0.4, 0.18], [0.04, 0.06, -0.11, 0.3, -1, -0.45, 0.17],
+  ]) lock([x, y, z], [dx, dy, dz], long, 0.044);
+  for (const s of [1, -1]) {
+    // From the parting over the temple and down past the jaw.
+    lock([s * 0.03, 0.232, 0.076], [s * 0.62, -0.42, 0.36], 0.12, 0.028);
+    lock([s * 0.09, 0.2, 0.05], [s * 0.2, -1, 0.1], 0.37, 0.028, -0.05);
+    lock([s * 0.098, 0.17, 0.02], [s * 0.26, -1, 0], 0.32, 0.03, -0.04);
+    lock([s * 0.078, 0.215, 0.07], [s * 0.1, -1, 0.14], 0.22, 0.016, -0.03);
+  }
+  lock([0.03, 0.225, 0.09], [0.1, -1, 0.2], 0.17, 0.013, -0.04);
+  lock([-0.034, 0.222, 0.09], [-0.12, -1, 0.2], 0.15, 0.012, -0.04);
+  lock([0.052, 0.22, 0.082], [0.05, -1, 0.17], 0.2, 0.012, -0.03);
+}
+export function dModel() {
+  const m = sheet();
+  dee(m);
   return m.done();
 }

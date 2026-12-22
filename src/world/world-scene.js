@@ -38,6 +38,8 @@ import { createMegabuilding } from "./megabuilding.js";
 import { createTrauma } from "./trauma.js";
 import { createHeroes } from "./heroes.js";
 import { createCrew, createFaraday } from "./crew.js";
+import { createCrossing } from "./crossing.js";
+import { createTakeover } from "./takeover.js";
 import { createNcpd } from "./ncpd.js";
 import { createArasaka } from "./arasaka.js";
 import { createSmasher } from "./smasher.js";
@@ -322,6 +324,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let heroes = null;
   let crew = null;
   let faraday = null;
+  let crossing = null;
+  let takeover = null;
   let ncpd = null;
   let arasaka = null;
   let smasher = null;
@@ -520,6 +524,11 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (tier === "high" && cel) crew = createCrew(scene, shared, { reduced });
     // Faraday, on the plaza, by his car.
     if (tier === "high" && cel) faraday = createFaraday(scene, shared, { reduced });
+    // D, of 2078, at the crossing with Capri; and D's hold on the screens.
+    if (tier === "high" && cel) {
+      crossing = createCrossing(scene, shared, { reduced });
+      takeover = createTakeover(scene, shared, { reduced });
+    }
     // The NCPD, at the foot of Arasaka's court.
     if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And Arasaka's name over the court's doors, and the tower's face.
@@ -1157,11 +1166,15 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     city?.visibility.prepare(camera);
     if (daylight) lightUp();
     const night = !daylight || daylight.night > 0.5;
-    const raining = env.wet && night && pour >= 0;
-    shared.uRain.value = raining ? pour : 0;
+    takeover?.update(dt);
+    const amber = takeover ? shared.uAmber.value : 0;
+    post.grade.uniforms.get("uAmber").value = amber;
+    // (The amber rain is heavy, and falls at any hour.)
+    const raining = env.wet && ((night && pour >= 0) || amber > 0.02);
+    shared.uRain.value = raining ? Math.max(pour, amber) : 0;
     shared.uHero.value = alwaysDirected || directed ? 0 : 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(heroFit.position), 4, 24);
     rain?.setCameraVelocity(shutter.fresh ? motion.vel : null, camera, dt);
-    rain?.update(flow, camera, raining, pour);
+    rain?.update(flow, camera, raining, Math.max(pour, amber));
     splash?.update(camera, shared.uRain.value > 0, car?.car);
     bolt?.update();
     shafts?.update(shared.uHaze.value);
@@ -1176,6 +1189,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     heroes?.update();
     crew?.update();
     faraday?.update();
+    crossing?.update(packsIn.includes("santo"));
     // (Once the court they stand in is: before that it is a hole.)
     ncpd?.update(packsIn.includes("canyon"));
     arasaka?.update(packsIn.includes("canyon"));
@@ -2886,6 +2900,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     heroes?.dispose();
     crew?.dispose();
     faraday?.dispose();
+    crossing?.dispose();
+    takeover?.dispose();
     clearTimeout(sending);
     ncpd?.dispose();
     arasaka?.dispose();
@@ -3045,7 +3061,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     },
     /** The pieces the braindance draws over and reads from. */
     get parts() {
-      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, splash, heroes, smasher, quality, mirrorLayer: MIRROR_LAYER };
+      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, splash, heroes, smasher, crossing, takeover, quality, mirrorLayer: MIRROR_LAYER };
     },
     /**
      * The garage's visit, for the section, the film, Look and the

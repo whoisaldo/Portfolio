@@ -104,13 +104,14 @@ function hand(c, [x, y], angle, size, fill, open = 0.5) {
 
 /** Hair: one torn star of a mass, its longest points along `lean`, with
  *  black slivers in it, two bolts trailing from it and pieces come away. */
-function hair(c, [x, y], roll, { lean, from, to, long, bolts, loose, colour = red }) {
+const TILED = [FOOT[0], FOOT[0] + SPAN, FOOT[1] + SPAN];
+function hair(c, [x, y], roll, { lean, from, to, long, bolts, loose, colour = red, within: [x0, x1, y1] = TILED }) {
   const at = (r, a, o = [x, y]) => [o[0] + Math.cos(a) * r, o[1] + Math.sin(a) * r];
   // (Never past the edge of its tile.)
   const room = (a) => Math.min(
-    Math.cos(a) > 0 ? (FOOT[0] + SPAN - 0.05 - x) / Math.cos(a) : Infinity,
-    Math.cos(a) < 0 ? (FOOT[0] + 0.05 - x) / Math.cos(a) : Infinity,
-    Math.sin(a) > 0 ? (FOOT[1] + SPAN - 0.05 - y) / Math.sin(a) : Infinity,
+    Math.cos(a) > 0 ? (x1 - 0.05 - x) / Math.cos(a) : Infinity,
+    Math.cos(a) < 0 ? (x0 + 0.05 - x) / Math.cos(a) : Infinity,
+    Math.sin(a) > 0 ? (y1 - 0.05 - y) / Math.sin(a) : Infinity,
   );
   const reach = (a) => long * (0.56 + 0.44 * Math.max(0, Math.cos(a - lean)) ** 1.3);
   // Behind it, black, a few longer still.
@@ -311,5 +312,65 @@ export function drawCapri(canvas = document.createElement("canvas")) {
       c.restore();
     }
   });
+  return canvas;
+}
+
+/** Capri behind D at the crossing (world/crossing.js): metres, the origin at
+ *  D's feet: what the drawing covers, from its lower left corner. */
+export const REACH = { from: [-1.75, 0.12], size: [4.5, 3.3] };
+const SHARP = 236; // pixels a metre
+
+/** Out from behind D's shoulder: the hair up over both of them, the face by
+ *  D's, an arm thrown out with its fingers spread, one knee drawn up and the
+ *  foot of it down at the kerb, the other leg out along the crossing, and
+ *  green shards hanging in the air past it. A row a variant. */
+export function drawReach(canvas = document.createElement("canvas")) {
+  const { from: [x0, y0], size: [w, h] } = REACH;
+  const [W, H] = [Math.round(w * SHARP), Math.round(h * SHARP)];
+  canvas.width = W;
+  canvas.height = H * VARIANTS;
+  const c = canvas.getContext("2d", { willReadFrequently: true }); // (as d-art.js drawD)
+  for (let v = 0; v < VARIANTS; v++) {
+    c.save();
+    c.beginPath();
+    c.rect(0, v * H, W, H);
+    c.clip();
+    c.setTransform(SHARP, 0, 0, -SHARP, -x0 * SHARP, (v + 1) * H + y0 * SHARP);
+    const roll = dice(4211 + v * 7717);
+    const nod = v ? 0.012 : 0;
+    const at = [0.4, 1.86 + nod];
+    hair(c, [0.24, 2.0 + nod], roll, {
+      lean: 2.0, from: 0.1, to: 3.7, long: 1.5, within: [x0, x0 + w, y0 + h],
+      bolts: [[0.3, 1.15, red], [3.5, 1.0, red], [2.95, 1.2, red]],
+      loose: [[-1.3, 2.0, 0.24, 2.0, red], [-1.02, 1.36, 0.2, 2.6, red], [1.3, 2.86, 0.2, 0.7, red], [-1.42, 2.72, 0.12, 0.6, ink]],
+    });
+    // The far leg, black, out along the crossing; a green panel at its hip.
+    leg(c, [0.62, 1.02], [1.36, 1.16], [1.98, 1.3 + nod], [2.26, 1.58], ink, { panel: true });
+    arm(c, [0.5, 1.5], [0.94, 1.42], [1.24, 1.8 + nod], red, { reach: 1.0, open: 1 });
+    body(c, [0.42, 1.52], [0.58, 0.98], 0.19);
+    // The near one, crimson: the knee up, the foot down.
+    leg(c, [0.6, 1.0], [1.02, 1.54], [1.2, 0.72], [1.34, 0.36], red, { band: true });
+    arm(c, [0.3, 1.5], [0.02, 1.2], [0.2, 0.94], ink, { cuff: green, reach: -1.2, open: 0.5 });
+    face(c, { at, tilt: 0.16, size: 1.02 }, "grin");
+    // What hangs in the air past them.
+    shard(c, [[2.02, 2.62], [2.3, 2.96 + nod], [2.52, 3.02], [2.36, 2.7], [2.2, 2.2], [2.1, 2.14]], green, 0.022);
+    shard(c, [[1.78, 2.36], [2.0, 1.98], [2.08, 1.74], [2.24, 1.16], [2.14, 1.7], [2.06, 2.06]], green, 0.018);
+    shard(c, [[2.5, 2.3], [2.6, 1.98 + nod], [2.56, 1.62], [2.4, 1.06], [2.44, 1.66], [2.4, 1.96]], green, 0.02);
+    shard(c, [[1.56, 2.3], [1.68, 1.9], [1.76, 1.62], [1.66, 1.56], [1.6, 1.4], [1.54, 1.82]], red, 0.018);
+    shard(c, [[1.8, 1.9 + nod], [1.86, 1.2], [1.95, 1.02], [1.88, 0.86], [1.84, 0.44], [1.79, 1.0], [1.74, 1.12], [1.8, 1.24]], red, 0.018);
+    shard(c, [[0.9, 0.86], [1.0, 0.6], [1.3, 0.34], [1.66, 0.22], [1.3, 0.24], [0.98, 0.44]], red, 0.018);
+    shard(c, [[2.3, 0.92], [2.38, 0.9], [2.36, 0.72], [2.29, 0.7]], green, 0.014);
+    for (const [px, py, r] of [[-1.5, 1.7, 0.1], [-1.1, 1.04, 0.06], [2.62, 1.3, 0.05]]) {
+      c.fillStyle = edge;
+      c.beginPath();
+      c.arc(px + 0.02, py - 0.016, r, 0, 7);
+      c.fill();
+      c.fillStyle = ink;
+      c.beginPath();
+      c.arc(px, py, r, 0, 7);
+      c.fill();
+    }
+    c.restore();
+  }
   return canvas;
 }

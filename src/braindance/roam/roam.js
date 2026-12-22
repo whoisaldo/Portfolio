@@ -877,7 +877,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         eyes: sandevistan.charge.on,
         hit: beats.impact && !still,
         thrill: sandevistan.charge.on || pace * 3.6 > 150 || stance.s.up > 0.15,
-        off: roof.on || overhead.on || spec.garage.active || bd.gig?.state === "over",
+        // (At the crossing they are out with D: world/crossing.js.)
+        off: roof.on || overhead.on || spec.garage.active || bd.gig?.state === "over" || Boolean(parts.crossing?.here),
         light: 1 - (parts.shared.uSun?.value.x ?? 0) * 0.6,
       });
       if (capri.here !== bd.capri) set({ capri: capri.here });

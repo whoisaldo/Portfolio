@@ -71,6 +71,12 @@ export function createSharedUniforms(THREE) {
     uCel: { value: 0 },
     // How hard it rains on it (rain.js): 0 as on any night, 1 a heavy shower.
     uRain: { value: 0 },
+    // What ground D has taken (takeover.js): where, how far out, whether any
+    // is; D's face; its own clock. And how amber the rain is, 0 to 1.
+    uTaken: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -1, 0)) },
+    uDee: { value: null },
+    uTakenClock: { value: 0 },
+    uAmber: { value: 0 },
     // 1 at the page's own first picture (the hero, world-scene.js), 0 away from
     // it and on any drive: its street steps back sooner (celAir).
     uHero: { value: 0 },

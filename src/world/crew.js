@@ -13,10 +13,10 @@ import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
 import { STROKES } from "./heroes.js";
-import { CORNER, PLAZA, STANDS } from "./crew-places.js";
+import { CORNER, CROSSING, PLAZA, STANDS } from "./crew-places.js";
 import { OFFICERS } from "./ncpd-places.js";
 import { NCPD_GLSL } from "./ncpd-letters.js";
-import { ALL, HEADS, JOINTS, KINDS, PARTS, POLICE, RIDE, TOWER, WHO, crewModel, faradayModel, policeModel } from "./crew-model.js";
+import { ALL, HEADS, JOINTS, KINDS, PARTS, POLICE, RIDE, TOWER, WHO, crewModel, dModel, faradayModel, policeModel } from "./crew-model.js";
 
 const FAR = 130;
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
@@ -34,6 +34,7 @@ const PAINT = {
   CAR: ["#33131f", "#12060f"], GLASS: ["#20101f", "#120814"], DOOR: ["#7a1420", "#3c0a18"], TAIL: ["#ff3355", "#ff3355"], TYRE: ["#1b1420", "#0d0a12"], RING: ["#ffd93a", "#ffd93a"], DRUM: ["#3a1a4c", "#1a0c2a"], POOL: ["#ff4fa8", "#ff4fa8"],
   FACE_1: ["#e8c9ad", "#6f5f78"], SKIN_1: ["#e8c9ad", "#6f5f78"], FACE_2: ["#f0d8c6", "#7c7391"], SKIN_2: ["#f0d8c6", "#7c7391"], FACE_3: ["#9a6644", "#3f2c44"], SKIN_3: ["#9a6644", "#3f2c44"],
   HELMET: ["#2f4f59", "#12232f"], ARMOUR: ["#28454f", "#101f2b"], SLEEVE: ["#6f8f9c", "#304858"], SLACKS: ["#a3b1c2", "#4d5b78"], KIT: ["#27313d", "#10151f"], RIFLE: ["#3a4350", "#141a25"], WAND: ["#ff4a3c", "#ff4a3c"],
+  FACE_D: ["#ecdcc8", "#a5789a"], SKIN_D: ["#ecdcc8", "#a5789a"], HAIR_D: ["#22344a", "#0f1428"], DENIM: ["#3f6fc4", "#1d2c66"], COLLAR: ["#e6e8ea", "#8a90b0"], SUIT: ["#272838", "#0f0f1a"], SEAM: ["#d0433c", "#7a1f2c"], JAW: ["#1b1a24", "#0a0910"],
 };
 const vec = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
 const ink = (hex) => vec(pot(hex));
@@ -170,6 +171,30 @@ const FRAGMENT = /* glsl */ `
     col = line_(col, stroke(p, vec2(-0.016, 0.041), vec2(0.017, 0.0415), 0.0012));
     return mix(col, dark, in_(stroke(p, vec2(-0.007, 0.031), vec2(0.007, 0.031), 0.0012)));
   }
+  // D: a stain, crimson, over the brow and both eyes and down one cheek to the
+  // jaw, its edge torn; green eyes, ringed; the mouth level.
+  float stain(vec2 p) {
+    float jag = (fract(sin(floor(p.x * 260.0) * 12.9898) * 43758.5453) - 0.5) * 0.007 + (fract(p.x * 74.0) - 0.5) * 0.006;
+    float foot = p.x < -0.034 ? mix(0.088, 0.024, clamp((-0.034 - p.x) / 0.034, 0.0, 1.0)) : p.x < 0.012 ? 0.09 : mix(0.083, 0.094, clamp((p.x - 0.03) / 0.03, 0.0, 1.0));
+    float bare = max(0.026 - p.x + (p.y - 0.15) * 0.35, 0.137 - p.y);
+    return max(foot + jag - p.y, -bare);
+  }
+  vec3 dee(vec3 col, vec2 p, float lit, float open) {
+    col = mix(col, mix(${ink("#7c1f30")}, ${ink("#cf3a50")}, lit), in_(stain(p)));
+    vec2 m = vec2(abs(p.x), p.y);
+    vec3 under = mix(${ink("#5a1526")}, ${ink("#8e2536")}, lit);
+    col = mix(col, under, in_(oval(m - vec2(0.034, 0.1045), vec2(0.0225, 0.0145))));
+    vec2 q = vec2(m.x - 0.0345, p.y - 0.1055);
+    col = eye(col, q, vec2(0.0186, 0.0078), 0.08, open, 0.003, ${ink("#63e23c")}, ${ink("#eef1f4")}, ${ink("#a9b0c4")});
+    vec2 e = q - vec2(-0.0012 , 0.0006 + 0.1 * q.x);
+    float ring_ = abs(length(e) - 0.0044) - 0.0006;
+    col = mix(col, ${ink("#2b8f2c")}, in_(max(ring_, oval(q, vec2(0.0186, 0.0075)))) * step(0.6, open) * step(q.y, 0.003));
+    col = line_(col, stroke(m, vec2(0.013, 0.1195), vec2(0.057, 0.1315), 0.0023));
+    col = line_(col, min(stroke(m, vec2(0.018, 0.0945), vec2(0.046, 0.0935), 0.0007), stroke(m, vec2(0.022, 0.0895), vec2(0.041, 0.089), 0.0005)));
+    col = line_(col, max(abs(p.x) + abs(p.y - 0.0655) * 1.5 - 0.0085, p.y - 0.0665));
+    col = line_(col, stroke(p, vec2(-0.0215, 0.0405), vec2(0.023, 0.0415), 0.0012));
+    return line_(col, min(stroke(p, vec2(0.004, 0.034), vec2(0.0055, 0.0315), 0.0006), stroke(p, vec2(0.0095, 0.034), vec2(0.011, 0.032), 0.0006)));
+  }
   float grit(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
@@ -206,6 +231,7 @@ const FRAGMENT = /* glsl */ `
       else if (k == ${K.FACE_K}) col = kiwi(col, vHead.xy, open);
       else if (k == ${K.FACE_P}) col = pilar(col, vHead.xy);
       else if (k == ${K.FACE_F}) col = faraday(col, vHead.xy, open);
+      else if (k == ${K.FACE_D}) col = dee(col, vHead.xy, lit, open);
       else if (k == ${K.FACE_1}) col = officer(col, vHead.xy, open, who == ${ALL.indexOf("radio")} ? 1.0 : 0.0, SHADE[k], ${ink("#7f9fb8")});
       else if (k == ${K.FACE_2}) col = officer(col, vHead.xy, open, 1.0, SHADE[k], ${ink("#6f9a6a")});
       else if (k == ${K.FACE_3}) col = officer(col, vHead.xy, open, 0.0, SHADE[k], ${ink("#8a5a38")});
@@ -270,6 +296,27 @@ const FRAGMENT = /* glsl */ `
     } else if (k == ${K.HELMET} && vPart % 5 == 2 && vHead.z > 0.0) {
       // A badge on its brow.
       col = mix(col, ${ink("#ffd45a")}, in_(max(abs(h.x) * 1.5 + abs(h.y - 0.2) - 0.02, -1.0)));
+    } else if (k == ${K.SUIT}) {
+      // Plates, each edged in ink; a red tick here and there where they meet.
+      vec2 b = vec2(abs(vBody.x), vBody.y);
+      float cut = min(abs(abs(b.y - 1.16) - 0.05) - 0.0013, min(abs(b.y - 0.96 - b.x * 0.3) - 0.0013, abs(b.y - 0.3 - b.x * 0.5) - 0.0013));
+      cut = min(cut, max(b.x - 0.0012, 1.21 - b.y));
+      cut = min(cut, stroke(b, vec2(0.0, 1.355), vec2(0.075, 1.4), 0.0013));
+      // (And down the legs: the thigh's plate, the knee's, the greave's.)
+      float x = b.x - 0.115;
+      cut = min(cut, max(min(abs(b.y - 0.87 + x * 1.4) - 0.0013, min(abs(b.y - 0.625 + abs(x) * 0.7) - 0.0013, min(abs(b.y - 0.44 - abs(x) * 0.6) - 0.0013, abs(b.y - 0.165) - 0.0013))), b.y - 0.9));
+      cut = min(cut, max(abs(x + 0.004) - 0.0011, max(abs(b.y - 0.3) - 0.11, -0.2)));
+      col = line_(col, max(cut, -vBody.z));
+      col = mix(col, ${ink("#d0433c")}, in_(max(min(stroke(b, vec2(0.05, 1.2), vec2(0.07, 1.12), 0.0022), min(stroke(b, vec2(0.085, 0.72), vec2(0.082, 0.68), 0.0026), stroke(b, vec2(0.145, 0.37), vec2(0.143, 0.32), 0.0024))), -vBody.z)));
+    } else if (k == ${K.DENIM} && vPart % 5 < 2) {
+      // Its seams, stitched pale.
+      vec2 b = vec2(abs(vBody.x), vBody.y);
+      float seam = min(abs(b.y - 1.345) - 0.0013, abs(b.y - 1.02) - 0.0013);
+      if (vBody.z < 0.0) seam = min(seam, abs(b.x - 0.085) - 0.0013);
+      col = line_(col, seam);
+    } else if (k == ${K.HAIR_D} && vPart % 5 == 2) {
+      // A pale edge where the light runs down a lock.
+      col = mix(col, ${ink("#3a5876")}, step(0.86, fract(atan(vHead.x, vHead.z + 0.02) * 5.5 + vHead.y * 2.0)) * lit * 0.8);
     } else if (k == ${K.CRATE}) {
       col = line_(col, min(abs(abs(vBody.x) - 0.12) - 0.004, abs(abs(vBody.z) - 0.1) - 0.004));
     }
@@ -378,6 +425,19 @@ export function faradayAt(clock) {
   return {
     turns: { faraday_torso: [0.008 * w(5), 0.02 * w(2), 0], faraday_head: [0.05 + 0.01 * w(5, 0.2), -0.06 - 0.62 * away, 0.02], faraday_right: [0.012 * w(5, 0.1), 0, 0], faraday_left: [0, 0, 0.008 * w(5)] },
     shut: [0, 0, 0, 0, 0, shut],
+  };
+}
+
+/** How D stands at `clock`, `look` how far the head is turned to whoever is
+ *  near, radians: still; the weight goes over, the fingers shut and open. */
+export function dAt(clock, look = 0) {
+  const t = ((clock % ROUND) + ROUND) % ROUND;
+  const w = (turns, off = 0) => Math.sin(((t / ROUND) * turns + off) * Math.PI * 2);
+  const down = spell(t, 15, 20, 1.1);
+  const shut = [2.8, 9.7, 16.2, 23.4].reduce((s, b) => Math.max(s, spell(t, b, b + 0.2, 0.08)), 0);
+  return {
+    turns: { d_torso: [0.012 * w(6), 0.02 * w(2), 0.012], d_head: [0.03 + 0.12 * down + 0.01 * w(6, 0.2), look, -0.03], d_right: [0.016 * w(6, 0.1), 0, 0.012 * w(3)], d_left: [0.02 * w(3, 0.4), 0, 0.012 * w(6)] },
+    shut: ALL.map((n) => (n === "d" ? shut : 0)),
   };
 }
 
@@ -512,4 +572,26 @@ export function createOfficers(scene, shared, { reduced = false } = {}) {
     key: [-0.5, 0.62, 0.5], sign: [12.4, 2.2, -492.4], neon: "#ff3448",
   });
   return { ...made, neon: (isRed) => made.uniforms.uNeon.value.copy(isRed ? red : blue) };
+}
+
+/** D at the crossing, who looks round at whoever comes near; the petrol station's
+ *  tall orange sign is the second light. */
+export function createD(scene, shared, { reduced = false } = {}) {
+  const [x, , z] = CROSSING.at;
+  let before = null;
+  let look = 0;
+  return figures(scene, shared, {
+    name: "d", who: ["d"], geometry: dModel(), spot: CROSSING, stands: { d: [0, 0, 0] }, reduced,
+    poseOf: (clock) => {
+      const dt = before === null ? 1 : Math.min(Math.max(clock - before, 0), 0.1);
+      before = clock;
+      const eye = shared.uCam.value;
+      const [dx, dz] = [eye.x - x, eye.z - z];
+      const turn = ((((Math.atan2(dx, dz) - CROSSING.faces) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const want = Math.hypot(dx, dz) < 15 && Math.abs(turn) < 1.7 ? Math.max(-0.95, Math.min(0.95, turn)) : 0;
+      look += (want - look) * (1 - Math.exp(-dt * 3.2));
+      return dAt(clock, look);
+    },
+    key: [0.4, 0.5, 0.78], sign: [x - 2.6, 3.4, z + 1.4], neon: "#ff8a2e",
+  });
 }

@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { pot } from "./cel-paint.js";
 import { COMMON } from "./glsl.js";
+import { TAKEN } from "./takeover.js";
 import { FONT, tube } from "./signs.js";
 import { worldAdUrl } from "../data/world-assets.js";
 import { WORLD_SIGNS } from "../data/world.js";
@@ -386,6 +387,7 @@ export async function createAds(meshes, shared, { reduced = false, maxAnisotropy
       uniform sampler2D uNicola;
       uniform sampler2D uType;
       uniform float uMotion;
+      ${TAKEN}
       varying vec3 vWorld;
       varying vec2 vUv;
       varying vec2 vAd;
@@ -429,6 +431,9 @@ export async function createAds(meshes, shared, { reduced = false, maxAnisotropy
         vec2 tu = vec2((vAd.x + clamp(uv.x, 0.0, 1.0)) * 0.5, uv.y);
         vec4 words = texture2D(uType, tu);
         vec3 col = pic * (1.0 - words.a) * 1.35 + words.rgb * 2.4;
+        vec3 face = faceOf(vWorld, vUv);
+        vec2 step_ = fwidth(vUv);
+        if (takenAt(vWorld)) col = deeOn(face.xy, step_, face.z, seed);
 
         // Scanlines, faded out where they would alias, and a slow refresh
         // band rolling down.

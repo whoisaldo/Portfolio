@@ -29,6 +29,7 @@
 //   surface  everything else: paint, concrete, metal, roofs, lit by the spill.
 import * as THREE from "three";
 import { COMMON, LAMPS, VERT_WORLD, VERT_WORLD_COLOR, WINDOWS } from "./glsl.js";
+import { TAKEN } from "./takeover.js";
 import { CEL_GROUND } from "./cel-key.js";
 import { GROUND, VNOISE } from "./ground.js";
 import { KIND, KIND_SOURCE } from "./kinds.js";
@@ -2130,6 +2131,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         uniform sampler2D uAds;
         uniform float uHasAds;
         uniform sampler2D uPosters;
+        ${TAKEN}
         varying vec3 vWorld;
         varying vec3 vNormalW;
         varying vec2 vUv;
@@ -2218,6 +2220,15 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           float bars = step(row, 1.5) * step(0.5, row) * step(0.35, hash12(vec2(floor(g.x), row + slot * 7.0 + seed))) * step(0.15, fract(g.x)) * step(fract(g.y), 0.6);
           col = mix(col, vec3(1.0, 0.97, 0.92), bars * 0.85);
           float px = max(fwidth(uv.x), fwidth(uv.y));
+          vec2 step_ = fwidth(st);
+          float frame = 1.0 - step(0.03, uv.x) * step(uv.x, 0.97) * step(0.04, uv.y) * step(uv.y, 0.96);
+          if (takenAt(vWorld)) {
+            col = mix(deeOn(st, step_, size.x / max(size.y, 1e-5), fract(seed * 0.618 + board * 0.37)), vec3(1.0, 0.05, 0.24), frame * smoothstep(0.2, 0.06, px));
+            col = cityFog(col, vWorld, 0.85);
+            gl_FragColor = vec4(col, 1.0);
+            ${OUT}
+            return;
+          }
           if (uHasAds > 0.5) {
             // A drawn advert in place of the shapes. The art covers the
             // face uncropped in one direction and is never stretched: a
@@ -2255,7 +2266,6 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             col = mix(col, mix(a, b, 0.5) * 0.55, smoothstep(0.06, 0.2, px));
           }
           // The lit frame round it, and the wipe between adverts.
-          float frame = 1.0 - step(0.03, uv.x) * step(uv.x, 0.97) * step(0.04, uv.y) * step(uv.y, 0.96);
           col = mix(col, a * 1.4, frame * smoothstep(0.2, 0.06, px));
           float wipe = smoothstep(0.0, 0.04, local) * smoothstep(1.0, 0.97, local);
           col *= mix(0.15, 1.0, wipe);

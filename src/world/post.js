@@ -136,6 +136,7 @@ const GRADE = /* glsl */ `
   uniform float uContrast;
   uniform float uExposure;
   uniform float uSandevistan;
+  uniform float uAmber;
   uniform float uInk;
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
     vec3 c = pow(max(inputColor.rgb * uExposure, 0.0), vec3(1.0 / 2.2));
@@ -166,6 +167,16 @@ const GRADE = /* glsl */ `
       float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
       c = mix(c, mint, uSandevistan * 0.34 * (1.0 - smoothstep(0.16, 0.57, chroma)));
     }
+    // The amber rain: the whole picture in black, rust and gold, but for
+    // what is pure green, pink or crimson, which holds on to some of itself.
+    if (uAmber > 0.0) {
+      float v = dot(c, vec3(0.34, 0.5, 0.16));
+      vec3 gold = mix(vec3(0.045, 0.02, 0.02), vec3(0.42, 0.16, 0.04), smoothstep(0.03, 0.3, v));
+      gold = mix(gold, vec3(0.93, 0.55, 0.1), smoothstep(0.24, 0.56, v));
+      gold = mix(gold, vec3(1.0, 0.87, 0.55), smoothstep(0.62, 0.98, v));
+      float pure = smoothstep(0.45, 0.8, max(c.g - max(c.r, c.b), max(min(c.r, c.b * 1.6) - c.g, (c.r - max(c.g, c.b * 1.2)) * 1.05)));
+      c = mix(c, gold, uAmber * (0.9 - 0.6 * pure));
+    }
     c = uLift + max(c, 0.0) * (1.0 - uLift);
     outputColor = vec4(pow(max(c, 0.0), vec3(2.2)), inputColor.a);
   }
@@ -182,6 +193,7 @@ class GradeEffect extends Effect {
         ["uContrast", new THREE.Uniform(0.35)],
         ["uExposure", new THREE.Uniform(0.98)],
         ["uSandevistan", new THREE.Uniform(0)],
+        ["uAmber", new THREE.Uniform(0)],
         ["uInk", new THREE.Uniform(0)],
       ]),
     });

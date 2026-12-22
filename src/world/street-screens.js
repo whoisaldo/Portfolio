@@ -19,6 +19,7 @@
 // what is painted, what is a picture, and what glows. Three draws.
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
+import { TAKEN } from "./takeover.js";
 import { bitmapTexture, fallbackTexture } from "./pictures.js";
 import { painter, PAINT_FRAGMENT, PAINT_VERTEX, STANDING } from "./street-paint.js";
 import { WORDS, lettering } from "./street-words.js";
@@ -196,6 +197,7 @@ const PICTURE_FRAGMENT = /* glsl */ `
   uniform sampler2D uWords;
   uniform float uMotion;
   uniform float uHere;
+  ${TAKEN}
   varying vec2 vUv;
   varying vec4 vArt;
   varying vec4 vWord;
@@ -229,6 +231,10 @@ const PICTURE_FRAGMENT = /* glsl */ `
     vec4 word = texture2DGradEXT(uWords, vWord.xy + clamp(q, 0.003, 0.997) * vWord.zw, dFdx(vUv) * g, dFdy(vUv) * g);
     word *= step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0) * (1.0 - cut);
     col = mix(vec3(0.03), col, uHere) * (1.0 - word.a) + word.rgb;
+    // (Its uv counts down from the top.)
+    vec2 step_ = fwidth(vUv);
+    float wide = faceOf(vWorld, vUv).z;
+    if (takenAt(vWorld)) col = deeOn(vec2(vUv.x, 1.0 - vUv.y), step_, wide, vLife.y);
     col = cityFog(col, vWorld, 1.0);
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>

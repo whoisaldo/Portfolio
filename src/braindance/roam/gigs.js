@@ -36,8 +36,11 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, home = () =>
     led = n ?? null;
   };
   let led = null;
+  const { takeover = null, crossing = null } = parts;
+  if (takeover) void warm(parts, takeover.face).then(() => warm(parts, crossing.capri));
   const begin = (gig) => {
     if (!place(gig)) return false;
+    if (gig.screens) takeover?.clear();
     before = bd.goal;
     let way = null;
     if (gig.to) {
@@ -62,6 +65,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, home = () =>
   };
   const stop = () => {
     if (job?.s.gig.kind === "chase") bikers.hide();
+    if (job?.s.gig.screens && !job.s.result?.won) takeover?.free();
     job = null;
     bd.job.nodes = [];
     marks.frame(null);
@@ -164,6 +168,12 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, home = () =>
         if (what !== "over") chimes.play(what);
         if (what === "go") {
           set({ gig: { id: s.gig.id, state: "on" } });
+        } else if (what === "gate" && s.gig.screens) {
+          for (const n of s.nodes.filter((q) => q.done && !q.seen)) {
+            n.seen = true;
+            takeover?.take(n.x, n.z);
+            takeover?.broadcast(n.x, n.z, Math.atan2(velocity.x, velocity.z));
+          }
         } else if (what === "gate" && s.gates.length) gone.push({ ...s.gates[s.gate - 1], age: 0 });
         else if (what === "landed" || what === "blown") {
           for (const r of s.rockets.filter((q) => q.done && !q.seen)) {
@@ -180,6 +190,11 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, home = () =>
         } else if (what === "over") {
           const { result } = s;
           chimes.play(result.won ? "won" : "failed");
+          // Every screen there is, and the amber rain.
+          if (s.gig.screens && result.won) {
+            takeover?.all(car.x, car.z);
+            takeover?.broadcast(car.x, car.z, Math.atan2(velocity.x, velocity.z), 6);
+          }
           const best = result.won ? bank(s.gig, result) : false;
           if (s.gig.kind === "chase" && !result.won) bikers.hide();
           set({ gig: { id: s.gig.id, state: "over", result: { ...result, best } } });
