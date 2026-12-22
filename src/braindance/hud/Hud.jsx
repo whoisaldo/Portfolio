@@ -15,6 +15,7 @@ import Toasts from "./Toasts";
 import Guide from "./Guide";
 import CityMap from "./CityMap";
 import Cast from "./Cast";
+import Gig from "./Gig";
 import Journal from "./Journal";
 import Minimap from "./Minimap";
 import Radio from "./Radio";
@@ -105,6 +106,7 @@ export default function Hud({ engineRef }) {
         {roaming && <Rearview engineRef={engineRef} />}
         {roaming && <Guide engineRef={engineRef} />}
         {roaming && <Cast />}
+        {roaming && <Gig engineRef={engineRef} />}
         {roaming && !state.locked && !state.pad && !state.atlas && FINE && <span className="bd-take">{ROAM.take}</span>}
         {!roaming && <Tutorial />}
         <Call />

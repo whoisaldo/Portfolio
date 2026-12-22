@@ -63,6 +63,9 @@ export const ROAM = {
   light: { night: "Night", day: "Day", dusk: "Dusk" },
 };
 
+/** The gigs (jobs.js, hud/Gig.jsx). */
+export const GIG = { take: "Take it", later: "Not now", again: "Again", leave: "Leave it", best: "New best", gate: "Gate", toGo: "to go", shaken: "Shaken" };
+
 const LIGHTS = Object.keys(ROAM.light);
 /** The light L goes to from this one. */
 export const nextLight = (name) => LIGHTS[(LIGHTS.indexOf(name) + 1) % LIGHTS.length];
@@ -79,6 +82,7 @@ export const ROAM_CONTROLS = [
   { keys: ["V"], what: "Capri, along for the ride or not" },
   { keys: ["T"], what: "Up to David and Lucy on the roof, and back down" },
   { keys: ["L"], what: "Night, day or dusk" },
+  { keys: ["E"], what: "Take the gig you are offered, or go again. X leaves it" },
   { keys: ["Tab"], what: "The city's map: everybody to find, and the way to them" },
   { keys: ["Mouse"], what: "Look around. Esc frees it, a click on the city takes it back" },
   { keys: ["Hold click"], what: "Scan a highlighted clue" },

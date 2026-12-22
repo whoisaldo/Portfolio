@@ -175,7 +175,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     alwaysDirected: true,
     // The recording and free roam are drawn as the show draws its city.
     cel: true,
-    workshopWaits: () => farFromWorkshop,
+    // (And not in the middle of a gig, wherever that is.)
+    workshopWaits: () => farFromWorkshop || ["count", "on"].includes(bd.gig?.state),
   });
   // A braindance is a reconstruction, and the editor lights what it is
   // looking at: a soft key from over the camera's shoulder onto the car,

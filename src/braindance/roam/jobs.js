@@ -1,0 +1,166 @@
+// src/braindance/roam/jobs.js: the gigs: something to do for everybody found.
+//
+// Four, each a minute or less, each out of what driving here already is:
+//
+//   run     from Maine to Afterlife through a line of gates, on the clock
+//   noise   for Rebecca: sideways, and close past other cars, for points; one
+//           after another without hitting anything and they are worth more
+//   chase   for Faraday: the two bikers, lost three times over
+//   rockets out of Smasher's reach while he fires at where the car will be
+//
+// The rules only, with no three.js, no sound and nothing drawn: `frame` is
+// given what the car did and gives back what happened, and gigs.js shows it.
+export const GIGS = [
+  { id: "maine", stop: "crew", kind: "run", by: "maine", name: "Maine", title: "Beat the clock", pitch: "Afterlife. Forty-five seconds. Go.", to: "afterlife", start: [1.85, -166, Math.PI], limit: 45, medals: [23, 31] },
+  { id: "rebecca", stop: "crew", kind: "noise", by: "rebecca", name: "Rebecca", title: "Make some noise", pitch: "Space throws it sideways. Scare somebody.", start: [1.85, -200, Math.PI], limit: 60, need: 1500, medals: [6000, 3500] },
+  { id: "faraday", stop: "faraday", kind: "chase", by: "faraday", name: "Faraday", title: "Lose them", pitch: "Two riders want what is in your boot.", start: [100, -181, Math.PI / 2], limit: 120, lives: 6, waves: 3, medals: [55, 80] },
+  { id: "smasher", stop: "court", kind: "rockets", by: "smasher", name: "Adam Smasher", title: "Get out alive", pitch: "He has rockets. Do not drive straight.", start: [-1.85, -470, 0], away: 330, limit: 60, lives: 3, medals: [19, 27] },
+];
+export const gigOf = (id) => GIGS.find((g) => g.id === id) ?? null;
+export const PAY = { gold: 5000, silver: 3000, bronze: 1500 };
+export const COUNT = 3; // seconds, the count in
+const GATE = 95; // metres between two gates
+const WIDE = 11; // metres from a gate's middle that is through it
+const CHAIN = 2.6; // seconds a chain is kept alive with nothing new
+export const MOST = 8; // times over, the most a chain is worth
+const FUSE = 1.25; // seconds from a rocket's mark to its landing
+const BLAST = 3.7; // metres
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/** What a gig's result is worth: by its time, or its points. */
+export function medalOf(gig, value) {
+  const better = gig.kind === "noise" ? (a, b) => a >= b : (a, b) => a <= b;
+  return better(value, gig.medals[0]) ? "gold" : better(value, gig.medals[1]) ? "silver" : "bronze";
+}
+
+/** Where the gates of a run stand: along its way, the last at its end. */
+export function gatesOf(way) {
+  const n = Math.max(2, Math.round((way.pts.length - 1) / GATE));
+  return Array.from({ length: n }, (_, i) => way.pts[Math.round(((i + 1) * (way.pts.length - 1)) / n)]);
+}
+
+/** One gig, from the count in to its end. `way` is a run's (guide.js);
+ *  `from` where rockets come from; `random` for where they land. */
+export function createJob(gig, { way = null, from = null, random = Math.random } = {}) {
+  const gates = gig.kind === "run" ? gatesOf(way) : [];
+  const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, wave: 0, back: 0, rockets: [], result: null };
+  let next = 1.1;
+  const end = (won, why) => {
+    const value = gig.kind === "noise" ? Math.round(s.points) : s.time;
+    s.state = "over";
+    s.result = { won, why, value, medal: won ? medalOf(gig, value) : null, pay: won ? PAY[medalOf(gig, value)] : 0 };
+    return ["over"];
+  };
+  const score = (n, what, out) => {
+    s.points += n * s.chain;
+    s.alive = CHAIN;
+    if (what) {
+      s.chain = Math.min(MOST, s.chain + 1);
+      out.push(what);
+    }
+  };
+  return {
+    s,
+    /**
+     * `dt` seconds in which the car was at (x, z), going (vx, vz), at `slip`
+     * radians to the way it points, and: `passed` how many cars it went close
+     * by, `hit` whether it hit something hard, `struck` how many blows the
+     * bikers landed, `lost` whether they were shaken. Gives back what
+     * happened, by name.
+     */
+    frame(dt, { x, z, vx = 0, vz = 0, slip = 0, passed = 0, hit = false, struck = 0, lost = false }) {
+      const out = [];
+      if (s.state === "over") return out;
+      if (s.state === "count") {
+        const was = Math.ceil(s.clock);
+        s.clock -= dt;
+        if (s.clock <= 0) {
+          s.state = "on";
+          out.push("go");
+        } else if (Math.ceil(s.clock) !== was) out.push("tick");
+        return out;
+      }
+      s.time += dt;
+      s.left = gig.limit - s.time;
+      const pace = Math.hypot(vx, vz);
+      if (gig.kind === "run") {
+        const g = gates[s.gate];
+        if (Math.hypot(g.x - x, g.z - z) < WIDE) {
+          s.gate++;
+          out.push("gate");
+          if (s.gate === gates.length) return [...out, ...end(true, "made it")];
+        }
+        if (s.left <= 0) return end(false, "Too slow");
+      } else if (gig.kind === "noise") {
+        const angle = Math.abs(slip);
+        const loose = pace > 8 && angle > 0.17 && angle < 2.4;
+        if (loose) {
+          s.sliding += dt;
+          score(dt * pace * clamp(angle, 0, 0.9) * 14, null, out);
+          // (A slide that is held is worth another link, every so often.)
+          if (s.sliding > 1.2) {
+            s.sliding = 0;
+            score(60, "slide", out);
+          }
+        } else s.sliding = 0;
+        for (let i = 0; i < passed; i++) score(120, "close", out);
+        if (hit && s.chain > 1) {
+          s.chain = 1;
+          out.push("dropped");
+        } else if (!loose) {
+          s.alive -= dt;
+          if (s.alive <= 0 && s.chain > 1) s.chain = 1;
+        }
+        if (s.left <= 0) return [...out, ...(s.points >= gig.need ? end(true, "heard") : end(false, "Too quiet"))];
+      } else if (gig.kind === "chase") {
+        for (let i = 0; i < struck; i++) {
+          s.lives--;
+          out.push("struck");
+        }
+        if (s.lives <= 0) return [...out, ...end(false, "Wrecked")];
+        if (lost) {
+          s.wave++;
+          if (s.wave >= gig.waves) return [...out, ...end(true, "lost them")];
+          s.back = 2.4;
+          out.push("shaken");
+        }
+        // And back they come.
+        if (s.back > 0) {
+          s.back -= dt;
+          if (s.back <= 0) out.push("again");
+        }
+        if (s.left <= 0) return end(false, "They got it");
+      } else {
+        // Rockets: each marked on the road where the car would be if it went
+        // on as it is, and there when it says.
+        next -= dt;
+        if (next <= 0) {
+          const n = Math.min(3, 1 + Math.floor(s.time / 7));
+          for (let i = 0; i < n; i++) {
+            const ahead = FUSE * (i ? 0.75 + random() * 0.8 : 1);
+            const off = i ? 5.5 : 1.8;
+            s.rockets.push({ x: x + vx * ahead + (random() - 0.5) * 2 * off, z: z + vz * ahead + (random() - 0.5) * 2 * off, age: -0.12 * i, done: false });
+          }
+          next = Math.max(0.95, 1.6 - s.time * 0.03);
+          out.push("fired");
+        }
+        for (const r of s.rockets) {
+          r.age += dt;
+          if (!r.done && r.age >= FUSE) {
+            r.done = true;
+            r.hit = Math.hypot(r.x - x, r.z - z) < BLAST;
+            out.push(r.hit ? "blown" : "landed");
+            if (r.hit) s.lives--;
+          }
+        }
+        s.rockets = s.rockets.filter((r) => r.age < FUSE + 1);
+        s.far = Math.hypot(x - from[0], z - from[1]);
+        if (s.lives <= 0) return [...out, ...end(false, "Flatlined")];
+        if (s.far >= gig.away) return [...out, ...end(true, "got out")];
+        if (s.left <= 0) return end(false, "Too slow");
+      }
+      return out;
+    },
+  };
+}
+export { BLAST, FUSE };

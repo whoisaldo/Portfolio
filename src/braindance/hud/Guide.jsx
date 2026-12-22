@@ -45,12 +45,14 @@ export default function Guide({ engineRef }) {
       v.applyMatrix4(camera.projectionMatrix);
       let x = behind ? -v.x : v.x;
       let y = behind ? -v.y : v.y;
-      const off = behind || Math.abs(x) > 1 - EDGE * 2 || y > 0.72 || y < -0.62;
+      // (Under the title and the lead, never over them.)
+      const top = Math.abs(x) < 0.32 || x < -0.3 ? 0.5 : 0.7;
+      const off = behind || Math.abs(x) > 1 - EDGE * 2 || y > top || y < -0.62;
       const angle = Math.atan2(x, y);
       if (off) {
         // Out to the edge, along the line from the middle to them.
         if (behind && Math.abs(x) < 0.5) x = Math.sign(x || 1) * 0.5;
-        const k = Math.max(Math.abs(x) / (1 - EDGE * 2), y > 0 ? y / 0.72 : -y / 0.62, 1e-3);
+        const k = Math.max(Math.abs(x) / (1 - EDGE * 2), y > 0 ? y / top : -y / 0.62, 1e-3);
         x /= k;
         y /= k;
       }
@@ -77,7 +79,7 @@ export default function Guide({ engineRef }) {
   const people = STOPS.filter((s) => state.met.includes(s.id)).reduce((n, s) => n + s.cast.length, 0);
   return (
     <>
-      <div className="bd-lead" ref={strip} key={stop.id} role="status">
+      <div className="bd-lead" hidden={state.chase} ref={strip} key={stop.id} role="status">
         <Face stop={stop.id} size={56} />
         <span className="bd-lead-body">
           <span className="bd-lead-kicker">{stop.place ? ROAM.goTo : ROAM.find}</span>
@@ -92,6 +94,7 @@ export default function Guide({ engineRef }) {
         <span className="bd-lead-map">
           <b>{people}</b> / {CAST.length}
           <kbd>{state.pad ? "View" : "Tab"}</kbd>
+          {state.eddies > 0 && <span className="bd-lead-pay">€$ {state.eddies.toLocaleString("en-US")}</span>}
         </span>
       </div>
       <div className="bd-tag" ref={mark} aria-hidden="true">

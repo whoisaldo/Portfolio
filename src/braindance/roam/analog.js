@@ -64,5 +64,8 @@ export function readPad(pad, afoot) {
     roof: down(13),
     // The view button: the city's map.
     map: down(8),
+    // X and left on the pad: a gig taken, and left.
+    gig: down(2),
+    quit: down(14),
   };
 }
