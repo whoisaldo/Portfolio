@@ -19,6 +19,7 @@
 
 import { SPILL_RANGE } from "./spill.js";
 import { CEL_KEY } from "./cel-key.js";
+import { pot } from "./cel-paint.js";
 
 /** How many of the kit's lamps (lamp_<name>) the city lights with. */
 export const LAMPS = 12;
@@ -66,8 +67,125 @@ export function createSharedUniforms(THREE) {
     // The braindance's hand (celLit in COMMON): 1 where the city is drawn as
     // cel animation, 0 on the page and in the film, which are as they were.
     uCel: { value: 0 },
+    // How much of it is day (x) and dusk (y), neither at night, and which way
+    // the sun is; the city's depth as the sun sees it, and a point's place in
+    // that (daylight.js).
+    uSun: { value: new THREE.Vector2() },
+    uSunTo: { value: new THREE.Vector3(0, 1, 0) },
+    uShade: { value: null },
+    uShadeFrom: { value: new THREE.Matrix4() },
   };
 }
+
+// The day's and the dusk's pots: what the tone map and the grade bring out as
+// the colour beside each.
+const pots = (hex) => `vec3(${pot(hex).map((v) => v.toFixed(4)).join(", ")})`;
+
+// The city in the sun (daylight.js). By day everything is its own flat paint,
+// and at dusk brown; a face toward the sun is lit, one away from it is that
+// paint a step down, and where something stands in the light there is one
+// flat near-black with a little of the paint in it.
+export const SUNLIGHT = /* glsl */ `
+  // Out of doors: the garage has its own light at any hour.
+  float sunOut(vec3 p) {
+    return p.x > 452.4 && p.x < 475.6 && p.z > -229.6 && p.z < -200.4 && p.y < 7.8 ? 0.0 : min(uSun.x + uSun.y, 1.0);
+  }
+  float duskOf() { return uSun.y / max(uSun.x + uSun.y, 1e-3); }
+  // A thing's own paint by day, from what it is made of at night, where all
+  // of it is within a step of black: by its hue, one of a few pots, and
+  // what is darkest stays dark.
+  vec3 sunPaint(vec3 albedo) {
+    float v = max(albedo.r, max(albedo.g, albedo.b));
+    float s = (v - min(albedo.r, min(albedo.g, albedo.b))) / max(v, 1e-4);
+    vec3 plain = mix(${pots("#d3dcbd")}, ${pots("#efe6c2")}, smoothstep(0.035, 0.05, v));
+    vec3 cold = mix(${pots("#8db4a7")}, ${pots("#b9d8b0")}, smoothstep(0.7, 0.8, albedo.g / max(albedo.b, 1e-4)));
+    vec3 warm = mix(${pots("#dcc48c")}, ${pots("#c8705a")}, smoothstep(0.45, 0.55, s));
+    vec3 hued = albedo.b > albedo.r ? cold : warm;
+    if (albedo.g < min(albedo.r, albedo.b)) hued = ${pots("#c98f7c")};
+    vec3 c = mix(plain, hued, smoothstep(0.26, 0.34, s));
+    // What was bright paint already keeps its own colour.
+    c = mix(c, albedo / max(v, 1e-4) * 0.62, smoothstep(0.12, 0.24, v) * smoothstep(0.5, 0.65, s));
+    return mix(${pots("#38505a")}, c, smoothstep(0.009, 0.02, v));
+  }
+  // (Derivatives: only where there are pixels.)
+  #ifndef attribute
+  uniform sampler2D uShade;
+  uniform mat4 uShadeFrom;
+  uniform vec3 uSunTo;
+  // 1 where the sun gets to p, 0 in a shadow, its edge as hard as a cut.
+  float sunAt(vec3 p) {
+    vec3 q = (uShadeFrom * vec4(p, 1.0)).xyz;
+    if (q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0) return 1.0;
+    ivec2 most = textureSize(uShade, 0);
+    vec2 t = q.xy * vec2(most) - 0.5;
+    ivec2 i = ivec2(floor(t));
+    vec2 f = fract(t);
+    vec4 d = vec4(texelFetch(uShade, i, 0).r, texelFetch(uShade, min(i + ivec2(1, 0), most - 1), 0).r, texelFetch(uShade, min(i + ivec2(0, 1), most - 1), 0).r, texelFetch(uShade, min(i + 1, most - 1), 0).r);
+    vec4 on = step(vec4(q.z), d);
+    float k = mix(mix(on.x, on.y, f.x), mix(on.z, on.w, f.x), f.y);
+    return smoothstep(0.35, 0.65, k);
+  }
+  // A flat face's own normal, toward the eye.
+  vec3 sunFace(vec3 p) {
+    vec3 n = normalize(cross(dFdx(p), dFdy(p)) + 1e-9);
+    return n * (dot(n, uCam - p) < 0.0 ? -1.0 : 1.0);
+  }
+  // x: lit, 1, or away from the sun, 0. y: with the sun on it, or beside
+  // it, 1, or in the shade, 0.
+  vec2 sunOn(vec3 p) {
+    vec3 n = sunFace(p);
+    float lit = step(0.08, dot(n, uSunTo));
+    // (What looks away from the sun is in its own shade: whether the ground
+    // before it is in the sun says if any is thrown back on it.)
+    float open = sunAt(p + n * mix(3.2, 0.3, lit) + uSunTo * 0.15);
+    return vec2(lit, n.y < -0.5 ? 0.0 : open);
+  }
+  vec3 sunBands(vec3 albedo, vec3 light, vec3 p) {
+    vec3 paint = sunPaint(albedo);
+    vec2 on = sunOn(p);
+    float dusk = duskOf();
+    vec3 day = mix(${pots("#0b2a33")} + paint * 0.045, mix(paint * vec3(0.47, 0.60, 0.64) + 0.014, paint, on.x), max(on.y, 0.0));
+    if (dusk <= 0.0) return day;
+    // At dusk the paint is under one brown light.
+    float grey = dot(paint, vec3(0.2126, 0.7152, 0.0722));
+    vec3 hue = mix(vec3(1.0), paint / max(grey, 1e-3), 0.35);
+    vec3 low = ${pots("#1d1a22")} + paint * 0.02;
+    vec3 body = mix(${pots("#4d352f")}, ${pots("#6e4b3e")}, smoothstep(0.35, 0.6, grey)) * hue;
+    vec3 sun = ${pots("#e8a070")} * hue * mix(0.62, 1.1, smoothstep(0.1, 0.7, grey));
+    vec3 eve = mix(mix(low, body, on.y), sun, on.x * on.y);
+    // (And what is in the shade takes the signs' light, in one band.)
+    float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
+    eve = mix(eve, low + celHue(light) * paint * 0.3, smoothstep(0.8, 0.83, l) * (1.0 - on.x * on.y) * 0.7);
+    return mix(day, eve, dusk);
+  }
+  // The same on what has a colour of its own (a car, a train): that, and a
+  // step under it.
+  vec3 sunOwn(vec3 albedo, vec3 p) {
+    vec2 on = sunOn(p);
+    vec3 paint = albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4) * clamp(pow(max(albedo.r, max(albedo.g, albedo.b)), 0.7), 0.05, 0.8);
+    vec3 day = mix(${pots("#101a24")} + paint * 0.06, paint * mix(vec3(0.42, 0.5, 0.54), vec3(1.0), on.x) + 0.015, on.y);
+    return mix(day, day * vec3(0.62, 0.42, 0.34) + 0.012, duskOf());
+  }
+  #endif
+  // The air: three flat steps back into the haze, pale teal by day and the
+  // sunset's own by dusk. And what glows is by day only its paint, no
+  // brighter than a painted board, and at dusk eight tenths of itself.
+  vec3 sunAir(vec3 night, vec3 col, vec3 p, float dist, float emissive) {
+    float out_ = sunOut(p);
+    if (out_ <= 0.0) return night;
+    float dusk = duskOf();
+    float most = max(col.r, max(col.g, col.b));
+    float glows = smoothstep(0.15, 0.5, emissive);
+    vec3 dull = col * min(1.0, mix(0.55, 1.5, dusk) / max(most, 1e-4)) * mix(1.0, 0.8, dusk);
+    col = mix(col, dull, glows);
+    vec3 step_ = smoothstep(vec3(118.0, 205.0, 345.0), vec3(122.0, 212.0, 357.0), vec3(dist));
+    vec3 far = mix(mix(${pots("#8fd8d2")}, ${pots("#a9e6de")}, step_.y), ${pots("#c4f3ea")}, step_.z);
+    vec3 eve = mix(mix(${pots("#7a4f49")}, ${pots("#a86d58")}, step_.y), ${pots("#cf8f6c")}, step_.z);
+    float k = dot(step_, vec3(0.38, 0.24, 0.18));
+    col = mix(col, mix(far, eve, dusk), k * mix(1.0, 0.85, dusk) * (1.0 - 0.25 * glows));
+    return mix(night, col, out_);
+  }
+`;
 
 export const COMMON = /* glsl */ `
   uniform float uTime;
@@ -93,6 +211,7 @@ export const COMMON = /* glsl */ `
   uniform vec4 uLamps[${LAMPS}];
   uniform vec3 uLampColors[${LAMPS}];
   uniform float uCel;
+  uniform vec2 uSun;
   ${CEL_KEY}
 
   // How a surface takes the light that falls on it. On the page and in the
@@ -117,8 +236,13 @@ export const COMMON = /* glsl */ `
   }
   // key: 0 its own colours in the light's (the garage), 1 its own paint in
   // its district's light (a car), 2 all of it in its district's key.
+  ${SUNLIGHT}
   vec3 celBands(vec3 albedo, vec3 light, vec3 world, float key) {
     if (uCel <= 0.0) return albedo * light;
+    #ifndef attribute
+    float sun = key > 0.0 && uSun.x + uSun.y > 0.0 ? sunOut(world) : 0.0;
+    if (sun >= 1.0) return key == 1.0 ? sunOwn(albedo, world) : sunBands(albedo, light, world);
+    #endif
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
     float v = max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
     vec3 paint = albedo / v * clamp(pow(v * 10.0, 0.35), 0.45, 2.0);
@@ -132,6 +256,9 @@ export const COMMON = /* glsl */ `
     if (key == 2.0) lit = celKey(lit, world);
     lit = CEL_FLOOR + lit * 0.9;
     vec3 inks = mix(mix(shade, base, smoothstep(CEL_BASE - 0.0125, CEL_BASE + 0.0125, l)), lit, smoothstep(CEL_LIT - 0.0125, CEL_LIT + 0.0125, l));
+    #ifndef attribute
+    if (sun > 0.0) inks = mix(inks, key == 1.0 ? sunOwn(albedo, world) : sunBands(albedo, light, world), sun);
+    #endif
     return mix(albedo * light, inks, uCel);
   }
   vec3 celLit(vec3 albedo, vec3 light) { return celBands(albedo, light, vec3(0.0), 0.0); }
@@ -339,7 +466,10 @@ export const COMMON = /* glsl */ `
   vec3 cityFog(vec3 col, vec3 p, float emissive) {
     vec3 d = p - uCam;
     float dist = length(d);
-    if (uCel > 0.0) return celAir(col, p, dist, emissive);
+    if (uCel > 0.0) {
+      vec3 night = celAir(col, p, dist, emissive);
+      return uSun.x + uSun.y > 0.0 ? sunAir(night, col, p, dist, emissive) : night;
+    }
     // Santo Domingo's sodium air, as much of it as the look passes
     // through (three points along it, each by how low it is): read at the
     // far end alone, everything standing in the district was one orange
@@ -505,6 +635,9 @@ export const WINDOWS = /* glsl */ `
     }
     vec2 cell = floor(uv);
     vec2 f = fract(uv);
+    // (By day no room is lit; at dusk one run in four or so.)
+    float sun = uSun.x + uSun.y > 0.0 ? sunOut(world) : 0.0;
+    if (sun > 0.0) enabled *= mix(1.0, duskOf() * step(hash12(vec2(floor(cell.x / 4.0), cell.y) + bid + 2.9), 0.42), sun);
     float style = floor(params.y * 8.0 + 0.5);
     // The glass in its cell, and how many lights its mullions make: a pair,
     // a tall single, an office's ribbon, a small old one, a curtain wall, a
@@ -828,6 +961,19 @@ export const WINDOWS = /* glsl */ `
     // took a quarter of its wash and was a pale card from the street.)
     float graze = pow(1.0 - min(rd.z, 1.0), 4.0) * fe;
     vec3 glass = vec3(0.01, 0.013, 0.02) * (1.0 - 0.35 * fe) + spill * mix(0.25, 0.1, fe) + uHazeColor * 0.05 * (1.0 - 0.6 * fe) * (0.4 + qy) * (0.5 + hash12(mix(cell, vec2(runId, cell.y), sys) + 1.9)) + uHazeColor * 0.16 * graze;
+    if (sun > 0.0) {
+      // Glass in the sun: one dark flat, and across the whole face one pale
+      // diagonal of sky.
+      vec2 at = uv * vec2(3.2, 3.4);
+      float slant = fract((at.x + at.y * 0.62) / 47.0 + hash12(params.yz * 9.0 + bid));
+      float sky = step(slant, 0.19) + step(abs(slant - 0.25), 0.018);
+      vec3 noon = mix(${pots("#1d4a52")}, ${pots("#8ccfc9")}, sky);
+      glass = mix(glass, mix(noon, mix(${pots("#1b2330")}, ${pots("#b97c5e")}, sky * 0.8), duskOf()), sun);
+      wc = mix(wc, vec3(1.0, 0.52, 0.12), sun);
+      house = mix(house, vec3(1.0, 0.52, 0.12), sun);
+      runCol = mix(runCol, vec3(1.0, 0.52, 0.12), sun);
+      lightCol = mix(lightCol, vec3(1.0, 0.52, 0.12) * 1.3, sun);
+    }
     vec3 wall = wallTint(tint) * (1.0 + (0.5 * hash12(cell * 0.31 + 0.7) - 0.25) * celFine());
     vec3 celWall = celLit(wall, vec3(0.03) + spill * 3.2, world);
     // (A sign's light on the wall is the sign's colour: the wall's tint is
@@ -875,7 +1021,7 @@ export const WINDOWS = /* glsl */ `
       // fan; a zone in three of balconies, a rail across each bay's foot and
       // the slab's lit lip; and on one balcony in five the washing out.
       if (fe > 0.5 && office < 0.5 && band < 0.5 && near > 0.0 && plant < 0.5 && blank < 0.5) {
-        vec3 lightW = vec3(0.22) + spill * 2.6;
+        vec3 lightW = vec3(0.22 + 2.6 * uSun.x + 0.5 * uSun.y) + spill * 2.6;
         float hA = hash12(cell * 1.31 + seed + 2.7);
         vec2 ac = vec2((f.x - (hA < 0.13 ? 0.6 : 0.1)) * 3.2, (f.y - 0.015) * 3.4);
         if (hA < 0.26 && ac.x > 0.0 && ac.x < 0.84 && ac.y > 0.0 && ac.y < 0.58) {
@@ -946,7 +1092,7 @@ export const WINDOWS = /* glsl */ `
     float farX = smoothstep(0.35, 0.9, pxX);
     float farY = smoothstep(0.35, 0.9, pxY);
     vec3 col = mix(mix(detail, rowCol, farX), avg, farY);
-    float glow = mix(mix(pane * lit * (1.0 - bar), row * (m1.x - m0.x) * floorLit, farX), mix(params.x * 0.8, fill * (1.0 - plant), sk) * paneArea, farY);
+    float glow = mix(mix(pane * lit * (1.0 - bar), row * (m1.x - m0.x) * floorLit, farX), mix(params.x * 0.8, fill * (1.0 - plant), sk) * paneArea * (sun > 0.0 ? enabled : 1.0), farY);
     return vec4(col, glow);
   }
 

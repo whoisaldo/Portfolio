@@ -25,7 +25,13 @@ export const ROAM = {
   unlock: "Esc frees the mouse",
   unit: "km/h",
   reverse: "R",
+  // The light L goes to.
+  light: { night: "Night", day: "Day", dusk: "Dusk" },
 };
+
+const LIGHTS = Object.keys(ROAM.light);
+/** The light L goes to from this one. */
+export const nextLight = (name) => LIGHTS[(LIGHTS.indexOf(name) + 1) % LIGHTS.length];
 
 /** The controls list while roaming (the ? panel). */
 export const ROAM_CONTROLS = [
@@ -34,6 +40,7 @@ export const ROAM_CONTROLS = [
   { keys: ["Shift"], what: "Run, on foot" },
   { keys: ["F"], what: "Get out of the car, or back in beside it" },
   { keys: ["R"], what: "Back onto the nearest road" },
+  { keys: ["L"], what: "Night, day or dusk" },
   { keys: ["Drag"], what: "Look around; on foot a click holds the mouse, Esc lets go" },
   { keys: ["Hold click"], what: "Scan a highlighted clue" },
   { keys: ["1", "2", "3"], what: "Visual, audio, thermal layer" },

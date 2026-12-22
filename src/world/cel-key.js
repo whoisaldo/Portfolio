@@ -109,7 +109,12 @@ export const CEL_KEY = /* glsl */ `
     vec3 stroke;
     float h = most == colour.r ? (colour.g - colour.b) / span : (most == colour.g ? 2.0 + (colour.b - colour.r) / span : 4.0 + (colour.r - colour.g) / span);
     h /= 6.0;
-    h += ${f(PULL)} * smoothstep(0.15, 0.4, span / max(most, 1e-4)) * celPlace(world.xz, h, flat_, stroke);
+    float turn = ${f(PULL)} * smoothstep(0.15, 0.4, span / max(most, 1e-4)) * celPlace(world.xz, h, flat_, stroke);
+    // (By day the whole city is one place and the key is a quarter of itself,
+    // at dusk half; and there no hue goes part of a long way, which would
+    // leave an amber window in a cyan street green.)
+    if (uSun.x + uSun.y > 0.0) turn *= (1.0 - 0.75 * uSun.x - 0.5 * uSun.y) * mix(1.0, step(abs(turn), 0.12), min(uSun.x + uSun.y, 1.0));
+    h += turn;
     vec3 c = least + span * clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
     // (A red turned green is three times as bright to the eye: held to near
     // what it was.)
@@ -150,9 +155,10 @@ export const CEL_GROUND = /* glsl */ `
     return clamp(0.5 - d / max(fwidth(t), 1e-4), 0.0, 1.0);
   }
   vec3 celFloor(vec3 albedo, vec3 light, vec3 world) {
+    if (uSun.x + uSun.y >= 1.0) return celLit(albedo, light, world);
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
     light *= mix(min(1.0, 0.7 / max(l, 1e-4)), 1.0, celGap(world.xz));
     vec3 col = celLit(albedo, light, world);
-    return col * min(1.0, 0.3 / max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-4));
+    return col * mix(min(1.0, 0.3 / max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-4)), 1.0, uSun.x + uSun.y);
   }
 `;

@@ -65,6 +65,8 @@ export const bd = {
   // the S4) or "walk" (on foot). `roamLoading` is how far its first load
   // has got, 0..1, or null when nothing is loading.
   roam: "off",
+  // The light over it: "night", "day" or "dusk" (src/world/daylight.js).
+  light: "night",
   roamLoading: null,
   // The district the player is in (its label), and what F does here: "out"
   // of the car, "stop" (it is braking to let the player out), "none" (no

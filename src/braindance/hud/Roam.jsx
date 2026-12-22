@@ -11,7 +11,7 @@ import React, { useEffect, useRef } from "react";
 import { bd, useBd } from "../store";
 import { LAYERS } from "../layers";
 import { LAYER_NAMES } from "../../data/braindance";
-import { ROAM } from "../roam/words";
+import { ROAM, nextLight } from "../roam/words";
 import { SEGMENTS, dash, isRed, revsLit } from "../roam/dash";
 
 /** The way in, on the timeline. */
@@ -122,6 +122,7 @@ export default function Roam({ engineRef }) {
         )}
         {state.prompt && <Keys keys={[state.pad ? "B" : "F"]} what={{ in: ROAM.getIn, far: ROAM.getInFar, stop: ROAM.stopping, none: ROAM.noRoom }[state.prompt] ?? ROAM.getOut} />}
         <Keys keys={[state.pad ? "Y" : "R"]} what={ROAM.reset} />
+        {!state.pad && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
         {!driving && !state.pad && <span className="bd-roam-key bd-dim">{state.locked ? ROAM.unlock : ROAM.look}</span>}
       </div>
       <div className="bd-roam-side">

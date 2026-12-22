@@ -41,6 +41,7 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { CEL_GROUND } from "./cel-key.js";
+import { pot } from "./cel-paint.js";
 import { GROUND, STREETS, VNOISE } from "./ground.js";
 import { deckShare, DECK_Y } from "./mirror.js";
 
@@ -65,6 +66,7 @@ export const MIRROR_UNIFORMS = {
 
 // What glows near the eye, as the painted road's smears: this many at once.
 const GLINTS = 18;
+const pots = (hex) => `vec3(${pot(hex).map((v) => v.toFixed(4)).join(", ")})`;
 const HEADLIGHT = new THREE.Color(0.86, 0.94, 1);
 const TAIL_LIGHT = new THREE.Color(1, 0.06, 0.12);
 
@@ -412,6 +414,25 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // The rare fourth is the district's own, and a little of it is in all.
         col = mix(col, ink4, max(fourth * mix(0.6, 1.0, go), 0.1));
 
+        // By day the same strokes in pale concrete, dry, and at dusk in a dark
+        // violet brown; and across either what stands between it and the sun.
+        float sun = sunOut(vWorld);
+        vec3 shaded = vec3(0.0);
+        float inSun = 1.0;
+        if (sun > 0.0) {
+          float dusk = duskOf();
+          vec3 noon = mix(${pots("#c9d1aa")}, ${pots("#b3bb98")}, mix(0.15, value, mix(0.55, 1.0, go)));
+          noon = mix(noon, ${pots("#eef0d4")}, third * mix(0.75, 1.0, go));
+          noon = mix(noon, ${pots("#8f9a80")}, fourth * mix(0.75, 1.0, go));
+          vec3 eve = mix(${pots("#2d272c")}, ${pots("#3a3136")}, mix(0.3, value, mix(0.6, 1.0, go)));
+          eve = mix(eve, ${pots("#4a3d40")}, max(third, fourth) * mix(0.7, 1.0, go));
+          inSun = sunAt(vWorld + vec3(0.0, 0.05, 0.0));
+          // (The shade is one flat with the strokes just seen in it.)
+          shaded = mix(${pots("#1d3a42")} + noon * 0.035, eve, dusk);
+          vec3 lit = mix(noon, ${pots("#e2b48c")} * (0.8 + 0.25 * value), dusk);
+          col = mix(col, mix(shaded, lit, inSun), sun);
+        }
+
         #if PAINT == 1
         // The plaza's square and its terraces are stone, wet as the street is.
         float stone = step(44.0, p.x) * step(p.x, 134.0) * step(-330.0, p.y) * step(p.y, -180.0)
@@ -420,6 +441,13 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // and the edge lines, #e6ab22; the walk figure's green.
         float span = max(vPaint.r, max(vPaint.g, vPaint.b)) - min(vPaint.r, min(vPaint.g, vPaint.b));
         vec3 paint = span < 0.25 ? vec3(0.7693, 0.8326, 0.9235) : (vPaint.r > vPaint.g ? vec3(0.6994, 0.4231, 0.0974) : vec3(0.0700, 0.4400, 0.2200));
+        if (sun > 0.0) {
+          vec3 noon = span < 0.25 ? vec3(1.06, 1.06, 0.97) : (vPaint.r > vPaint.g ? ${pots("#f0c23c")} : ${pots("#4fae86")});
+          noon = mix(noon * vec3(0.27, 0.37, 0.40), noon, inSun);
+          vec3 eve = span < 0.25 ? ${pots("#8f8a94")} : (vPaint.r > vPaint.g ? ${pots("#e0a01e")} : ${pots("#2f7a5c")});
+          eve = mix(eve, span < 0.25 ? ${pots("#fff0d2")} : ${pots("#ffc85a")}, inSun);
+          paint = mix(paint, mix(noon, eve, duskOf()), sun);
+        }
         col = stone > 0.5 ? celFloor(vPaint, vec3(0.13) + spillGround(vWorld) * 1.6, vWorld) : paint;
         #endif
 
@@ -427,13 +455,13 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // road toward the eye, upright on the screen, in two flat bands and a
         // third where the light is a lamp, broken over the strokes, and at
         // both ends let go of a bristle at a time.
-        float wetK = uWet;
+        float wetK = uWet * (1.0 - sun);
         #if PAINT == 1
         wetK *= stone > 0.5 ? 0.0 : 0.4;
         #endif
         vec2 g = p - uCam.xz;
         for (int i = 0; i < ${GLINTS}; i++) {
-          if (i >= uGlints) break;
+          if (i >= uGlints || wetK <= 0.0) break;
           vec4 way = uGlintWay[i];
           vec4 run = uGlintRun[i];
           float t = dot(g, way.xy);
