@@ -1,11 +1,13 @@
-// src/world/heroes-car.js: Bram at the S4's wheel and Oona beside him.
+// src/world/heroes-car.js: David at the S4's wheel and Lucy beside him.
 //
 // The drawn S4's glass is paint, not a pane (car.js CEL_CAR), so nothing set
 // in the cabin would show. They are painted on it: for each pixel of glass
 // the shader looks along the eye's own line into the cabin and asks how near
-// it passes to a few round shapes, his cap and headphones and shoulders, her
-// cloud of hair and her scarf. Within one, it is a flat dark shape; just inside its
-// edge, a pale rim. They sit at their own depth, so they slide behind the
+// it passes to a few round shapes: his swept-up spikes, the tall collar and
+// the big shoulders of the jacket; her smooth bob, its long front locks and
+// the jacket low on her arms. Each is flat paint in its own colour, as the
+// drawn cars show who is in them, with a dark line where one meets another
+// and a thin neon edge round the whole: green for him and magenta for her. They sit at their own depth, so they slide behind the
 // pillars as the camera swings, and the body is untouched. No draws.
 import * as THREE from "three";
 import { pot } from "./cel-paint.js";
@@ -28,6 +30,29 @@ export const RIDERS = /* glsl */ `
     vec3 p = w + u * s;
     return length(p - d * dot(p, d)) - r;
   }
+  // A lock of hair: as the limb, down to nothing at its far end.
+  float ridersLock(vec3 o, vec3 d, vec3 a, vec3 b, float r) {
+    vec3 u = b - a;
+    vec3 w = a - o;
+    float ud = dot(u, d);
+    float s = clamp((dot(w, d) * ud - dot(w, u)) / max(dot(u, u) - ud * ud, 1e-5), 0.0, 1.0);
+    vec3 p = w + u * s;
+    return length(p - d * dot(p, d)) - r * (1.0 - s);
+  }
+  float ridersIn(float x) { return clamp(0.5 - x / max(fwidth(x), 1e-5), 0.0, 1.0); }
+  // One of them over what is behind: skin, cloth, then hair (y, x and z of
+  // at), a dark line round each and the neon round them all.
+  vec3 ridersPaint(vec3 col, vec3 at, vec3 cloth, vec3 skin, vec3 hair, vec3 neon) {
+    float all = min(at.x, min(at.y, at.z));
+    float line = max(0.0032, fwidth(all) * 0.55);
+    col = mix(col, neon, ridersIn(all - line * 2.2));
+    col = mix(col, ${ink("#0a0814")}, ridersIn(all - line * 0.6));
+    col = mix(col, skin, ridersIn(at.y + line));
+    col = mix(col, ${ink("#0a0814")}, ridersIn(at.x - line * 0.5));
+    col = mix(col, cloth, ridersIn(at.x + line));
+    col = mix(col, ${ink("#0a0814")}, ridersIn(at.z - line * 0.5));
+    return mix(col, hair, ridersIn(at.z + line));
+  }
   vec3 ridersOn(vec3 glass, vec3 eye, vec3 at) {
     vec3 d = normalize(at - eye);
     float lean = uRiders.y;
@@ -36,37 +61,58 @@ export const RIDERS = /* glsl */ `
     // it is higher, most through the back window, which leans away.
     float low = mix(0.13, 0.27, smoothstep(0.45, 0.9, d.z)) * smoothstep(0.02, 0.12, -d.y);
     eye.y += low;
-    // Bram.
-    vec3 h = vec3(0.36 + lean, 1.075, 0.0);
-    float a = ridersBall(eye, d, h, vec3(0.088, 0.122, 0.1));
-    a = min(a, ridersBall(eye, d, h + vec3(0.0, 0.055, -0.01), vec3(0.103, 0.1, 0.113)));
-    a = min(a, ridersBall(eye, d, h + vec3(0.0, 0.12, -0.05), vec3(0.068, 0.062, 0.074)));
-    a = min(a, ridersBall(eye, d, h + vec3(0.108, -0.012, -0.01), vec3(0.034, 0.05, 0.048)));
-    a = min(a, ridersBall(eye, d, h + vec3(-0.108, -0.012, -0.01), vec3(0.034, 0.05, 0.048)));
-    a = min(a, ridersLimb(eye, d, h - vec3(lean * 0.6, 0.12, 0.0), h - vec3(lean, 0.3, 0.02), 0.075));
-    a = min(a, ridersBall(eye, d, vec3(0.36 + lean * 0.4, 0.8, -0.04), vec3(0.25, 0.13, 0.14)));
-    vec2 rim = vec2(cos(uRiders.w), sin(uRiders.w)) * 0.17;
-    vec3 hub = vec3(0.36, 0.84, 0.44);
-    a = min(a, ridersLimb(eye, d, vec3(0.57, 0.82, 0.04), hub + vec3(rim.x, rim.y + 0.05, 0.0), 0.042));
-    a = min(a, ridersLimb(eye, d, vec3(0.15, 0.82, 0.04), hub + vec3(-rim.x, -rim.y + 0.05, 0.0), 0.042));
-    // Oona.
+    // David: a lean head; a thick mass of hair swept up and forward off it,
+    // its edge in short uneven points.
+    vec3 h = vec3(0.36 + lean, 1.06, 0.0);
+    vec3 a;
+    a.y = ridersBall(eye, d, h, vec3(0.08, 0.112, 0.1));
+    a.y = min(a.y, ridersLimb(eye, d, h - vec3(lean * 0.6, 0.1, 0.0), h - vec3(lean, 0.26, 0.02), 0.06));
+    a.z = ridersBall(eye, d, h + vec3(0.0, 0.092, -0.008), vec3(0.096, 0.078, 0.114));
+    a.z = min(a.z, ridersBall(eye, d, h + vec3(0.008, 0.132, 0.03), vec3(0.09, 0.062, 0.096)));
+    a.z = min(a.z, ridersLock(eye, d, h + vec3(0.0, 0.12, 0.06), h + vec3(0.012, 0.165, 0.2), 0.05));
+    a.z = min(a.z, ridersLock(eye, d, h + vec3(0.03, 0.13, 0.02), h + vec3(0.085, 0.226, 0.08), 0.05));
+    a.z = min(a.z, ridersLock(eye, d, h + vec3(-0.005, 0.14, 0.01), h + vec3(0.02, 0.25, 0.05), 0.056));
+    a.z = min(a.z, ridersLock(eye, d, h + vec3(-0.035, 0.13, 0.0), h + vec3(-0.062, 0.222, 0.03), 0.05));
+    a.z = min(a.z, ridersLock(eye, d, h + vec3(0.05, 0.1, 0.0), h + vec3(0.142, 0.15, 0.02), 0.044));
+    a.z = min(a.z, ridersLock(eye, d, h + vec3(-0.05, 0.1, 0.0), h + vec3(-0.134, 0.162, 0.02), 0.044));
+    a.z = min(a.z, ridersLock(eye, d, h + vec3(0.0, 0.11, -0.05), h + vec3(-0.012, 0.19, -0.14), 0.05));
+    a.z = min(a.z, ridersLock(eye, d, h + vec3(0.0, 0.06, -0.07), h + vec3(0.01, 0.08, -0.165), 0.044));
+    // The jacket, two sizes too big, its collar up to his jaw.
+    float collar = ridersBall(eye, d, h - vec3(lean * 0.7, 0.135, 0.02), vec3(0.122, 0.07, 0.118));
+    a.x = min(collar, ridersBall(eye, d, vec3(0.36 + lean * 0.4, 0.79, -0.04), vec3(0.265, 0.14, 0.15)));
+    vec2 rim = vec2(cos(uRiders.w), sin(uRiders.w)) * 0.15;
+    vec3 hub = vec3(0.36, 0.77, 0.44);
+    a.x = min(a.x, ridersLimb(eye, d, vec3(0.57, 0.8, 0.04), hub + vec3(rim.x, rim.y * 0.6, 0.0), 0.046));
+    a.x = min(a.x, ridersLimb(eye, d, vec3(0.15, 0.8, 0.04), hub + vec3(-rim.x, -rim.y * 0.6, 0.0), 0.046));
+    // How high the eye's line passes him: the pale band across his back.
+    float up = eye.y + d.y * dot(vec3(0.36, 0.8, -0.04) - eye, d);
+    vec3 yellow = mix(${ink("#d9b80e")}, ${ink("#c9d3dc")}, ridersIn(abs(up - 0.785) - 0.018) * step(0.0, collar));
+    yellow = mix(yellow, ${ink("#a67c10")}, ridersIn(collar));
+    // Lucy: one smooth cap of hair to the jaw, its two front locks longer.
     h = vec3(-0.36 + lean * 0.8, 1.02, -0.17);
-    float b = ridersBall(eye, d, h, vec3(0.084, 0.112, 0.096));
-    vec3 puff = h + vec3(0.07 + uRiders.z, 0.15 - abs(uRiders.z) * 0.3, -0.06);
-    b = min(b, ridersBall(eye, d, puff, vec3(0.105, 0.072, 0.095)));
-    b = min(b, ridersBall(eye, d, puff + vec3(0.08, 0.012, 0.02), vec3(0.052)));
-    b = min(b, ridersBall(eye, d, puff + vec3(-0.07, 0.022, -0.02), vec3(0.055)));
-    b = min(b, ridersBall(eye, d, puff + vec3(0.012, 0.045, 0.03), vec3(0.052)));
-    b = min(b, ridersLimb(eye, d, h - vec3(0.0, 0.11, 0.0), h - vec3(lean * 0.6, 0.18, 0.02), 0.068));
-    b = min(b, ridersLimb(eye, d, h + vec3(0.03, -0.14, -0.08), h + vec3(0.04 + uRiders.z * 2.2, -0.13, -0.24), 0.034));
-    b = min(b, ridersBall(eye, d, vec3(-0.36 + lean * 0.3, 0.78, -0.21), vec3(0.19, 0.11, 0.12)));
-    float near = min(a, b);
-    float px = max(fwidth(near), 1e-5);
-    // The cabin behind them, a step up from black; them; and their edge.
+    float swing = uRiders.z;
+    vec3 b;
+    b.y = ridersBall(eye, d, h, vec3(0.078, 0.108, 0.092));
+    b.y = min(b.y, ridersLimb(eye, d, h - vec3(0.0, 0.1, 0.0), h - vec3(lean * 0.6, 0.2, 0.02), 0.04));
+    b.y = min(b.y, ridersBall(eye, d, vec3(-0.36 + lean * 0.3, 0.79, -0.21), vec3(0.155, 0.075, 0.09)));
+    b.z = ridersBall(eye, d, h + vec3(swing * 0.3, 0.035, -0.012), vec3(0.112, 0.102, 0.12));
+    b.z = min(b.z, ridersBall(eye, d, h + vec3(swing * 0.8, -0.03, -0.03), vec3(0.108, 0.07, 0.104)));
+    b.z = min(b.z, ridersLimb(eye, d, h + vec3(0.092, 0.0, 0.055), h + vec3(0.078 + swing * 1.6, -0.165, 0.05), 0.017));
+    b.z = min(b.z, ridersLimb(eye, d, h + vec3(-0.092, 0.0, 0.055), h + vec3(-0.078 + swing * 1.6, -0.165, 0.05), 0.017));
+    // The white jacket low round her arms.
+    b.x = ridersBall(eye, d, vec3(-0.36 + lean * 0.3, 0.7, -0.21), vec3(0.215, 0.085, 0.14));
+    // Silver to blue to teal to pink, down its length.
+    float fall = eye.y + d.y * dot(h - eye, d) - h.y;
+    vec3 silver = mix(${ink("#b9b6e6")}, ${ink("#7fb8ee")}, ridersIn(fall + 0.045));
+    silver = mix(silver, ${ink("#45cdbf")}, ridersIn(fall + 0.095));
+    silver = mix(silver, ${ink("#ff7fa6")}, ridersIn(fall + 0.13));
+    // The cabin behind them, a step up from black; the far one, the near one.
     vec3 col = max(glass, ${ink("#1a2440")});
-    col = mix(col, ${ink("#070a16")}, clamp(0.5 - near / px, 0.0, 1.0));
-    float edge = clamp(0.5 - (abs(near + 0.007) - max(0.0045, px * 0.6)) / px, 0.0, 1.0);
-    return mix(glass, mix(col, a < b ? ${ink("#d9b98a")} : ${ink("#8fd6cf")}, edge), uRiders.x);
+    bool his = eye.x > 0.0;
+    if (!his) col = ridersPaint(col, a, yellow, ${ink("#8d6257")}, ${ink("#1d1420")}, ${ink("#52ff8e")});
+    col = ridersPaint(col, b, ${ink("#c3c0e2")}, ${ink("#b4a9c6")}, silver, ${ink("#ff3fd8")});
+    if (his) col = ridersPaint(col, a, yellow, ${ink("#8d6257")}, ${ink("#1d1420")}, ${ink("#52ff8e")});
+    return mix(glass, col, uRiders.x);
   }
 `;
 
@@ -98,7 +144,7 @@ export function createRiders() {
       // Thrown to the outside of the turn, by how hard the car is turning.
       const push = clamp(-turn * (car.v ?? 0) * 0.0035, 0.075);
       v.y += (push - v.y) * ease(step, 6);
-      // Her hair and scarf on a soft spring: late, and a little past it.
+      // Her hair on a soft spring: late, and a little past it.
       speed += ((push * 0.8 - v.z) * 90 - speed * 9) * step;
       v.z = clamp(v.z + speed * step, 0.08);
       v.w += (clamp(turn * 0.7, 1.1) - v.w) * ease(step, 9);

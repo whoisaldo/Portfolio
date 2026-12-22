@@ -31,6 +31,7 @@ import { bd, on, set, toast } from "./store.js";
 import { createSounds } from "./sounds.js";
 import { createTag } from "./tag.js";
 import { createPicture } from "./roam/picture.js";
+import { createSandevistan } from "./roam/sandevistan.js";
 import { createHolocall, preloadHolocall } from "./holocall.js";
 import { SIGN_WORDS } from "../data/braindance.js";
 import { fmt } from "./format.js";
@@ -153,12 +154,13 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const layers = createLayers();
   // What free roam draws over the city: nothing until it is on.
   const picture = createPicture();
+  const sandevistan = createSandevistan({ reduced });
   let firstFrame = false;
   // Free roam's player is a long way from the workshop (frame, below).
   let farFromWorkshop = false;
   const world = mod.createWorldScene(canvas, {
     tier: "high",
-    effects: [layers.effect, picture.effect],
+    effects: [layers.effect, sandevistan.effect, picture.effect],
     // Ali's work on a few of the avenue's signs, here and nowhere else.
     signs: SIGN_WORDS,
     onFirstFrame: () => {
@@ -200,6 +202,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const recording = createRecording(city.anchors, city.road, { garage: () => world.garage, aspect: () => camera.aspect });
   layers.setCamera(camera);
   picture.setCamera(camera, parts.car?.toCar);
+  sandevistan.setCamera(camera);
   // The car's coloured stage rims are tuned for the page's distances.
   parts.car?.setRims(0.3);
 
@@ -467,7 +470,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     // backwards while rewinding, a jump on a scrub.
     // (What it ran on by while the player roamed comes off as the recording
     // is taken up again, so the recording's second is the city's once more.)
-    // (A hard hit in free roam all but stops the world for a moment.)
+    // (A hard hit in free roam all but stops the world for a moment, and so
+    // does the Sandevistan, for as long as it is held.)
     const paced = free ? roam.pace(dt) : dt;
     spec.flow = free ? (bd.mode === "photo" ? 0 : paced) : t - flowT - roamed;
     roamed = free ? roamed + spec.flow : 0;
@@ -891,6 +895,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
             parts,
             world,
             picture,
+            sandevistan,
             audio,
             reduced,
             city: recording.city,
@@ -953,6 +958,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
       roamJob++;
       roam?.dispose();
       picture.dispose();
+      sandevistan.dispose();
       unhook.forEach((u) => u());
       sounds?.dispose();
       tag.dispose();

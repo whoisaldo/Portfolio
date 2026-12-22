@@ -1,15 +1,17 @@
-// src/world/heroes.js: Bram and Oona on the roof over the avenue.
+// src/world/heroes.js: David and Lucy on the roof over the avenue.
 //
 // They sit side by side on the parapet, legs over, their faces to
-// the moon that hangs east of the city. He nurses a cup, she has a scarf
-// that will not lie down; now and then she looks round at him, and he back.
+// the moon that hangs east of the city. He nurses a can, the wind has her
+// hair and the straps of her jacket; now and then she looks round at him,
+// and he back.
 //
 // Painted as the crowd is (crowd-cel.js): each thing one colour in the
 // moon's light and one out of it, a hard edge between the two, and a dark
 // line round every piece (the same mesh once more, inside out and a line's
-// width larger). The string of lamps behind them is the second light, a thin
-// amber rim. The faces are drawn on: eyes, brows, nose, mouth and his beard
-// are shapes laid on the head in the shader, so they stay flat and sharp.
+// width larger). The neon behind them is the second light, a thin hard rim:
+// green on him, magenta on her. The faces are drawn on: eyes, brows and
+// mouths, the implant lines on his temples, are shapes laid on the head in
+// the shader, so they stay flat and sharp.
 //
 // Two draws, and none from further off than anyone could make them out.
 import * as THREE from "three";
@@ -23,12 +25,13 @@ import { HEAD, JOINTS, K, KINDS, P, PART_COUNT, SEAT, heroesModel } from "./hero
 export const PERCH = [-14.27, 24, -63];
 const FAR = 150;
 
-// In the light; its shadow is shadowOf it unless a second is given.
+// In the moon's light, and out of it. It turns skin and hair blue.
 const PAINT = {
-  SKIN_B: ["#b9805c"], FACE_B: ["#b9805c"], SKIN_O: ["#83503a"], FACE_O: ["#83503a"],
-  KNIT: ["#c98a2b"], PHONES: ["#39415c"], VEST: ["#5f7d3a"], CREAM: ["#ddd3bb"], RUST: ["#8d452b"], BOOT: ["#33303c"],
-  HAIR: ["#33293f", "#15111f"], COPPER: ["#e08a4c"], CORAL: ["#e8604c"], PLUM: ["#5b2c56"], SCARF: ["#1fa295"],
-  WALL: ["#34405a"], STEEL: ["#6c7890"], CAN: ["#d8a13a"], FLASK: ["#b8433c"], BULB: ["#ffd48a", "#ffd48a"], WIRE: ["#1a1d2c"],
+  SKIN_D: ["#c18d77", "#574262"], FACE_D: ["#c18d77", "#574262"], HAIR_D: ["#3a2b38", "#120d1c"],
+  SKIN_L: ["#e6dcea", "#8390cf"], FACE_L: ["#e6dcea", "#8390cf"], HAIR_L: ["#dcdcf6", "#8d84cf"],
+  YELLOW: ["#f2e20c", "#8f6212"], BAND: ["#dfe9ea", "#7c8a9c"], PANEL: ["#5e8085", "#2c3d50"], TROUSER: ["#33233a", "#170f22"], SHIRT: ["#262233", "#110e1b"], BOOT: ["#3a3444", "#17131f"],
+  WHITE: ["#eceaf6", "#8f8fc4"], HOOD: ["#2c2740", "#131022"], TOP: ["#35304a", "#171326"], LEG: ["#4a4362", "#221c36"], RED: ["#e2393c", "#7c1730"],
+  WALL: ["#34405a"], STEEL: ["#6c7890"], CAN: ["#c8d3dc", "#5f6c88"], FLASK: ["#b8433c"], BULB: ["#ffd48a", "#ffd48a"], WIRE: ["#1a1d2c"],
 };
 const vec = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
 const ink = (hex) => vec(pot(hex));
@@ -40,10 +43,15 @@ const PLACE = /* glsl */ `
   uniform mat4 uParts[${PART_COUNT}];
   uniform float uClock;
   uniform float uWind;
-  // The scarf's loose end runs with the wind, more the further out it is.
+  // The straps run with the wind, more the further out they are, and her
+  // hair swings from the jaw down.
   vec3 blown(vec3 p) {
-    if (int(aPart + 0.5) != ${P.scarf}) return p;
-    float out_ = max(-p.z - 0.07, 0.0);
+    if (int(aKind + 0.5) == ${K.HAIR_L}) {
+      float low = max(${(HEAD.L[0] + 0.07).toFixed(3)} - p.y, 0.0);
+      return p + vec3(sin(uClock * 2.1 + p.z * 9.0), 0.0, 0.7 * sin(uClock * 1.7 + p.x * 11.0) - 0.4) * low * 0.13 * uWind;
+    }
+    if (int(aPart + 0.5) != ${P.strap}) return p;
+    float out_ = max(-p.z - 0.12, 0.0);
     float t = uClock * 5.2 - out_ * 9.0;
     return p + vec3(0.09 * sin(t), 0.075 * sin(t * 0.83 + 1.3) + 0.03, 0.0) * out_ * 1.5 * uWind;
   }
@@ -55,9 +63,11 @@ const VERTEX = /* glsl */ `
   varying vec3 vHead;
   varying vec3 vWorld;
   varying vec3 vN;
+  varying float vHer;
   void main() {
+    vHer = step(0.0, position.x);
     vKind = aKind;
-    vHead = position - (int(aPart + 0.5) == ${P.headB} ? vec3(${[SEAT.B, ...HEAD.B].map((v) => v.toFixed(4)).join(", ")}) : vec3(${[SEAT.O, ...HEAD.O].map((v) => v.toFixed(4)).join(", ")}));
+    vHead = position - (int(aPart + 0.5) == ${P.headD} ? vec3(${[SEAT.D, ...HEAD.D].map((v) => v.toFixed(4)).join(", ")}) : vec3(${[SEAT.L, ...HEAD.L].map((v) => v.toFixed(4)).join(", ")}));
     mat4 m = modelMatrix * uParts[int(aPart + 0.5)];
     vec4 w = m * vec4(blown(position), 1.0);
     vWorld = w.xyz;
@@ -75,6 +85,7 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vHead;
   varying vec3 vWorld;
   varying vec3 vN;
+  varying float vHer;
   const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
   const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => (PAINT[k][1] ? ink(PAINT[k][1]) : vec(pot(shadowOf(PAINT[k][0]))))).join(", ")});
 
@@ -97,30 +108,55 @@ const FRAGMENT = /* glsl */ `
     float lid = r.y * (1.5 * open - 0.75) * (1.0 - 0.75 * pow(p.x / r.x, 2.0));
     return mix(col, ${INK}, in_(max(abs(p.y - lid) - 0.0022 - 0.0012 * p.x / r.x, abs(p.x) - r.x * 1.1)));
   }
-  vec3 bramFace(vec3 col, vec2 p, float lit) {
+  vec3 davidFace(vec3 col, vec2 p, float lit) {
     vec2 m = vec2(abs(p.x), p.y);
-    vec3 beard = mix(${ink("#1d1420")}, ${ink("#4a2d24")}, lit);
-    // The beard: up the jaw to the ears, a bar over the lip, clear of the mouth.
-    float d = p.y - 0.052 - 0.9 * max(m.x - 0.04, 0.0) + 0.012 * (1.0 - smoothstep(0.0, 0.03, m.x));
-    d = min(d, stroke(m, vec2(0.0, 0.0675), vec2(0.026, 0.0635), 0.0058));
-    d = min(d, stroke(m, vec2(0.026, 0.0635), vec2(0.034, 0.04), 0.0062));
-    d = max(d, -oval(p - vec2(0.0, 0.051), vec2(0.019, 0.0058)));
-    col = mix(col, beard, in_(d));
-    col = mix(col, ${INK}, in_(stroke(p, vec2(-0.016, 0.0515), vec2(0.017, 0.053), 0.0014)));
-    col = eye(col, vec2(m.x - 0.036, p.y - 0.116), vec2(0.0155, 0.0082), 0.02, uBlink.x, ${ink("#7a5a2c")}, ${ink("#dfe3ee")});
-    col = mix(col, ${ink("#2a1a1c")}, in_(stroke(m, vec2(0.018, 0.1335), vec2(0.054, 0.1385), 0.0042)));
-    return mix(col, ${ink("#5a3428")}, in_(stroke(p, vec2(0.011, 0.082), vec2(-0.008, 0.0795), 0.0014)));
+    col = eye(col, vec2(m.x - 0.034, p.y - 0.112), vec2(0.0165, 0.0094), 0.1, uBlink.x, ${ink("#7d5136")}, ${ink("#e4e6f0")});
+    // Straight heavy brows, low at the nose.
+    col = mix(col, ${ink("#1d131c")}, in_(stroke(m, vec2(0.014, 0.1285), vec2(0.05, 0.1405), 0.0036)));
+    col = mix(col, ${ink("#1d131c")}, in_(stroke(m, vec2(0.05, 0.1405), vec2(0.06, 0.137), 0.0022)));
+    col = mix(col, ${INK}, in_(stroke(p, vec2(-0.015, 0.0445), vec2(0.017, 0.0465), 0.0014)));
+    col = mix(col, mix(SHADE[${K.FACE_D}], LIT[${K.FACE_D}], 0.0), in_(oval(p - vec2(0.001, 0.0365), vec2(0.011, 0.0022))));
+    return mix(col, ${ink("#4b2f3a")}, in_(stroke(p, vec2(0.009, 0.077), vec2(-0.006, 0.0745), 0.0013)));
   }
-  vec3 oonaFace(vec3 col, vec2 p, float lit) {
+  // His temples: shaved to grey, three pale lines of an implant stepping up
+  // and back over the ear. (p: how far forward, and up.)
+  vec3 davidSide(vec3 col, vec2 p, float lit) {
+    float shaved = max(0.088 + 0.5 * max(p.x - 0.012, 0.0) - p.y, p.x - 0.056 - 0.25 * (p.y - 0.13));
+    col = mix(col, mix(${ink("#2b2740")}, ${ink("#80788c")}, lit), in_(shaved));
+    float d = 1.0;
+    for (int i = 0; i < 3; i++) {
+      vec2 q = p - vec2(-0.013, 0.014) * float(i);
+      d = min(d, stroke(q, vec2(0.034, 0.129), vec2(0.014, 0.137), 0.0026));
+      d = min(d, stroke(q, vec2(0.014, 0.137), vec2(0.004, 0.156), 0.0026));
+      d = min(d, stroke(q, vec2(0.004, 0.156), vec2(-0.022, 0.163), 0.0026));
+    }
+    col = mix(col, ${INK}, in_(d - 0.0014));
+    return mix(col, mix(${ink("#8f9bbd")}, ${ink("#e3e8ee")}, lit), in_(d));
+  }
+  vec3 lucyFace(vec3 col, vec2 p, float lit) {
     vec2 m = vec2(abs(p.x), p.y);
-    col = eye(col, vec2(m.x - 0.034, p.y - 0.1), vec2(0.0165, 0.0108), 0.16, uBlink.y, ${ink("#c9903a")}, ${ink("#e9ebf4")});
-    col = mix(col, ${INK}, in_(stroke(m, vec2(0.049, 0.108), vec2(0.057, 0.113), 0.0016)));
-    col = mix(col, ${ink("#21151f")}, in_(stroke(m, vec2(0.018, 0.1245), vec2(0.052, 0.13), 0.0024)));
-    // Freckles, three a side, and a full mouth.
-    for (int i = 0; i < 3; i++) col = mix(col, ${ink("#4f2a22")}, in_(length(m - vec2(0.03 + 0.011 * float(i), 0.076 + 0.005 * float(i == 1))) - 0.0016));
-    col = mix(col, mix(${ink("#4d1c2a")}, ${ink("#a83f46")}, lit), in_(oval(p - vec2(0.0, 0.0405), vec2(0.0165, 0.0062))));
-    col = mix(col, ${INK}, in_(stroke(p, vec2(-0.018, 0.0425), vec2(0.018, 0.043), 0.0012)));
-    return mix(col, ${ink("#47261f")}, in_(stroke(p, vec2(0.009, 0.0705), vec2(-0.007, 0.0685), 0.0013)));
+    // Red round the eye, out past its corner, then the eye.
+    vec2 q = vec2(m.x - 0.034, p.y - 0.099);
+    vec2 r = q - vec2(0.0025, 0.2 * q.x - 0.0012);
+    col = mix(col, ${ink("#e0303f")}, in_(min(oval(r, vec2(0.0205, 0.0142)), stroke(m, vec2(0.048, 0.1035), vec2(0.0625, 0.1105), 0.0026))));
+    col = eye(col, q, vec2(0.0172, 0.0116), 0.2, uBlink.y, ${ink("#6f8fb4")}, ${ink("#f1f1fa")});
+    col = mix(col, ${INK}, in_(stroke(m, vec2(0.049, 0.1085), vec2(0.06, 0.115), 0.0018)));
+    col = mix(col, ${ink("#8d86c8")}, in_(stroke(m, vec2(0.018, 0.1225), vec2(0.05, 0.1285), 0.0017)));
+    col = mix(col, mix(${ink("#8f3a62")}, ${ink("#ee6a5e")}, lit), in_(oval(p - vec2(0.0, 0.0385), vec2(0.0125, 0.0054))));
+    col = mix(col, ${INK}, in_(stroke(p, vec2(-0.0135, 0.0402), vec2(0.0135, 0.0406), 0.0011)));
+    return mix(col, ${ink("#9b7ea8")}, in_(stroke(p, vec2(0.006, 0.0665), vec2(-0.004, 0.065), 0.0011)));
+  }
+  // Her hair: silver, a hard band of light round the crown, and down the
+  // long locks blue, then teal, then pink.
+  vec3 lucyHair(vec3 col, vec3 p, float lit) {
+    float turn = atan(p.x, p.z);
+    float jag = 0.004 * abs(fract(turn * 5.0) - 0.5) + 0.004 * abs(fract(turn * 11.0 + 0.3) - 0.5);
+    float band = abs(p.y - 0.196 + 0.02 * cos(turn)) - 0.0055 - jag;
+    col = mix(col, ${ink("#ffffff")}, in_(band) * lit);
+    float e = 0.012 * abs(fract(turn * 7.0) - 0.5);
+    col = mix(col, mix(${ink("#4d7fd0")}, ${ink("#9ad2ff")}, lit), in_(p.y - 0.034 - e));
+    col = mix(col, mix(${ink("#2b8fae")}, ${ink("#4fe0cf")}, lit), in_(p.y + 0.026 - e));
+    return mix(col, mix(${ink("#b0438c")}, ${ink("#ff86a8")}, lit), in_(p.y + 0.062 - e));
   }
 
   void main() {
@@ -129,16 +165,19 @@ const FRAGMENT = /* glsl */ `
     float l = dot(n, uMoonAt);
     float lit = in_(0.12 - l);
     vec3 col = mix(SHADE[k], LIT[k], lit);
-    if (k == ${K.KNIT}) col = mix(col, SHADE[k], 0.55 * in_(abs(fract(atan(vHead.x, vHead.z) * 4.4563) - 0.5) - 0.07));
-    if (vHead.z > 0.0) {
-      if (k == ${K.FACE_B}) col = bramFace(col, vHead.xy, lit);
-      if (k == ${K.FACE_O}) col = oonaFace(col, vHead.xy, lit);
+    if (k == ${K.FACE_D}) {
+      if (vHead.z > 0.0) col = davidFace(col, vHead.xy, lit);
+      if (abs(vHead.x) > 0.035 || vHead.z < 0.0) col = davidSide(col, vHead.zy, lit);
     }
+    if (k == ${K.FACE_L} && vHead.z > 0.0) col = lucyFace(col, vHead.xy, lit);
+    if (k == ${K.HAIR_L}) col = lucyHair(col, vHead, lit);
     if (k != ${K.BULB}) {
-      // The lamps behind: a thin hard rim, on what turns from the eye.
+      // The neon behind: a thin hard rim, on what turns from the eye.
       vec3 v = normalize(uCam - vWorld);
       float rim = in_(0.66 + dot(n, v) - max(dot(n, normalize(uLampAt - vWorld)), 0.0) * 1.1);
-      col = mix(col, ${ink("#ffb45e")}, rim * (k == ${K.WALL} || k == ${K.WIRE} ? 0.25 : 0.85));
+      bool theirs = k < ${K.WALL};
+      vec3 neon = mix(${ink("#52ff8e")}, ${ink("#ff3fd8")}, vHer);
+      col = mix(col, theirs ? neon : ${ink("#ffb45e")}, rim * (theirs ? 1.0 : 0.25));
     }
     col = cityFog(col, vWorld, k == ${K.BULB} ? 1.0 : 0.3);
     gl_FragColor = vec4(col, 1.0);
@@ -182,14 +221,14 @@ export function poseAt(clock) {
   const shut = (...at) => 1 - at.reduce((s, b) => Math.max(s, spell(t, b, b + 0.2, 0.08)), 0);
   return {
     turns: {
-      torsoB: [0.035 + 0.012 * w(6), 0, -0.05],
-      headB: [-0.13 + 0.05 * he - 0.12 * sip + 0.015 * w(6, 0.1), 0.1 + 0.62 * he, -0.03],
-      armBR: [-0.3 * sip, 0, 0], foreBR: [-0.95 * sip, 0.12 * sip, 0],
-      shinBL: [0.03 * w(3), 0, 0], shinBR: [0.03 * w(3, 0.4), 0, 0],
-      torsoO: [0.03 + 0.014 * w(7, 0.3), 0, 0.085],
-      headO: [-0.15 + 0.06 * she + 0.015 * w(7, 0.4), -0.08 - 0.78 * she, 0.06 + 0.05 * she],
-      shinOL: [0.2 * w(9), 0, 0], shinOR: [0.05 + 0.03 * w(4), 0, 0],
-      scarf: [0.05 * w(5), 0.12 * w(3, 0.2), 0],
+      torsoD: [0.035 + 0.012 * w(6), 0, -0.05],
+      headD: [-0.13 + 0.05 * he - 0.12 * sip + 0.015 * w(6, 0.1), 0.1 + 0.62 * he, -0.03],
+      armDR: [-0.3 * sip, 0, 0], foreDR: [-0.95 * sip, 0.12 * sip, 0],
+      shinDL: [0.03 * w(3), 0, 0], shinDR: [0.03 * w(3, 0.4), 0, 0],
+      torsoL: [0.03 + 0.014 * w(7, 0.3), 0, 0.085],
+      headL: [-0.15 + 0.06 * she + 0.015 * w(7, 0.4), -0.08 - 0.78 * she, 0.06 + 0.05 * she],
+      shinLL: [0.2 * w(9), 0, 0], shinLR: [0.05 + 0.03 * w(4), 0, 0],
+      strap: [0.05 * w(5), 0.12 * w(3, 0.2), 0],
     },
     eyes: [shut(3.1, 9.7, 14.2, 20.4), shut(1.7, 6.1, 12.4, 17.3)],
   };

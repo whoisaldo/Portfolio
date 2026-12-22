@@ -24,6 +24,8 @@ import { worldPackUrl } from "../src/data/world-assets.js";
 import { mergeMeshes } from "../src/world/merge.js";
 import { buildNav, NONE, WALK, CAR } from "../src/braindance/roam/nav-build.js";
 import { NEED, blockOf, packNav, trimNav } from "../src/braindance/roam/nav-pack.js";
+import { SCREEN_SOLIDS } from "../src/world/street-places.js";
+import { JACKED_SOLIDS } from "../src/world/jacked.js";
 
 const WORLD = "public/scenes/world";
 export const NAV_FILE = `${WORLD}/nav.bin.gz`;
@@ -119,6 +121,8 @@ function solidBoxes(file, solids) {
     if (obstacle(solid) && !seen.has(String(box))) boxes.push(box);
     seen.add(String(box));
   }
+  // And what the page builds itself: the screens under the deck, the corner bar.
+  boxes.push(...[...SCREEN_SOLIDS, ...JACKED_SOLIDS].map(flat));
   return { boxes: Float32Array.from([...boxes, S6].flat()), seals: Float32Array.from(file.boxes.filter((b) => b.kind === "building").flatMap(flat)) };
 }
 

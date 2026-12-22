@@ -42,7 +42,7 @@ export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], 
         door = now.door;
         road = now.road;
       }
-      const pushed = now.throttle > 0 || now.brake > 0 || now.steer !== 0 || now.hand;
+      const pushed = now.throttle > 0 || now.brake > 0 || now.steer !== 0 || now.hand || now.implant;
       if (pushed) {
         player.analog(now);
         holding = true;
