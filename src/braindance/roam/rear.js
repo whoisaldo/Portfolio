@@ -18,6 +18,9 @@ const STEP = 1 / 14; // seconds a step of its slide takes
 const EYE = 1.3;
 const vec = (hex) => `vec3(${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(4)).join(", ")})`;
 
+// A colour of the painting by night, by day and at dusk.
+const hour = (night, day, dusk) => `mix(mix(${vec(night)}, ${vec(day)}, uSun.x), ${vec(dusk)}, uSun.y)`;
+
 const EDGES = OUTLINE.map(([x, y], i) => {
   const [u, v] = OUTLINE[(i + 1) % OUTLINE.length];
   const l = Math.hypot(u - x, v - y);
@@ -31,6 +34,7 @@ const FRAGMENT = /* glsl */ `
   uniform vec2 uView;
   uniform float uGone;
   uniform float uHeading;
+  uniform vec2 uSun;
   varying vec2 vAt;
   float rnd(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float grain(vec2 p) {
@@ -64,33 +68,33 @@ const FRAGMENT = /* glsl */ `
       float a = grain(vec2(at.x * 2.6, along * 0.16));
       float b = grain(vec2(at.x * 7.0 + 9.0, along * 0.3));
       float s = mix(0.5, 0.62 * a + 0.38 * b, 0.35 + 0.65 * near);
-      col = ${vec("#292744")};
-      col = mix(col, ${vec("#1b1a32")}, step(s, 0.41));
-      col = mix(col, ${vec("#413c66")}, step(0.63, s));
-      col = mix(col, ${vec("#8e2a56")}, step(0.75, s));
+      col = ${hour("#292744", "#a9b596", "#a87a5c")};
+      col = mix(col, ${hour("#1b1a32", "#8f9e86", "#8a6049")}, step(s, 0.41));
+      col = mix(col, ${hour("#413c66", "#c0c9a8", "#c29069")}, step(0.63, s));
+      col = mix(col, ${hour("#8e2a56", "#cfd6b6", "#d3a377")}, step(0.75, s));
       // The lane's marks, and the kerbs.
       float mark = step(abs(abs(at.x) - 3.7), 0.09) * step(fract(along / 9.0), 0.45);
-      col = mix(col, ${vec("#e6e4f4")}, mark * step(at.y, 70.0));
-      col = mix(col, ${vec("#17233f")}, step(10.5, abs(at.x)));
+      col = mix(col, ${hour("#e6e4f4", "#fbfbe8", "#f6e3bf")}, mark * step(at.y, 70.0));
+      col = mix(col, ${hour("#17233f", "#d9cfa6", "#4a3038")}, step(10.5, abs(at.x)));
     } else {
       float a = atan(ray.x, ray.z) + uHeading;
       // (Its height is the glass's own: the same however far it looks.)
       float h = up / uView.y * 1.25;
-      col = mix(${vec("#a79be0")}, ${vec("#6a63b8")}, step(0.62 + 0.05 * sin(a * 9.0), h));
+      col = mix(${hour("#a79be0", "#c4f3ea", "#f0b27c")}, ${hour("#6a63b8", "#8fd8d2", "#cf8068")}, step(0.62 + 0.05 * sin(a * 9.0), h));
       float back = roofs(a + 0.3, 0.07, 1.0) * 0.78;
       float mid = roofs(a, 0.1, 5.0) * 0.46;
       float front = roofs(a - 0.2, 0.16, 9.0) * 0.2 + 0.75 * smoothstep(0.55, 1.05, abs(ray.x / far) / uView.x);
-      if (h < back) col = ${vec("#6c62b4")};
+      if (h < back) col = ${hour("#6c62b4", "#9ccfc6", "#a86d58")};
       if (h < mid) {
-        col = ${vec("#443d86")};
+        col = ${hour("#443d86", "#6fa79f", "#7a4f49")};
         vec2 w = vec2(a * 110.0, h * 26.0);
-        col = mix(col, ${vec("#8f86d8")}, step(0.74, rnd(floor(w))) * step(abs(fract(w.x) - 0.5), 0.3) * step(abs(fract(w.y) - 0.5), 0.26));
+        col = mix(col, ${hour("#8f86d8", "#4d7f80", "#e89a50")}, step(0.74, rnd(floor(w))) * step(abs(fract(w.x) - 0.5), 0.3) * step(abs(fract(w.y) - 0.5), 0.26));
       }
       if (h < front) {
-        col = ${vec("#221f4c")};
+        col = ${hour("#221f4c", "#3a6468", "#3d2a30")};
         vec2 w = vec2(a * 70.0, h * 17.0);
         float n = rnd(floor(w) + 7.0);
-        col = mix(col, n > 0.93 ? ${vec("#ff5fa8")} : ${vec("#2ee6c8")}, step(0.87, n) * step(abs(fract(w.x) - 0.5), 0.32) * step(abs(fract(w.y) - 0.5), 0.2));
+        col = mix(col, n > 0.93 ? ${hour("#ff5fa8", "#c8705a", "#ff8a3c")} : ${hour("#2ee6c8", "#b9d8b0", "#ffc46a")}, step(0.87, n) * step(abs(fract(w.x) - 0.5), 0.32) * step(abs(fract(w.y) - 0.5), 0.2));
       }
     }
     vec4 pair = texture2D(uPair, q);
@@ -124,6 +128,7 @@ export function createRear(pair, { reduced = false } = {}) {
     uView: { value: new THREE.Vector2(1, 1) },
     uGone: { value: 0 },
     uHeading: { value: 0 },
+    uSun: pair.uniforms.uSun,
     uRect: { value: new THREE.Vector4() },
   };
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({

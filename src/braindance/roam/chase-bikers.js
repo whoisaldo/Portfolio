@@ -219,6 +219,7 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
   let swapped = false;
   let facing = null; // the way it pointed a frame ago
   let straight = 0; // seconds it has held a straight line for
+  let slowing = 0; // and been hard on its brakes
   let turning = 0; // or turned for
   let before = 0; // and the way it was going until then
   let pace = 0; // and how fast it went
@@ -605,7 +606,9 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
       // that than it is to do.)
       if (bend <= 0.3) before = car.heading;
       turning = bend > 0.3 ? turning + dt : 0;
-      const braking = (pace - v4) / dt > 6;
+      // (And on its brakes: not for a dab, as behind slow traffic.)
+      slowing = (pace - v4) / dt > 6 ? slowing + dt : 0;
+      const braking = slowing > 0.25;
       pace = v4;
 
       const riding = riders.filter((r) => r.mode === "ride" || r.mode === "level");
@@ -628,10 +631,13 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
         }
         attack -= dt;
         if (attack <= 0 && !riders.some((r) => r.mode === "level")) {
-          let r = riders[turnOf];
-          if (r.mode !== "ride") r = riders[1 - turnOf];
-          const near = r.mode === "ride" && r.gap < 24 && v4 > 7 && v4 < TOP - 3 && r.side === HOME[r.n] && straight > 0.6 && !braking;
-          if (near && [0, 8, 16, 24].every((d) => roomAt(trail, trail.head + d, HOME[r.n] * BESIDE, car.y))) {
+          // The one whose turn it is, or the other where a car is in his way.
+          // (As much of the road beside it clear as a second takes it down.)
+          const ready = v4 > 7 && v4 < TOP - 3 && straight > 0.6 && !braking;
+          const long = Math.min(24, v4);
+          const r = ready && [riders[turnOf], riders[1 - turnOf]].find((r) => r.mode === "ride" && r.gap < 24 && r.side === HOME[r.n]
+            && [0, 1 / 3, 2 / 3, 1].every((k) => roomAt(trail, trail.head + long * k, HOME[r.n] * BESIDE, car.y)));
+          if (r) {
             Object.assign(r, { mode: "level", t: 0, beside: 0, stay: 1.5 + random(), struck: false });
             turnOf = 1 - r.n;
           } else attack = 0.3;

@@ -54,8 +54,8 @@ const avenue = Array.from({ length: 690 }, (_, i) => ({ x: 1.85, z: -6 - i, h: M
 
 /** The S4 driven down it, and the bikers after it. `speed(t)` on the
  *  straights, `each` is told every frame. */
-function drive({ map = nav, line = lap, seconds, speed = () => 27, seed = 7, call = false, allowed = () => true, reduced = false, each = () => {}, shove = null, look = 1 }) {
-  const pursuit = createPursuit({ nav: map, graph, reduced, random: dice(seed) });
+function drive({ map = nav, line = lap, seconds, speed = () => 27, seed = 7, call = false, allowed = () => true, reduced = false, each = () => {}, shove = null, look = 1, yielding = null }) {
+  const pursuit = createPursuit({ nav: map, graph, yielding, reduced, random: dice(seed) });
   const car = { x: line[0].x, y: 0, z: line[0].z, heading: line[0].h, v: 0, across: 0 };
   const pose = { position: { x: 0, y: 1.9, z: 0 }, target: { x: 0, y: 1, z: 0 } };
   pursuit.enter(car);
@@ -180,6 +180,19 @@ test("each comes level from his own side and strikes its flank once", () => {
     for (let i = 1; i < seen.strike.length; i++) assert.ok(seen.strike[i].t - seen.strike[i - 1].t > 6);
   }
   assert.ok(blows >= 8, `${blows} blows in six drives`);
+});
+
+test("behind slow traffic, dabbing its brakes, it is still struck, and by the other where one is boxed in", () => {
+  // (Forty two, and off it for a frame every second.)
+  const dabs = (t) => (t % 1 < 0.04 ? 9 : 11.6);
+  const { seen } = drive({ line: avenue, seconds: 45, speed: dabs, call: true });
+  assert.ok(seen.strike.length >= 3, `${seen.strike.length} blows`);
+  // A row of cars all along its left: every blow is from its right.
+  const car = { x: 1.85 };
+  const yielding = { overlaps: (x) => x < car.x - 1.4, push: () => false };
+  const boxed = drive({ line: avenue, seconds: 45, speed: dabs, call: true, yielding });
+  assert.ok(boxed.seen.strike.length >= 2, `${boxed.seen.strike.length} blows, boxed in`);
+  assert.ok(boxed.seen.strike.every((e) => e.n === 1));
 });
 
 test("swerved into, he goes down in a slide and is gone once out of sight", () => {
