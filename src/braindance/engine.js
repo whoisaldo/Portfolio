@@ -153,7 +153,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const holoLoading = preloadHolocall().catch(() => null);
   const mod = await loadWorld("high");
   onProgress?.(0.85);
-  const layers = createLayers();
+  const layers = createLayers({ reduced });
   // What free roam draws over the city: nothing until it is on.
   const picture = createPicture();
   const sandevistan = createSandevistan({ reduced });

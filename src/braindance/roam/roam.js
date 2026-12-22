@@ -96,7 +96,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const anchor = (name) => anchorFile.anchors.find((a) => a.name === name);
   const spawn = anchor("spawn_drive") ?? { at: [1.85, 0, -6], yaw: Math.PI };
   const districts = districtFile.districts;
-  const districtAt = (x, z) => districts.find((d) => x >= d.bounds.x0 && x <= d.bounds.x1 && z >= d.bounds.z0 && z <= d.bounds.z1)?.label ?? "";
+  const districtAt = (x, z) => districts.find((d) => x >= d.bounds.x0 && x <= d.bounds.x1 && z >= d.bounds.z0 && z <= d.bounds.z1);
+  const standing = (d) => ({ district: d?.label ?? "", ward: d?.name ?? "" });
 
   // Avenue driving needs the streamed city, independently of the optional
   // workshop. Its doorway stays sealed until the room behind it is ready.
@@ -594,7 +595,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       chase.reset();
       bikers.enter(car);
       roof.stop();
-      set({ roam: "drive", roof: false, show: false, district: districtAt(car.x, car.z), prompt: "" });
+      set({ roam: "drive", roof: false, show: false, ...standing(districtAt(car.x, car.z)), prompt: "" });
       // (?light=day starts there.)
       const query = new URLSearchParams(window.location.search);
       const asked = query.get("light") ?? "night";
@@ -620,7 +621,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       bikers.hide();
       lightUp("night");
       world.rain?.(0);
-      set({ roam: "off", roof: false, capri: false, district: "", prompt: "", locked: false });
+      set({ roam: "off", roof: false, capri: false, ...standing(), prompt: "", locked: false });
     },
     /**
      * One frame: step the player, put the S4 there, and write what the
@@ -763,10 +764,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       cityFrame(slow, spec, who.x, who.z);
       rainOn(slow, who, afoot || roof.on);
       if (roof.on) sky.over = false;
-      const label = districtAt(who.x, who.z);
+      const here = districtAt(who.x, who.z);
       // (Between two districts, on a street that is in neither's bounds, it
       // is still the one just left.)
-      if (label && label !== bd.district) set({ district: label });
+      if (here && here.label !== bd.district) set(standing(here));
       // What F does here, for the HUD: never a key that does nothing unsaid.
       noRoom = Math.max(0, noRoom - dt);
       const prompt = afoot ? (nearCar() ? "in" : "far") : stopping ? "stop" : noRoom > 0 ? "none" : "out";

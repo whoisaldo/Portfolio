@@ -22,7 +22,11 @@ import Rearview from "./Rearview";
 import { EditHint, EndScreen, TitleCard, Tutorial } from "./Overlays";
 import { CHAPTERS, CONTROLS, LAYER_NAMES } from "../../data/braindance";
 import { SLASH } from "../../lib/hand";
+import { mainOf } from "../../world/cel-key";
 import { ROAM, ROAM_CONTROLS } from "../roam/words";
+
+// Where each chapter is: its name is painted over that district's own colour.
+const CHAPTER_PLACE = { jackin: "avenue", avenue: "avenue", plaza: "plaza", corpo: "corpo", roof: "afterlife", garage: "afterlife", moon: "santo" };
 
 function Header({ engineRef }) {
   const state = useBd();
@@ -80,10 +84,11 @@ export default function Hud({ engineRef }) {
   const handlers = React.useMemo(() => pointerHandlers(engineRef), [engineRef]);
   const windows = engineRef.current?.scanner.windows ?? [];
   const roaming = state.roam !== "off";
+  const place = mainOf(roaming ? state.ward : CHAPTER_PLACE[CHAPTERS[state.chapter]?.id]);
   return (
     <>
       <div className={`bd-look ${state.mode === "edit" ? "is-edit" : ""} ${state.hover ? "is-scan" : ""} ${state.roam === "walk" ? "is-walk" : ""}`} {...handlers} aria-hidden="true" />
-      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""} ${state.roof ? "is-roof" : ""} ${state.help ? "is-help" : ""} ${state.help || state.journal ? "is-panel" : ""}`}>
+      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""} ${state.roof ? "is-roof" : ""} ${state.help ? "is-help" : ""} ${state.help || state.journal ? "is-panel" : ""}`} style={{ "--place": place }}>
         {state.locked && <span className="bd-cross" aria-hidden="true" />}
         <Markers engineRef={engineRef} />
         {!roaming && <TitleCard />}

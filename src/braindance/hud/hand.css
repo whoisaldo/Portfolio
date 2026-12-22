@@ -48,7 +48,7 @@
   top: 12%;
   width: 120%;
   height: 112%;
-  fill: #ff2e88;
+  fill: var(--place, #ff2e88);
   transform: rotate(-1.6deg);
 }
 @keyframes bd-paint { from { clip-path: inset(-20% 120% -30% -10%); } to { clip-path: inset(-20% -20% -30% -10%); } }
@@ -71,7 +71,7 @@
 /* ---- the map -------------------------------------------------------------- */
 .bd-root .bd-minimap { top: 1.6rem; right: 1.9rem; gap: 0.9rem; }
 /* A ring of ink, and the paint under it a little out of true. */
-.bd-root .bd-minimap canvas { box-shadow: 0 0 0 6px var(--ink), -6px 7px 0 6px var(--bd-teal); }
+.bd-root .bd-minimap canvas { box-shadow: 0 0 0 6px var(--ink), -6px 7px 0 6px var(--place, var(--bd-teal)); }
 .bd-root .bd-gigs {
   align-items: center;
   padding: 0.25rem 0.6rem;
@@ -183,6 +183,18 @@
   .bd-roam-key kbd { min-width: 1.35rem; padding: 0 0.28rem; }
   .bd-roam-key > span { margin-left: 0.2rem; }
   .bd-roam .bd-roam-out > span { width: min-content; min-width: 6.6rem; line-height: 1.05; text-align: left; white-space: normal; }
+}
+/* (A small laptop: still one row.) */
+@media (max-width: 1379px) {
+  .bd-roam { gap: 0.6rem; padding: 0 0.8rem 0 1.2rem; }
+  .bd-roam-keys { column-gap: 0.28rem; font-size: 0.75rem; }
+  .bd-roam-key { gap: 2px; }
+  .bd-roam-key kbd { min-width: 1.2rem; padding: 0 0.2rem; font-size: 0.6875rem; }
+  .bd-roam-key > span { margin-left: 0.15rem; }
+  .bd-roam .bd-roam-out { font-size: 0.75rem; padding-inline: 0.6rem; }
+  .bd-roam .bd-roam-out > span { min-width: 5.9rem; }
+  /* (W A S D says it by itself.) */
+  .bd-roam-keys > .bd-roam-key:first-child:not(:only-child) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (prefers-reduced-motion: reduce) { .bd-root .bd-chapter-title { animation: none; } }
 

@@ -84,6 +84,7 @@ export const bd = {
   // of the car, "stop" (it is braking to let the player out), "none" (no
   // room beside it to get out), "in" beside it, "far" from it on foot.
   district: "",
+  ward: "", // its name in the builder's files, for its colour
   prompt: "",
   // Which camera free roam drives with: the show's (roam/director.js), or
   // the one behind the car.
@@ -167,6 +168,7 @@ export function resetBd() {
     roamLoading: null,
     chase: false,
     district: "",
+    ward: "",
     prompt: "",
     show: false,
     roof: false,
