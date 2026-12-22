@@ -33,8 +33,8 @@ test("their loop has no jump in it, not even where it begins again", () => {
     }
     before = now;
   }
-  assert.ok(poseAt(9).turns.headO[1] < -0.7, "she looks round at him");
-  assert.ok(poseAt(10).turns.headB[1] > 0.6, "and he at her");
+  assert.ok(poseAt(9).turns.headL[1] < -0.7, "she looks round at him");
+  assert.ok(poseAt(10).turns.headD[1] > 0.6, "and he at her");
 });
 
 test("in the car they are thrown to the outside of a turn, and gone when nobody drives", () => {
