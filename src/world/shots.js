@@ -35,8 +35,10 @@ const DEG = Math.PI / 180;
 // shot. A shot that is not here keeps the kit's.
 //
 //   hero  low over the wet crossing, turned to the avenue's left side, so
-//         the street runs away to the right of the name: the NCART across it,
-//         the moon over the train, the hologram and ARASAKA beside the moon
+//         the street runs away to the right of the name, and its lens
+//         shifted well up for the sky: the moon whole over the roofs, then
+//         the hologram, ARASAKA behind her, the NCART under them both and
+//         the crossing's people along the foot, over the page's facts
 //   experience  along the employers' row from further west than the kit's
 //         stand, so the first of them opens with ARASAKA behind its shoulder
 //         and not on an empty sky
@@ -44,7 +46,7 @@ const DEG = Math.PI / 180;
 //         back on it, so David and Lucy have the lift house to sit on between
 //         the lens and the moon (heroes.js)
 const DRAWN = {
-  hero: { at: [0.6, 1.2, 24], to: [-19.9, 1.2, -32.4], fov: 44, shift: -0.24 },
+  hero: { at: [0.6, 1.2, 24], to: [-20.4, 1.2, -32.2], fov: 48, shift: -0.44 },
   experience: { at: [60, 30, -230], to: [130, 112, -360], atB: [270, 30, -230], toB: [340, 112, -360], fov: 38 },
   contact: { at: [454, 10.4, -208], to: [552, 48.5, -115], fov: 42 },
 };

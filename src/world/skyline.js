@@ -563,7 +563,7 @@ function topCentre(b, s) {
   return [b.x + Math.cos(b.yaw) * ox + Math.sin(b.yaw) * oz, b.z - Math.sin(b.yaw) * ox + Math.cos(b.yaw) * oz];
 }
 
-export async function createSkyline(scene, shared, { count = 2600, keepOut = [], reduced = false, between = null } = {}) {
+export async function createSkyline(scene, shared, { count = 2600, keepOut = [], reduced = false, page = false, between = null } = {}) {
   // The city's adverts: the kit's billboards own the atlas (materials.js),
   // and the far city's boards, screens and columns show the same set.
   // Until it has landed (or were the kit ever without a billboard) they
@@ -3615,7 +3615,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
       moonCard = o;
     }
   });
-  const painting = painted ? createPaintedSky(scene, shared, { reduced, moonCard, moonUniforms: moonCard && { ...moonAt, uShow: moonCard.material.uniforms.uShow } }) : null;
+  const painting = painted ? createPaintedSky(scene, shared, { reduced, page, moonCard, moonUniforms: moonCard && { ...moonAt, uShow: moonCard.material.uniforms.uShow } }) : null;
   const sky = painting?.sky ?? new THREE.Mesh(skyGeo, new THREE.ShaderMaterial({
     uniforms: { ...shared, ...moonAt, uHold: { value: 0 }, uFarFree: farFree, uMotion: { value: reduced ? 0 : 1 } },
     vertexShader: /* glsl */ `
