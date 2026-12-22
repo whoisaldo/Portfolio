@@ -24,7 +24,7 @@ import { createMaterialKit, NEON } from "./materials.js";
 import { markBytes } from "./progress.js";
 import { createSigns } from "./signs.js";
 import { createBake } from "./spill.js";
-import { createRoadMaterial, MIRROR_UNIFORMS } from "./road.js";
+import { createGlints, createRoadMaterial, MIRROR_UNIFORMS } from "./road.js";
 import { createRoad } from "./road-path.js";
 import { dressHolo, preloadHolo } from "./holo.js";
 import { dressMoon } from "./moon.js";
@@ -242,8 +242,9 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
   // is dressed (src/world/garage-materials.js).
   const garageMats = createGarageMaterials(shared, { kit, maxAnisotropy: renderer.capabilities.getMaxAnisotropy() });
   garageMats.setRects(garageLights());
-  const road = createRoadMaterial(shared, { maps, reflection: quality.reflection > 0, reduced });
-  const paint = createRoadMaterial(shared, { maps, reflection: quality.reflection > 0, paint: true, reduced });
+  const glints = shared.uCel.value ? createGlints(shared) : null;
+  const road = createRoadMaterial(shared, { maps, reflection: quality.reflection > 0, reduced, glints });
+  const paint = createRoadMaterial(shared, { maps, reflection: quality.reflection > 0, paint: true, reduced, glints });
 
   // Swap materials; note what glows (for the light bake) and what the wet
   // road should mirror. The core's meshes now, a streamed pack's later.
@@ -442,6 +443,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
     overrides: signWords,
     allStreet: true,
   });
+  glints?.set(signs.shines);
   signs.mesh.layers.enable(REFLECT_LAYER);
   sources.push(...signs.sources);
   for (const m of signMeshes) {

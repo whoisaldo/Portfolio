@@ -308,7 +308,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let steam = null;
   // (load: what compileFor asked the GPU for as the city was finished.)
   let early = null;
-  let mirror =quality.reflection ? createMirror(renderer, { size: quality.reflection, layers: [REFLECT_LAYER, MIRROR_LAYER] }) : null;
+  // (None for the painted city, whose road holds no picture: road.js.)
+  let mirror =quality.reflection && !cel ? createMirror(renderer, { size: quality.reflection, layers: [REFLECT_LAYER, MIRROR_LAYER] }) : null;
   const post = createPost(renderer, scene, camera, quality, { extra: effects, cel });
   // The page's panes of smoked glass, frosted in the post chain.
   const glass = createGlass(post.glass);

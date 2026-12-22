@@ -31,7 +31,6 @@ import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
 import { createMarks } from "./marks.js";
 import { createSmoke } from "./smoke.js";
-import { createShade } from "./shade.js";
 import { createWalker, BODY } from "./walker.js";
 import { createYield } from "./yield.js";
 import { berth } from "./collide.js";
@@ -157,11 +156,9 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
   const vehicle = createVehicle(withCars(true));
   const car = vehicle.car;
   const chase = createChase(nav, { reduced });
-  // What it leaves on the road: rubber, smoke (none with reduced motion)
-  // and its shadow.
+  // What it leaves on the road: rubber, and smoke (none with reduced motion).
   const marks = createMarks(parts.scene);
   const smoke = reduced ? null : createSmoke(parts.scene);
-  const shade = createShade(parts.scene);
   // How it sits, and what is seen and heard when it hits something. (With
   // reduced motion a hit is its sparks and its sound: the picture never
   // stops, flashes or shouts.)
@@ -189,7 +186,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     rubbed = 1;
   };
   const showTracks = (shown) => {
-    for (const drawn of [marks, smoke, shade]) if (drawn) drawn.mesh.visible = shown;
+    for (const drawn of [marks, smoke]) if (drawn) drawn.mesh.visible = shown;
     marks.clear();
     smoke?.clear();
     quiet();
@@ -483,7 +480,6 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       }
       marks.frame(step, car);
       smoke?.frame(step, car);
-      shade.frame(car, pose.position);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
       parts.car?.free(step, ride.frame(car, stance.s));
       shouts.frame(step, pose);
@@ -616,7 +612,6 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       }
       marks.dispose();
       smoke?.dispose();
-      shade.dispose();
       sparks.dispose();
       shouts.dispose();
       crunch.dispose();

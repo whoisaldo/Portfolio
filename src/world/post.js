@@ -370,55 +370,83 @@ class GlassEffect extends Effect {
 }
 
 // The ink: the braindance's city is drawn as cel animation (uCel, glsl.js),
-// and this draws its lines, from the depth buffer alone. One over a pixel's
-// distance runs straight across the screen on any flat plane, however it is
-// tilted, so its second difference over the pixel and its four neighbours is
-// nothing there and something where one thing stands in front of another (a
-// silhouette, the heavier line) or two planes meet (a crease, the lighter).
-// The far side of a silhouette takes part of the line, which is what makes
-// it 1.6 px and not two. Whole to 30 m, three tenths by 80 and gone by 200:
-// what is far is painted, not drawn. None on the sky, none across what
-// glows, and none from the rain, which leaves no depth.
+// and this draws its lines, from the depth buffer alone, before the frame is
+// anti-aliased. One over a pixel's distance runs straight across the screen
+// on any flat plane, however it is tilted, so its second difference over the
+// pixel and its neighbours is nothing there and something where one thing
+// stands in front of another (a silhouette, the heavier line) or two planes
+// meet (a crease, the lighter). Where there is one, how far the pixel is
+// from it says how much of the pixel the stroke covers, so a line is as wide
+// all along and soft for half a pixel at its edges: a silhouette by how
+// much of the ground around the pixel the nearer thing takes, a crease by
+// how the difference grows from one pixel's reach to two. Whole to 30 m,
+// three tenths by 80 and gone by 200: what is far is painted, not drawn.
+// None across what glows, and none from the rain, which leaves no depth.
 const INK = /* glsl */ `
   uniform float uInkLine;
   uniform float uInkTurn;
   uniform mat4 uInkCar;
+  uniform vec4 uInkUp;
   uniform float uInkPale;
   float inkOver(float d) { return (1.0 - d * (1.0 - cameraNear / cameraFar)) / cameraNear; }
+  float inkAt(vec2 uv) { return inkOver(readDepth(uv)); }
   void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
     outputColor = inputColor;
-    if (uInkLine <= 0.0 || depth >= 0.99999) return;
+    if (uInkLine <= 0.0) return;
+    // A pixel at 900 tall.
+    float s = resolution.y / 900.0;
+    vec2 o = s * texelSize;
     float c = inkOver(depth);
-    // Ali's S4 is a black shape, so its lines are light on it: pale lavender
-    // and a little broader, on its own side of the edge, down to its sills.
-    float pale = 0.0;
-    if (uInkPale > 0.0 && c > 0.02) {
-      vec3 at = (uInkCar * vec4((uv * 2.0 - 1.0) * resolution * 0.5 * uInkTurn / c, -1.0 / c, 1.0)).xyz;
-      pale = step(abs(at.x), 1.12) * step(abs(at.z), 2.5) * step(0.5, at.y) * step(at.y, 1.6) * uInkPale;
-    }
-    vec2 o = (pale > 0.0 ? 1.6 : 0.8) * resolution.y / 900.0 * texelSize;
-    float r = inkOver(readDepth(uv + vec2(o.x, 0.0)));
-    float l = inkOver(readDepth(uv - vec2(o.x, 0.0)));
-    float u = inkOver(readDepth(uv + vec2(0.0, o.y)));
-    float d = inkOver(readDepth(uv - vec2(0.0, o.y)));
-    vec2 bend = vec2(r + l, u + d) - 2.0 * c;
-    float near = max(c, max(max(r, l), max(u, d)));
+    vec4 far4 = vec4(inkAt(uv + vec2(2.0 * o.x, 0.0)), inkAt(uv - vec2(2.0 * o.x, 0.0)), inkAt(uv + vec2(0.0, 2.0 * o.y)), inkAt(uv - vec2(0.0, 2.0 * o.y)));
+    vec2 bend = abs(vec2(far4.x + far4.y, far4.z + far4.w) - 2.0 * c);
+    float most = max(bend.x, bend.y);
+    float near = max(c, max(max(far4.x, far4.y), max(far4.z, far4.w)));
     float z = 1.0 / near;
-    if (z > 200.0) return;
-    vec2 size = abs(bend);
-    float most = max(size.x, size.y);
-    float edge = smoothstep(0.03, 0.08, most / near) * (dot(bend, vec2(1.0)) > 0.0 ? 0.6 : 1.0);
-    // (A crease by the turn between the planes, whatever its distance, and
-    // only near: past that the depth's own steps are as large.)
-    float px = c * uInkTurn * o.y * resolution.y;
-    vec2 lean = vec2(r - l, u - d) / (2.0 * px);
-    float turn = (size.x + size.y) / (px * (1.0 + dot(lean, lean)));
-    float crease = 0.6 * smoothstep(0.7, 1.2, turn) * (1.0 - smoothstep(35.0, 80.0, z));
-    float far = z < 80.0 ? mix(1.0, 0.3, smoothstep(30.0, 80.0, z)) : 0.3 * (1.0 - smoothstep(80.0, 200.0, z));
-    float lum = dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-    float k = max(edge, crease) * far * (1.0 - smoothstep(0.6, 0.8, lum)) * uInkLine;
+    // (The turn of a crease, in what one over the distance changes by.)
+    float flat_ = near * uInkTurn * resolution.y * texelSize.y;
+    if (z > 200.0 || most < min(0.03 * near, 0.5 * flat_)) return;
+    vec3 eye = vec3((uv * 2.0 - 1.0) * resolution * 0.5 * uInkTurn * z, -z);
+    // Ali's S4 is a black shape, so its outline is light on it, pale
+    // lavender and a little broader, down to its sills. (Its other lines are
+    // strokes of their own, car-lines.js.)
+    float pale = 0.0;
+    float own = 0.0;
+    if (uInkPale > 0.0 && z < 50.0) {
+      vec3 at = (uInkCar * vec4(eye, 1.0)).xyz;
+      own = step(abs(at.x), 1.12) * step(abs(at.z), 2.6) * step(-0.1, at.y) * step(at.y, 1.6) * uInkPale;
+      pale = own * step(0.5, at.y);
+    }
+    float k = 0.0;
+    if (most > 0.03 * near) {
+      float mid = 0.5 * (near + min(c, min(min(far4.x, far4.y), min(far4.z, far4.w))));
+      float front = 0.0;
+      float all = 0.0;
+      for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+        if (x * x + y * y > 5) continue;
+        vec2 q = vec2(float(x), float(y));
+        float w = exp(-dot(q, q) * 0.35);
+        all += w;
+        front += w * step(mid, inkAt(uv + q * o));
+      }
+      float t = 2.0 * front / all - 1.0;
+      float off = 1.5 * t * (1.0 + t * t * (0.262 + 0.144 * t * t));
+      k = clamp((mix(0.8, 1.0, pale) - abs(off)) * s + 0.5, 0.0, 1.0) * smoothstep(0.03, 0.08, most / near);
+    }
+    if (k < 0.6 && own < 0.5 && z < 45.0 && depth < 0.99999) {
+      vec4 by = vec4(inkAt(uv + vec2(o.x, 0.0)), inkAt(uv - vec2(o.x, 0.0)), inkAt(uv + vec2(0.0, o.y)), inkAt(uv - vec2(0.0, o.y)));
+      vec2 close = abs(vec2(by.x + by.y, by.z + by.w) - 2.0 * c);
+      vec2 grow = max(bend - close, 1e-7);
+      float across = grow.x > grow.y ? close.x / grow.x : close.y / grow.y;
+      vec2 lean = vec2(by.x - by.y, by.z - by.w) / (2.0 * flat_ * s);
+      float turn = (grow.x + grow.y) / (flat_ * s * (1.0 + dot(lean, lean)));
+      k = max(k, 0.6 * clamp(across, 0.0, 1.0) * smoothstep(0.7, 1.2, turn) * (1.0 - smoothstep(18.0, 45.0, z)));
+    }
+    k *= z < 80.0 ? mix(1.0, 0.3, smoothstep(30.0, 80.0, z)) : 0.3 * (1.0 - smoothstep(80.0, 200.0, z));
+    // (A kerb far off is a step in the ground and not a line.)
+    k *= mix(1.0, smoothstep(0.25, 0.4, dot(uInkUp, vec4(eye, 1.0))), smoothstep(15.0, 28.0, z));
+    k *= (1.0 - smoothstep(0.6, 0.8, dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722)))) * uInkLine;
     // (Its tail lamps are one flat shape: no line inside them.)
-    k *= 1.0 - pale * step(0.4, inputColor.r) * step(4.0 * inputColor.g, inputColor.r);
+    k *= 1.0 - own * step(0.4, inputColor.r) * step(4.0 * inputColor.g, inputColor.r);
     // (#0b0d24 on screen, after the tone map and the grade.)
     outputColor.rgb = mix(inputColor.rgb, mix(vec3(0.0297, 0.0290, 0.0402), vec3(0.3064, 0.2860, 0.4515), pale), k);
   }
@@ -435,6 +463,8 @@ class InkEffect extends Effect {
         // From the view to the S4's own space, and how pale its lines are.
         ["uInkCar", new THREE.Uniform(new THREE.Matrix4())],
         ["uInkPale", new THREE.Uniform(0)],
+        // A point in the view, dotted with this, is its height in the city.
+        ["uInkUp", new THREE.Uniform(new THREE.Vector4())],
       ]),
     });
   }
@@ -469,6 +499,10 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
   const cityPass = new RenderPass(scene, camera);
   composer.addPass(cityPass);
 
+  // The city's lines go on before the edges are smoothed, which smooths them.
+  const ink = cel ? new InkEffect() : null;
+  if (ink) composer.addPass(new EffectPass(camera, ink));
+
   let smaa = null;
   if (quality.smaa) {
     smaa = new SMAAEffect({ preset: SMAAPreset.MEDIUM });
@@ -500,7 +534,7 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
   if (quality.name !== "phone") {
     noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });
     noise.blendMode.opacity.value = cel ? 0.03 : 0.12;
-    vignette = new VignetteEffect({ offset: 0.28, darkness: 0.62 });
+    vignette = new VignetteEffect({ offset: 0.28, darkness: cel ? 0.35 : 0.62 });
     effects.push(noise, vignette);
   }
   // Khronos PBR Neutral rather than ACES: it keeps a tube's hue as it
@@ -509,13 +543,8 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
   const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
   const grade = new GradeEffect();
   // Cel animation has no lens: no split of the colours at rest, none on the
-  // kick, only what a glitch's own envelope brings. Its lines go on last
-  // before the tone map.
-  const ink = cel ? new InkEffect() : null;
-  if (ink) {
-    glitch.uniforms.get("uSplit").value = 0;
-    effects.push(ink);
-  }
+  // kick, only what a glitch's own envelope brings.
+  if (cel) glitch.uniforms.get("uSplit").value = 0;
   // Anything the caller adds runs on the graded picture (the braindance's
   // layers, src/braindance/layers.js); the cinematic adds nothing.
   effects.push(tone, grade, ...extra);
@@ -541,8 +570,6 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
     setGlitch(envelope, bass) {
       glitch.uniforms.get("uEnvelope").value = envelope;
       glitch.uniforms.get("uBass").value = cel ? 0 : bass;
-      // (The slipping bands move the picture and not its depth.)
-      if (ink) ink.uniforms.get("uInkLine").value = 1 - Math.min(1, envelope);
     },
     /** The shutter's smear (see BRAINDANCE): `on` 0 for none. */
     setShutter(matrix, depth, on) {
@@ -561,6 +588,8 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
       camera.updateMatrixWorld();
       ink.uniforms.get("uInkCar").value.multiplyMatrices(toCar, camera.matrixWorld);
       ink.uniforms.get("uInkPale").value = pale;
+      const e = camera.matrixWorld.elements;
+      ink.uniforms.get("uInkUp").value.set(e[1], e[5], e[9], e[13]);
     },
     render(dt) {
       if (ink) ink.uniforms.get("uInkTurn").value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / composer.inputBuffer.height;

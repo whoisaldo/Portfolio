@@ -29,6 +29,7 @@
 //   surface  everything else: paint, concrete, metal, roofs, lit by the spill.
 import * as THREE from "three";
 import { COMMON, LAMPS, VERT_WORLD, VERT_WORLD_COLOR, WINDOWS } from "./glsl.js";
+import { CEL_GROUND } from "./cel-key.js";
 import { GROUND, VNOISE } from "./ground.js";
 import { KIND, KIND_SOURCE } from "./kinds.js";
 import { SHOP_ROOM, HALL, PLAZA_ROOMS } from "./interiors.js";
@@ -173,6 +174,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         ${COMMON}
         ${VNOISE}
         ${GROUND}
+        ${CEL_GROUND}
         ${MARKS}
         uniform vec3 uColor;
         uniform sampler2D uMap;
@@ -494,7 +496,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // from each pool of light and the dark between them is dark.
           float santo = santoAt(vWorld.xz) * uHaze;
           light += SODIUM * santo * (0.5 + 0.5 * up) * exp(-max(vWorld.y, 0.0) * 0.02) * 1.6 * mix(0.3, 1.0, smoothstep(0.02, 0.3, dot(spill, vec3(0.5, 0.4, 0.1))));
-          vec3 col = celLit(albedo, light) + glowing;
+          vec3 col = ((uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0 ? celFloor(albedo, light, vWorld) : celLit(albedo, light, vWorld)) + (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
           // And at a grazing angle every edge holds a little of the haze
           // behind it, so a dark shape stands off the dark behind it.
           vec3 V = normalize(uCam - vWorld);
@@ -562,7 +564,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
                 float poolK = mix(1.0, smoothstep(0.06, 0.32, bl) * 1.5, freeEye());
                 if (water > 0.01) give = mix(give, (back * (bl / (0.5 * bl + 0.07)) * 1.3 * poolK + sky * mix(0.1, 0.55, santoAt(vWorld.xz))) * (0.25 + 0.75 * graze) * (0.9 + 0.2 * vnoise(vWorld.xz * 6.0 + uTime * 0.7)), water * water);
               }
-              col += give / (1.0 + 0.35 * max(give.r, max(give.g, give.b)));
+              col += give / (1.0 + 0.35 * max(give.r, max(give.g, give.b))) * (1.0 - uCel);
             }
           }
           col = cityFog(col, vWorld, 0.0);
@@ -650,7 +652,8 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           col += tex * spillAt(vWorld) * 2.2 * (1.0 - room) + spillAt(vWorld) * 0.02;
           vec3 lamps = lampsAt(vWorld, normalize(vNormalW)) * 3.0;
           col += tex * lamps * (1.0 - room);
-          if (uCel > 0.0) col = mix(col, mix(celLit(tex, vec3(0.03) + spillAt(vWorld) * 2.2 + lamps), tex * uGain * lit * 2.2, room), uCel);
+          if (uCel > 0.0) col = mix(col, mix(celLit(tex, vec3(0.03) + spillAt(vWorld) * 2.2 + lamps, vWorld), tex * uGain * lit * 2.2, room), uCel);
+          if (room > 0.0) col = mix(col, celGlow(col, vWorld, 0.0), room);
           col = cityFog(col, vWorld, room * 0.7);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -693,6 +696,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // Fog at uFogK of its density: the same curve from a point that
           // far nearer the lens along the same line.
           vec3 p = uCam + (vWorld - uCam) * uFogK;
+          if (w.a > 0.0) w.rgb = mix(w.rgb, celGlow(w.rgb, vWorld, 0.0), min(w.a * 1.5, 1.0));
           vec3 col = cityFog(w.rgb, p, w.a * 0.7);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -798,7 +802,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // along its slats, and at its foot a line of the shop's own.
             float leak;
             vec3 steel = shutterAt(vec3(0.1, 0.1, 0.115), vec2(along, vWorld.y), wall * 7.0 + floor(dot(vWorld, n) * 0.37 + 0.123), px, tidy(vWorld.xz) > 0.5 ? -1.0 : 0.4, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), leak);
-            col = celLit(steel, vec3(0.14) + street * 1.15) + L * leak * 0.9;
+            col = celLit(steel, vec3(0.14) + street * 1.15, vWorld) + L * leak * 0.9;
           } else if (px > 0.6) {
             // Too far to see into: the light in its window.
             col = away * power * 0.52;
@@ -854,7 +858,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float foot = GLASS * (0.45 + 0.3 * fract(drop * 31.0));
               if (drop < 0.14 && py > foot) {
                 vec3 slat = vec3(0.1, 0.1, 0.115) * (0.7 + 0.3 * smoothstep(0.0, 0.6, fract(py / 0.085))) * (1.0 + 0.5 * step(py, foot + 0.06));
-                col = mix(col, celLit(slat, vec3(0.14) + street * 1.15), gl);
+                col = mix(col, celLit(slat, vec3(0.14) + street * 1.15, vWorld), gl);
               }
             }
             // Mullions down the glass and a transom rail across it.
@@ -873,6 +877,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 across = spillAt(vWorld + Rg * 7.0);
           vec3 cloud = (uHazeColor * 1.2 + uGlowColor * 0.5) * uHaze * smoothstep(-0.05, 0.35, Rg.y);
           col += (across / (1.0 + dot(across, vec3(0.3, 0.5, 0.2))) * 0.1 + cloud * 0.3) * (0.2 + 0.8 * fres);
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.8);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1186,6 +1191,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // The towers behind stand back in the wet air's blue.
             float lit = clamp(onR * (1.0 - slab) + strip * 3.0, 0.0, 1.0);
             col = mix(col, hazeAt(vWorld - uCam) * 1.8 + uGlowColor * 0.1, smoothstep(130.0, 430.0, dist) * 0.5 * freeEye() * (1.0 - 0.4 * lit));
+            col = celGlow(col, vWorld, 0.0);
             col = cityFog(col, vWorld, lit * 0.5);
             gl_FragColor = vec4(col, 1.0);
             ${OUT}
@@ -1285,6 +1291,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             vec3 avg = mix(avgRoom * (1.0 - F) + env * F, spandrel, mode < 1.5 ? 0.0 : 0.28);
             if (mode > 3.5) avg = mix(avg, paleAvg, 0.75);
             col = mix(col, avg, smoothstep(0.25, 0.6, fwP));
+            col = celGlow(col, vWorld, 0.0);
             col = cityFog(col, vWorld, litP * (1.0 - slabP) * 0.6);
             gl_FragColor = vec4(col, 1.0);
             ${OUT}
@@ -1482,6 +1489,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 avg = mix(avgRoom * 0.8 * (1.0 - F) + env * F + wash * 0.3, spandrel, SILL / STOREY);
           col = mix(col, avg, smoothstep(0.25, 0.6, fw));
 
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, on * (1.0 - slab) * 0.6);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1537,6 +1545,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 sky = uHazeColor * 0.6 + uGlowColor * 0.4;
           float wash = exp(-fromTop / 2.8) * (0.12 + 0.9 * lit) + exp(-fromFoot / 3.5) * (0.08 + 0.5 * lit);
           vec3 col = vec3(0.008, 0.009, 0.013) + sky * F * 0.8 + accent * wash * (0.35 + 0.65 * ribLine);
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.4);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1620,7 +1629,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             hc = mix(hc, vec3(0.015), clamp(step(bar, 0.02) + step(0.98, bar), 0.0, 1.0));
             float glance = pow(1.0 - abs(dot(V, n)), 4.0);
             hc = hc * (1.0 - 0.5 * glance) + (spillAt(vWorld) * 0.3 + uHazeColor * 0.1) * glance;
-            gl_FragColor = vec4(cityFog(hc, vWorld, 0.8), 1.0);
+            gl_FragColor = vec4(cityFog(celGlow(hc, vWorld, 0.0), vWorld, 0.8), 1.0);
             ${OUT}
             return;
           }
@@ -1749,6 +1758,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           col = mix(col, vec3(0.015), clamp(frame, 0.0, 1.0));
           float fres = pow(1.0 - abs(dot(V, n)), 4.0);
           col = col * (1.0 - 0.5 * fres) + (spillAt(vWorld) * 0.3 + uHazeColor * 0.1) * fres;
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.8);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1781,6 +1791,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 dye = vColor.rgb;
           vec3 col = dye * mix(0.05, 0.42, under) * (0.45 + 0.9 * hem) * stripe;
           col += dye * spillAt(vWorld) * 0.35;
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.6);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1814,6 +1825,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 col = uColor * (0.22 + 1.25 * belly * belly) * ribs * (1.0 + 0.3 * uBass);
           col += vec3(1.0, 0.75, 0.4) * pow(belly, 6.0) * 0.35;
           col *= 1.0 - 0.9 * step(0.5, abs(vNormalW.y));
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 1.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1854,6 +1866,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           float cut = step(0.992, hash12(vec2(t, floor(vWorld.x * 0.3 + vWorld.z * 0.2) + uSeed))) * uFlicker;
           float breathe = 1.0 + 0.45 * uBass + 0.15 * uLevel;
           vec3 col = uColor * uIntensity * breathe * (1.0 - 0.8 * cut) * uLit;
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 1.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1907,6 +1920,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             float tubeL = step(0.25, hv) * step(hv, 0.5) * step(abs(vWorld.y - 2.6), 0.05) * step(0.3, fract(along / 1.25));
             col = tone * lum * uIntensity * breathe * (fall + 1.5 * tubeL) * (1.0 - 0.8 * cut) * (0.75 + 0.5 * fract(hv * 7.0));
           }
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 1.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -2029,6 +2043,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 tone = mix(uColor, vec3(0.72, 0.86, 1.0), step(0.8, pane));
           vec3 col = tone * (0.3 + 0.55 * pane) * (1.0 - 0.6 * smoothstep(0.2, 0.5, max(f.x, f.y)) * (1.0 - aa));
           col = mix(col, vec3(0.012, 0.013, 0.016), bar);
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.8);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -2344,6 +2359,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             }
             col = face * breathe;
           }
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 1.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}

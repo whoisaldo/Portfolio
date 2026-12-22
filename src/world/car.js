@@ -61,6 +61,8 @@ import { createAfterimages } from "./sandevistan.js";
 import { createInkMarks, runUp } from "./intro-camera.js";
 import { IGNITION } from "../lib/cues.js";
 import { toFloat } from "./merge.js";
+import { createCarLines } from "./car-lines.js";
+import { ROAD_SPEED } from "./road.js";
 
 const FOLLOW = 4; // 1/s: how closely the car follows its goal
 const VMAX = 160; // m/s: the most a single frame may ask of it
@@ -261,9 +263,11 @@ function chaseLight(paint) {
 // black silhouette in two flat tones, its paint seen only where the street's
 // light falls full on it and there in that light's own hue, glass blacker
 // still with one hard diagonal across each side of it, and each tail lamp
-// one flat red shape. Its pale lines are the ink's (post.js). Every number is
-// what the tone map and the grade bring out as the show's own colour
-// (KvMY1uzSC1E@83). In the garage it is lit by the room and drawn as it was.
+// one flat red shape. Two flat highlights give it its form: along the
+// shoulder under the glass, and across the boot lid's top edge. What hangs
+// under the bumpers is one shadow. Its pale lines are car-lines.js's, and its
+// outline the ink's (post.js). Every number is what the tone map and the
+// grade bring out as the show's own colour (KvMY1uzSC1E@83). In the garage it is lit by the room and drawn as it was.
 const CEL_CAR = /* glsl */ `
   if (garageInside < 1.0) {
     vec3 took = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(material.diffuseContribution, vec3(1e-5));
@@ -284,6 +288,13 @@ const CEL_CAR = /* glsl */ `
     #else
     cel = mix(cel, vec3(0.9987, 0.0614, 0.1100), step(vCelAt.z, -2.05) * step(0.3, abs(vCelAt.x)) * step(0.71, vCelAt.y) * step(vCelAt.y, 0.92));
     #endif
+    // (#2b2547, and #060b14 under the bumpers.)
+    float lip = vCelAt.z + 2.364 - 0.37 * vCelAt.x * vCelAt.x;
+    float boot = step(0.975, vCelAt.y) * step(lip, 0.1) * step(abs(vCelAt.x), 0.56 - 1.2 * (1.06 - vCelAt.y));
+    float along = vCelAt.z + 0.45 * (vCelAt.y - 0.85);
+    float shoulder = step(0.62, abs(vCelAt.x)) * step(0.846, vCelAt.y) * step(vCelAt.y, 0.9 - 0.03 * along) * step(-1.98, along) * step(along, 1.0);
+    cel = mix(cel, vec3(0.0721, 0.0632, 0.0980), max(boot, shoulder));
+    cel = mix(cel, vec3(0.0238, 0.0243, 0.0263), step(vCelAt.y, 0.42) * step(1.85, abs(vCelAt.z)));
     outgoingLight = mix(cel, outgoingLight, garageInside);
   }
   #include <opaque_fragment>`;
@@ -309,6 +320,70 @@ function celCar(car, toCar) {
     };
   }
 }
+
+// Under the cel S4: its shadow, one near-black shape (#05060d) a hand's width
+// past its sills, stretched a little away from the strongest light by it
+// (uAway, metres in the car's own frame), its edge brushed: bristles of
+// different lengths, leaning. On the contact shadow's own quad, a quarter
+// larger, and in the garage its own soft footprint.
+const SHADE_QUAD = 1.25;
+const CEL_SHADE = /* glsl */ `
+  uniform float uInside;
+  uniform vec2 uAway;
+  varying vec2 vUv;
+  float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+  float bristles(float t) {
+    float i = floor(t);
+    float f = t - i;
+    return hash(i) * (f < 0.8 ? f / 0.8 : (1.0 - f) * 5.0);
+  }
+  void main() {
+    vec2 at = (vUv - 0.5) * vec2(${(3.4 * SHADE_QUAD).toFixed(3)}, ${(-5.9 * SHADE_QUAD).toFixed(3)});
+    vec2 p = abs(at);
+    float chassis = 1.0 - smoothstep(0.0, 0.65, max(p.x - 0.82, p.y - 1.82));
+    float tyre = 1.0 - smoothstep(0.05, 0.32, length(p - vec2(0.85, 1.35)));
+    vec4 soft = vec4(0.006, 0.009, 0.013, max(chassis * 0.48, tyre * 0.72));
+    // The footprint swept along uAway: its box about the nearest of its places.
+    float s = clamp(dot(at, uAway) / max(dot(uAway, uAway), 1e-4), 0.0, 1.0);
+    vec2 q = abs(at - uAway * s) - vec2(1.02, 2.42) + 0.3;
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.3;
+    float side = step(q.y, q.x);
+    float along = mix(at.x + at.y * 0.25, at.y + at.x * 0.6, side);
+    d += 0.06 - 0.1 * bristles(along * 6.0 + side * 40.0 * sign(at.x)) - 0.07 * bristles(along * 17.0 + 9.0);
+    vec4 flat_ = vec4(0.0186, 0.0177, 0.0185, clamp(0.5 - d / max(fwidth(d), 1e-4), 0.0, 1.0));
+    gl_FragColor = mix(flat_, soft, uInside);
+  }`;
+// Its lamps on the road: two flat wedges ahead of it, one a lamp, bright
+// along their middles, their far ends brushed out; and a short red smear
+// behind each tail lamp. They multiply what is painted there, so a lane line
+// under them lights up and tar only lifts (the mesh blends so, below).
+const CEL_LAMPS = /* glsl */ `
+  uniform vec3 uLampL, uLampR, uDirL, uGlow;
+  uniform float uLamps, uGlowOn;
+  varying vec3 vWorld;
+  float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+  float hairs(float t) { return mix(hash(floor(t)), hash(floor(t) + 1.0), fract(t)); }
+  float cut(float d) { return clamp(0.5 - d / max(fwidth(d), 1e-4), 0.0, 1.0); }
+  void main() {
+    vec2 f = normalize(uDirL.xz);
+    vec2 r = vec2(f.y, -f.x);
+    vec2 mid = 0.5 * (uLampL.xz + uLampR.xz);
+    vec2 at = vec2(dot(vWorld.xz - mid, r), dot(vWorld.xz - mid, f));
+    float apart = 0.5 * length(uLampL.xz - uLampR.xz);
+    float x = abs(at.x) - apart;
+    // Each leans out from the car, so there are two of them and a dark gap.
+    float w = x - 0.1 * at.y;
+    float fan = w / (0.5 + 0.12 * max(at.y, 0.0)) + 40.0 * step(0.0, at.x);
+    float reach = at.y - 24.0 + 5.0 * hairs(fan * 5.0) + 2.0 * hairs(fan * 19.0);
+    float outer = cut(max(abs(w) - 0.22 - 0.115 * at.y, max(reach, 0.25 - at.y)));
+    float inner = cut(max(abs(w) - 0.1 - 0.055 * at.y, max(reach + 9.0, 0.25 - at.y)));
+    float back = -at.y - 4.45;
+    float rows = 0.7 * hairs(x * 9.0 + 70.0 * step(0.0, at.x)) + 0.3 * hairs(x * 31.0 + 5.0);
+    float tail = cut(max(abs(x - 0.02) - 0.21, max(back - 0.5 - 1.3 * rows, 0.35 * rows - back)));
+    float core = cut(max(abs(x - 0.02) - 0.12, max(back - 0.3 - 0.8 * rows, 0.45 * rows - back)));
+    vec3 lit = vec3(0.86, 0.95, 1.12) * (1.5 * outer + 2.0 * inner) * uLamps + vec3(6.0, 0.25, 0.7) * (0.3 * tail + 0.55 * core) * uGlowOn;
+    gl_FragColor = vec4(lit, 0.0);
+  }`;
 
 function nightEnvironment() {
   const scene = new THREE.Scene();
@@ -410,11 +485,35 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   // The shadow's own group, the last thing it added: free roam (`free`)
   // carries it up the ramp with the car.
   const contact = scene.children[scene.children.length - 1];
+  const lines = cel ? createCarLines(lightInside) : null;
+  const away = { value: new THREE.Vector2() };
+  if (cel) {
+    car.add(lines.mesh);
+    const under = contact.children[0].material;
+    under.uniforms.uInside = lightInside;
+    under.uniforms.uAway = away;
+    under.fragmentShader = CEL_SHADE;
+    contact.children[0].scale.setScalar(SHADE_QUAD);
+    // (It tips with the car, squatting as it pulls away, and the road would
+    // cut it off: 16 cm nearer the eye, on the same pixel.)
+    under.vertexShader = under.vertexShader.replace(/gl_Position = .*;/, `vec4 at = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * vec4(at.xyz * (1.0 - 0.16 / max(length(at.xyz), 0.5)), 1.0);`);
+  }
   // The city is darker than the plate the drift was tuned over, and it has
   // real bloom: the beams, the pools and the smoke come down to match.
   const lamps = createLamps(car, { depthTest: true, lift: 0.5, layer, reverse: true, directional: true, glow: 0.55, near: [6, 16], beam: 0.028 });
   const pool = 0.6;
   const ground = createGroundLight(scene, { size: 70, fade: [14, 34], y: 0.03, follow: true, lamps: pool });
+  if (cel) {
+    ground.material.fragmentShader = CEL_LAMPS;
+    Object.assign(ground.material, {
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.DstColorFactor,
+      blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
+    });
+  }
   const drift = createDrift(scene, car, rig, { smokeRgb: [0.3, 0.29, 0.33] });
 
   // ---- light -------------------------------------------------------------
@@ -613,13 +712,35 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       setLamps();
     }
   };
+  // The painted ground, a frame: its strokes drawn out from 40 km/h to 140
+  // (never with reduced motion), and the S4's shadow leaning away from where
+  // the street is brightest within a few metres of it.
+  // (`pace`: how fast it is being driven, metres a second. Free roam gives it
+  // as the car's own `v`; its light trails and its squat it does without.)
+  let pace = 0;
+  const _lean = new THREE.Vector2();
+  const brightAt = (x, z) => {
+    spillAt(x, z, _spill);
+    return _spill.r * 0.3 + _spill.g * 0.5 + _spill.b * 0.2;
+  };
+  const paintGround = (dt) => {
+    const driven = !reduced && (mode === "free" || mode === "road") ? smoothstep(40, 140, Math.abs(pace) * 3.6) : 0;
+    ROAD_SPEED.value += (driven - ROAD_SPEED.value) * (1 - Math.exp(-dt * 4));
+    const { x, z } = car.position;
+    const h = car.rotation.y;
+    _lean.set(brightAt(x - 6, z) - brightAt(x + 6, z), brightAt(x, z - 6) - brightAt(x, z + 6));
+    const most = _lean.length();
+    if (most > 1e-4) _lean.multiplyScalar(0.25 / Math.max(most, 0.04));
+    _lean.set(_lean.x * Math.cos(h) - _lean.y * Math.sin(h), _lean.x * Math.sin(h) + _lean.y * Math.cos(h));
+    away.value.lerp(_lean, dt > 0 ? 1 - Math.exp(-dt * 3) : 1);
+  };
   const runMark = {};
   const finish = (now, dt) => {
     answer(dt);
     // The chase cameras are close to the paint. The street's broad pink
     // light can wash out the tyres and leave the body floating above it.
     const chase = mode === "drift" ? 1 - smoothstep(2.8, 3.8, lastD) : 0;
-    ground.material.uniforms.uGlowOn.value = 0.35 - 0.32 * chase;
+    ground.material.uniforms.uGlowOn.value = cel ? (0.55 + 0.45 * brake) * (1 - inside) : 0.35 - 0.32 * chase;
     shadow.strength.value = 1 + 0.83 * chase;
     for (const m of lamps.heads) {
       m.uniforms.uNear.value.set(6 - 5.6 * chase, 16 - 12.2 * chase);
@@ -663,6 +784,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     toCar.value.copy(car.matrixWorld).invert();
     shadow.update();
     ground.update(car, lamps, car.position);
+    if (cel) paintGround(dt);
     lights.position.copy(car.position);
     spillAt(car.position.x, car.position.z, _spill);
     const k = 1 - Math.exp(-dt * 3);
@@ -736,6 +858,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       const shown = Boolean(root) && on;
       if (inspection) inspection.root.visible = shown;
       for (const o of roadMeshes) o.visible = !shown;
+      if (lines) lines.mesh.visible = !shown;
     },
     /**
      * While `fn()` is true the page cannot drive the car out of its bay
@@ -858,7 +981,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       const cut = !placed || Math.abs(ds) > 6;
       const before = v;
       u = next;
-      v = speed;
+      v = pace = speed;
       accel = cut || dt <= 0 ? 0 : (v - before) / dt;
       placed = true;
       if (cut) {
@@ -885,7 +1008,8 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
      * lamps, 0..1. `cut` is a jump (a spawn, a reset): no wheel spin across
      * it and the light trails start again. Call `endFree` on the way out.
      */
-    free(dt, { x, y = 0, z, heading, pitch = 0, roll = 0, slope = pitch, camber = roll, ground: under = y, speed = 0, steer: toSteer = 0, ds = 0, brake: toBrake = 0, reverse: toReverse = 0, cut = false }) {
+    free(dt, { x, y = 0, z, heading, pitch = 0, roll = 0, slope = pitch, camber = roll, ground: under = y, speed = 0, steer: toSteer = 0, ds = 0, brake: toBrake = 0, reverse: toReverse = 0, cut = false, v: along = speed }) {
+      pace = along;
       clock += dt;
       held = false;
       if (mode !== "free" || cut || !placed) drift.reset();
@@ -928,6 +1052,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       contact.rotation.set(0, car.rotation.y, 0, "XYZ");
       contact.position.y = 0;
       ground.mesh.position.y = 0.03;
+      ROAD_SPEED.value = 0;
       drift.reset();
     },
 
@@ -975,6 +1100,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     },
 
     dispose() {
+      ROAD_SPEED.value = 0;
       if (inspection) car.remove(inspection.root);
       inspection = null;
       scene.remove(car, lights);
@@ -986,6 +1112,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       standIn.material.dispose();
       if (echoes) echoes.dispose();
       shadow.dispose();
+      lines?.dispose();
       lamps.dispose();
       ground.dispose();
       drift.dispose();
