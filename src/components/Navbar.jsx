@@ -32,11 +32,12 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowUpRight, Clapperboard, Eye, Menu, SquareTerminal, X } from "lucide-react";
+import { ArrowUpRight, Clapperboard, Eye, Menu, SquareTerminal, Volume2, VolumeX, X } from "lucide-react";
 import { atPlayground, navSections, PLAYGROUND } from "../data/site";
 import { profile } from "../data/profile";
 import { scrollToSection } from "../lib/scroll";
 import { useIntroDone } from "../lib/intro";
+import { useSoundToggle } from "../hooks/useSoundToggle";
 import { openConsole } from "../lib/console";
 import { useStage } from "../world/stage";
 import { toggleView } from "../world/modes";
@@ -56,6 +57,7 @@ export default function Navbar() {
   // Look and Cinema need the live city behind the page.
   const { status } = useStage();
   const city = status === "ready";
+  const [sound, toggleSound] = useSoundToggle();
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
@@ -161,16 +163,29 @@ export default function Navbar() {
           </Panel>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsMobileOpen((open) => !open)}
-          aria-expanded={isMobileOpen}
-          aria-controls="mobile-nav"
-          aria-label={isMobileOpen ? "Close menu" : "Open menu"}
-          className="md:hidden p-2 text-muted transition-colors duration-200 hover:text-volt"
-        >
-          {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
-        </button>
+        <div className="md:hidden flex items-center gap-1">
+          {/* The corner's sound control (Chrome.jsx), which a phone has no
+              clear corner for. */}
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={sound}
+            aria-label={sound ? "Turn sound off" : "Turn sound on"}
+            className="w-10 h-10 flex items-center justify-center text-muted transition-colors duration-200 hover:text-volt"
+          >
+            {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsMobileOpen((open) => !open)}
+            aria-expanded={isMobileOpen}
+            aria-controls="mobile-nav"
+            aria-label={isMobileOpen ? "Close menu" : "Open menu"}
+            className="p-2 text-muted transition-colors duration-200 hover:text-volt"
+          >
+            {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
       </nav>
 
       <AnimatePresence>
