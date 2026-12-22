@@ -16,6 +16,7 @@ import { set } from "../store.js";
 import { createBikeSounds } from "./bike-sounds.js";
 import { CAR } from "./nav.js";
 import { createRear } from "./rear.js";
+import { groundStreets } from "./guide.js";
 
 const G = 9.81;
 const DEG = Math.PI / 180;
@@ -173,10 +174,9 @@ function fixedWay(points) {
 }
 
 /** The streets that meet at each junction, on the ground. */
-function streets(graph) {
+export function streets(graph) {
   const nodes = new Map((graph?.nodes ?? []).map((n) => [n.id, { x: n.x, z: n.z, out: [] }]));
-  for (const e of graph?.edges ?? []) {
-    if (e.elevated) continue;
+  for (const e of graph ? groundStreets(graph) : []) {
     for (const [a, b] of [[e.from, e.to], [e.to, e.from]]) {
       const [from, to] = [nodes.get(a), nodes.get(b)];
       if (!from || !to) continue;

@@ -11,13 +11,19 @@ const ROUND = 7; // metres either side of a corner it is rounded over
 export const OFF = 17; // metres from the way before another is found
 const BACK = 70; // metres turning round is counted as
 
-export function createRoads(graph) {
-  // (The deck and its ramps are left out: nobody is up there to be found. So
-  // is the street the ramp is built along: the ramp stands on it.)
+/** The streets of the road graph a car can take on the ground: not the deck
+ *  and its ramps, and not the street the ramp is built along, which it stands
+ *  on. (Whoever finds a way over the graph asks this: chase-bikers.js too.) */
+export function groundStreets(graph) {
   const low = (e) => e.points.every(([, y]) => y < 0.5);
   const over = graph.edges.filter((e) => !low(e)).flatMap((e) => e.points);
   const built = (e) => e.points.filter(([x, , z]) => over.some(([a, , b]) => Math.abs(a - x) < 3 && Math.abs(b - z) < 3)).length > e.points.length / 4;
-  const edges = graph.edges.filter((e) => low(e) && !built(e)).map((e) => ({ from: e.from, to: e.to, pts: e.points.map(([x, , z]) => [x, z]) }));
+  return graph.edges.filter((e) => low(e) && !built(e));
+}
+
+export function createRoads(graph) {
+  // (Nobody is up on the deck to be found.)
+  const edges = groundStreets(graph).map((e) => ({ from: e.from, to: e.to, pts: e.points.map(([x, , z]) => [x, z]) }));
   const at = new Map();
   edges.forEach((e, i) => {
     for (const n of [e.from, e.to]) at.set(n, [...(at.get(n) ?? []), i]);

@@ -8,7 +8,7 @@ import { createNav, CAR } from "../src/braindance/roam/nav.js";
 import { unpackNav } from "../src/braindance/roam/nav-pack.js";
 import { createVehicle } from "../src/braindance/roam/vehicle.js";
 import { navUrl } from "../src/data/nav-asset.js";
-import { AGAIN, FIRST, LEAN, LONGEST, TOP, createPursuit } from "../src/braindance/roam/chase-bikers.js";
+import { AGAIN, FIRST, LEAN, LONGEST, TOP, createPursuit, streets } from "../src/braindance/roam/chase-bikers.js";
 import { BARS, OUTLINE, REAR, barsLit, dropAt } from "../src/braindance/roam/rear-shape.js";
 import { COMING, HITS, LIFTS, LOST, WORDS, wordShape } from "../src/braindance/roam/shouts.js";
 import { ROAM, ROAM_CONTROLS } from "../src/braindance/roam/words.js";
@@ -320,4 +320,25 @@ test("they have words of their own to come and go with, and a key", () => {
   }
   assert.equal(ROAM.fight, "Fight");
   assert.ok(ROAM_CONTROLS.some((c) => c.keys.includes("B")));
+});
+
+test("every street they can peel off down has room for them, all the way they ride it", () => {
+  const ways = streets(graph);
+  assert.ok(ways.length >= 8, `${ways.length} junctions`);
+  const shut = [];
+  for (const j of ways) {
+    for (const e of j.out) {
+      // (peel: his lane, right of its way, to ten metres short of its end.)
+      let bad = 0;
+      let n = 0;
+      for (let d = 12; d < Math.min(e.long - 10, 150); d++) {
+        const x = j.x + e.dx * d - e.dz * e.right;
+        const z = j.z + e.dz * d + e.dx * e.right;
+        n++;
+        if (!nav.fits(x, z, 0.6, 0, CAR, 0.8)) bad++;
+      }
+      if (bad > n * 0.05) shut.push(`${j.x},${j.z} going ${e.dx.toFixed(0)},${e.dz.toFixed(0)}: ${bad} of ${n} m`);
+    }
+  }
+  assert.deepEqual(shut, []);
 });
