@@ -36,11 +36,9 @@ function Header({ engineRef }) {
         <span className="bd-dim"> · ALI_YOUNES.bd</span>
       </p>
       <p className="bd-chapter-title" key={roaming ? state.district : state.chapter}>
-        {roaming && (
-          <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
-            <path d={SLASH} fillRule="evenodd" />
-          </svg>
-        )}
+        <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+          <path d={SLASH} fillRule="evenodd" />
+        </svg>
         <span>{roaming ? state.district : ch?.title}</span>
       </p>
       {!roaming && ch?.line && <p className="bd-chapter-line">{ch.line}</p>}

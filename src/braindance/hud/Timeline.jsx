@@ -11,7 +11,7 @@ import { CHAPTERS as MARKS, DURATION } from "../recording";
 import { CHAPTERS, LAYER_NAMES } from "../../data/braindance";
 import { LAYERS } from "../layers";
 import { fmt } from "../format";
-import { RoamButton } from "./Roam";
+import { RoamButton, Torn } from "./Roam";
 
 
 function Icon({ kind }) {
@@ -78,6 +78,7 @@ export default function Timeline({ engineRef, clues = [] }) {
 
   return (
     <div className="bd-timeline" data-bd-ui="">
+      <Torn />
       <div className="bd-transport">
         <button type="button" className="bd-tbtn" aria-label="Rewind" onClick={() => e?.setSpeed(state.direction < 0 && state.rate < 4 ? state.rate * 2 : 2, -1)}>
           <Icon kind="rew" />

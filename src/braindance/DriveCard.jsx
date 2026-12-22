@@ -12,7 +12,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { LOAD_STEPS, useBytes, useLoaded } from "../world/progress";
 import { bd, useBd } from "./store";
-import { CAR } from "./car-figure";
+import CardArt from "./CardArt";
 import { DRIVE_CARD } from "../data/braindance";
 import "./drive.css";
 
@@ -21,8 +21,6 @@ import "./drive.css";
 const KB = { code: 440, city: 3400, car: 2040, holo: 150, ads: 230, koi: 80 };
 const BUILD = 2600;
 const MAP = 600;
-
-const SLASHES = "M-140 520L1090 -96L1140 -82L330 332L250 366L-140 562ZM420 330L1100 -8L1112 14L620 262ZM-140 606L560 262L566 276L120 498L-140 628ZM700 452L1120 236L1120 262L760 446ZM-140 168L300 -58L306 -46L-140 190Z";
 
 export default function DriveCard({ leaving, onLeave }) {
   const loaded = useLoaded();
@@ -38,14 +36,7 @@ export default function DriveCard({ leaving, onLeave }) {
   const failed = status === "failed";
   return (
     <div className={`drive-card ${leaving ? "is-leaving" : ""}`} role="status" aria-live="polite">
-      <svg className="drive-card-art" viewBox="-60 -110 1120 630" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <path d={SLASHES} fill="#fff" />
-        <g>
-          <path d={CAR.body} fill="#04050f" />
-          <path d={CAR.glass} fill="#ff8a1e" />
-          <path d={CAR.lit + CAR.lamp} fill="#fff" fillRule="evenodd" />
-        </g>
-      </svg>
+      <CardArt paint="#ff8a1e" />
       <div className="drive-card-foot">
         <p className="drive-card-title">{failed ? DRIVE_CARD.failed : DRIVE_CARD.title}</p>
         {!failed && (
