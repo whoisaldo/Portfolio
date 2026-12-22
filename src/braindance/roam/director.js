@@ -50,6 +50,9 @@ const SLIDE = 14 * DEG;
 const WIDE = 25 * DEG;
 const WHEEL = [1.4, 0.78]; // the front wheel, ahead and out from the middle
 const NEAREST = 0.45; // the lens and any car's side
+const CROWDED = 1.5; // and at a crawl, a tall one's: it fills half the picture
+const TALL = 1.65; // metres: over a lower one the street is still to be seen
+const LOOKOUT = 1.5; // seconds it stays up over a crowd once it has gone up
 // How far up a lens has to look for the horizon to be that far down.
 const tilt = (fov) => Math.atan((2 * HORIZON - 1) * Math.tan((fov * DEG) / 2));
 
@@ -92,6 +95,7 @@ export function createDirector(nav, { reduced = false } = {}) {
   let line = 0; // the road's line, as an angle
   let over = 0; // how far the car is to the right of it, metres
   let up = 0; // 0..1, how far tail is raised
+  let lookout = 0; // seconds left up over the cars that crowded it
   let turned = 0; // where `wheel` stands from its wheel, as an angle,
   let out = SHOTS.wheel.off; // how far,
   let tall = SHOTS.wheel.high; // and how high
@@ -118,15 +122,24 @@ export function createDirector(nav, { reduced = false } = {}) {
   };
   // (One the S4 is about to hit stops it, and the lens with it: only where
   // that car is now counts.)
-  const comes = (o, p, time) => meets(o, p.x, p.y, p.z, vx, vz, time && meets(o, car.x, car.y, car.z, vx, vz, time, 0.8) ? 0 : time);
+  const comes = (o, p, time, room) => meets(o, p.x, p.y, p.z, vx, vz, time && meets(o, car.x, car.y, car.z, vx, vz, time, 0.8) ? 0 : time, room);
+  /** Whether o, a tall car, is in the picture within `room` of a lens at p
+   *  that is not over its roof. (One behind the lens is not in it.) */
+  const crowds = (o, p, room) => {
+    if (room <= NEAREST || !(o.tall > TALL) || p.y > o.y + o.tall + 0.35 || !comes(o, p, 0, room)) return false;
+    const fx = Math.sin(line);
+    const fz = Math.cos(line);
+    return (o.x - p.x) * fx + (o.z - p.z) * fz + Math.abs(o.fx * fx + o.fz * fz) * o.hl + Math.abs(o.fz * fx - o.fx * fz) * o.hw >= 0.5;
+  };
   /** Whether the lens may be at p: seen from the car with nothing between,
-   *  a little air to both sides, and no car coming through it for `time`. */
-  const clear = (p, time) => {
+   *  a little air to both sides, and no car coming through it for `time`,
+   *  or crowding it (`room`). */
+  const clear = (p, time, room = NEAREST) => {
     if (nav.sight(focus, p, 0.2) < 1) return false;
     const fx = Math.sin(line);
     const fz = Math.cos(line);
     for (const s of [0.3, -0.3]) if (!nav.air(p.x - fz * s, p.y, p.z + fx * s, 0.12)) return false;
-    for (const o of near) if (comes(o, p, time)) return false;
+    for (const o of near) if (comes(o, p, time) || crowds(o, p, room)) return false;
     return true;
   };
   const put = (p, side, off, high, road = null) => {
@@ -139,18 +152,18 @@ export function createDirector(nav, { reduced = false } = {}) {
   };
   // Where tail or nose would like to be, and then where else they may.
   const tries = { sides: [0, 0, 0, 0, 0], tail: [1, 0.8, 0.62], nose: [1, 0.84] };
-  const place = (name, side, high, time, rise = name === "tail") => {
+  const place = (name, side, high, time, rise = name === "tail", room = NEAREST) => {
     const way = name === "tail" ? -1 : 1;
     const off = SHOTS[name].off;
     // Beside whatever is in the way: just clear of its nearer flank.
     let beside = side;
     put(probe, side, way * off, high);
     for (const o of near) {
-      if (!comes(o, probe, time)) continue;
+      if (!comes(o, probe, time) && !crowds(o, probe, room)) continue;
       const fx = Math.sin(line);
       const fz = Math.cos(line);
       const b = (o.z - car.z) * fx - (o.x - car.x) * fz;
-      const half = Math.abs(o.fx * fx + o.fz * fz) * o.hw + Math.abs(o.fz * fx - o.fx * fz) * o.hl + NEAREST + 0.05;
+      const half = Math.abs(o.fx * fx + o.fz * fz) * o.hw + Math.abs(o.fz * fx - o.fx * fz) * o.hl + room + 0.05;
       const edge = b - Math.sign(b) * half;
       if (b * edge > 0 && Math.abs(edge) < Math.abs(beside)) beside = edge;
     }
@@ -160,7 +173,7 @@ export function createDirector(nav, { reduced = false } = {}) {
       for (const k of tries[name]) {
         for (const s of tries.sides) {
           put(probe, s, way * off * k, h);
-          if (clear(probe, time)) return { side: s, off: way * off * k, high: h };
+          if (clear(probe, time, room)) return { side: s, off: way * off * k, high: h };
         }
       }
     }
@@ -260,7 +273,7 @@ export function createDirector(nav, { reduced = false } = {}) {
     reset() {
       start("tail");
       held = HOLD;
-      straight = wall = over = up = overRest = wheelRest = 0;
+      straight = wall = over = up = lookout = overRest = wheelRest = 0;
       swung.yaw = swung.pitch = 0;
       line = NaN;
       kick.clear();
@@ -405,8 +418,15 @@ export function createDirector(nav, { reduced = false } = {}) {
       }
       if (shot === "tail") {
         const high = SHOTS.tail.high + (RAISED - SHOTS.tail.high) * up;
-        const to = place("tail", -slid + (reduced ? 0 : lean * 0.5), high, 0.45) ?? { side: 0, off: -2.9, high: 2.4 };
-        ease(to, dt);
+        const side = -slid + (reduced ? 0 : lean * 0.5);
+        // Stopped among cars, beside a van's flank or behind its tail, it
+        // looks on from over them, and does not bob as each goes by.
+        lookout = calm ? Math.max(0, lookout - dt) : 0;
+        const find = (from) => place("tail", side, from, 0.45, true, CROWDED);
+        let room = calm ? find(high) : null;
+        if (room?.high > RAISED + 0.1) lookout = LOOKOUT;
+        else if (lookout > 0) room = find(at.high) ?? room;
+        ease(room ?? place("tail", side, high, 0.45) ?? { side: 0, off: -2.9, high: 2.4 }, dt, calm ? 5 : 11);
       }
       // (Up over what was in its way, it looks down at the car.)
       if ((shot === "tail" || shot === "nose") && at.high > RAISED + 0.1) pitch = -Math.atan((at.high - 1) / Math.abs(at.off)) * clamp((at.high - RAISED) / 1.2, 0, 1);
@@ -427,8 +447,8 @@ export function createDirector(nav, { reduced = false } = {}) {
 
   // Toward a place that is clear, quickly; and if where that leaves it on
   // the way is not, there at once.
-  function ease(to, dt) {
-    const k = fresh ? 1 : 1 - Math.exp(-dt * 11);
+  function ease(to, dt, rate = 11) {
+    const k = fresh ? 1 : 1 - Math.exp(-dt * rate);
     at.side += (to.side - at.side) * k;
     at.off += (to.off - at.off) * k;
     at.high += (to.high - at.high) * k;

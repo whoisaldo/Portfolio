@@ -286,3 +286,37 @@ test("there is always something to go by: a dozen cars a minute at 100 km/h", ()
     assert.ok(rate >= 12, `${rate.toFixed(1)} a minute on ${name}`);
   }
 });
+
+test("stopped beside a van, the lens goes up over it and stays there", () => {
+  const director = createDirector(nav);
+  const pose = { position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 0, shift: 0 };
+  const c = city({ traffic: false });
+  c.going(0, -400, SOUTH, 0);
+  c.run(0.1, {});
+  const { y } = c.car;
+  const car = { x: 0, y, z: -400, heading: SOUTH, v: 0, slide: 0, slip: 0, across: 0, touching: false };
+  const box = { y, fx: 0, fz: 1, hl: 2.7, hw: 1, tall: 2, vx: 0, vz: 0 };
+  const run = (seconds, cars) => {
+    let low = Infinity;
+    let high = -Infinity;
+    for (let n = 0; n < seconds * FPS; n++) {
+      director.frame(1 / FPS, car, pose, { cars, velocity: { x: 0, z: 0 } });
+      if (n > FPS) {
+        low = Math.min(low, pose.position.y - y);
+        high = Math.max(high, pose.position.y - y);
+      }
+    }
+    return [low, high];
+  };
+  // One on each side, so that there is no going round them.
+  const beside = [-2.1, 2.1].map((x) => ({ ...box, x, z: -404 }));
+  director.reset();
+  const [low] = run(4, beside);
+  assert.ok(low > 2.3, `${low}`);
+  assert.ok(inFrame(pose, { x: 0, y: y + 0.6, z: -400 }).y < 0.9);
+  // Low ones hide nothing, and gone it comes down again; and one behind the lens never sent it up.
+  run(4, beside.map((o) => ({ ...o, tall: 1.4 })));
+  assert.ok(Math.abs(pose.position.y - y - 1.2) < 0.05, `${pose.position.y - y}`);
+  const [, top] = run(3, [{ ...box, x: 0, z: -400 - 5.2 - 1 - 2.7 }]);
+  assert.ok(top < 1.3, `${top}`);
+});

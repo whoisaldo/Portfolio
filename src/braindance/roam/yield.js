@@ -72,9 +72,10 @@ export function createYield(traffic, nav = null) {
     const b = x.lamps.box;
     const hl = Math.max(b.max.z, -b.min.z);
     const hw = Math.max(b.max.x, -b.min.x);
+    const tall = b.max.y;
     const home = { x: x.at?.x ?? 0, z: x.at?.z ?? 0, fx: Math.sin(x.parked?.yaw ?? 0), fz: Math.cos(x.parked?.yaw ?? 0) };
-    if (x.parked) parked.push({ slot: x, home, ...home, y: 0, hl, hw, shove: null, fixed: x.kind === BUS_STOP, of: x.lidOf ?? null });
-    else movers.push({ slot: x, home, ...home, y: 0, hl, hw, shove: null, late: 0, rate: 1, v: 0, u: 0, lead: 0, lane: 0, there: true, solid: false, behind: false });
+    if (x.parked) parked.push({ slot: x, home, ...home, y: 0, hl, hw, tall, shove: null, fixed: x.kind === BUS_STOP, of: x.lidOf ?? null });
+    else movers.push({ slot: x, home, ...home, y: 0, hl, hw, tall, shove: null, late: 0, rate: 1, v: 0, u: 0, lead: 0, lane: 0, there: true, solid: false, behind: false });
   }
   // (A door or a lid left open is its car's.)
   for (const c of parked) if (c.of) c.of = parked.find((o) => o.slot === c.of) ?? null;
@@ -645,8 +646,8 @@ export function createYield(traffic, nav = null) {
       launch(m.shove, 0, 0, (Math.sign(m.shove.spin) || 1) * (40 + 30 * Math.random()) * (Math.PI / 180));
     },
     /** Every car within `reach` of (x, z) on its level: each with where it
-     *  is, the way it points, its half length and width (hl, hw), and how
-     *  fast it is going over the ground (vx, vz). For this frame only. */
+     *  is, the way it points, its half length and width (hl, hw), its
+     *  height (tall), and how fast it is going over the ground (vx, vz). For this frame only. */
     around(x, z, y, reach) {
       found.length = 0;
       for (const all of [movers, parked]) {

@@ -1867,6 +1867,50 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (disposed) throw cancelledBuild(); await slot(true); if (disposed) throw cancelledBuild();
   };
 
+  // (load) A program costs its first user 2 to 55 ms: its uniforms are read
+  // then, a round trip each. The workshop's probe and its warm frame each met
+  // ten at once behind the picture, frames of 100 to 150 ms. Used here
+  // instead, one at a time, in the workshop's share of the page's frames.
+  const warmPrograms = async () => {
+    for (const program of [...renderer.info.programs]) {
+      while (!program.isReady()) await garageBetween();
+      await garageBetween();
+      program.getUniforms();
+      program.getAttributes();
+    }
+  };
+  // What the probe draws has no lights on it, so it needs programs of its
+  // own: for what its six faces will see (garage-lighting.js), each made and
+  // used before the next, so the page's own frames never queue behind them.
+  const prepareProbe = async () => {
+    const view = new THREE.PerspectiveCamera(90, 1, 0.1, 60);
+    const frustum = new THREE.Frustum();
+    const seen = new Map();
+    view.position.set(463, 1.2, -218.5);
+    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      view.up.set(0, y ? 0 : 1, y ? 1 : 0);
+      view.lookAt(463 + x, 1.2 + y, -218.5 + z);
+      view.updateMatrixWorld();
+      city.visibility.prepare(view);
+      city.props.update(view);
+      frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+      city.root.traverseVisible((o) => {
+        if (!o.isMesh || !o.layers.test(view.layers) || (o.frustumCulled && !frustum.intersectsObject(o))) return;
+        const key = [].concat(o.material).map((m) => m.uuid).join() + Boolean(o.isInstancedMesh) + Boolean(o.isBatchedMesh);
+        if (!seen.has(key)) seen.set(key, o);
+      });
+    }
+    const bare = new THREE.Scene();
+    for (const o of seen.values()) {
+      await garageBetween();
+      const target = renderer.getRenderTarget();
+      renderer.setRenderTarget(post.composer.inputBuffer);
+      renderer.compile(new Listed([{ object: o, geometry: o.geometry }]), camera, bare);
+      renderer.setRenderTarget(target);
+      await warmPrograms();
+    }
+  };
+
   // ---- the districts behind the core ------------------------------------------
   // Once the hero can be drawn, the rest of the city: each pack fetched in
   // turn (never alongside the core, which would slow the city going live),
@@ -2160,6 +2204,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         }
         if (disposed) return false;
         if (["s4", "s6"].some((id) => garageCars.stats?.[id]?.placeholder && !garageCars.stats[id].visitorOmitted)) throw new Error("A development car cannot be presented as a finished model.");
+        await prepareProbe();
         const probeStreamed = streamed;
         if (diagnostics) await diagnostics.during("garage-probe", () => garageCars.captureProbe?.(city.root));
         else await garageCars.captureProbe?.(city.root);
@@ -2213,15 +2258,14 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
             if (cabinCollision.clearance(candidate.position) < .45 || cabinCollision.nearPlane(candidate, a, camera.near) < .15) throw new Error(`Workshop cabin clearance failed for ${id}.`);
           }
         }
-        garageCars.attach();
-        // A real room frame is drawn out of sight before the text layout
-        // is released. Preserve the on-screen camera and render target.
-        await garageAsk(() => {
-          if (disposed) return;
-          const warmTarget = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
-          warmTarget.texture.name = "garage readiness warm frame";
+        // The room as its first frame has it, with both cars in it, for as
+        // long as `fn` takes. Preserve the on-screen camera and target.
+        const warmTarget = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+        warmTarget.texture.name = "garage readiness warm frame";
+        const staged = (fn) => {
           const previousTarget = renderer.getRenderTarget();
           const previousCamera = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov, shift: lensShift };
+          garageCars.attach();
           try {
             const p = GARAGE_STATIONS.find((station) => station.id === getGarageView().textStation)?.p ?? 0;
             const state = visit.stateAt(p, reduced);
@@ -2235,7 +2279,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
               while (inspection && inspection.parent !== car.car) inspection = inspection.parent;
               if (!inspection) throw new Error("The S4 inspection representation is unavailable.");
               car.setInspection(inspection, true);
-              renderer.render(scene, camera);
+              fn();
             });
           } finally {
             camera.position.copy(previousCamera.position);
@@ -2246,9 +2290,37 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
             camera.updateMatrixWorld();
             garageCars.detach();
             renderer.setRenderTarget(previousTarget);
-            warmTarget.dispose();
           }
-        });
+        };
+        try {
+          // The cars' programs in the room's own light, a few a frame.
+          const paints = new Map();
+          for (const { owner } of garageCars.anchors()) {
+            let root = owner;
+            while (root?.parent && root.parent !== scene) root = root.parent;
+            if (root?.parent) root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!paints.has(m)) paints.set(m, o); });
+          }
+          const painted = [...new Set(paints.values())];
+          while (painted.length) {
+            await garageAsk(() => {
+              if (disposed) return;
+              const from = performance.now();
+              staged(() => {
+                do {
+                  const o = painted.pop();
+                  renderer.compile(new Listed([{ object: o, geometry: o.geometry }]), camera, scene);
+                } while (painted.length && performance.now() - from < workAllowance());
+              });
+            });
+            if (disposed) return false;
+          }
+          await warmPrograms();
+          // A real room frame is drawn out of sight before the text layout
+          // is released.
+          await garageAsk(() => { if (!disposed) staged(() => renderer.render(scene, camera)); });
+        } finally {
+          warmTarget.dispose();
+        }
         if (disposed) return false;
         city.garage.allowMonitor(true);
         const markerModule = Object.values(import.meta.glob("./garage-markers.js"))[0];
