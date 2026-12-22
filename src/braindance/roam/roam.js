@@ -126,8 +126,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   openDistricts();
   const shelter = parts.city.anchors.get("anchor_shelter_garage");
   const bayAt = parts.city.anchors.get("anchor_garage_bay")?.position;
-  // (A room that fails only leaves its doorway sealed; the streets go on.)
-  Promise.resolve().then(() => world.garage?.prepare({ priority: "now" })).catch(() => {});
+  // (The workshop is asked for by the city, once the streets round the start
+  // are in: world-scene.js, streamPacks.)
 
   // ---- the traffic and the people ------------------------------------------
   // The cars brake for the player and are solid to them (yield.js): what

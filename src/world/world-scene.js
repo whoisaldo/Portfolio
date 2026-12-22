@@ -20,7 +20,7 @@
 // without CSS: getLevels() read in this loop and smoothed with the same
 // asymmetric attack and decay src/lib/reactive.js uses. Silence is stillness.
 import * as THREE from "three";
-import { cityMayStream, stage, subscribeStage } from "./stage.js";
+import { cityMayStream, stage, subscribeStage, DRIVE_PACKS } from "./stage.js";
 import { createShots, makePose, copyPose, driftPose, clamp, easeInOut } from "./shots.js";
 import { TIERS, ADAPT } from "./quality.js";
 import { createSharedUniforms } from "./glsl.js";
@@ -332,6 +332,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let shelterBox = null;
 
   let clearance = null;
+  // Nothing on a roof before the roof (props.js, ground).
+  const standOn = () => {
+    if (tier === "high") city?.props.ground(streamed ? null : (x, z) => clearance.at(x, z));
+  };
   let lightIn = false;
   const isIntroPlaying = () => typeof document !== "undefined" && document.documentElement.dataset.intro === "true";
   const yieldFrame = () =>
@@ -364,6 +368,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     });
     // (The kit's glass is an instanced mesh of one, where it stands: city.js.)
     clearance = createClearance(c.root, LIGHT_BOUNDS, (o) => (o.isInstancedMesh && !o.name.startsWith("kit_")) || o.isBaked || /^(moon_disc|holo_figure)/.test(o.name));
+    standOn();
     visit = createGarageVisit(c.anchors);
     shots = createShots(c.anchors, clearance, { visit: visiting, reduced, cel });
     const keepOut = [...c.anchors].filter(([n]) => n.startsWith("anchor_mega_")).map(([, a]) => {
@@ -1418,6 +1423,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           await city.addPack(name, packScene, { beforeMerge: (part) => clearance?.add(part), between, ready: readyToDraw, deferBake: true });
           if (disposed) return;
           if (!packsIn.includes(name)) packsIn.push(name);
+          standOn();
           revealTowersIfReady();
         }, priority ? { priority: true } : undefined);
       } catch (err) {
@@ -1591,7 +1597,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // The hero has its first frames.
     void idle().then(async () => {
       if (disposed) return;
-      if (hasGaragePack(tier)) {
+      if (hasGaragePack(tier) && !alwaysDirected) {
         if (!garageLoads) void prepareGarage().catch(() => false);
         // Give the room and S6 first use of a slow connection. A stalled
         // request can delay distant downloads by at most four seconds.
@@ -1633,6 +1639,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           await city.addPack(primary, packScene, { beforeMerge: (part) => clearance?.add(part), deferBake: true });
           if (disposed) return;
           packsIn.push(primary);
+          standOn();
           revealTowersIfReady();
           cover?.render(city.root);
           early = null;
@@ -1869,23 +1876,26 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // Three background requests leave connections for the door, inspection
     // worker and marker module, even on a six-connection HTTP/1.1 preview.
     // Downloads remain independent of room readiness and commit in order.
+    const order = alwaysDirected ? DRIVE_PACKS : PACKS;
     let nextPack = 0;
-    const pending = PACKS.map(() => {
+    const pending = order.map(() => {
       let resolve;
       const ready = new Promise((done) => { resolve = done; });
       return { ready, resolve };
     });
     const download = async () => {
-      while (!disposed && nextPack < PACKS.length) {
+      while (!disposed && nextPack < order.length) {
         const i = nextPack++;
-        try { pending[i].resolve({ s: await retryStalledLoad(() => preloadPack(tier, PACKS[i]), () => !disposed) }); }
+        try { pending[i].resolve({ s: await retryStalledLoad(() => preloadPack(tier, order[i]), () => !disposed) }); }
         catch (err) { pending[i].resolve({ err }); }
       }
     };
     void Promise.all(Array.from({ length: 3 }, download));
     const loads = pending.map((entry) => entry.ready);
-    for (const [i, name] of PACKS.entries()) {
+    for (const [i, name] of order.entries()) {
       try {
+        // A drive has the streets round it before it has the workshop.
+        if (alwaysDirected && i === 4 && hasGaragePack(tier) && !garageLoads) void prepareGarage().catch(() => false);
         if (packsIn.includes(name)) continue;
         if (primedPacks.has(name)) {
           await primedPacks.get(name);
@@ -1911,6 +1921,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           cover?.render(city.root);
         }
         if (!packsIn.includes(name)) packsIn.push(name);
+        standOn();
         revealTowersIfReady();
         });
         if (disposed) return;
@@ -1934,6 +1945,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }
     if (disposed) return;
     streamed = true;
+    standOn();
     // The room can open before distant districts finish. Refresh its probe
     // against the completed world before releasing the shared bake buffers.
     if (garageAvailable === "ready") garageCars?.captureProbe?.(city.root);

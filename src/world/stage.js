@@ -197,3 +197,8 @@ export function getWorld() {
 export function setWorld(next) {
   world = next;
 }
+
+/** The order a drive meets the districts in, from where the S4 is parked at
+ *  the avenue's south end, and so the order the braindance's city loads them
+ *  in. (city.js PACKS is the order the page's sections look at them.) */
+export const DRIVE_PACKS = ["deck", "canyon", "south", "plaza", "japantown", "corpo", "mega", "santo", "afterlife"];

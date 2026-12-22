@@ -471,6 +471,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       }
       run.end = j + 1;
       run.box.union(placedBounds.copy(prototypeBounds).applyMatrix4(_m));
+      cellList[run.ci].foot = Math.max(cellList[run.ci].foot ?? 0, y);
       cellList[run.ci].expandByPoint(_p.set(x - r, y - r, z - r)).expandByPoint(_p.set(x + r, top, z + r));
     });
     const instance = (src) => {
@@ -691,6 +692,10 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
   // holds and how far each is, once for everyone; then each prototype's
   // instances in the cells it is drawn at (inside its reach), rebuilt only
   // if that set of cells changed since last time.
+  // The cells that stand on something so far (ground, below): the props'
+  // places are known from the start and for the whole city, and the houses
+  // some of them stand on arrive a district at a time. Null: all do.
+  let standing = null;
   let cellVis = new Uint8Array(cellList.length);
   let cellDist = new Float32Array(cellList.length);
   const runVisible = (run, reach) => cellVis[run.ci] && cellDist[run.ci] <= reach && (!visibleBox || visibleBox(run.box, run.sector));
@@ -743,7 +748,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       const cam = camera.position;
       for (let c = 0; c < cellList.length; c++) {
         cellDist[c] = cellList[c].distanceToPoint(cam);
-        cellVis[c] = _frustum.intersectsBox(cellList[c]) && (!visibleBox || visibleBox(cellList[c], cellList[c].sector)) ? 1 : 0;
+        cellVis[c] = standing?.[c] !== 0 && _frustum.intersectsBox(cellList[c]) && (!visibleBox || visibleBox(cellList[c], cellList[c].sector)) ? 1 : 0;
       }
       if (key) {
         prepared ??= { sets: new Map(), baked: new Map() };
@@ -887,6 +892,17 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       for (const child of attachments) child.update(camera);
     },
     sources,
+    /** How high the city is so far, height(x, z) in metres, asked again as
+     *  each district comes in: a cell with a dish or an aerial higher than
+     *  anything built there is not drawn, or it would hang in the sky. With
+     *  nothing given every cell is. */
+    ground(height = null) {
+      standing = height && Uint8Array.from(cellList, (cell) => {
+        const foot = cell.foot ?? 0;
+        return foot < 6 || height((cell.min.x + cell.max.x) / 2, (cell.min.z + cell.max.z) / 2) > foot - 4 ? 1 : 0;
+      });
+      stale = true;
+    },
     /** A pack shares material and prototype draws across its open room.
      *  Sector labels stay on the cell runs, so each camera can still cull
      *  them independently without drawing the same material per sector. */
