@@ -59,11 +59,11 @@ export function clipper(ac, amount = 3) {
 // What a V6 sounds of, by half orders (once every two turns of the crank is
 // 1): 6 is its three firings a turn, 3 one bank's, and the rest is how unlike
 // each other the cylinders are. Pulling, the high ones come up.
-const EASY = { 1: 0.12, 2: 0.08, 3: 0.75, 4: 0.1, 5: 0.07, 6: 1, 7: 0.05, 9: 0.35, 12: 0.42, 15: 0.14, 18: 0.26, 24: 0.18, 30: 0.12, 36: 0.08 };
-const PULL = { 1: 0.18, 2: 0.12, 3: 0.85, 4: 0.16, 5: 0.18, 6: 1, 7: 0.18, 8: 0.1, 9: 0.72, 10: 0.12, 12: 0.7, 15: 0.5, 18: 0.48, 21: 0.3, 24: 0.32, 27: 0.18, 30: 0.18, 36: 0.14 };
+export const EASY = { 1: 0.12, 2: 0.08, 3: 0.75, 4: 0.1, 5: 0.07, 6: 1, 7: 0.05, 9: 0.35, 12: 0.42, 15: 0.14, 18: 0.26, 24: 0.18, 30: 0.12, 36: 0.08 };
+export const PULL = { 1: 0.18, 2: 0.12, 3: 0.85, 4: 0.16, 5: 0.18, 6: 1, 7: 0.18, 8: 0.1, 9: 0.72, 10: 0.12, 12: 0.7, 15: 0.5, 18: 0.48, 21: 0.3, 24: 0.32, 27: 0.18, 30: 0.18, 36: 0.14 };
 /** A wave of these harmonics, each started somewhere else so they do not all
  *  peak at once. */
-function wave(ac, orders) {
+export function wave(ac, orders) {
   const n = Math.max(...Object.keys(orders).map(Number)) + 1;
   const real = new Float32Array(n);
   const imag = new Float32Array(n);
