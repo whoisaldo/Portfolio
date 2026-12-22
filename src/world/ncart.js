@@ -354,12 +354,19 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
+const LEG = (LINE.x1 - LINE.x0 + BODY + NOSE * 2) / SPEED + REST;
+/** Seconds from one crossing to the next one the same way. */
+export const TRAIN_ROUND = 2 * LEG;
+/** The train's own second at the city's `clock` (0: about to set off along
+ *  +x). What shares its scene keeps the same one (trauma.js). */
+export const trainClock = (clock) => clock - 5;
+
 /** Where the train's middle is at `clock`, or null while it is out of
  *  sight: across one way, a rest in the block, and back the other. */
 export function trainAt(clock, out = { x: 0, dir: 1 }) {
   const long = BODY + NOSE * 2;
   const span = LINE.x1 - LINE.x0 + long;
-  const leg = span / SPEED + REST;
+  const leg = LEG;
   const t = ((clock % (2 * leg)) + 2 * leg) % (2 * leg);
   const gone = (t % leg) * SPEED;
   if (gone > span) return null;
@@ -393,7 +400,7 @@ export function createNcart(scene, shared, { reduced = false, reflectLayer = 2 }
     line,
     update() {
       // Held over the avenue for a reader who asked for no motion.
-      const at = reduced ? place : trainAt(shared.uTime.value + 17, place);
+      const at = reduced ? place : trainAt(trainClock(shared.uTime.value), place);
       train.visible = Boolean(at);
       if (!at) return;
       train.position.x = at.x;
