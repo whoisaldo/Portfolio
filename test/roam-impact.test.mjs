@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { createVehicle } from "../src/braindance/roam/vehicle.js";
 import { createYield } from "../src/braindance/roam/yield.js";
-import { NOSE, PARKED, berth, createShove, launch, moveShove, share } from "../src/braindance/roam/collide.js";
+import { MASS, NOSE, PARKED, berth, createShove, launch, moveShove, share } from "../src/braindance/roam/collide.js";
 import { SHOTS } from "../src/braindance/roam/director.js";
 import { APART, DRAWN, HARD, HOLD, SLOW, createBeats, lightOf } from "../src/braindance/roam/beats.js";
 import { SETTLES, createChase } from "../src/braindance/roam/chase.js";
@@ -69,14 +69,14 @@ function street({ moving = [], parked = [], road = () => true } = {}) {
 test("two cars share what they were carrying, and bounce by 0.3", () => {
   for (const closing of [5, 20, 40]) {
     const { off, given } = share(closing);
-    // Momentum: the S4 weighs 1, the other 1.3.
-    near(off, 1.3 * given);
+    // Momentum: the S4 weighs 1, the other about half of it.
+    near(off, MASS * given);
     // And they part at 0.3 of what they met at.
     near(given - (closing - off), 0.3 * closing, 1e-9);
   }
 });
 
-test("rear-ending a moving car at 180 km/h leaves 40 to 60 % of it", () => {
+test("rear-ending a moving car at 180 km/h leaves 55 to 75 % of it", () => {
   for (const v of [9, 11, 15]) {
     const s = street({ moving: [{ x: 0, z: 20, v }] });
     s.going(0, 0, 180);
@@ -86,11 +86,11 @@ test("rear-ending a moving car at 180 km/h leaves 40 to 60 % of it", () => {
       left = s.car.v / 50;
       return false;
     });
-    assert.ok(left > 0.38 && left < 0.6, `${left} of it left, behind a car at ${v}`);
+    assert.ok(left > 0.55 && left < 0.75, `${left} of it left, behind a car at ${v}`);
     // And with the throttle still down it is not stopped by hitting it again.
     let least = Infinity;
     s.run(1.5, { throttle: 1 }, () => void (least = Math.min(least, s.car.v)));
-    assert.ok(least > 50 * 0.3, `down to ${least} after it, behind a car at ${v}`);
+    assert.ok(least > 50 * 0.45, `down to ${least} after it, behind a car at ${v}`);
   }
 });
 
@@ -149,13 +149,13 @@ test("it never goes through a wall", () => {
   });
 });
 
-test("a parked car is shoved 1.2 m at the most, and stays there until free roam ends", () => {
+test("a parked car is shoved 4 m at the most, and stays there until free roam ends", () => {
   const s = street({ parked: [{ x: 0, z: 20 }] });
   s.going(0, 0, 150);
   s.run(6);
   const { shove } = s.slots[0];
   const far = Math.hypot(shove.x, shove.z);
-  assert.ok(far > 0.8 && far <= 1.2001, `${far} m`);
+  assert.ok(far > 2.5 && far <= 4.0001, `${far} m`);
   assert.equal(shove.brake, 0);
   assert.equal(shove.hazard, false);
   s.yielding.reset();
@@ -217,7 +217,7 @@ test("a shove is the same length at 30 and 120 frames a second", () => {
   const p = createShove(PARKED);
   launch(p, 30, 0, 1);
   for (let n = 0; n < 90; n++) moveShove(p, 1 / 60, () => true, () => true);
-  near(p.x, 1.2, 0.02);
+  near(p.x, PARKED.far, 0.02);
 });
 
 // ---- the picture -----------------------------------------------------------
@@ -458,4 +458,14 @@ test("the room people give the S4 has the whole of it in it, whatever its speed"
 test("stopped on the show's camera, nobody is left between the S4 and the lens", () => {
   const { ahead, side } = berth(0, 1);
   for (let back = 0; back <= SHOTS.tail.off; back += 0.2) assert.ok(Math.abs(-back - ahead) < side, `${back} m back`);
+});
+
+test("hit square at a street's speed, another car is gone through and not stopped by", () => {
+  for (const kmh of [80, 120]) {
+    const s = street({ moving: [{ x: 0, z: 14, v: 0 }] });
+    s.going(0, 0, kmh);
+    let least = Infinity;
+    s.run(1.5, { throttle: 1 }, () => void (least = Math.min(least, s.car.v * 3.6)));
+    assert.ok(least > kmh * 0.45, `${kmh}: down to ${least}`);
+  }
 });

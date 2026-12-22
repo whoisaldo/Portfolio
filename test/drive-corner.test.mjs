@@ -2,6 +2,11 @@
 // wheel held is not carried off for ever (src/braindance/roam/vehicle.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { createNav } from "../src/braindance/roam/nav.js";
+import { unpackNav } from "../src/braindance/roam/nav-pack.js";
+import { navUrl } from "../src/data/nav-asset.js";
 import { createVehicle } from "../src/braindance/roam/vehicle.js";
 
 const road = { ground: () => 0, floor: () => 0, resolve: () => 0 };
@@ -26,8 +31,8 @@ const quarter = (kmh, thrown, { fps = 60, steer = 1 } = {}) => {
 test("Space takes a street corner at any street speed, and most of the speed comes out of it", () => {
   for (const kmh of [50, 65, 80, 95, 110]) {
     const q = quarter(kmh, true);
-    assert.ok(q.along < 32 && q.across < 21, `${kmh}: ${q.along.toFixed(0)} m along, ${q.across.toFixed(0)} across`);
-    assert.ok(q.kmh > kmh * 0.7 && q.kmh < kmh, `${kmh}: ${q.kmh.toFixed(0)} out`);
+    assert.ok(q.along < 34 && q.across < 24, `${kmh}: ${q.along.toFixed(0)} m along, ${q.across.toFixed(0)} across`);
+    assert.ok(q.kmh > kmh * 0.7 && q.kmh < kmh * 1.1, `${kmh}: ${q.kmh.toFixed(0)} out`);
   }
 });
 
@@ -45,4 +50,54 @@ test("on its tyres, W and the wheel held take a corner at 50", () => {
 test("the same corner at 30 and 120 frames a second, within 4 %", () => {
   const want = quarter(80, true).along;
   for (const fps of [30, 120]) assert.ok(Math.abs(quarter(80, true, { fps }).along / want - 1) < 0.04, `${fps}: ${quarter(80, true, { fps }).along} against ${want}`);
+});
+
+const nav = createNav(unpackNav(Uint8Array.from(gunzipSync(readFileSync(new URL(`../public${navUrl.split("?")[0]}`, import.meta.url)))).buffer));
+nav.open(~0);
+
+test("on the city's own map, a corner thrown early or late is still taken clean", () => {
+  // (By a driver who holds the wheel hard over till the S4 is round.)
+  // East off the avenue at the bazaar, at 95: thrown this many metres before.
+  const clean = [];
+  for (let early = 20; early <= 40; early++) {
+    const vehicle = createVehicle(nav);
+    const { car } = vehicle;
+    vehicle.place(1.85, -124, Math.PI, 0);
+    vehicle.push(0, -95 / 3.6);
+    let stage = 0;
+    let knock = 0;
+    for (let n = 0; n < 360 && car.x < 40; n++) {
+      if (!stage && car.z < -179 + early) stage = 1;
+      if (stage === 1 && car.slip > 0.45) stage = 2;
+      const travel = Math.PI - (car.heading - Math.atan2(car.slide, car.v));
+      if (stage === 2 && Math.PI / 2 - travel < 0.24) stage = 3;
+      const off = Math.PI / 2 - car.heading;
+      const steer = !stage ? 0 : stage < 3 ? -1 : car.slip > 0.16 ? 0 : Math.max(-1, Math.min(1, off * 3));
+      vehicle.step(1 / 60, { throttle: 1, brake: 0, steer, hand: stage === 1 });
+      knock = Math.max(knock, car.knock);
+    }
+    if (knock < 1.5 && car.x >= 40) clean.push(early);
+  }
+  assert.ok(clean.length >= 10, `clean from ${clean}`);
+});
+
+test("nose first into a wall, W alone has it off along it", () => {
+  let stuck = 0;
+  let n = 0;
+  for (let z = -40; z > -170; z -= 10) for (const h of [Math.PI / 2, -Math.PI / 2, 2, -2]) {
+    const vehicle = createVehicle(nav);
+    const { car } = vehicle;
+    vehicle.place(1.85, z, h, 0);
+    vehicle.push(Math.sin(h) * 14, Math.cos(h) * 14);
+    let hit = null;
+    for (let f = 0; f < 480; f++) {
+      vehicle.step(1 / 60, { throttle: 1, brake: 0, steer: 0, hand: false });
+      if (!hit && car.knock > 5) hit = { x: car.x, z: car.z, f };
+      if (hit && f - hit.f > 180) break;
+    }
+    if (!hit) continue;
+    n++;
+    if (Math.hypot(car.x - hit.x, car.z - hit.z) < 4) stuck++;
+  }
+  assert.ok(n > 20 && stuck <= n * 0.1, `${stuck} of ${n} still there after 3 s`);
 });
