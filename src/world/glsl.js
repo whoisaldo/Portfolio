@@ -144,7 +144,7 @@ export const SUNLIGHT = /* glsl */ `
     vec3 paint = sunPaint(albedo);
     vec2 on = sunOn(p);
     float dusk = duskOf();
-    vec3 day = mix(${pots("#0b2a33")} + paint * 0.045, mix(paint * vec3(0.47, 0.60, 0.64) + 0.014, paint, on.x), max(on.y, 0.0));
+    vec3 day = mix(${pots("#0b2a33")} + paint * 0.045, mix(paint * vec3(0.56, 0.70, 0.74) + 0.014, paint, on.x), max(on.y, 0.0));
     if (dusk <= 0.0) return day;
     // At dusk the paint is under one brown light.
     float grey = dot(paint, vec3(0.2126, 0.7152, 0.0722));
