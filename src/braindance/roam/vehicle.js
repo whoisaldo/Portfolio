@@ -97,7 +97,7 @@ const STEADY = 4; // 1/s the yaw settles to the bend the car is in
 // corner at 80 km/h, and a street has 15.) How far round a second, at most,
 // and the m/s2 across that is held to.
 const BEND = 1.9;
-const PULL = 36;
+const PULL = 44;
 // It reads the road as it does: of these shares of that bend it takes the
 // tightest that keeps its inside off the kerb for as long as it looks. So
 // thrown early it slides on until the street opens, and then goes in.
