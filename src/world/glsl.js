@@ -478,8 +478,8 @@ export const COMMON = /* glsl */ `
   // toward the night's blue (#08294f on screen). What glows keeps more.
   // (Over Santo Domingo it is the sodium's, a brown dusk: #34200f.)
   vec3 celAir(vec3 col, vec3 p, float dist, float emissive) {
-    // (In a heavy shower what is past sixty metres is a step darker.)
-    col *= 1.0 - 0.15 * uRain * smoothstep(58.0, 62.0, dist);
+    // (In a heavy shower what is past sixty metres is two steps darker.)
+    col *= 1.0 - 0.3 * uRain * smoothstep(58.0, 62.0, dist);
     float k = dot(smoothstep(vec3(118.0, 205.0, 345.0), vec3(122.0, 212.0, 357.0), vec3(dist)), vec3(0.42, 0.30, 0.16));
     return mix(col, mix(vec3(0.0315, 0.0532, 0.0954), vec3(0.0900, 0.0520, 0.0308), celSodium(p.xz)), k * (1.0 - 0.35 * emissive));
   }

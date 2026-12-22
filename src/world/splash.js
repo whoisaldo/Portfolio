@@ -8,7 +8,7 @@
 //              jumps along the upper edges of the S4, of the cars near it,
 //              and of the awnings and the deck; and off the lower edges of
 //              those hang long strokes of falling water.
-//   mist       broad flat sheets across the streets from forty metres on, in
+//   mist       broad flat sheets across the streets from thirty metres on, in
 //              two values with hard edges, sliding slowly sideways. Each
 //              stands still in the city, so the camera goes through them.
 //
@@ -224,8 +224,8 @@ const MIST_VERT = /* glsl */ `
     float at = (cell + 0.5 + 0.5 * (hash12(vec2(cell, acrossX ? 5.0 : 9.0)) - 0.5)) * 40.0;
     float far = (at - eye) * sign(ahead);
     vSeed = hash12(vec2(cell, acrossX ? 2.0 : 3.0));
-    // From forty metres, thinning as the lens comes to it, and none edge on.
-    vA = smoothstep(38.0, 50.0, far) * mix(1.0, 0.6, smoothstep(80.0, 110.0, far)) * (1.0 - smoothstep(130.0, 155.0, far)) * smoothstep(0.5, 0.75, abs(ahead) / max(length(look.xz), 0.2)) * uRain;
+    // From thirty metres, thinning as the lens comes to it, and none edge on.
+    vA = smoothstep(26.0, 40.0, far) * mix(1.0, 0.6, smoothstep(80.0, 110.0, far)) * (1.0 - smoothstep(130.0, 155.0, far)) * smoothstep(0.5, 0.75, abs(ahead) / max(length(look.xz), 0.2)) * uRain;
     vOn = vec2(side + position.x * 260.0, -0.5 + (position.y + 0.5) * 34.0);
     vec3 p = acrossX ? vec3(vOn.x, vOn.y, at) : vec3(at, vOn.y, vOn.x);
     gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(0.0, 0.0, 2.0, 1.0);
@@ -242,12 +242,12 @@ const MIST_FRAG = /* glsl */ `
     float slide = floor(uTime * 12.0) / 12.0 * (vSeed > 0.5 ? 1.3 : -1.0);
     vec2 q = vec2(vOn.x + slide + vOn.y * 0.35, vOn.y) + vSeed * 311.0;
     float n = vnoise(q * vec2(0.055, 0.1)) * 0.7 + vnoise(q * vec2(0.15, 0.27) + 7.0) * 0.3;
-    float d = n - mix(0.44, 0.8, smoothstep(3.0, 33.0, vOn.y)) - 0.3 * (1.0 - smoothstep(0.0, 3.0, vOn.y));
+    float d = n - mix(0.37, 0.76, smoothstep(3.0, 33.0, vOn.y)) - 0.3 * (1.0 - smoothstep(0.0, 3.0, vOn.y));
     float soft = max(fwidth(d), 1e-4);
     float sheet = clamp(0.5 + d / soft, 0.0, 1.0);
     if (sheet <= 0.0) discard;
     float paler = clamp(0.5 + (d - 0.14) / soft, 0.0, 1.0);
-    gl_FragColor = vec4(mix(${pots("#2b6470")}, ${pots("#3f818c")}, paler), sheet * mix(0.27, 0.5, paler) * vA);
+    gl_FragColor = vec4(mix(${pots("#2b6470")}, ${pots("#3f818c")}, paler), sheet * mix(0.44, 0.7, paler) * vA);
   }
 `;
 
