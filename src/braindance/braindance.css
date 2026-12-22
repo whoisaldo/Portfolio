@@ -25,6 +25,8 @@
   user-select: none;
   -webkit-user-select: none;
 }
+html[data-braindance] .paper-grain::before,
+html[data-braindance] .paper-grain::after { display: none; }
 .bd-canvas {
   position: absolute;
   inset: 0;

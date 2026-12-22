@@ -369,6 +369,77 @@ class GlassEffect extends Effect {
   }
 }
 
+// The ink: the braindance's city is drawn as cel animation (uCel, glsl.js),
+// and this draws its lines, from the depth buffer alone. One over a pixel's
+// distance runs straight across the screen on any flat plane, however it is
+// tilted, so its second difference over the pixel and its four neighbours is
+// nothing there and something where one thing stands in front of another (a
+// silhouette, the heavier line) or two planes meet (a crease, the lighter).
+// The far side of a silhouette takes part of the line, which is what makes
+// it 1.6 px and not two. Whole to 30 m, three tenths by 80 and gone by 200:
+// what is far is painted, not drawn. None on the sky, none across what
+// glows, and none from the rain, which leaves no depth.
+const INK = /* glsl */ `
+  uniform float uInkLine;
+  uniform float uInkTurn;
+  uniform mat4 uInkCar;
+  uniform float uInkPale;
+  float inkOver(float d) { return (1.0 - d * (1.0 - cameraNear / cameraFar)) / cameraNear; }
+  void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+    outputColor = inputColor;
+    if (uInkLine <= 0.0 || depth >= 0.99999) return;
+    float c = inkOver(depth);
+    // Ali's S4 is a black shape, so its lines are light on it: pale lavender
+    // and a little broader, on its own side of the edge, down to its sills.
+    float pale = 0.0;
+    if (uInkPale > 0.0 && c > 0.02) {
+      vec3 at = (uInkCar * vec4((uv * 2.0 - 1.0) * resolution * 0.5 * uInkTurn / c, -1.0 / c, 1.0)).xyz;
+      pale = step(abs(at.x), 1.12) * step(abs(at.z), 2.5) * step(0.5, at.y) * step(at.y, 1.6) * uInkPale;
+    }
+    vec2 o = (pale > 0.0 ? 1.6 : 0.8) * resolution.y / 900.0 * texelSize;
+    float r = inkOver(readDepth(uv + vec2(o.x, 0.0)));
+    float l = inkOver(readDepth(uv - vec2(o.x, 0.0)));
+    float u = inkOver(readDepth(uv + vec2(0.0, o.y)));
+    float d = inkOver(readDepth(uv - vec2(0.0, o.y)));
+    vec2 bend = vec2(r + l, u + d) - 2.0 * c;
+    float near = max(c, max(max(r, l), max(u, d)));
+    float z = 1.0 / near;
+    if (z > 200.0) return;
+    vec2 size = abs(bend);
+    float most = max(size.x, size.y);
+    float edge = smoothstep(0.03, 0.08, most / near) * (dot(bend, vec2(1.0)) > 0.0 ? 0.6 : 1.0);
+    // (A crease by the turn between the planes, whatever its distance, and
+    // only near: past that the depth's own steps are as large.)
+    float px = c * uInkTurn * o.y * resolution.y;
+    vec2 lean = vec2(r - l, u - d) / (2.0 * px);
+    float turn = (size.x + size.y) / (px * (1.0 + dot(lean, lean)));
+    float crease = 0.6 * smoothstep(0.7, 1.2, turn) * (1.0 - smoothstep(35.0, 80.0, z));
+    float far = z < 80.0 ? mix(1.0, 0.3, smoothstep(30.0, 80.0, z)) : 0.3 * (1.0 - smoothstep(80.0, 200.0, z));
+    float lum = dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float k = max(edge, crease) * far * (1.0 - smoothstep(0.6, 0.8, lum)) * uInkLine;
+    // (Its tail lamps are one flat shape: no line inside them.)
+    k *= 1.0 - pale * step(0.4, inputColor.r) * step(4.0 * inputColor.g, inputColor.r);
+    // (#0b0d24 on screen, after the tone map and the grade.)
+    outputColor.rgb = mix(inputColor.rgb, mix(vec3(0.0297, 0.0290, 0.0402), vec3(0.3064, 0.2860, 0.4515), pale), k);
+  }
+`;
+
+class InkEffect extends Effect {
+  constructor() {
+    super("InkEffect", INK, {
+      attributes: EffectAttribute.DEPTH,
+      uniforms: new Map([
+        ["uInkLine", new THREE.Uniform(1)],
+        // How far the look turns from one pixel's row to the next.
+        ["uInkTurn", new THREE.Uniform(1e-3)],
+        // From the view to the S4's own space, and how pale its lines are.
+        ["uInkCar", new THREE.Uniform(new THREE.Matrix4())],
+        ["uInkPale", new THREE.Uniform(0)],
+      ]),
+    });
+  }
+}
+
 class BraindanceEffect extends Effect {
   /** `taps`: the most the shutter's smear takes (fewer on a phone). */
   constructor(taps = 8) {
@@ -390,7 +461,7 @@ class BraindanceEffect extends Effect {
 // The luminance past which a pixel blooms.
 const BLOOM_AT = 0.9;
 
-export function createPost(renderer, scene, camera, quality, { extra = [] } = {}) {
+export function createPost(renderer, scene, camera, quality, { extra = [], cel = false } = {}) {
   const composer = new EffectComposer(renderer, {
     frameBufferType: THREE.HalfFloatType,
     multisampling: 0,
@@ -408,9 +479,10 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
   const bloom = new BloomEffect({
     luminanceThreshold: BLOOM_AT,
     luminanceSmoothing: 0.3,
-    intensity: 0.8,
+    // (As cel, a tight halo round a flat sign and its lettering.)
+    intensity: cel ? 0.55 : 0.8,
     mipmapBlur: true,
-    radius: 0.72,
+    radius: cel ? 0.5 : 0.72,
     levels: quality.name === "phone" ? 5 : 7,
   });
   bloom.resolution.scale = quality.bloomScale ?? 1;
@@ -419,7 +491,7 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
   let vignette = null;
   let streak = null;
   const bright = bloom.mipmapBlurPass?.downsamplingMipmaps?.[1];
-  if (quality.name !== "phone" && bright) {
+  if (quality.name !== "phone" && bright && !cel) {
     streak = new StreakEffect(bright);
     effects.push(streak);
   }
@@ -427,7 +499,7 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
   effects.push(glass);
   if (quality.name !== "phone") {
     noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });
-    noise.blendMode.opacity.value = 0.12;
+    noise.blendMode.opacity.value = cel ? 0.03 : 0.12;
     vignette = new VignetteEffect({ offset: 0.28, darkness: 0.62 });
     effects.push(noise, vignette);
   }
@@ -436,6 +508,14 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
   // leaves the grade the saturation to work with.
   const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
   const grade = new GradeEffect();
+  // Cel animation has no lens: no split of the colours at rest, none on the
+  // kick, only what a glitch's own envelope brings. Its lines go on last
+  // before the tone map.
+  const ink = cel ? new InkEffect() : null;
+  if (ink) {
+    glitch.uniforms.get("uSplit").value = 0;
+    effects.push(ink);
+  }
   // Anything the caller adds runs on the graded picture (the braindance's
   // layers, src/braindance/layers.js); the cinematic adds nothing.
   effects.push(tone, grade, ...extra);
@@ -460,7 +540,9 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
     },
     setGlitch(envelope, bass) {
       glitch.uniforms.get("uEnvelope").value = envelope;
-      glitch.uniforms.get("uBass").value = bass;
+      glitch.uniforms.get("uBass").value = cel ? 0 : bass;
+      // (The slipping bands move the picture and not its depth.)
+      if (ink) ink.uniforms.get("uInkLine").value = 1 - Math.min(1, envelope);
     },
     /** The shutter's smear (see BRAINDANCE): `on` 0 for none. */
     setShutter(matrix, depth, on) {
@@ -473,7 +555,15 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
       composer.setSize(w, h, false);
       streak?.fit();
     },
+    /** The S4's lines: from the world to its own space, and how pale. */
+    setInkCar(toCar, pale) {
+      if (!ink) return;
+      camera.updateMatrixWorld();
+      ink.uniforms.get("uInkCar").value.multiplyMatrices(toCar, camera.matrixWorld);
+      ink.uniforms.get("uInkPale").value = pale;
+    },
     render(dt) {
+      if (ink) ink.uniforms.get("uInkTurn").value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / composer.inputBuffer.height;
       composer.render(dt);
     },
     dispose() {
@@ -486,6 +576,7 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
       vignette?.dispose();
       tone.dispose();
       grade.dispose();
+      ink?.dispose();
       glass.dispose();
     },
   };

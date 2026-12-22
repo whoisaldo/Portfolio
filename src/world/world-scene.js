@@ -236,7 +236,7 @@ function createRenderDiagnostics(renderer) {
   };
 }
 
-export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, reduced = false, effects = [], signs = null, alwaysDirected = false } = {}) {
+export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, reduced = false, effects = [], signs = null, alwaysDirected = false, cel = false } = {}) {
   const quality = { ...TIERS[tier] };
   // The clean 1080p master is cropped inside the letterbox. Include
   // the bars in the development renderer's budget for that take only.
@@ -269,6 +269,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 2400);
   camera.layers.enable(REFLECT_LAYER);
   const shared = createSharedUniforms(THREE);
+  // Drawn as cel animation (glsl.js celLit, post.js): the braindance's city.
+  shared.uCel.value = cel ? 1 : 0;
 
   let city = null;
   let shots = null;
@@ -303,7 +305,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // (load: what compileFor asked the GPU for as the city was finished.)
   let early = null;
   let mirror =quality.reflection ? createMirror(renderer, { size: quality.reflection, layers: [REFLECT_LAYER, MIRROR_LAYER] }) : null;
-  const post = createPost(renderer, scene, camera, quality, { extra: effects });
+  const post = createPost(renderer, scene, camera, quality, { extra: effects, cel });
   // The page's panes of smoked glass, frosted in the post chain.
   const glass = createGlass(post.glass);
   // The city's own sound, with sound on.
@@ -447,7 +449,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (disposed) return c;
     await maybeYield();
     if (disposed) return c;
-    car = createCar(scene, renderer, { road: c.road, anchors: c.anchors, light: c.light, layer: REFLECT_LAYER, mirrorLayer: MIRROR_LAYER, tier, reduced });
+    car = createCar(scene, renderer, { road: c.road, anchors: c.anchors, light: c.light, layer: REFLECT_LAYER, mirrorLayer: MIRROR_LAYER, tier, reduced, cel });
     await maybeYield();
     if (disposed) return c;
     shafts = createShafts(scene, c.anchors, shared);
@@ -1112,6 +1114,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // date, and nothing moves between it and the city's own: that one need
     // not walk the whole scene again.
     scene.matrixWorldAutoUpdate = !mirrored;
+    if (car) post.setInkCar(car.toCar, car.car.visible ? 1 - car.inside : 0);
     try {
       post.render(reduced ? 0 : dt);
     } finally {

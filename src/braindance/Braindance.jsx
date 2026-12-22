@@ -66,10 +66,14 @@ export default function Braindance() {
     stopAmbient({ fade: 0.4 });
     const title = document.title;
     document.title = "Braindance · Ali Younes";
+    // The site's scanlines and grain (index.css) are the page's, not the
+    // city's: here they come only with a glitch (braindance.css).
+    document.documentElement.dataset.braindance = "";
     // The city's chunk and its model, while the reader reads the boot card.
     if (isDesktop()) loadWorld("high").catch(() => {});
     return () => {
       document.title = title;
+      delete document.documentElement.dataset.braindance;
     };
   }, []);
 
