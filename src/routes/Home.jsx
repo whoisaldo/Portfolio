@@ -23,7 +23,7 @@ import ExperienceIndex from "../components/ExperienceIndex";
 import About from "../sections/About";
 import Stack from "../sections/Stack";
 import Contact from "../sections/Contact";
-import Glitch from "../components/ui/Glitch";
+import SectionTitle from "../components/ui/Hand";
 // Register retained legacy requests with the synchronous shell, before
 // the lazy section or console has been requested. This imports no car data.
 import "../lib/garage";
@@ -348,14 +348,7 @@ function GarageShell({ onMounted, onLayout }) {
             className="rail-clear"
           >
             <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-              <div>
-                <p data-garage-anchor="heading" tabIndex={-1} className="mono-label text-volt mb-4 focus:outline-none">
-                  05 // Garage
-                </p>
-                <Glitch as="h2" className="font-display uppercase text-display-1 text-primary block">
-                  Garage
-                </Glitch>
-              </div>
+              <SectionTitle id="garage" label="05 // Garage" labelProps={{ "data-garage-anchor": "heading", tabIndex: -1 }}>Garage</SectionTitle>
               <div ref={setLedeSlot} />
             </div>
             <div className="edge-rule mt-10" aria-hidden="true" />

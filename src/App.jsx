@@ -50,7 +50,7 @@ const PageShell = lazy(loadPageShell);
 const isBraindance = (pathname) => pathname === "/braindance" || pathname.startsWith("/braindance/");
 
 export default function App() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -76,7 +76,8 @@ export default function App() {
   if (isBraindance(pathname)) {
     return (
       <ErrorBoundary>
-        <Suspense fallback={null}>
+        {/* (Straight to the car, its orange sheet is there from the click.) */}
+        <Suspense fallback={new URLSearchParams(search).has("drive") ? <div style={{ position: "fixed", inset: 0, background: "#ff8a1e" }} /> : null}>
           <Braindance />
         </Suspense>
       </ErrorBoundary>

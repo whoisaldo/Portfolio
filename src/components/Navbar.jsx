@@ -33,7 +33,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpRight, Clapperboard, Eye, Menu, SquareTerminal, Volume2, VolumeX, X } from "lucide-react";
-import { atPlayground, navSections, PLAYGROUND } from "../data/site";
+import { atPlayground, navSections, PLAYGROUND, sections } from "../data/site";
 import { profile } from "../data/profile";
 import { scrollToSection } from "../lib/scroll";
 import { useIntroDone } from "../lib/intro";
@@ -42,6 +42,8 @@ import { openConsole } from "../lib/console";
 import { useStage } from "../world/stage";
 import { toggleView } from "../world/modes";
 import Panel from "./ui/Panel";
+import { Slash, Torn } from "./ui/Hand";
+import { useSection } from "../lib/section";
 
 const pdf = (import.meta.env.BASE_URL || "/") + "resume.pdf";
 
@@ -58,6 +60,10 @@ export default function Navbar() {
   const { status } = useStage();
   const city = status === "ready";
   const [sound, toggleSound] = useSoundToggle();
+  // The section being read stands on a slash of its colour. One the bar has
+  // no link for (Stack) is named beside the wordmark, where there is room.
+  const here = useSection();
+  const unlisted = onHome ? sections.find((s) => s.id === here && !s.nav && s.id !== "hero") : null;
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
@@ -84,7 +90,8 @@ export default function Navbar() {
       className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-300
                   ${isScrolled ? "bg-ink/95 backdrop-blur-md border-b border-ink-line" : "bg-transparent"}`}
     >
-      <nav className="gutter py-4 flex items-center justify-between gap-6">
+      <Torn />
+      <nav data-section={here ?? undefined} className="hand-head gutter py-4 flex items-center justify-between gap-6">
         <a
           href={onHome ? "#hero" : PLAYGROUND}
           onClick={(e) => jumpTo(e, "hero")}
@@ -93,6 +100,12 @@ export default function Navbar() {
         >
           {profile.name}
         </a>
+        {unlisted && (
+          <span className="hand-link hand-here mono-label" aria-current="true">
+            <Slash wet />
+            <span>{unlisted.label}</span>
+          </span>
+        )}
 
         <div className="hidden md:flex items-center gap-7">
           {navSections.map((section) => (
@@ -100,8 +113,10 @@ export default function Navbar() {
               key={section.id}
               href={onHome ? `#${section.id}` : `${PLAYGROUND}#${section.id}`}
               onClick={(e) => jumpTo(e, section.id)}
-              className="mono-label text-dim transition-colors duration-200 hover:text-primary"
+              className="hand-link mono-label text-dim transition-colors duration-200 hover:text-primary"
+              aria-current={here === section.id ? "true" : undefined}
             >
+              <Slash wet />
               <span className="ink-underline">{section.label}</span>
             </a>
           ))}
@@ -156,7 +171,7 @@ export default function Navbar() {
             download="Ali_Younes_Resume.pdf"
             edge="bg-volt hover:bg-volt-deep transition-colors duration-200"
             fill="bg-volt"
-            className="scan-beam-host"
+            className="hand-btn is-small scan-beam-host"
             innerClassName="px-5 py-2.5 mono-ui font-bold text-ink"
           >
             Résumé
