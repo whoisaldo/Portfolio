@@ -769,7 +769,9 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
     }
     for (const m of lamps.tails) {
       m.uniforms.uNear.value.set(6 - 5.95 * chase, 16 - 13.9 * chase);
-      m.uniforms.uSize.value = 0.44 - 0.16 * chase;
+      // (Drawn, in the lit room, the lamp is its own flat shape: a glow lifted
+      // off a lamp round the corner hung beside the car as a red ball.)
+      m.uniforms.uSize.value = (0.44 - 0.16 * chase) * (cel ? 1 - inside : 1);
       m.uniforms.uLift.value = 0.5 - 0.32 * chase;
     }
     const k0 = 1 - Math.exp(-dt * 2);

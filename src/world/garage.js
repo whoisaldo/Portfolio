@@ -22,7 +22,7 @@ import { preloadMoon } from "./moon.js";
 import { fallbackTexture } from "./pictures.js";
 import { createGarageVideoTexture } from "./garage-video.js";
 import { catmullRom, curveAt, easeInOut, makePose, copyPose, clamp } from "./shots.js";
-import { GARAGE_POSES, GARAGE_ROUTES, GARAGE_ROUTES_PORTRAIT, GARAGE_TIMELINE, GARAGE_STATES, GARAGE_STATIONS } from "../data/world.js";
+import { GARAGE_FRAMED, GARAGE_POSES, GARAGE_ROUTES, GARAGE_ROUTES_PORTRAIT, GARAGE_TIMELINE, GARAGE_STATES, GARAGE_STATIONS } from "../data/world.js";
 
 // Room and district construction share mutable light-bake and upload buffers.
 // Finish the current job, then let the requested room precede distant districts.
@@ -621,6 +621,10 @@ export function createGarageVisit(anchors) {
   const resolvePose = (key, portrait) => {
     const cam = `cam_garage_${key}`;
     const tgt = `${cam}_target`;
+    if (!portrait && GARAGE_FRAMED[key]) {
+      const [position, target, fov] = GARAGE_FRAMED[key];
+      return { position: new THREE.Vector3().fromArray(position), target: new THREE.Vector3().fromArray(target), fov, shift: 0 };
+    }
     if (has(cam) && has(tgt)) {
       if (portrait && (!has(`${cam}_portrait`) || !has(`${tgt}_portrait`))) placeholders.add(`${key}:portrait`);
       const c = anchors.get(portrait && has(`${cam}_portrait`) ? `${cam}_portrait` : cam);
@@ -660,6 +664,12 @@ export function createGarageVisit(anchors) {
       if (!has(name)) break;
       const a = anchors.get(portrait && has(`${name}_portrait`) ? `${name}_portrait` : name);
       out.push({ at: a.position.clone(), u: clamp(Number(a.extras?.u ?? n / 10), 0, 1) });
+    }
+    // (Where the kit's gaze is on a pose that is framed anew, it is on the
+    // new one's target, or the picture jumps as the path starts.)
+    if (!portrait) for (const [key, [, target]] of Object.entries(GARAGE_FRAMED)) {
+      const old = anchors.get(`cam_garage_${key}_target`)?.position;
+      if (old) for (const g of out) if (g.at.distanceTo(old) < 0.02) g.at.fromArray(target);
     }
     return out.sort((x, y) => x.u - y.u);
   };

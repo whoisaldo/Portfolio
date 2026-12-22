@@ -100,7 +100,8 @@ export const celRoom = { value: 0 };
 // A car in the room in that hand: its own paint in three flat values, by
 // which way the panel faces; the long lamp over its bay held in it as one
 // hard shape; and where a panel turns away from the eye, a thin edge in the
-// colour of the wall behind it, cyan to the north and red to the south.
+// colour of the room behind it, its teal to the north and its rust to the
+// south (and not in a crease, where it was a speckle).
 const CEL_ROOM = /* glsl */ `
   if (celRoom * garageInside > 0.0) {
     vec3 at = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
@@ -109,14 +110,14 @@ const CEL_ROOM = /* glsl */ `
     float v = max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 1e-4);
     vec3 paint = diffuseColor.rgb / v * clamp(pow(v * 10.0, 0.35), 0.3, 1.6);
     float facing = n.y * 0.75 - n.x * 0.3 + abs(n.z) * 0.18;
-    vec3 flatPaint = paint * mix(vec3(0.020, 0.021, 0.032), vec3(0.074, 0.078, 0.104), smoothstep(0.03, 0.05, facing));
-    flatPaint = mix(flatPaint, paint * vec3(0.205, 0.212, 0.262), smoothstep(0.52, 0.54, facing));
+    vec3 flatPaint = paint * mix(vec3(0.020, 0.021, 0.032), vec3(0.092, 0.097, 0.124), smoothstep(0.03, 0.05, facing));
+    flatPaint = mix(flatPaint, paint * vec3(0.34, 0.35, 0.41), smoothstep(0.52, 0.54, facing));
     vec3 held = reflect(eye, n);
     vec2 lamp = (at + held * (5.45 - at.y) / max(held.y, 1e-3)).xz - vec2(463.0, at.z > -218.5 ? -215.0 : -222.0);
     float shine = step(0.05, held.y) * step(abs(lamp.x), 2.6) * step(abs(lamp.y + lamp.x * 0.12), 0.42) * step(0.012, v);
     flatPaint = mix(flatPaint, vec3(0.86, 0.9, 1.0), shine);
-    float edge = smoothstep(0.86, 0.875, 1.0 + dot(eye, n)) * step(-0.35, n.y) * step(0.012, v);
-    flatPaint = mix(flatPaint, n.z < 0.0 ? vec3(0.10, 0.78, 0.92) : vec3(0.95, 0.10, 0.30), edge);
+    float edge = smoothstep(0.86, 0.875, 1.0 + dot(eye, n)) * step(-0.35, n.y) * step(0.012, v) * step(length(fwidth(n)), 0.16);
+    flatPaint = mix(flatPaint, n.z < 0.0 ? vec3(0.24, 0.66, 0.64) : vec3(0.86, 0.30, 0.09), edge);
     outgoingLight = mix(outgoingLight, flatPaint + totalEmissiveRadiance, celRoom * garageInside);
   }
   #include <opaque_fragment>`;

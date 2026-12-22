@@ -22,6 +22,7 @@
 // through the kit) and adds none.
 import * as THREE from "three";
 import { COMMON, VERT_WORLD } from "./glsl.js";
+import { SHOP_ROOM } from "./shop-paint.js";
 
 const MAX_RECTS = 8;
 
@@ -107,6 +108,7 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
       vertexShader: VERT_WORLD,
       fragmentShader: /* glsl */ `
         ${COMMON}
+        ${SHOP_ROOM}
         uniform sampler2D uMap;
         uniform sampler2D uRough;
         uniform sampler2D uNormal;
@@ -144,9 +146,6 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
         void main() {
           vec2 uv = vUv * uUvScale;
           vec3 albedo = texture2D(uMap, uv).rgb * uBase;
-          // Drawn, the slab is one tone: its stains and grit a tenth of what
-          // they are, and no light lies on it as a pool.
-          albedo = mix(albedo, textureLod(uMap, uv, 7.0).rgb * uBase, 0.9 * uCel);
           float rough = mix(uRoughRange.x, uRoughRange.y, texture2D(uRough, uv).g);
           vec3 V = normalize(vWorld - uCam);
           vec2 bump = uHasNormal > 0.5 ? (texture2D(uNormal, uv).xy * 2.0 - 1.0) * 0.04 : vec2(0.0);
@@ -173,13 +172,8 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
           }
           // A satin floor holds a light as a soft pool, never a mirror.
           float sheen = (1.0 - rough) * 0.55;
-          // (And where the light ends on it is a cut a pixel wide.)
-          if (uCel > 0.0) {
-            float l = dot(light, vec3(0.2126, 0.7152, 0.0722)) * 0.45;
-            float cut = clamp(0.5 + (l - CEL_BASE) / max(fwidth(l), 1e-5), 0.0, 1.0);
-            light *= mix(0.2, 0.6, cut) / max(l, 1e-4);
-          }
-          vec3 col = celLit(albedo, light * mix(1.0, 0.45, uCel)) + refl * fres * sheen * (1.0 - uCel);
+          vec3 col = albedo * light + refl * fres * sheen;
+          if (uCel > 0.0) col = mix(col, roomFloor(vWorld) * roomLit(), uCel);
           col = cityFog(col, vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -205,6 +199,7 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
       vertexShader: VERT_WORLD,
       fragmentShader: /* glsl */ `
         ${COMMON}
+        ${SHOP_ROOM}
         uniform sampler2D uMap;
         uniform float uField;
         uniform vec3 uBase;
@@ -216,26 +211,15 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
           vec3 albedo = texture2D(uMap, vUv * uUvScale).rgb * uBase;
           vec3 n = normalize(vNormalW);
           vec3 light = vec3(0.03) + spillAt(vWorld) * 1.4 + lampsAt(vWorld, n) + garageRoom(vWorld) * 1.8;
-          // Drawn, the wall is flat fields: the light on it takes its colour
-          // from one place in each eight metres, cut off on a slant, and the
-          // wall is a mid-dark one, so a car in front of it is the bright thing.
-          // (The print hung on it keeps its own light.)
+          vec3 col = celLit(albedo, light);
+          // Drawn, the wall is its paint and its lamps' light as shapes
+          // (shop-paint.js). (The print hung on it keeps its own light.)
           if (uCel * uField > 0.0) {
-            vec3 at = vWorld;
-            at.xz = (floor((vWorld.xz + vWorld.y * 0.45) / 8.0) + 0.5) * 8.0;
-            at.x = clamp(at.x, 453.0, 475.0);
-            at.z = clamp(at.z, -229.0, -201.0);
-            at.y = 3.0;
-            const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-            vec3 hue = garageRoom(at) + vec3(1e-4);
-            // (And ends on a cut, a pixel wide, not a fade.)
-            float l = dot(light, LUMA) * 0.78;
-            float cut = clamp(0.5 + (l - CEL_LIT) / max(fwidth(l), 1e-5), 0.0, 1.0);
-            if (l > 0.6) l = mix(0.7, 0.9, cut);
-            light = mix(light, hue * l / dot(hue, LUMA), uCel);
-            albedo *= mix(1.0, 0.1, uCel);
+            vec3 mean = textureLod(uMap, vUv * uUvScale, 6.0).rgb * uBase;
+            float grain = clamp(dot(albedo, vec3(0.333)) / max(dot(mean, vec3(0.333)), 1e-3), 0.6, 1.3);
+            col = mix(col, roomWall(vWorld, n, grain) * roomLit(), uCel);
           }
-          vec3 col = cityFog(celLit(albedo, light), vWorld, 0.0);
+          col = cityFog(col, vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
         }
