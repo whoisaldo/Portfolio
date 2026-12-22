@@ -64,6 +64,13 @@ export function createAudio() {
   analyser.minDecibels = -72;
   analyser.maxDecibels = -12;
   master.connect(analyser).connect(ac.destination);
+  // Everything but the Sandevistan's own sound (roam/zip.js) comes through
+  // here: wide open, or while that is on, a murmur.
+  const murmur = ac.createBiquadFilter();
+  murmur.type = "lowpass";
+  murmur.frequency.value = 20000;
+  murmur.Q.value = 0.5;
+  murmur.connect(master);
 
   // The music's own strip: a lowpass the layers move, then its level.
   const musicTone = ac.createBiquadFilter();
@@ -72,11 +79,11 @@ export function createAudio() {
   musicTone.Q.value = 0.7;
   const music = ac.createGain();
   music.gain.value = 1;
-  musicTone.connect(music).connect(master);
+  musicTone.connect(music).connect(murmur);
   // The city's sounds (the engine, the rain, the sound clues) join here.
   const city = ac.createGain();
   city.gain.value = 1;
-  city.connect(master);
+  city.connect(murmur);
 
   let buffer = null;
   let backwards = null;
@@ -110,6 +117,13 @@ export function createAudio() {
     context: ac,
     /** The bus the city's sounds connect to. */
     city,
+    /** The bus past the murmur, and the murmur: `on`, over how long. */
+    over: master,
+    setMurmur(on, seconds) {
+      const t = ac.currentTime;
+      murmur.frequency.cancelScheduledValues(t);
+      murmur.frequency.setTargetAtTime(on ? 210 : 20000, t, seconds / 3);
+    },
     get ready() {
       return Boolean(buffer);
     },
@@ -191,6 +205,7 @@ export function createAudio() {
       master.gain.setTargetAtTime(0, ac.currentTime, 0.05);
       window.setTimeout(() => {
         master.disconnect();
+        murmur.disconnect();
         analyser.disconnect();
         musicTone.disconnect();
         music.disconnect();
