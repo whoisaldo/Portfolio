@@ -311,7 +311,7 @@ export function createSounds(audio) {
      * of the speed or left out while it is undefined), `cam` and `fwd` the camera, `rate` the tape's speed (1, 2, 4), and
      * whether it is playing.
      */
-    update(dt, { car, cam, fwd, playing, rate = 1, beaconAt: roof }) {
+    update(dt, { car, cam, fwd, playing, rate = 1, dry = false, beaconAt: roof }) {
       live += ((playing ? 1 : 0) - live) * Math.min(1, dt * 10);
       setListener(cam, fwd);
       place(panner, car.x, (car.y ?? 0) + 0.6, car.z);
@@ -351,7 +351,7 @@ export function createSounds(audio) {
       carBus.gain.setTargetAtTime(0.9 * live, t, 0.05);
       // The rain: louder down in the street, a hush when paused.
       const street = 1 - Math.min(1, Math.max(0, (cam.y - 4) / 40));
-      rainG.gain.setTargetAtTime((0.05 + 0.07 * street) * (0.35 + 0.65 * live), t, 0.2);
+      rainG.gain.setTargetAtTime((dry ? 0 : 1) * (0.05 + 0.07 * street) * (0.35 + 0.65 * live), t, 0.2);
       rain.playbackRate.setTargetAtTime(0.93 * (rate > 1 ? 1 + (rate - 1) * 0.2 : 1), t, 0.1);
       // The beacon, keyed on the audio clock.
       if (roof) {
