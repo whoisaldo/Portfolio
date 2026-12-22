@@ -636,6 +636,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     spec.pose = shown;
     world.placeCamera(shown);
     scanner.update(dt, t, spec);
+    layers.setDay(free ? { day: 1, dusk: 0.35 }[bd.light] ?? 0 : 0);
 
     // The reconstruction: the city builds out from the car over the
     // first fourteen seconds; scrubbed past it, it is simply there.

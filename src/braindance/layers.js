@@ -70,6 +70,7 @@ const FRAG = /* glsl */ `
   uniform float uRewind;
   uniform float uPaused;
   uniform float uClock;
+  uniform float uDay;        // 0 at night, 1 by day
   uniform vec4 uCar;         // where the S4 stands, w which way it faces
   uniform float uDrawn;      // the clock on twos
   uniform float uFilter;     // photo mode: 0 off, 1 noir, 2 neon, 3 film
@@ -82,11 +83,12 @@ const FRAG = /* glsl */ `
   // A hard edge at e, soft for as long as w.
   float cut(float e, float x, float w) { return clamp((x - e) / w + 0.5, 0.0, 1.0); }
 
-  vec3 teals(float v) {
-    vec3 c = mix(${TEALS[0]}, ${TEALS[1]}, cut(0.10, v, 0.02));
-    c = mix(c, ${TEALS[2]}, cut(0.21, v, 0.02));
-    c = mix(c, ${TEALS[3]}, cut(0.42, v, 0.03));
-    return mix(c, ${TEALS[4]}, cut(0.74, v, 0.04));
+  // (w: how much softer the edges are than on what is near.)
+  vec3 teals(float v, float w) {
+    vec3 c = mix(${TEALS[0]}, ${TEALS[1]}, cut(0.10, v, 0.02 * w));
+    c = mix(c, ${TEALS[2]}, cut(0.21, v, 0.02 * w));
+    c = mix(c, ${TEALS[3]}, cut(0.42, v, 0.03 * w));
+    return mix(c, ${TEALS[4]}, cut(0.74, v, 0.04 * w));
   }
   vec3 heats(float h, float w) {
     vec3 c = mix(${HEATS[0]}, ${HEATS[1]}, cut(0.115, h, w));
@@ -120,18 +122,26 @@ const FRAG = /* glsl */ `
     // How bright it is to the eye, and how far one pixel reaches there.
     float seen = pow(clamp(luma(col), 0.0, 1.0), 1.0 / 2.2);
     float foot = clamp(length(fwidth(world)), 0.002, 4.0);
+    // Far off a street is a few quiet tones and not a field of chips: its
+    // lights and darks draw together, and their edges soften. By day the
+    // whole picture comes down, or it would all be the lightest.
+    float away = sky ? 0.0 : smoothstep(45.0, 260.0, camDist);
+    float value = pow(seen, 1.0 + 0.9 * uDay);
+    value = mix(value, mix(0.17, 0.46, uDay), 0.62 * away * (1.0 - smoothstep(0.7, 0.9, value)));
+    float ease = 1.0 + 7.0 * away;
 
     // Under the S4's bumpers its fins are lost in its shadow, here too, and
-    // the road that shows between them.
+    // the road under it takes none of its heat.
     vec3 car = world - uCar.xyz;
     vec2 along = vec2(sin(uCar.w), cos(uCar.w));
-    float fins = sky ? 0.0 : step(1.85, abs(dot(car.xz, along))) * step(abs(dot(car.xz, along)), car.y < 0.03 ? 2.36 : 2.6) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.12) * step(car.y, 0.33) * step(-0.5, car.y);
+    float fins = sky ? 0.0 : step(1.85, abs(dot(car.xz, along))) * step(abs(dot(car.xz, along)), 2.6) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.12) * step(car.y, 0.33) * step(0.03, car.y);
+    float under = sky ? 0.0 : step(abs(car.y), 0.06) * step(abs(dot(car.xz, along)), 3.1) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.6);
 
     // ---- thermal ----
     vec3 thermal = vec3(0.0);
     if (uMode.z + uPrevMode.z > 0.0) {
-      float heat = 0.05 + 0.4 * seen + 0.36 * smoothstep(0.86, 0.98, seen);
-      heat *= sky ? 0.3 : mix(1.0, 0.7, smoothstep(60.0, 700.0, camDist));
+      float heat = 0.05 + 0.4 * value + 0.36 * smoothstep(0.86, 0.98, value);
+      heat *= sky ? 0.3 : mix(1.0, 0.8, smoothstep(60.0, 700.0, camDist));
       // People are warm: the city's frame says who and where (WARM,
       // src/world/crowd-cel.js).
       float warm = clamp(2.0 - 2.0 * texture2D(inputBuffer, uv).a, 0.0, 1.0);
@@ -144,18 +154,18 @@ const FRAG = /* glsl */ `
           if (uHeatK[i] <= 0.0) continue;
           vec3 d = world - uHeat[i].xyz;
           float r = uHeat[i].w;
-          heat += uHeatK[i] * exp(-dot(d, d) * (1.0 + 0.07 * lick) / (r * r));
+          heat += (1.0 - under) * uHeatK[i] * exp(-dot(d, d) * (1.0 + 0.07 * lick) / (r * r));
         }
       }
       heat *= 1.0 - fins;
-      thermal = heats(heat, clamp(fwidth(heat), 0.002, 0.03));
+      thermal = heats(heat, clamp(fwidth(heat), 0.002, 0.03) * ease);
     }
 
     // ---- audio ----
     vec3 teal = ${RINGS[1]};
     vec3 audio = vec3(0.0);
     if (uMode.y + uPrevMode.y > 0.0) {
-      audio = teals(seen);
+      audio = teals(value, ease);
       if (!sky) {
         // The nearest source's ring wins where two cross, so no paint is
         // laid over paint. A ring is a broad band and a thin one behind it,
@@ -178,8 +188,8 @@ const FRAG = /* glsl */ `
         }
         // What it crosses keeps its form: a tone down in the dark of it, a
         // tone up in its light, and on what is all but white, dark.
-        float tone = (gone < 0.1 ? 0.0 : gone < 0.5 ? 1.0 : 2.0) + (seen < 0.1 ? 1.0 : seen > 0.7 ? 0.0 : seen > 0.21 ? -1.0 : 0.0);
-        if (seen > 0.7) tone = max(tone, 1.0) + 1.0;
+        float tone = (gone < 0.1 ? 0.0 : gone < 0.5 ? 1.0 : 2.0) + (value < 0.1 ? 1.0 : value > 0.42 && value < 0.7 ? -1.0 : 0.0);
+        if (value > 0.7) tone = max(tone, 1.0) + 1.0;
         vec3 run = tone < 0.5 ? ${RINGS[0]} : tone < 1.5 ? ${RINGS[1]} : tone < 2.5 ? ${RINGS[2]} : ${RINGS[3]};
         audio = mix(audio, run, most * (1.0 - fins));
       }
@@ -325,6 +335,7 @@ export class LayerEffect extends Effect {
         ["uRewind", new THREE.Uniform(0)],
         ["uPaused", new THREE.Uniform(0)],
         ["uClock", new THREE.Uniform(0)],
+        ["uDay", new THREE.Uniform(0)],
         ["uCar", new THREE.Uniform(new THREE.Vector4(0, -1e4, 0, 0))],
         ["uDrawn", new THREE.Uniform(0)],
         ["uFilter", new THREE.Uniform(0)],
@@ -386,6 +397,10 @@ export function createLayers({ reduced = false } = {}) {
       u("uWaveOn").value = on;
       if (origin) u("uWave").value.set(origin.x, origin.y, origin.z, radius);
       u("uWaveColor").value.copy(color);
+    },
+    /** How much of it is day: 0 to 1. */
+    setDay(k) {
+      u("uDay").value = k;
     },
     /** Where the S4 stands and which way it faces. */
     setCar(at, heading) {
