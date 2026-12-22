@@ -189,7 +189,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const crunch = createCrunch(audio);
   const zip = createZip(audio);
   // The two who come after it.
-  const bikers = createChaseBikers({ parts, nav, graph, yielding, reduced });
+  const bikers = createChaseBikers({ parts, nav, graph, yielding, audio, reduced });
   const passes = createPasses({ picture, crunch, reduced });
   // A hard one, seen from over the road. (`roadAt`: the way the nearest lane
   // runs, or null.)

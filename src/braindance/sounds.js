@@ -26,7 +26,7 @@
 
 const MORSE = ".- .-.. -.. ---";
 
-function noiseBuffer(ac, seconds = 2) {
+export function noiseBuffer(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, ac.sampleRate * seconds, ac.sampleRate);
   const d = buffer.getChannelData(0);
   // Paul Kellet's pink filter, cheap version.
@@ -43,7 +43,7 @@ function noiseBuffer(ac, seconds = 2) {
   return buffer;
 }
 
-function clipper(ac, amount = 3) {
+export function clipper(ac, amount = 3) {
   const shaper = ac.createWaveShaper();
   const n = 1024;
   const curve = new Float32Array(n);
