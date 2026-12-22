@@ -55,7 +55,7 @@ import { createZip } from "./zip.js";
 import { createStatic } from "./static.js";
 import { createChaseBikers } from "./chase-bikers.js";
 import { ROAM, nextLight } from "./words.js";
-import { CORNER } from "../../world/crew-places.js";
+import { CORNER, PLAZA } from "../../world/crew-places.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
 // (a conditional request: a rebuilt city never meets a stale map of itself).
@@ -446,7 +446,12 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // Who stands outside Jacked and Coke, said once: slow by them at the wheel,
   // or a few steps from them on foot.
   let met = false;
+  let known = false; // and Faraday
   const meet = (x, z, reach) => {
+    if (!known && Math.hypot(x - PLAZA.at[0], z - PLAZA.at[2]) < reach) {
+      known = true;
+      toast("hint", "Faraday", "The fixer, by his car at the edge of the plaza.", 7000);
+    }
     if (met || Math.hypot(x - CORNER.at[0], z - CORNER.at[2]) > reach) return;
     met = true;
     toast("hint", "Maine's crew", "Maine, Dorio, Rebecca, Kiwi and Pilar, outside Jacked and Coke.", 7000);

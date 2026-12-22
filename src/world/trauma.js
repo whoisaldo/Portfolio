@@ -647,27 +647,29 @@ function lettering() {
 
 // The ways it goes: second, x, y, z, the way it faces (0 along +x, a quarter
 // turn to the north), nose up, how hard the jets push. The first is beside
-// the train from 14 to 23.
+// the train from 14 to 23. As the page's first picture sees it, it comes in
+// past the moon and leaves over the head of the hologram up the avenue, and
+// is never before her face.
 const PASS = [
-  [0, 3, 66, 84, 1.57, -0.05, 0.4],
-  [5, 3.5, 36, 14, 1.57, -0.09, 0.4],
-  [9, 0, 23, -36, 1.4, -0.03, 0.75],
-  [12, -5.5, 19, -60, 0.6, 0.03, 0.8],
+  [0, -2, 66, 84, 1.57, -0.05, 0.4],
+  [5, -7, 36, 14, 1.57, -0.09, 0.4],
+  [9, -8.2, 22.5, -36, 1.5, -0.03, 0.75],
+  [12, -7.6, 18.6, -60, 0.7, 0.03, 0.8],
   [14.5, -6.5, 18.2, -68, 0.06, -0.05, 0.55],
   [19, 0, 18.4, -69.2, 0, -0.09, 0.45],
   [23, 5.5, 19.6, -69.2, 0, -0.03, 0.75],
   [26, 8, 25.5, -70.5, 0.1, 0.07, 1],
   [29, 8.6, 33, -80, 0.6, 0.06, 1],
-  [33, 5, 43, -112, 1.4, 0, 0.8],
-  [40, 0, 66, -205, 1.57, -0.07, 0.6],
-  [50, 0, 118, -400, 1.57, -0.09, 0.5],
+  [33, 5, 50, -104, 1.4, 0.03, 0.9],
+  [40, 0, 90, -205, 1.57, -0.03, 0.7],
+  [50, 0, 166, -400, 1.57, -0.06, 0.6],
 ];
 // The second is a call: in along the plaza's street, down onto the paving
 // in front of Corpo Plaza, on its four feet with the jets out, and away east.
 const STAND = [84, 2.5, -194.5];
 const CALL = [
-  [0, -34, 62, -172, 0, -0.05, 0.4],
-  [6, 30, 34, -179, 0, -0.06, 0.4],
+  [0, -34, 104, -172, 0, -0.1, 0.4],
+  [6, 30, 46, -179, 0, -0.1, 0.45],
   [10, 62, 20, -184, -0.05, 0.05, 0.8],
   [14, 80, 10.5, -192.5, 0, 0.04, 0.9],
   [17, 83.7, 3.7, -194.5, 0, 0.01, 0.7],

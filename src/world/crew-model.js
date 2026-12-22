@@ -11,7 +11,9 @@ import { ball, box, fingers, head, limb, sheet, spike, wrap } from "./heroes-mod
 
 export const WHO = ["maine", "dorio", "rebecca", "kiwi", "pilar"];
 const LIMBS = ["still", "torso", "head", "right", "left"];
-export const PARTS = WHO.flatMap((who) => LIMBS.map((l) => `${who}_${l}`));
+/** And one who is not of the crew, with his car (faraday.js). */
+export const ALL = [...WHO, "faraday"];
+export const PARTS = ALL.flatMap((who) => LIMBS.map((l) => `${who}_${l}`));
 const P = Object.fromEntries(PARTS.map((p, i) => [p, i]));
 export const KINDS = [
   "FACE_M", "FACE_O", "FACE_R", "FACE_K", "FACE_P", "SKIN_M", "SKIN_O", "SKIN_R", "SKIN_P",
@@ -19,17 +21,19 @@ export const KINDS = [
   "VEST", "AMBER", "SCARF", "CHROME", "TROUSER", "PAD", "BOOT", "BUCKLE",
   "COAT", "QUILT", "PINK", "CYAN", "GLOVE", "ROUGE", "MAROON", "LEGGING", "GOLD", "PATTERN", "OLIVE",
   "BLACK", "LIME", "GUN", "CRATE",
+  "FACE_F", "SKIN_F", "GREY_HAIR", "RED_COAT", "LAPEL", "SHIRT", "CAR", "GLASS", "DOOR", "TAIL", "TYRE", "RING", "DRUM", "POOL",
 ];
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 
 /** The chin of each, and the joints its parts turn about. */
-export const HEADS = { maine: [0, 1.8, 0.05], dorio: [0, 1.73, 0.03], rebecca: [0, 1.52, 0.03], kiwi: [0, 1.5, 0.03], pilar: [0, 1.76, 0.05] };
+export const HEADS = { maine: [0, 1.8, 0.05], dorio: [0, 1.73, 0.03], rebecca: [0, 1.52, 0.03], kiwi: [0, 1.5, 0.03], pilar: [0, 1.76, 0.05], faraday: [0, 1.62, 0.04] };
 export const JOINTS = {
   maine: { torso: [0, 1.08, 0], head: [0, 1.8, 0], right: [-0.33, 1.62, 0], left: [0.33, 1.62, 0] },
   dorio: { torso: [0, 1.02, 0], head: [0, 1.72, 0], right: [-0.26, 1.54, 0], left: [0.26, 1.54, 0] },
   rebecca: { torso: [0, 1.02, 0], head: [0, 1.5, 0], right: [-0.13, 1.4, 0], left: [0.13, 1.4, 0] },
   kiwi: { torso: [0, 0.94, 0], head: [0, 1.5, 0], right: [-0.15, 1.38, 0], left: [0.15, 1.38, 0] },
   pilar: { torso: [0, 1.02, 0], head: [0, 1.75, 0], right: [-0.2, 1.58, 0], left: [0.2, 1.58, 0] },
+  faraday: { torso: [0, 1.0, 0], head: [0, 1.62, 0], right: [-0.2, 1.48, 0], left: [0.2, 1.48, 0] },
 };
 
 const crease = (at, dir, every = 0.06, wide = 0.3) => ({ at, in: dir, reach: 0.15, every, wide, round: -0.5, tilt: 0.8 });
@@ -224,5 +228,90 @@ export function crewModel() {
   rebecca(m);
   kiwi(m);
   pilar(m);
+  return m.done();
+}
+
+/** Where the middle of his car is from him, and the ringed tower. */
+export const RIDE = { at: [0.35, -1.78], long: 2.7, half: 1 };
+export const TOWER = { at: [-2.75, -4.75], r: 1.15, tall: 7.2 };
+
+function faraday(m) {
+  const [still, torso, top, right, left] = LIMBS.map((l) => P[`faraday_${l}`]);
+  legs(m, still, { hip: 1.0, knee: 0.52, out: 0.13, r: 0.082, cloth: K.BLACK, boot: K.BLACK, sole: K.BLACK, high: 0.2 });
+  // The coat: broad, square, buttoned over, to the knee.
+  wrap(m, K.RED_COAT, still, [0, -0.005], [[0.46, 0.232, 0.19], [0.72, 0.212, 0.168], [1.0, 0.186, 0.142]], 0.16, 0.018, null, (u, y) => [0.2 * Math.max(0, 1 - Math.abs(y - 0.62) / 0.26), u * 2.7]);
+  limb(m, K.RED_COAT, torso, [[0, 0.96, 0, 0.19, 0.146], [0, 1.16, 0.004, 0.176, 0.14], [0, 1.36, 0.012, 0.212, 0.152], [0, 1.5, 0, 0.22, 0.128], [0, 1.555, -0.005, 0.12, 0.09]], 28, false);
+  limb(m, K.SHIRT, torso, [[0, 1.26, 0.152, 0.01, 0.03], [0, 1.4, 0.138, 0.054, 0.044], [0, 1.5, 0.1, 0.068, 0.05], [0, 1.57, 0.055, 0.06, 0.03]], 10, false);
+  limb(m, K.LAPEL, torso, [[0, 1.26, 0.188, 0.006, 0.007], [0, 1.35, 0.19, 0.022, 0.009], [0, 1.47, 0.166, 0.015, 0.01], [0, 1.535, 0.128, 0.022, 0.012]], 6, false);
+  for (const s of [1, -1]) {
+    limb(m, K.LAPEL, torso, [[s * 0.012, 1.22, 0.156, 0.012, 0.01], [s * 0.08, 1.36, 0.16, 0.052, 0.012], [s * 0.094, 1.47, 0.12, 0.036, 0.014], [s * 0.07, 1.56, 0.055, 0.02, 0.014]], 8, false);
+    limb(m, K.SHIRT, torso, [[s * 0.034, 1.515, 0.082, 0.026, 0.012], [s * 0.05, 1.575, 0.06, 0.024, 0.014]], 6, false);
+    // Gold clasps down the front.
+    for (const y of [0.98, 1.14]) {
+      ball(m, K.GOLD, torso, [s * 0.052, y, 0.15], [0.017, 0.017, 0.012], 10);
+      limb(m, K.GOLD, torso, [[s * 0.03, y - 0.028, 0.148, 0.006], [s * 0.074, y + 0.028, 0.144, 0.006]], 6, false);
+    }
+  }
+  for (const [s, p] of [[-1, right], [1, left]]) {
+    ball(m, K.RED_COAT, p, [s * 0.222, 1.475, 0], [0.088, 0.082, 0.09], 16);
+    const [e, w] = s < 0 ? [[-0.33, 1.2, -0.02], [-0.29, 0.94, 0.09]] : [[0.35, 1.21, -0.04], [0.2, 1.0, 0.1]];
+    arm(m, p, K.RED_COAT, [[s * 0.24, 1.45, 0], e, w], [0.082, 0.07, 0.058]);
+    if (s < 0) {
+      limb(m, K.SHIRT, p, [[w[0], w[1] - 0.012, w[2] + 0.004, 0.046], [w[0] + 0.002, w[1] - 0.036, w[2] + 0.012, 0.044]], 12);
+      limb(m, K.SKIN_F, p, [[w[0], w[1] - 0.04, w[2] + 0.014, 0.034, 0.024], [w[0] + 0.006, w[1] - 0.1, w[2] + 0.03, 0.036, 0.022]], 10, true);
+      fingers(m, K.SKIN_F, p, 0.0105, [0, 1, 2, 3].map((i) => [[w[0] + 0.004, w[1] - 0.11, w[2] + 0.052 - i * 0.02], [w[0] + 0.012, w[1] - 0.15, w[2] + 0.056 - i * 0.02], [w[0] + 0.022, w[1] - 0.18, w[2] + 0.05 - i * 0.018]]));
+    }
+  }
+  const [, hy, hz] = HEADS.faraday;
+  limb(m, K.SKIN_F, torso, [[0, 1.5, 0.004, 0.056], [0, 1.68, 0.014, 0.053]], 16);
+  head(m, K.FACE_F, top, [0, hy, hz], skull(0.08, 0.098, 1.02), [0.064, 0.078, 0.124, 0.024, 0.0125], 34, 3);
+  // Grey, cropped close, a peak at the brow.
+  ball(m, K.GREY_HAIR, top, [0, hy + 0.158, hz - 0.012], [0.087, 0.105, 0.112], 22, 0.52, 1);
+  wrap(m, K.GREY_HAIR, top, [0, hz - 0.012], [[hy + 0.085, 0.083, 0.106], [hy + 0.165, 0.088, 0.112]], 0.98, 0.01);
+  for (const [a, dx, long] of [[-0.052, 0.3, 0.036], [-0.026, 0.25, 0.05], [0, 0, 0.056], [0.028, -0.2, 0.046], [0.054, -0.3, 0.034]]) spike(m, K.GREY_HAIR, top, [a, hy + 0.216, hz + 0.074 - a * a * 6], [dx, -1, 0.55], long, 0.02, 0);
+  for (const s of [1, -1]) ball(m, K.SKIN_F, top, [s * 0.082, hy + 0.095, hz - 0.01], [0.012, 0.028, 0.019], 10);
+
+  // The car: long, low and black, its tail to the left as he faces.
+  const [cx, cz] = RIDE.at;
+  const line = [[-2.7, 0.42, 0.94], [-2.62, 0.74, 0.95], [-1.45, 0.88, 0.98], [-0.62, 0.95, 0.96], [0.22, 1.36, 0.76], [1.3, 1.4, 0.76], [2.12, 1.06, 0.9], [2.62, 0.98, 0.94], [2.7, 0.52, 0.94], [2.56, 0.26, 0.92], [-2.5, 0.24, 0.92]].map(([x, y, w]) => [-x + cx, y, w]);
+  line.forEach(([x, y, w], i) => {
+    const [xn, yn, wn] = line[(i + 1) % line.length];
+    m.flat([[x, y, cz + w], [x, y, cz - w], [xn, yn, cz - wn], [xn, yn, cz + wn]], K.CAR, still);
+    for (const s of [1, -1]) {
+      const tri = [[cx, 0.62, cz + s], [x, y, cz + s * w], [xn, yn, cz + s * wn]];
+      m.flat(s > 0 ? tri : [tri[0], tri[2], tri[1]], K.CAR, still);
+    }
+  });
+  for (const x of [-1.72, 1.78]) {
+    for (const s of [1, -1]) {
+      limb(m, K.TYRE, still, [[cx + x, 0.345, cz + s * 0.74, 0.345], [cx + x, 0.345, cz + s * 1.02, 0.345]], 22);
+      limb(m, K.CHROME, still, [[cx + x, 0.345, cz + s * 1.0, 0.2], [cx + x, 0.345, cz + s * 1.035, 0.17]], 7);
+    }
+  }
+  box(m, K.TAIL, still, [cx + 2.61, 0.6, cz - 0.86], [cx + 2.72, 0.7, cz + 0.86]);
+  // The door, up like a wing, its lining red.
+  const wing = [[1.36, 0.76], [1.86, 1.08], [2.34, 1.2], [2.86, 1.12]];
+  for (let i = 0; i + 1 < wing.length; i++) {
+    const [[y0, z0], [y1, z1]] = [wing[i], wing[i + 1]];
+    const [a, b] = [0.42 + i * 0.03, 1.62 - i * 0.16];
+    const [c, d] = [0.42 + (i + 1) * 0.03 + (i === 2 ? 0.12 : 0), 1.62 - (i + 1) * 0.16 - (i === 2 ? 0.5 : 0)];
+    const f = [[a, y0, cz + z0], [b, y0, cz + z0], [d, y1, cz + z1], [c, y1, cz + z1]];
+    m.flat(f, K.DOOR, still);
+    m.flat([f[1], f[0], f[3], f[2]].map(([x, y, z]) => [x, y + 0.02, z - 0.05]), K.CAR, still);
+    m.flat([f[1], [f[1][0], f[1][1] + 0.02, f[1][2] - 0.05], [f[2][0], f[2][1] + 0.02, f[2][2] - 0.05], f[2]], K.CAR, still);
+    m.flat([f[3], [f[3][0], f[3][1] + 0.02, f[3][2] - 0.05], [f[0][0], f[0][1] + 0.02, f[0][2] - 0.05], f[0]], K.CAR, still);
+  }
+
+  // The tower: bands of light round a dark drum, one over the other.
+  const [tx, tz] = TOWER.at;
+  const drum = (k, y0, y1, r) => limb(m, k, still, [[tx, y0, tz, r], [tx, y1, tz, r]], 30);
+  drum(K.DRUM, 0, TOWER.tall, TOWER.r * 0.86);
+  [[0.5, 1.7], [2.3, 3.5], [4.1, 5.3], [5.9, 6.9]].forEach(([a, b], i) => drum(K.RING, a, b, TOWER.r * (1 - i * 0.03)));
+  m.flat([[-4.6, 0.02, 1.9], [4.4, 0.02, 1.9], [4.4, 0.02, -6], [-4.6, 0.02, -6]], K.POOL, still);
+}
+
+export function faradayModel() {
+  const m = sheet();
+  faraday(m);
   return m.done();
 }

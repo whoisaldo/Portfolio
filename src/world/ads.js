@@ -81,30 +81,32 @@ function brackets(ctx, w, h, inset, arm, color, width) {
 // The words over each picture, on a transparent cell. The pictures leave
 // their lower third dark for exactly this.
 const TYPE = {
+  // (From a fifth of the way in: a 24H sign hangs before its left edge, as
+  // the page's first picture sees it.)
   kiroshi(ctx, w, h, lines) {
     const [name, kana, ...tag] = lines;
     brackets(ctx, w, h, w * 0.045, w * 0.1, "rgba(170,225,255,0.8)", Math.max(1.5, w * 0.005));
     // A rule over the name with a short bright lead, like a lens's scale.
     ctx.fillStyle = "rgba(150,210,255,0.4)";
-    ctx.fillRect(w * 0.08, h * 0.662, w * 0.84, Math.max(1, h * 0.0018));
+    ctx.fillRect(w * 0.205, h * 0.662, w * 0.84, Math.max(1, h * 0.0018));
     ctx.fillStyle = "#e6f6ff";
-    ctx.fillRect(w * 0.08, h * 0.658, w * 0.16, Math.max(2, h * 0.005));
+    ctx.fillRect(w * 0.205, h * 0.658, w * 0.16, Math.max(2, h * 0.005));
     ctx.textBaseline = "alphabetic";
-    const px = fitTracked(ctx, name, w * 0.84, h * 0.13, 700, 0.08);
+    const px = fitTracked(ctx, name, w * 0.715, h * 0.13, 700, 0.08);
     ctx.font = FONT(700, px);
-    track(ctx, name, w * 0.08, h * 0.775, px * 0.08, "left", (c, x) => tube(ctx, c, x, h * 0.775, px, "#9fd8ff"));
+    track(ctx, name, w * 0.205, h * 0.775, px * 0.08, "left", (c, x) => tube(ctx, c, x, h * 0.775, px, "#9fd8ff"));
     // The katakana under it, a small square before it.
     const kpx = Math.floor(px * 0.34);
     ctx.fillStyle = "#7fc8ff";
-    ctx.fillRect(w * 0.08, h * 0.815 - kpx * 0.62, kpx * 0.55, kpx * 0.55);
+    ctx.fillRect(w * 0.205, h * 0.815 - kpx * 0.62, kpx * 0.55, kpx * 0.55);
     ctx.font = FONT(600, kpx);
     ctx.fillStyle = "#dff4ff";
-    track(ctx, kana, w * 0.08 + kpx * 0.9, h * 0.815, kpx * 0.3, "left", (c, x) => ctx.fillText(c, x, h * 0.815));
+    track(ctx, kana, w * 0.205 + kpx * 0.9, h * 0.815, kpx * 0.3, "left", (c, x) => ctx.fillText(c, x, h * 0.815));
     // The line, three short rows.
     const tpx = Math.floor(px * 0.3);
     ctx.font = FONT(600, tpx);
     ctx.fillStyle = "rgba(236,248,255,0.95)";
-    tag.forEach((line, i) => track(ctx, line, w * 0.08, h * (0.868 + i * 0.041), tpx * 0.16, "left", (c, x) => ctx.fillText(c, x, h * (0.868 + i * 0.041))));
+    tag.forEach((line, i) => track(ctx, line, w * 0.205, h * (0.868 + i * 0.041), tpx * 0.16, "left", (c, x) => ctx.fillText(c, x, h * (0.868 + i * 0.041))));
     // The optic, in tube, bottom right.
     const cx = w * 0.8;
     const cy = h * 0.885;

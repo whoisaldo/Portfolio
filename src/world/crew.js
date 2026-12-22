@@ -6,12 +6,15 @@
 // thing, drawn folds, faces laid on in the shader; the sign over them is
 // their second light, a hard pink edge. They breathe, look about, and now
 // and then at the road. Two draws, and none from too far off to know them.
+//
+// And Faraday, by himself, on the plaza: the same paint and the same line, two
+// draws more, his car and his light with him.
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
 import { STROKES } from "./heroes.js";
-import { CORNER, STANDS } from "./crew-places.js";
-import { HEADS, JOINTS, KINDS, PARTS, WHO, crewModel } from "./crew-model.js";
+import { CORNER, PLAZA, STANDS } from "./crew-places.js";
+import { ALL, HEADS, JOINTS, KINDS, PARTS, RIDE, TOWER, WHO, crewModel, faradayModel } from "./crew-model.js";
 
 const FAR = 130;
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
@@ -25,6 +28,8 @@ const PAINT = {
   COAT: ["#5f2a1d", "#2a1320"], QUILT: ["#8c3420", "#421824"], PINK: ["#c4628f", "#6d2f62"], CYAN: ["#7df0ff", "#7df0ff"], GLOVE: ["#b06a48", "#5b3040"],
   ROUGE: ["#cf4526", "#6d1c2b"], MAROON: ["#7c1f33", "#380f26"], LEGGING: ["#6a3d86", "#2f1c4c"], GOLD: ["#f3c62c", "#94651a"], PATTERN: ["#e0602c", "#74271f"], OLIVE: ["#5d6a4c", "#262f34"],
   BLACK: ["#2b2538", "#110e1b"], LIME: ["#c9ff3a", "#7fb52a"], GUN: ["#e0529c", "#7f2563"], CRATE: ["#3f7d74", "#1c3947"],
+  FACE_F: ["#f0cdb0", "#3c1430"], SKIN_F: ["#f0cdb0", "#3c1430"], GREY_HAIR: ["#b9b4cc", "#4b3560"], RED_COAT: ["#9c1420", "#2a0716"], LAPEL: ["#5d1238", "#25081f"], SHIRT: ["#ded3ea", "#7c5f98"],
+  CAR: ["#33131f", "#12060f"], GLASS: ["#20101f", "#120814"], DOOR: ["#7a1420", "#3c0a18"], TAIL: ["#ff3355", "#ff3355"], TYRE: ["#1b1420", "#0d0a12"], RING: ["#ffd93a", "#ffd93a"], DRUM: ["#3a1a4c", "#1a0c2a"], POOL: ["#ff4fa8", "#ff4fa8"],
 };
 const vec = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
 const ink = (hex) => vec(pot(hex));
@@ -38,7 +43,7 @@ const PLACE = /* glsl */ `
 const VERTEX = /* glsl */ `
   ${PLACE}
   attribute vec2 aFold;
-  uniform vec3 uHeads[${WHO.length}];
+  uniform vec3 uHeads[${ALL.length}];
   varying float vKind;
   varying vec3 vHead;
   varying vec3 vBody;
@@ -63,7 +68,8 @@ const FRAGMENT = /* glsl */ `
   ${COMMON}
   uniform vec3 uKey;
   uniform vec3 uSign;
-  uniform float uShut[${WHO.length}];
+  uniform float uShut[${ALL.length}];
+  uniform vec3 uNeon;
   varying float vKind;
   varying vec3 vHead;
   varying vec3 vBody;
@@ -127,6 +133,32 @@ const FRAGMENT = /* glsl */ `
     float grin = max(oval(p - vec2(0.0, 0.066), vec2(0.036, 0.016)), 0.05 - p.y);
     return line_(col, grin - 0.003);
   }
+  // Faraday: one eye on the left of his face, yellow; three down the right.
+  vec3 faraday(vec3 col, vec2 p, float open) {
+    vec3 white = ${ink("#efeaf2")};
+    if (p.x > 0.0) {
+      col = eye(col, vec2(p.x - 0.0345, p.y - 0.107), vec2(0.0178, 0.0086), 0.15, open, 0.0027, ${ink("#ffc21e")}, white, ${ink("#a894b4")});
+      col = mix(col, SHADE[${K.FACE_F}], in_(max(max(stroke(p, vec2(0.05, 0.072), vec2(0.066, 0.05), 0.011), 0.03 - p.x), p.y - 0.082)));
+    } else {
+      for (int i = 0; i < 3; i++) {
+        float f = float(i);
+        col = eye(col, vec2(-p.x - 0.037 - f * 0.0015, p.y - 0.116 + f * 0.0205), vec2(0.0165 - f * 0.0008, 0.0072), 0.2, open, 0.0024, ${ink("#c9b8dc")}, white, ${ink("#9a83b4")});
+      }
+    }
+    col = line_(col, p.x > 0.0 ? stroke(p, vec2(0.012, 0.1225), vec2(0.056, 0.136), 0.0033) : stroke(vec2(-p.x, p.y), vec2(0.012, 0.131), vec2(0.058, 0.146), 0.003));
+    vec2 m = vec2(abs(p.x), p.y);
+    col = line_(col, stroke(m, vec2(0.021, 0.071), vec2(0.036, 0.046), 0.0012));
+    col = line_(col, min(stroke(p, vec2(-0.026, 0.0385), vec2(0.024, 0.041), 0.0016), min(stroke(p, vec2(0.024, 0.041), vec2(0.03, 0.034), 0.0013), stroke(p, vec2(-0.026, 0.0385), vec2(-0.032, 0.032), 0.0013))));
+    // Where the plates of his face meet.
+    col = line_(col, min(stroke(p, vec2(0.012, 0.176), vec2(0.03, 0.158), 0.0009), stroke(p, vec2(0.03, 0.158), vec2(0.027, 0.143), 0.0009)));
+    return line_(col, min(stroke(p, vec2(-0.066, 0.07), vec2(-0.05, 0.052), 0.0009), stroke(p, vec2(-0.05, 0.052), vec2(-0.054, 0.03), 0.0009)));
+  }
+  float grit(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + 1.0), f.x), f.y);
+  }
   void main() {
     int k = int(floor(vKind + 0.5));
     int who = vPart / 5;
@@ -156,6 +188,7 @@ const FRAGMENT = /* glsl */ `
       else if (k == ${K.FACE_R}) col = rebecca(col, vHead.xy, open);
       else if (k == ${K.FACE_K}) col = kiwi(col, vHead.xy, open);
       else if (k == ${K.FACE_P}) col = pilar(col, vHead.xy);
+      else if (k == ${K.FACE_F}) col = faraday(col, vHead.xy, open);
     }
     vec2 h = vHead.xy;
     if (k == ${K.VISOR_M} && vHead.z > 0.03) {
@@ -205,12 +238,53 @@ const FRAGMENT = /* glsl */ `
     } else if (k == ${K.CRATE}) {
       col = line_(col, min(abs(abs(vBody.x) - 0.12) - 0.004, abs(abs(vBody.z) - 0.1) - 0.004));
     }
-    if (sun < 0.5) {
+    float glow = k == ${K.CYAN} || k == ${K.TAIL} ? 1.0 : 0.3;
+    vec2 c = vec2(vBody.x - ${RIDE.at[0].toFixed(3)}, vBody.y);
+    if (k == ${K.CAR} && vBody.z > ${(RIDE.at[1] + 0.7).toFixed(3)} && vBody.y < 1.42 && abs(n.y) < 0.6) {
+      // Its side: glass, the door's opening with its red seats, a line of
+      // light along the sill, the arches.
+      float glass = max(max(c.y - 1.325, 0.99 - c.y), max(-c.x - 1.86 + (c.y - 0.99) * 1.1, c.x - 0.52 + (c.y - 0.99) * 1.7));
+      col = mix(col, mix(${ink("#2b1636")}, ${ink("#8e3f86")}, step(abs(fract((c.x - c.y * 0.8) / 0.9) - 0.5), 0.08)), in_(glass));
+      float hole = block(c - vec2(0.68, 0.82), vec2(0.62, 0.5), 0.1);
+      col = line_(col, abs(hole) - 0.008);
+      float seat = min(block(c - vec2(0.42, 0.62), vec2(0.26, 0.12), 0.04), block(c - vec2(0.18, 0.88), vec2(0.07, 0.24), 0.04));
+      col = mix(col, ${ink("#240812")}, in_(hole));
+      col = mix(col, ${ink("#b5202f")}, in_(max(hole, seat)));
+      col = mix(col, ${ink("#ff5a7a")}, in_(max(abs(c.y - 0.34) - 0.012, abs(c.x) - 1.3)));
+      col = line_(col, min(length(vec2(c.x + 1.72, c.y - 0.345)), length(vec2(c.x - 1.78, c.y - 0.345))) - 0.42);
+      col = mix(col, ${ink("#7b2a44")}, in_(abs(c.y - 0.8 - 0.03 * c.x) - 0.007) * step(0.0, hole));
+    } else if (k == ${K.RING}) {
+      // The bands: picture run together into gold and white, always moving.
+      float a = atan(vBody.x - ${TOWER.at[0].toFixed(3)}, vBody.z - ${TOWER.at[1].toFixed(3)});
+      float g = grit(vec2(a * 1.6 + floor(uTime * 4.0) * 0.07, vBody.y * 13.0)) * 0.7 + grit(vec2(a * 4.3 - floor(uTime * 4.0) * 0.05, vBody.y * 31.0)) * 0.3;
+      col = mix(${ink("#ffc21c")}, ${ink("#fff6c4")}, step(0.5, g));
+      col = mix(col, ${ink("#ff9a2a")}, step(g, 0.3));
+      float edge = abs(fract((vBody.y - 0.5) / 1.8) * 1.8 - 0.6);
+      col = mix(col, ${ink("#ff5fc0")}, step(0.53, edge));
+      glow = 1.0;
+    } else if (k == ${K.DOOR}) {
+      // Its lining: a slant of shade, a seam round it, a pull.
+      col = mix(col, ${ink("#a81c2c")}, in_(c.y - 2.0 + (c.x - 0.6) * 0.9));
+      col = line_(col, min(abs(c.y - 1.62) - 0.008, abs(c.x - 0.36 - (c.y - 1.36) * 0.12) - 0.007));
+      col = line_(col, block(c - vec2(0.72, 1.5), vec2(0.16, 0.03), 0.02) - 0.008);
+      col = mix(col, ${ink("#e9c04a")}, in_(block(c - vec2(0.72, 1.5), vec2(0.16, 0.03), 0.02)));
+    } else if (k == ${K.DRUM}) {
+      float a = atan(vBody.x - ${TOWER.at[0].toFixed(3)}, vBody.z - ${TOWER.at[1].toFixed(3)});
+      col = mix(col, ${ink("#ff9fd6")}, step(0.62, hash12(vec2(floor(a * 7.0), floor(vBody.y * 6.0)))) * step(abs(fract(a * 7.0) - 0.5), 0.3) * step(abs(fract(vBody.y * 6.0) - 0.5), 0.25) * (1.0 - sun));
+    } else if (k == ${K.POOL}) {
+      vec2 g = vBody.xz - vec2(-0.6, -2.1);
+      float d = length(g / vec2(3.9, 3.7)) + (grit(g * 1.6) - 0.5) * 0.3 + (grit(g * 6.0) - 0.5) * 0.1;
+      if (d > 0.88 || sun > 0.5) discard;
+      vec3 near_ = length(g - vec2(-2.0, -1.4)) < 2.3 + grit(g * 2.0) * 0.5 ? ${ink("#d9962e")} : ${ink("#b02f86")};
+      col = mix(near_ * 0.5, near_, step(d, 0.66));
+      glow = 0.7;
+    }
+    if (sun < 0.5 && glow < 0.65) {
       vec3 v = normalize(uCam - vWorld);
       float d = 0.56 + dot(n, v) - max(dot(n, normalize(uSign - vWorld)), 0.0) * 1.05;
-      col = mix(col, ${ink("#ff5f86")}, in_(d) * (1.0 - smoothstep(0.16, 0.3, fwidth(d))));
+      col = mix(col, uNeon, in_(d) * (1.0 - smoothstep(0.16, 0.3, fwidth(d))));
     }
-    col = cityFog(col, vWorld, k == ${K.CYAN} ? 1.0 : 0.3);
+    col = cityFog(col, vWorld, glow);
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -255,23 +329,36 @@ export function crewAt(clock) {
       kiwi_torso: [-0.05 + 0.01 * w(5, 0.6), 0, 0], kiwi_head: [0.08, -0.2 + 0.45 * late, 0.03], kiwi_right: [0, 0, 0], kiwi_left: [0, 0, 0],
       pilar_torso: [0.02 + 0.03 * said * w(24), 0, 0.04], pilar_head: [-0.06 - 0.06 * said + 0.05 * said * w(30), -0.1 - 0.35 * said, 0.06 * w(6)], pilar_right: [-0.12 * said + 0.07 * said * w(26), 0, 0], pilar_left: [0, 0, 0.02 * w(6)],
     },
-    shut: [0, shut(3.4, 12.1, 21.3), shut(5.2, 16.4, 24.8), shut(2.2, 10.6, 19.7), 0],
+    shut: [0, shut(3.4, 12.1, 21.3), shut(5.2, 16.4, 24.8), shut(2.2, 10.6, 19.7), 0, 0],
   };
 }
 
-export function createCrew(scene, shared, { reduced = false } = {}) {
-  const geometry = crewModel();
+/** How Faraday stands at `clock`: hardly at all moved; he looks up the street,
+ *  and then at whoever is there. */
+export function faradayAt(clock) {
+  const t = ((clock % ROUND) + ROUND) % ROUND;
+  const w = (turns, off = 0) => Math.sin(((t / ROUND) * turns + off) * Math.PI * 2);
+  const away = spell(t, 6, 13, 1.4);
+  const shut = [4.1, 14.6, 15.1, 22.8].reduce((s, b) => Math.max(s, spell(t, b, b + 0.2, 0.08)), 0);
+  return {
+    turns: { faraday_torso: [0.008 * w(5), 0.02 * w(2), 0], faraday_head: [0.05 + 0.01 * w(5, 0.2), -0.06 - 0.62 * away, 0.02], faraday_right: [0.012 * w(5, 0.1), 0, 0], faraday_left: [0, 0, 0.008 * w(5)] },
+    shut: [0, 0, 0, 0, 0, shut],
+  };
+}
+
+function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key, sign, neon, reduced }) {
   const parts = PARTS.map(() => new THREE.Matrix4());
   const uniforms = {
     ...shared,
     uParts: { value: parts },
-    uHeads: { value: WHO.map((who) => new THREE.Vector3(...HEADS[who])) },
-    uShut: { value: new Array(WHO.length).fill(0) },
-    uKey: { value: new THREE.Vector3(0.36, 0.46, 0.8).normalize() },
-    uSign: { value: new THREE.Vector3(-13.6, 4.2, -191) },
+    uHeads: { value: ALL.map((n) => new THREE.Vector3(...HEADS[n])) },
+    uShut: { value: new Array(ALL.length).fill(0) },
+    uKey: { value: new THREE.Vector3(...key).normalize() },
+    uSign: { value: new THREE.Vector3(...sign) },
+    uNeon: { value: new THREE.Vector3(...pot(neon)) },
     uScreen: { value: new THREE.Vector2(1440, 900) },
   };
-  const figures = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
+  const drawn = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   const line = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms,
     side: THREE.BackSide,
@@ -285,31 +372,31 @@ export function createCrew(scene, shared, { reduced = false } = {}) {
       #include <colorspace_fragment>
     }`,
   }));
-  figures.name = figures.material.name = "crew";
-  line.name = line.material.name = "crew_line";
+  drawn.name = drawn.material.name = name;
+  line.name = line.material.name = `${name}_line`;
   line.onBeforeRender = (renderer) => renderer.getDrawingBufferSize(uniforms.uScreen.value);
   const group = new THREE.Group();
-  group.name = "crew_corner";
-  group.position.set(...CORNER.at);
-  group.rotation.y = CORNER.faces;
-  group.add(figures, line);
+  group.name = `${name}_spot`;
+  group.position.set(...spot.at);
+  group.rotation.y = spot.faces;
+  group.add(drawn, line);
   scene.add(group);
-  const places = Object.fromEntries(WHO.map((who) => {
-    const [along, out, turn] = STANDS[who];
-    return [who, new THREE.Matrix4().makeRotationY(turn).setPosition(along, 0, out)];
+  const places = Object.fromEntries(who.map((n) => {
+    const [along, out, turned] = stands[n];
+    return [n, new THREE.Matrix4().makeRotationY(turned).setPosition(along, 0, out)];
   }));
   const turn = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   const part = Object.fromEntries(PARTS.map((p, i) => [p, parts[i]]));
   const pose = (clock) => {
-    const { turns, shut } = crewAt(clock);
-    for (const who of WHO) {
-      part[`${who}_still`].copy(places[who]);
-      for (const name of ["torso", "head", "right", "left"]) {
-        const [x, y, z] = JOINTS[who][name];
-        const m = part[`${who}_${name}`].makeTranslation(x, y, z);
-        m.multiply(turn.makeRotationFromEuler(euler.set(...turns[`${who}_${name}`])));
-        m.multiply(turn.makeTranslation(-x, -y, -z)).premultiply(part[`${who}_${name === "torso" ? "still" : "torso"}`]);
+    const { turns, shut } = poseOf(clock);
+    for (const n of who) {
+      part[`${n}_still`].copy(places[n]);
+      for (const limb of ["torso", "head", "right", "left"]) {
+        const [x, y, z] = JOINTS[n][limb];
+        const m = part[`${n}_${limb}`].makeTranslation(x, y, z);
+        m.multiply(turn.makeRotationFromEuler(euler.set(...turns[`${n}_${limb}`])));
+        m.multiply(turn.makeTranslation(-x, -y, -z)).premultiply(part[`${n}_${limb === "torso" ? "still" : "torso"}`]);
       }
     }
     uniforms.uShut.value = shut;
@@ -325,8 +412,20 @@ export function createCrew(scene, shared, { reduced = false } = {}) {
     dispose() {
       scene.remove(group);
       geometry.dispose();
-      figures.material.dispose();
+      drawn.material.dispose();
       line.material.dispose();
     },
   };
 }
+
+export const createCrew = (scene, shared, { reduced = false } = {}) => figures(scene, shared, {
+  name: "crew", who: WHO, geometry: crewModel(), spot: CORNER, stands: STANDS, poseOf: crewAt, reduced,
+  key: [0.36, 0.46, 0.8], sign: [-13.6, 4.2, -191], neon: "#ff5f86",
+});
+
+/** Faraday, at the plaza's edge by his car, lit pink on one side by the ringed
+ *  tower and gold on the other. */
+export const createFaraday = (scene, shared, { reduced = false } = {}) => figures(scene, shared, {
+  name: "faraday", who: ["faraday"], geometry: faradayModel(), spot: PLAZA, stands: { faraday: [0, 0, 0] }, poseOf: faradayAt, reduced,
+  key: [0.86, 0.3, 0.42], sign: [PLAZA.at[0] - 3.4, 2.6, PLAZA.at[2] - 1.6], neon: "#ff3fae",
+});

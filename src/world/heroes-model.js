@@ -95,6 +95,21 @@ export function sheet() {
   };
   return {
     grid,
+    /** One flat face, its corners counter-clockwise from outside. */
+    flat(corners, k, p) {
+      const base = position.length / 3;
+      a.fromArray(corners[1]).sub(c.fromArray(corners[0]));
+      b.fromArray(corners[2]).sub(c);
+      a.cross(b).normalize();
+      for (const v of corners) {
+        position.push(...v);
+        normal.push(a.x, a.y, a.z);
+        kind.push(k);
+        part.push(p);
+        fold.push(0, 0);
+      }
+      for (let i = 1; i + 1 < corners.length; i++) index.push(base, base + i, base + i + 1);
+    },
     done() {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
