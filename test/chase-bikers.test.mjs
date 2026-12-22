@@ -318,6 +318,6 @@ test("they have words of their own to come and go with, and a key", () => {
       assert.ok(!HITS.includes(word) && !LIFTS.includes(word));
     }
   }
-  assert.equal(ROAM.fight, "Pick a fight");
+  assert.equal(ROAM.fight, "Fight");
   assert.ok(ROAM_CONTROLS.some((c) => c.keys.includes("B")));
 });

@@ -132,7 +132,7 @@ export default function Roam({ engineRef }) {
         ) : (
           <>
             <Keys keys={["W", "A", "S", "D"]} what={driving ? "Drive" : "Walk"} />
-            {driving && <span className="bd-roam-brake"><Keys keys={["Space"]} what="Brake" /></span>}
+            {driving && <Keys keys={["Space"]} what="Brake" />}
             <Keys keys={["Shift"]} what={driving ? ROAM.implant : "Run"} />
             {driving && <Keys keys={["B"]} what={ROAM.fight} />}
           </>
@@ -141,7 +141,7 @@ export default function Roam({ engineRef }) {
         {/* (At the wheel the bar is one row: R is in the ? panel.) */}
         {(!driving || state.pad) && <Keys keys={[state.pad ? "Y" : "R"]} what={ROAM.reset} />}
         {!state.pad && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
-        {driving && <Keys keys={[state.pad ? "↑" : "C"]} what={state.show ? ROAM.toChase : ROAM.toShow} />}
+        {driving && <Keys keys={[state.pad ? "↑" : "C"]} what={ROAM.camera} />}
         {!driving && !state.pad && <span className="bd-roam-key bd-dim">{state.locked ? ROAM.unlock : ROAM.look}</span>}
       </div>
       <div className="bd-roam-side">
