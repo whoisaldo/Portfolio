@@ -48,6 +48,7 @@ import {
   ToneMappingMode,
   VignetteEffect,
 } from "postprocessing";
+import { ROOF_INK } from "./roof-paint.js";
 
 const BRAINDANCE = /* glsl */ `
   uniform float uEnvelope;
@@ -417,6 +418,7 @@ const INK = /* glsl */ `
     ${Object.values(PAINTED_NOT).map(([a, b]) => `if (all(greaterThan(p, ${vec(a)})) && all(lessThan(p, ${vec(b)}))) return true;`).join("\n    ")}
     return false;
   }
+  ${ROOF_INK}
   float inkOver(float d) { return (1.0 - d * (1.0 - cameraNear / cameraFar)) / cameraNear; }
   float inkAt(vec2 uv) { return inkOver(readDepth(uv)); }
   vec3 inkBrush(vec3 here, vec2 uv) {
@@ -517,8 +519,14 @@ const INK = /* glsl */ `
     // under its bumpers is lost in its shadow, or its fins read as drips.)
     k *= 1.0 - fins;
     k *= 1.0 - own * step(0.4, inputColor.r) * step(4.0 * inputColor.g, inputColor.r);
+    // (On the page's rooftop, whose plant is near-black: teal, roof-paint.js.)
+    float off_ = 1.0 / near;
+    float roof = roofLine((uInkWorld * vec4((uv * 2.0 - 1.0 + uInkLens.zw) * uInkLens.xy * off_, -off_, 1.0)).xyz, uInkWorld[3].xyz, inputColor.rgb);
+    // (Only along the top of a thing, where the sky's light catches it: one
+    // line all the way round everything was a colouring book.)
+    roof *= mix(0.22, 1.0, smoothstep(0.015, 0.05, (far4.w - far4.z) / near));
     // (#0b0d24 on screen, after the tone map and the grade.)
-    outputColor.rgb = mix(outputColor.rgb, mix(vec3(0.0297, 0.0290, 0.0402), vec3(0.3064, 0.2860, 0.4515), pale), k);
+    outputColor.rgb = mix(outputColor.rgb, mix(mix(vec3(0.0297, 0.0290, 0.0402), ROOF_LINE, roof), vec3(0.3064, 0.2860, 0.4515), pale), k);
   }
 `;
 

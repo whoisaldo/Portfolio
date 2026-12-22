@@ -21,6 +21,7 @@ import { SPILL_RANGE } from "./spill.js";
 import { CEL_KEY } from "./cel-key.js";
 import { pot } from "./cel-paint.js";
 import { SHOP_FRONT } from "./shop-paint.js";
+import { ROOF_PAINT } from "./roof-paint.js";
 
 /** How many of the kit's lamps (lamp_<name>) the city lights with. */
 export const LAMPS = 12;
@@ -261,6 +262,9 @@ export const COMMON = /* glsl */ `
   // its district's light (a car), 2 all of it in its district's key.
   ${SUNLIGHT}
   ${SHOP_FRONT}
+  #ifndef attribute
+  ${ROOF_PAINT}
+  #endif
   vec3 celBands(vec3 albedo, vec3 light, vec3 world, float key) {
     if (uCel <= 0.0) return albedo * light;
     #ifndef attribute
@@ -270,6 +274,9 @@ export const COMMON = /* glsl */ `
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
     float v = max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
     if (key == 2.0 && uSun.x + uSun.y <= 0.0 && shopFront(world)) return mix(albedo * light, shopFrontPaint(v, world), uCel);
+    #ifndef attribute
+    if (key == 2.0 && uSun.x + uSun.y <= 0.0 && roofTop(world)) return mix(albedo * light, roofPaint(v, light, l, world), uCel);
+    #endif
     vec3 paint = albedo / v * clamp(pow(v * 10.0, 0.35), 0.45, 2.0);
     // (Santo Domingo's dark is deep brown: #1a1009 and #3f2a18.)
     float brown = key > 0.0 ? celSodium(world.xz) : 0.0;

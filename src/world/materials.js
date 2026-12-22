@@ -1924,6 +1924,9 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             col = tone * lum * uIntensity * breathe * (fall + 1.5 * tubeL) * (1.0 - 0.8 * cut) * (0.75 + 0.5 * fract(hv * 7.0));
           }
           col = celGlow(col, vWorld, 0.0);
+          // (A pool of a lamp's light laid on the page's rooftop, where next to
+          // none falls, is a patch of felt and not a hole.)
+          if (uCel > 0.0 && nn.y > 0.9 && max(vColor.r, max(vColor.g, vColor.b)) < 0.12 && roofTop(vWorld)) col = ROOF_FELT;
           col = cityFog(col, vWorld, 1.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
