@@ -174,6 +174,7 @@ export function createVehicle(nav) {
   // How far the last hit has still to turn the nose.
   let swung = 0;
   let apart = 1; // seconds since something ahead of it was touched
+  let fast = 0; // seconds it has been held fast with the engine pulling
   let letGo = false; // the throttle was, in the middle of a shove
   // (`body`: the car that moved it, if it was a car and not the map.)
   const p = { x: 0, z: 0, nx: 0, nz: 0, body: null };
@@ -210,6 +211,7 @@ export function createVehicle(nav) {
     car.shifting = car.throttle = car.slip = 0;
     car.press = car.spin = 0;
     apart = 1;
+    fast = 0;
     car.sliding = drifting = letGo = false;
     car.slope = car.camber = 0;
     vx = vz = wheel = yaw = surge = clutch = swung = 0;
@@ -461,6 +463,11 @@ export function createVehicle(nav) {
         car.touching = true;
         ahead = true;
       }
+      // Held fast between two of them it has no speed, whatever the engine
+      // gives it: else it would shoot out the moment it is free.
+      const going = Math.hypot(vx, vz);
+      fast = car.touching && going > 1 && Math.hypot(car.x - fromX, car.z - fromZ) < 0.2 * going * h ? fast + h : 0;
+      if (fast > 0.15) vx = vz = 0;
       // Leaning on it, and then for as long as one it shoves is in its way.
       apart = ahead ? 0 : apart + h;
       const shoving = nav.shoving?.();

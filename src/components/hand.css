@@ -281,6 +281,11 @@
   #root [data-shell] .hand-progress > div { background: var(--hue); }
 
   /* ---- the index down the right edge ----------------------------------------- */
+  /* (Over the page's first picture it waits until it is reached for: it lay
+     across the street's biggest sign there, and the top of the page is no
+     news.) */
+  #root [data-shell] .hand-rail { transition: opacity 0.2s; }
+  #root [data-shell] .hand-rail[data-section="hero"]:not(:hover, :focus-within) { opacity: 0; }
   #root [data-shell] .hand-rail button { gap: 0.6rem; }
   #root [data-shell] .hand-rail button > span:first-child { padding: 0.25rem 0.6rem; font-weight: 700; }
   #root [data-shell] .hand-rail button > span:last-child { width: 14px; height: 8px; background: #c3c8dc; box-shadow: 0 0 0 3px var(--ink); transition: none; }
