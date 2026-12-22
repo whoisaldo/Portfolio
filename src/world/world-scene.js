@@ -32,6 +32,7 @@ import { preloadLogos } from "./logos.js";
 import { createCover } from "./cover.js";
 import { createKoi, preloadKoi } from "./koi.js";
 import { createPlazaKoi } from "./plaza-koi.js";
+import { createNcart } from "./ncart.js";
 import { createCrowd } from "./crowd.js";
 import { figuresAhead } from "./crowd-people.js";
 import { createSteam } from "./steam.js";
@@ -299,6 +300,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let shafts = null;
   let koi = null;
   let plazaKoi = null;
+  let ncart = null;
   let cover = null;
   let crowd = null;
   let steam = null;
@@ -466,6 +468,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     steam?.setLights(c.roofLights);
     resize();
     plazaKoi = createPlazaKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // The hanging train over the avenue: the desktop's city only.
+    if (tier === "high") ncart = createNcart(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     await maybeYield();
     if (disposed) return c;
     // (load: the post chain's own programs first, while the GPU has nothing
@@ -1062,6 +1066,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     searchlights?.update(directed ? !!directed.searchlights : stage.view !== "page", shared.uHaze.value);
     koi?.update(flow);
     plazaKoi?.update();
+    ncart?.update();
     traffic?.update(flow, env.traffic);
     city?.boards.update(dt, activeBoard());
     city?.towers.update(dt, activeTowers());
@@ -2624,6 +2629,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     shafts?.dispose();
     koi?.dispose();
     plazaKoi?.dispose();
+    ncart?.dispose();
     crowd?.dispose();
     steam?.dispose();
     searchlights?.dispose();
