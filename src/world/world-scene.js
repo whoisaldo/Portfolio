@@ -50,6 +50,7 @@ import { createTraffic, makeTrafficAhead } from "./traffic.js";
 import { createCar } from "./car.js";
 import { createClearance } from "./clearance.js";
 import { createShafts } from "./shafts.js";
+import { celRoom } from "./garage-lighting.js";
 import { createGaragePaintBatch } from "./garage-paint-batch.js";
 import { createGarageVisit, createGarageCollision, createGaragePresentation, createGarageUploadPump, createGarageBuildQueue, cullGarageObjects, garageLights } from "./garage.js";
 import { LIGHT_BOUNDS } from "./spill.js";
@@ -273,6 +274,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const shared = createSharedUniforms(THREE);
   // Drawn as cel animation (glsl.js celLit, post.js): the braindance's city.
   shared.uCel.value = cel ? 1 : 0;
+  celRoom.value = shared.uCel.value;
 
   let city = null;
   let shots = null;
@@ -352,7 +354,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // (The kit's glass is an instanced mesh of one, where it stands: city.js.)
     clearance = createClearance(c.root, LIGHT_BOUNDS, (o) => (o.isInstancedMesh && !o.name.startsWith("kit_")) || o.isBaked || /^(moon_disc|holo_figure)/.test(o.name));
     visit = createGarageVisit(c.anchors);
-    shots = createShots(c.anchors, clearance, { visit: visiting, reduced });
+    shots = createShots(c.anchors, clearance, { visit: visiting, reduced, cel });
     const keepOut = [...c.anchors].filter(([n]) => n.startsWith("anchor_mega_")).map(([, a]) => {
       const r = (a.extras?.size ?? 50) / 2;
       return [a.position.x - r, a.position.z - r, a.position.x + r, a.position.z + r];
@@ -1114,7 +1116,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       for (const r of city.roadMaterials) r.setReflection(null);
     }
     // No DOM measurements or glass blur while the film hides the page.
-    if (stage.mode === "cinematic" && !directed && cineLast < HANDOFF) post.glass.count = 0;
+    // (Drawn as cel, the page's panes are flat: nothing is frosted.)
+    if (cel || (stage.mode === "cinematic" && !directed && cineLast < HANDOFF)) post.glass.count = 0;
     else glass.update(width, height);
     // A frame the page's own loop did not pose has no shutter, and the next
     // one that does starts from it.

@@ -521,8 +521,7 @@ export async function createGarage(named, shared, { reduced = false, reflectLaye
     pauseMedia,
     allowMonitor(on) {
       monitorAllowed = on;
-      if (on) screenLoaders.forEach((load) => void load());
-      else pauseMedia();
+      if (!on) pauseMedia();
     },
     /**
      * `position` is the stage position, `garage` the garage's own index in
@@ -530,6 +529,9 @@ export async function createGarage(named, shared, { reduced = false, reflectLaye
      * door where it was.
      */
     update(dt, position, garage) {
+      // The monitor's still comes when the reader is a section and a half
+      // away, not with the page.
+      if (monitorAllowed && screenLoaders.length && (garage < 0 || Math.abs(position - garage) < 1.5)) screenLoaders.splice(0).forEach((load) => void load());
       const showMonitor = monitorAllowed && !reduced && garage >= 0 && Math.abs(position - garage) < 1;
       if (monitorVideo && showMonitor) {
         if (!monitorVideo.src) monitorVideo.src = `${import.meta.env.BASE_URL}scenes/garage/moon-braindance.mp4`;

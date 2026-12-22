@@ -55,7 +55,7 @@ export default function Contact() {
           transition={{ duration: 0.7 }}
           className="grid gap-x-10 gap-y-6 lg:grid-cols-12 rail-clear"
         >
-          <div className="lg:col-span-2 lg:pt-3">
+          <div className="on-city self-start justify-self-start lg:col-span-2 lg:mt-3">
             <p className="mono-label text-volt mb-3">06</p>
             <Glitch as="h2" className="mono-label text-primary block">
               Contact
@@ -67,12 +67,12 @@ export default function Contact() {
               href={`mailto:${primary.value}`}
               className="group inline-block max-w-full"
             >
-              <span className="font-display uppercase font-semibold text-primary text-xl sm:text-3xl lg:text-4xl xl:text-5xl leading-[1.05] tracking-tight break-words transition-colors duration-200 group-hover:text-volt">
+              <span className="ink-type font-display uppercase font-semibold text-primary text-xl sm:text-3xl lg:text-4xl xl:text-5xl leading-[1.05] tracking-tight break-words transition-colors duration-200 group-hover:text-volt">
                 <span className="ink-underline">{primary.value}</span>
               </span>
             </a>
 
-            <p className="prose-dark mt-7 max-w-[54ch]">
+            <p className="on-city prose-dark mt-7 max-w-[54ch]">
               Best place to reach me. Based in {profile.base}.
             </p>
           </div>

@@ -93,6 +93,34 @@ export function fixturesFrom(source) {
 // WebGL gathers lights per camera, not per mesh layer. The car materials
 // consume the city's moving directional/hemisphere road lights and fixed
 // area/spot workshop lights with a separate handoff uniform per car.
+// 1 where the city is drawn as cel animation (world-scene.js sets it with
+// the city's own uCel): the cars in the workshop are painted flat there.
+export const celRoom = { value: 0 };
+
+// A car in the room in that hand: its own paint in three flat values, by
+// which way the panel faces; the long lamp over its bay held in it as one
+// hard shape; and where a panel turns away from the eye, a thin edge in the
+// colour of the wall behind it, cyan to the north and red to the south.
+const CEL_ROOM = /* glsl */ `
+  if (celRoom * garageInside > 0.0) {
+    vec3 at = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
+    vec3 eye = normalize(at - cameraPosition);
+    vec3 n = inverseTransformDirection(normal, viewMatrix);
+    float v = max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 1e-4);
+    vec3 paint = diffuseColor.rgb / v * clamp(pow(v * 10.0, 0.35), 0.3, 1.6);
+    float facing = n.y * 0.75 - n.x * 0.3 + abs(n.z) * 0.18;
+    vec3 flatPaint = paint * mix(vec3(0.020, 0.021, 0.032), vec3(0.074, 0.078, 0.104), smoothstep(0.03, 0.05, facing));
+    flatPaint = mix(flatPaint, paint * vec3(0.205, 0.212, 0.262), smoothstep(0.52, 0.54, facing));
+    vec3 held = reflect(eye, n);
+    vec2 lamp = (at + held * (5.45 - at.y) / max(held.y, 1e-3)).xz - vec2(463.0, at.z > -218.5 ? -215.0 : -222.0);
+    float shine = step(0.05, held.y) * step(abs(lamp.x), 2.6) * step(abs(lamp.y + lamp.x * 0.12), 0.42) * step(0.012, v);
+    flatPaint = mix(flatPaint, vec3(0.86, 0.9, 1.0), shine);
+    float edge = smoothstep(0.86, 0.875, 1.0 + dot(eye, n)) * step(-0.35, n.y) * step(0.012, v);
+    flatPaint = mix(flatPaint, n.z < 0.0 ? vec3(0.10, 0.78, 0.92) : vec3(0.95, 0.10, 0.30), edge);
+    outgoingLight = mix(outgoingLight, flatPaint + totalEmissiveRadiance, celRoom * garageInside);
+  }
+  #include <opaque_fragment>`;
+
 export function scopeCarLighting(root, inside) {
   const materials = new Set();
   root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial || m.isMeshLambertMaterial) materials.add(m); });
@@ -109,9 +137,11 @@ export function scopeCarLighting(root, inside) {
         .replace("getSpotLightInfo( spotLight, geometryPosition, directLight );", "getSpotLightInfo( spotLight, geometryPosition, directLight );\n directLight.color *= garageInside;")
         .replace("rectAreaLight = rectAreaLights[ i ];", "rectAreaLight = rectAreaLights[ i ];\n rectAreaLight.color *= garageInside;")
         .replace("getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )", "(1.0 - garageInside) * getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )");
-      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float garageInside;").replace("#include <lights_fragment_begin>", begin);
+      shader.uniforms.celRoom = celRoom;
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float garageInside;\nuniform float celRoom;").replace("#include <lights_fragment_begin>", begin);
+      if (!this.transparent) shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", CEL_ROOM);
     };
-    material.customProgramCacheKey = () => `${key}:garage-light-scope-v1`;
+    material.customProgramCacheKey = () => `${key}:garage-light-scope-v2:${material.transparent}`;
     material.needsUpdate = true;
   }
 }

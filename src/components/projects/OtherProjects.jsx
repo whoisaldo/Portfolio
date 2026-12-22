@@ -42,10 +42,10 @@ export default function OtherProjects({ projects, startIndex = 0 }) {
         <h2 className="font-display uppercase text-primary text-2xl md:text-3xl font-semibold">
           Also
         </h2>
-        <span className="mono-label text-dim">
+        <span className="on-city mono-label text-dim">
           coursework · experiments · tools
         </span>
-        <span className="mono-micro text-faint tabular-nums ml-auto">
+        <span className="on-city mono-micro text-faint tabular-nums ml-auto">
           {String(projects.length).padStart(2, "0")}
         </span>
       </div>

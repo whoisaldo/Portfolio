@@ -91,7 +91,7 @@ export default function Stack() {
         <motion.header {...reveal} transition={{ duration: 0.6 }} className="rail-clear">
           <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
             <div>
-              <p className="mono-label text-volt mb-4">04 // Stack</p>
+              <p className="on-city mono-label text-volt mb-4">04 // Stack</p>
               <Glitch
                 as="h2"
                 className="font-display uppercase text-display-1 text-primary block"

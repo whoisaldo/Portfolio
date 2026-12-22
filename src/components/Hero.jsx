@@ -71,7 +71,7 @@ export default function Hero() {
               initial="initial"
               animate={state}
               transition={{ duration: 0.8, delay: 0.12, ease: [0.16, 0.9, 0.25, 1] }}
-              className="font-display font-medium uppercase text-muted max-w-[26ch]"
+              className="on-city font-display font-medium uppercase text-muted max-w-[26ch]"
               style={{ fontSize: "clamp(1.05rem, 1.9vw, 1.6rem)", lineHeight: 1.3, letterSpacing: "0.02em" }}
             >
               {profile.line}
@@ -170,7 +170,7 @@ export default function Hero() {
                   Résumé
                 </Panel>
 
-                <div className="flex items-center gap-5 sm:ml-4">
+                <div className="on-city flex items-center gap-5 sm:ml-4">
                   <a
                     href={links.github}
                     target="_blank"
@@ -264,7 +264,7 @@ export default function Hero() {
                 "01 / 07" because there are seven of them and the reading order
                 is non-obvious in a column layout. There is exactly one
                 photograph in the hero, so a "01" beside it counts nothing. */}
-            <figcaption className="mt-3 mono-micro text-dim">
+            <figcaption className="on-city mt-3 mono-micro text-dim">
               {portrait.caption}
             </figcaption>
           </motion.figure>

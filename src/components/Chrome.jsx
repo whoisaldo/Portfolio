@@ -145,7 +145,7 @@ export default function Chrome() {
           onClick={toggleSound}
           aria-pressed={sound}
           aria-label={sound ? "Turn sound off" : "Turn sound on"}
-          className="p-2 text-faint transition-colors duration-200 hover:text-volt
+          className="on-city p-2 text-faint transition-colors duration-200 hover:text-volt
                      focus-visible:text-volt"
         >
           {sound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
