@@ -332,9 +332,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let shelterBox = null;
 
   let clearance = null;
-  // Nothing on a roof before the roof (props.js, ground).
+  // Nothing and nobody on a roof before the roof (props.js, ground).
   const standOn = () => {
-    if (tier === "high") city?.props.ground(streamed ? null : (x, z) => clearance.at(x, z));
+    if (tier !== "high") return;
+    const height = streamed ? null : (x, z) => clearance.at(x, z);
+    city?.props.ground(height);
+    crowd?.ground(height);
   };
   let lightIn = false;
   const isIntroPlaying = () => typeof document !== "undefined" && document.documentElement.dataset.intro === "true";
@@ -447,6 +450,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       traffic,
       visibleSphere: c.visibility.testSphere,
     });
+    standOn();
   };
   const startDeferredCrowd = async () => {
     if (crowdTimer !== null) {

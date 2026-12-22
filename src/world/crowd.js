@@ -2513,6 +2513,8 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // Everyone, and each draw's own list of them, packed again as it changes.
   // Nobody until the street furniture's file is in (it is the city's own,
   // fetched before any of this is made): who sits where waits on the benches.
+  // How high the city is so far (ground, below), while it is coming in.
+  let built = null;
   let people = { data: new Float32Array(0), count: 0, rows: 0, paves: [], standing: 0, crossers: [] };
   let crossing = null;
   let drawn = [];
@@ -2673,6 +2675,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
         if (out) continue;
       }
       if (visibleSphere && !visibleSphere(x, y + 1, z, 2.6)) continue;
+      if (built && y > 3 && built(x, z) < y - 2) continue;
       const top = y + 1.8 * data[o + 8];
       const dx = x - cam.x;
       const dz = z - cam.z;
@@ -2783,6 +2786,12 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     update(camera) {
       eye = camera;
       refresh();
+    },
+    /** How high the city is so far, height(x, z), as the props are told
+     *  (props.js, ground): nobody on a roof or a deck before it is there. */
+    ground(height = null) {
+      built = height;
+      last.fill(NaN);
     },
     /** (load) The people's light, if a bake of it is under way, finished now
      *  (crowd-light.js, finish). */
