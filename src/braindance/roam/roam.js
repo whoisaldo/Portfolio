@@ -36,6 +36,7 @@ import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
 import { createDirector } from "./director.js";
 import { createPasses } from "./passes.js";
+import { createOverhead } from "./overhead.js";
 import { createMarks } from "./marks.js";
 import { createSmoke } from "./smoke.js";
 import { createWalker, BODY } from "./walker.js";
@@ -188,9 +189,29 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // The two who come after it.
   const bikers = createChaseBikers({ parts, nav, graph, yielding, reduced });
   const passes = createPasses({ picture, crunch, reduced });
+  // A hard one, seen from over the road. (`roadAt`: the way the nearest lane
+  // runs, or null.)
+  const roadAt = (x, y, z) => {
+    let near = 100;
+    let way = null;
+    for (const lane of lanes) {
+      const d = (lane.x - x) ** 2 + (lane.z - z) ** 2 + ((lane.y - y) * 4) ** 2;
+      if (d < near) [near, way] = [d, lane.heading];
+    }
+    return way;
+  };
+  const overhead = createOverhead({ parts, picture, nav, sparks, crunch, roadAt, reduced });
+  /** Back from over the road to the player's own camera, now. */
+  const land = () => {
+    overhead.stop();
+    sparks.broaden(1);
+    sparks.clear();
+    lens().reset();
+  };
   await picture.warm(parts.renderer).catch(() => {});
   await bikers.warm(parts.renderer).catch(() => {});
   await sandevistan.load({ car: parts.car?.car, scene: parts.scene, renderer: parts.renderer }).catch(() => {});
+  await overhead.warm(parts.renderer).catch(() => {});
   // The seconds of this frame the S4 moves for, and the world.
   let moving = 0;
   let worldly = 0;
@@ -212,6 +233,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     sandevistan.clear();
     zip.set(false);
     chase.aside(false);
+    overhead.clear();
+    sparks.broaden(1);
   };
   const showTracks = (shown) => {
     for (const drawn of [marks, smoke]) if (drawn) drawn.mesh.visible = shown;
@@ -220,8 +243,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     quiet();
   };
   /** What this frame's driving struck: seen, heard and felt. */
-  const struck = (step, pose, slow) => {
+  const struck = (step, pose, slow, garage) => {
     const { hit } = car;
+    const [vx, vz] = [player.vx, player.vz]; // as it was going until now
     knocked += step;
     vehicle.velocity(velocity);
     // Rubbing along something, and for a moment after (off it and on it
@@ -243,6 +267,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       knocked = 0;
       const k = clamp((hit.closing - 2.5) / 26, 0, 1);
       crunch.hit(k);
+      overhead.hit(hit, car, Math.hypot(vx, vz), vx, vz, { afoot: mode === "walk", photo: bd.mode === "photo", garage, sandevistan: fanned });
       // The way across the picture, and which side of the S4 the hit is
       // seen on.
       const lx = pose.target.x - pose.position.x;
@@ -258,9 +283,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const far = deep(hit) / Math.max(1, deep(car));
       const out = far > 1.1 ? clamp((across(car) + 1.15) * far - across(hit), 0, 2.6) : 0;
       const seen = { x: hit.x + ax * out, y: hit.y, z: hit.z + az * out };
-      if (hit.closing > 4.5) sparks.strike(seen, hit.nx, hit.nz, k, velocity.x, velocity.z);
+      if (overhead.on) sparks.burst(hit.x, car.y + 0.9, hit.z, overhead.back, 0.4);
+      else if (hit.closing > 4.5) sparks.strike(seen, hit.nx, hit.nz, k, velocity.x, velocity.z);
       lens().kick(hit.nx, hit.nz, 0.15 + 0.85 * clamp(hit.closing / 18, 0, 1));
-      if (beats.hit(hit.closing)) {
+      if (!overhead.on && beats.hit(hit.closing)) {
         // White, or for the hardest of them red.
         red = hit.closing > 26;
         smoke?.puff(seen.x + ax * 0.9, car.y, seen.z + az * 0.9, ax, az, 3, 1.1);
@@ -278,7 +304,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const out = stance.s.side;
       for (const d of [1.4, -1.4]) smoke?.puff(car.x + fx * d + fz * out * 0.9, car.y, car.z + fz * d - fx * out * 0.9, fz * out, -fx * out, 3, 0.85);
     }
-    sparks.frame(slow, scraping ? touch : null, rub, velocity.x, velocity.z);
+    const thrown = overhead.scrape(car);
+    sparks.frame(slow, thrown ?? (scraping ? touch : null), thrown ? 1 : rub, velocity.x, velocity.z);
   };
   /** What the bikers did in a frame: a word as they come and as they are
    *  lost, and their one blow each time one draws level. */
@@ -310,6 +337,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const input = { throttle: 0, brake: 0, steer: 0, hand: false };
   // What a controller or the glass holds (the `analog` below).
   const pushed = { ...REST };
+  const raised = {};
   const parked = { throttle: 0, brake: 0, steer: 0, hand: true };
   const stride = { ahead: 0, side: 0, run: false };
   const keys = new Set();
@@ -418,6 +446,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       }
       mode = "walk";
       jolt = reduced ? 0 : 0.5;
+      if (overhead.on) land();
       passes.clear();
       set({ roam: "walk" });
     } else if (nearCar()) {
@@ -465,7 +494,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
      *  tenth of it for a moment after a hard hit, or a twelfth while the
      *  Sandevistan is on. Once a frame, before `frame`. */
     pace(dt) {
-      const step = beats.step(dt);
+      const step = overhead.pace(dt, beats.step(dt));
       const held = keys.has("ShiftLeft") || keys.has("ShiftRight") || pushed.implant;
       const said = bd.mode === "photo" ? "" : sandevistan.step(dt, { held, can: mode === "drive", hit: beats.impact });
       const { charge } = sandevistan;
@@ -473,6 +502,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         fanned = !fanned;
         if (bd.show) lens().reset();
       }
+      if (overhead.on && (said === "on" || bd.mode === "photo")) land();
       if (said) {
         zip.set(said === "on");
         chase.aside(said === "on", car);
@@ -502,6 +532,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       vehicle.place(spawn.at[0], spawn.at[2], spawn.yaw ?? Math.PI, spawn.at[1]);
       mode = "drive";
       showTracks(true);
+      overhead.fresh();
       chase.reset();
       bikers.enter(car);
       set({ roam: "drive", show: false, district: districtAt(car.x, car.z), prompt: "" });
@@ -550,7 +581,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         // The car waits where it was left, brake on.
         vehicle.step(step, parked);
         stance.frame(step, car, false);
-        struck(step, pose, slow);
+        struck(step, pose, slow, false);
         stride.ahead = larger(ahead, pushed.throttle - pushed.brake);
         stride.side = -larger(left, pushed.steer);
         stride.run = held("ShiftLeft", "ShiftRight");
@@ -566,20 +597,32 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
         vehicle.velocity(velocity);
         const cars = yielding?.around(car.x, car.z, car.y, 60) ?? [];
-        // (Nothing whips past in a city that stands still.)
-        if (fanned) passes.clear();
-        const by = fanned ? [] : passes.watch(step, car, velocity.x, velocity.z, cars, 5.2, bd.show);
-        spec.roll = lens().frame(still ? dt : step, car, pose, lens() === director ? { cars, velocity, lift: stance.s.up, lean: passes.lean, still } : still);
+        if (!still && !beats.impact && overhead.begin(car, velocity.x, velocity.z, bd.light)) {
+          sparks.broaden(1.9);
+          shouts.clear();
+          smoke?.clear();
+          yielding?.throw(car.hit.x, car.hit.y, car.hit.z);
+        }
+        if (!still) overhead.wait(dt);
+        const above = overhead.on;
+        // (Nothing whips past in a city that stands still, or from over it.)
+        if (fanned || above) passes.clear();
+        const by = fanned || above ? [] : passes.watch(step, car, velocity.x, velocity.z, cars, 5.2, bd.show);
+        if (above && (spec.garage.active || !overhead.frame(dt, car, velocity.x, velocity.z, pose))) land();
+        spec.roll = overhead.on ? 0 : lens().frame(still ? dt : step, car, pose, lens() === director ? { cars, velocity, lift: stance.s.up, lean: passes.lean, still } : still);
         passes.show(step, car, by, pose);
-        struck(step, pose, slow);
+        struck(step, pose, slow, spec.garage.active);
       }
+      overhead.draw(slow);
       vehicle.velocity(velocity);
       bikers.frame(slow, still ? 0 : dt, { car, vx: velocity.x, vz: velocity.z, pose, allowed: !afoot && !spec.garage.active && Math.hypot(car.x - bay.x, car.z - bay.z) > 45 });
       fought(pose);
-      marks.frame(step, car);
-      smoke?.frame(slow, car);
+      // (Its tail is in the air: neither rubber nor smoke comes off it.)
+      const tyres = overhead.on ? Object.assign(raised, car, { sliding: false }) : car;
+      marks.frame(step, tyres);
+      smoke?.frame(slow, tyres);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
-      const drawn = ride.frame(car, stance.s);
+      const drawn = ride.frame(car, stance.s, overhead.on ? overhead.matrix : null);
       // (The road's painted strokes are drawn out by speed: not in this.)
       drawn.v *= 1 - sandevistan.charge.k;
       parts.car?.free(step, drawn);
@@ -589,13 +632,13 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const pace = Math.hypot(car.v, car.slide);
       if (pace > 1) ahead3.set(car.x + (velocity.x / pace) * 400, car.y + 1.1, car.z + (velocity.z / pace) * 400);
       picture.frame(step, {
-        speed: afoot || reduced || sandevistan.charge.k > 0 ? 0 : pace,
+        speed: afoot || reduced || overhead.on || sandevistan.charge.k > 0 ? 0 : pace,
         to: ahead3,
         impact: beats.impact && !still,
         red,
         at: car.hit,
         car,
-        drawn: sparks.shown || shouts.shown || passes.shown,
+        drawn: sparks.shown || shouts.shown || passes.shown || overhead.shown,
         plain: bd.layer === "visual",
       });
       car.cut = false;
@@ -645,6 +688,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
      * B (the bikers, at once).
      */
     key(code, down, repeat = false) {
+      // (Over the road, either only cuts back.)
+      if (overhead.on && (code === "Escape" || code === "KeyC")) {
+        if (down && !repeat) land();
+        return true;
+      }
       if (code === "KeyB") {
         if (down && !repeat && mode === "drive") bikers.call();
         return true;
@@ -666,6 +714,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     toggleCar,
     toggleShow,
     director,
+    overhead,
     passes,
     /** The car put down at (x, z) facing `heading` (the playtest's routes
      *  begin where it sets it). False, and nothing done, if it would not
@@ -731,6 +780,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       sparks.dispose();
       shouts.dispose();
       passes.dispose();
+      overhead.dispose();
       crunch.dispose();
       zip.dispose();
       ride.dispose();
