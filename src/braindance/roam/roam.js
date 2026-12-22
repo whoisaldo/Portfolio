@@ -37,6 +37,7 @@ import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
 import { createCapri } from "./capri.js";
 import { createRooftop } from "./rooftop.js";
+import { ENDS, LEAD, NEAR, SLOW, createSlam, theArrival } from "./smasher-cuts.js";
 import { createDirector } from "./director.js";
 import { createPasses } from "./passes.js";
 import { createOverhead } from "./overhead.js";
@@ -57,6 +58,7 @@ import { createChaseBikers } from "./chase-bikers.js";
 import { ROAM, nextLight } from "./words.js";
 import { CORNER, PLAZA } from "../../world/crew-places.js";
 import { POST } from "../../world/ncpd-places.js";
+import { FALL, WAKES } from "../../world/smasher.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
 // (a conditional request: a rebuilt city never meets a stale map of itself).
@@ -201,6 +203,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   parts.renderer.initTexture(capri.sheet);
   const crunch = createCrunch(audio);
   const zip = createZip(audio);
+  const slam = createSlam(audio);
   const tearing = createStatic(audio);
   // The two who come after it.
   const bikers = createChaseBikers({ parts, nav, graph, yielding, audio, reduced });
@@ -475,7 +478,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     drive();
     jolt = reduced ? 0 : 0.7;
   };
-  const toggleRoof = () => {
+  const toggleRoof = (way) => {
     if (roof.on) roof.stop();
     else {
       if (overhead.on) land();
@@ -483,12 +486,37 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       passes.clear();
       stopping = false;
       if (document.pointerLockElement) document.exitPointerLock?.();
-      roof.go();
+      roof.go(way?.cuts ? way : undefined);
     }
     lens().reset();
     keys.clear();
-    set({ roof: roof.on, locked: false });
+    set({ roof: roof.on && (roof.theirs || "court"), locked: false });
     jolt = reduced ? 0 : 0.5;
+  };
+  // Adam Smasher comes down off the tower when the player comes near his
+  // court: slowly or on foot, and the picture is taken from them to see it;
+  // past at speed, and he lands beside them.
+  let shown = 0; // what of it is behind them: 1 the hit, 2 his name
+  const smasherComes = (x, z, afoot, pace) => {
+    const him = parts.smasher;
+    if (!him) return;
+    if (him.here) {
+      if (shown < 1 && him.since > FALL) {
+        shown = 1;
+        jolt = reduced ? 0 : 0.8;
+      }
+      if (shown < 2 && him.since > WAKES) {
+        shown = 2;
+        toast("hint", "Adam Smasher", "Arasaka's. Whatever is left of the man is behind that mask.", 7000);
+      }
+      if (roof.on && !roof.theirs && him.since > ENDS) toggleRoof();
+      return;
+    }
+    if (!him.ready || roof.on || overhead.on || sandevistan.charge.on || Math.hypot(x - him.at[0], z - him.at[2]) > (afoot ? NEAR.foot : NEAR.car)) return;
+    const cut = !reduced && !bikers.on && (afoot || pace < SLOW);
+    him.arrive(cut ? LEAD : 0);
+    if (!reduced) slam.play(cut ? LEAD : 0);
+    if (cut) toggleRoof(theArrival);
   };
   const toggleShow = () => {
     if (mode !== "drive") return;
@@ -731,7 +759,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const out = mode === "walk" || roof.on;
       parts.car?.riders?.(step, out ? null : car);
       parts.heroes?.away(!out);
-      if (roof.on && roof.frame(still ? 0 : dt, parts.shared.uTime.value, pose)) jolt = reduced ? 0 : 0.18;
+      if (!still) smasherComes(player.x, player.z, mode === "walk", Math.hypot(car.v, car.slide));
+      if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
       sandevistan.frame(still ? 0 : dt, slow);
       shouts.frame(step, pose);
       const pace = Math.hypot(car.v, car.slide);
@@ -914,6 +943,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       overhead.dispose();
       crunch.dispose();
       zip.dispose();
+      slam.dispose();
       tearing.dispose();
       ride.dispose();
       picture.clear();
