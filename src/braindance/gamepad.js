@@ -20,6 +20,7 @@ export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], 
   let holding = false;
   let door = false;
   let road = false;
+  let show = false;
   const letGo = () => {
     if (holding) roam()?.analog();
     holding = false;
@@ -41,6 +42,7 @@ export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], 
         seen = pad.index;
         door = now.door;
         road = now.road;
+        show = now.show;
       }
       const pushed = now.throttle > 0 || now.brake > 0 || now.steer !== 0 || now.hand;
       if (pushed) {
@@ -48,11 +50,13 @@ export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], 
         holding = true;
       } else letGo();
       if (now.lookX || now.lookY) player.drag(now.lookX * SWING * dt, now.lookY * SWING * dt);
-      if (pushed || now.lookX || now.lookY || now.door || now.road) onUse(true);
+      if (pushed || now.lookX || now.lookY || now.door || now.road || now.show) onUse(true);
       if (!still && now.door && !door) player.toggleCar();
       if (!still && now.road && !road) player.reset();
+      if (!still && now.show && !show) player.toggleShow();
       door = now.door;
       road = now.road;
+      show = now.show;
     },
     letGo,
   };

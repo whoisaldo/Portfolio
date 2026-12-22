@@ -122,6 +122,7 @@ export default function Roam({ engineRef }) {
         )}
         {state.prompt && <Keys keys={[state.pad ? "B" : "F"]} what={{ in: ROAM.getIn, far: ROAM.getInFar, stop: ROAM.stopping, none: ROAM.noRoom }[state.prompt] ?? ROAM.getOut} />}
         <Keys keys={[state.pad ? "Y" : "R"]} what={ROAM.reset} />
+        {driving && <Keys keys={[state.pad ? "↑" : "C"]} what={state.show ? ROAM.toChase : ROAM.toShow} />}
         {!driving && !state.pad && <span className="bd-roam-key bd-dim">{state.locked ? ROAM.unlock : ROAM.look}</span>}
       </div>
       <div className="bd-roam-side">

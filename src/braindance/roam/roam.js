@@ -17,7 +17,8 @@
 // What happens when the S4 meets something is spread over a few files: the
 // sums (collide.js, vehicle.js, yield.js), how long the picture stops for it
 // (beats.js), and what is drawn and heard of it (picture.js, sparks.js,
-// shouts.js, smoke.js, crunch.js). `frame` below is where they meet.
+// shouts.js, smoke.js, crunch.js). `frame` below is where they meet. A car
+// that only just misses is passes.js's.
 //
 // Its own chunk, fetched once the braindance is up, with the map and the
 // builder's exports (the anchors, the road graph, the districts), so that G
@@ -29,6 +30,8 @@ import { PACKS } from "../../world/city.js";
 import { loadNav, CAR, WALK } from "./nav.js";
 import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
+import { createDirector } from "./director.js";
+import { createPasses } from "./passes.js";
 import { createMarks } from "./marks.js";
 import { createSmoke } from "./smoke.js";
 import { createWalker, BODY } from "./walker.js";
@@ -156,6 +159,9 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
   const vehicle = createVehicle(withCars(true));
   const car = vehicle.car;
   const chase = createChase(nav, { reduced });
+  // C: the show's camera in its place (director.js).
+  const director = createDirector(nav, { reduced });
+  const lens = () => (bd.show ? director : chase);
   // What it leaves on the road: rubber, and smoke (none with reduced motion).
   const marks = createMarks(parts.scene);
   const smoke = reduced ? null : createSmoke(parts.scene);
@@ -168,6 +174,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
   const sparks = createSparks(picture);
   const shouts = createShouts(picture);
   const crunch = createCrunch(audio);
+  const passes = createPasses({ picture, crunch, reduced });
   await picture.warm(parts.renderer).catch(() => {});
   let moving = 0; // the seconds of this frame the world moves for
   let red = false;
@@ -181,6 +188,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     stance.clear();
     sparks.clear();
     shouts.clear();
+    passes.clear();
     crunch.scrape(0);
     rub = 0;
     rubbed = 1;
@@ -231,7 +239,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       const out = far > 1.1 ? clamp((across(car) + 1.15) * far - across(hit), 0, 2.6) : 0;
       const seen = { x: hit.x + ax * out, y: hit.y, z: hit.z + az * out };
       if (hit.closing > 4.5) sparks.strike(seen, hit.nx, hit.nz, k, velocity.x, velocity.z);
-      chase.kick(hit.nx, hit.nz, 0.15 + 0.85 * clamp(hit.closing / 18, 0, 1));
+      lens().kick(hit.nx, hit.nz, 0.15 + 0.85 * clamp(hit.closing / 18, 0, 1));
       if (beats.hit(hit.closing)) {
         // White, or for the hardest of them red.
         red = hit.closing > 26;
@@ -318,7 +326,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
   const drive = () => {
     mode = "drive";
     stopping = false;
-    chase.reset();
+    lens().reset();
     if (document.pointerLockElement) document.exitPointerLock?.();
     set({ roam: "drive", locked: false });
   };
@@ -334,6 +342,11 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     quiet();
     drive();
     jolt = reduced ? 0 : 0.7;
+  };
+  const toggleShow = () => {
+    if (mode !== "drive") return;
+    set({ show: !bd.show });
+    lens().reset();
   };
   // F. Out: beside the driver's door (the left), else the other side, the
   // tail, the nose, else the nearest clear ground. In: from within reach.
@@ -360,6 +373,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       }
       mode = "walk";
       jolt = reduced ? 0 : 0.5;
+      passes.clear();
       set({ roam: "walk" });
     } else if (nearCar()) {
       drive();
@@ -422,7 +436,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       mode = "drive";
       showTracks(true);
       chase.reset();
-      set({ roam: "drive", district: districtAt(car.x, car.z), prompt: "" });
+      set({ roam: "drive", show: false, district: districtAt(car.x, car.z), prompt: "" });
     },
     /** The car goes back to the recording. */
     leave() {
@@ -474,9 +488,13 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
         if (stopping && (input.throttle > 0.1 || input.brake > 0.1)) stopping = false;
         input.hand ||= stopping;
         vehicle.step(step, input);
-        stance.frame(step, car, input.hand);
+        stance.frame(step, car, input.hand, bd.show ? 4 / 3 : 1);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
-        spec.roll = chase.frame(still ? dt : step, car, pose, still);
+        vehicle.velocity(velocity);
+        const cars = yielding?.around(car.x, car.z, car.y, 60) ?? [];
+        const by = passes.watch(step, car, velocity.x, velocity.z, cars, 5.2, bd.show);
+        spec.roll = lens().frame(still ? dt : step, car, pose, bd.show ? { cars, velocity, lift: stance.s.up, lean: passes.lean, still } : still);
+        passes.show(step, car, by, pose);
         struck(step, pose);
       }
       marks.frame(step, car);
@@ -494,7 +512,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
         red,
         at: car.hit,
         car,
-        drawn: sparks.shown || shouts.shown,
+        drawn: sparks.shown || shouts.shown || passes.shown,
         plain: bd.layer === "visual",
       });
       car.cut = false;
@@ -539,12 +557,12 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     },
     /**
      * A key down or up, by its code. True if it was one of roam's: the
-     * keys it holds (see HELD), R (the car back on the nearest road) and F
-     * (out of the car, or into it).
+     * keys it holds (see HELD), R (the car back on the nearest road), F (out
+     * of the car, or into it) and C (the other camera).
      */
     key(code, down, repeat = false) {
-      if (code === "KeyR" || code === "KeyF") {
-        if (down && !repeat) (code === "KeyR" ? reset : toggleCar)();
+      if (code === "KeyR" || code === "KeyF" || code === "KeyC") {
+        if (down && !repeat) ({ KeyR: reset, KeyF: toggleCar, KeyC: toggleShow })[code]();
         return true;
       }
       if (!HELD.has(code)) return false;
@@ -554,6 +572,9 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     },
     reset,
     toggleCar,
+    toggleShow,
+    director,
+    passes,
     /** The car put down at (x, z) facing `heading` (the playtest's routes
      *  begin where it sets it). False, and nothing done, if it would not
      *  stand clear there. */
@@ -593,7 +614,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
      *  turn the head (the way the mouse goes). */
     drag(dx, dy) {
       if (mode === "walk") feet.look(dx * 1.6, dy * 1.6);
-      else chase.drag(dx, dy);
+      else lens().drag(dx, dy);
     },
     /** The held mouse (pointer lock): the head, on foot. */
     look(dx, dy) {
@@ -616,6 +637,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       smoke?.dispose();
       sparks.dispose();
       shouts.dispose();
+      passes.dispose();
       crunch.dispose();
       ride.dispose();
       picture.clear();

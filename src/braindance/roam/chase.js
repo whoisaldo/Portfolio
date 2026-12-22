@@ -44,6 +44,36 @@ const LEAN_AT = 30 * DEG;
 const NOD = 0.5 * DEG; // on each upshift, over NOD_FOR seconds
 const NOD_FOR = 0.32;
 
+/** A hit's shake of the lens, for both of free roam's cameras. */
+export function createKick(reduced) {
+  const kicked = { x: 0, z: 0, k: 0, t: SETTLES };
+  return {
+    /** A hit that pushed the car along (nx, nz), `k` 0..1 how hard: the
+     *  camera is thrown on the way it was going, and comes back. */
+    kick(nx, nz, k) {
+      if (reduced || (kicked.t < SETTLES && k < kicked.k)) return;
+      Object.assign(kicked, { x: -nx, z: -nz, k: clamp(k, 0, 1), t: 0 });
+    },
+    clear() {
+      kicked.t = SETTLES;
+    },
+    /** This frame's, put into `pose`; returns the roll with it. */
+    shake(dt, pose) {
+      if (kicked.t >= SETTLES) return 0;
+      // Out at once, back through where it was, and still.
+      const left = 1 - kicked.t / SETTLES;
+      const swung = Math.cos(kicked.t * 26) * left * left * kicked.k;
+      for (const at of [pose.position, pose.target]) {
+        at.x += kicked.x * KICK * swung;
+        at.z += kicked.z * KICK * swung;
+      }
+      const roll = KICKED * Math.cos(kicked.t * 34) * left * left * kicked.k;
+      kicked.t += dt;
+      return roll;
+    },
+  };
+}
+
 export function createChase(nav, { reduced = false } = {}) {
   const hand = { yaw: 0, pitch: PITCH, held: false, idle: 9 };
   let yaw = 0;
@@ -53,7 +83,7 @@ export function createChase(nav, { reduced = false } = {}) {
   // How far into its rush the car is, 0..1, and how far it swings, eased.
   let rush = 0;
   let swing = 0;
-  const kicked = { x: 0, z: 0, k: 0, t: SETTLES };
+  const kick = createKick(reduced);
   let lean = 0;
   let nod = NOD_FOR;
   let gear = 1;
@@ -70,7 +100,7 @@ export function createChase(nav, { reduced = false } = {}) {
       radius = radiusNow;
       lift = 0;
       lean = rush = swing = 0;
-      kicked.t = SETTLES;
+      kick.clear();
       nod = NOD_FOR;
       fresh = true;
     },
@@ -85,12 +115,7 @@ export function createChase(nav, { reduced = false } = {}) {
     zoom(delta) {
       radius = clamp(radius * Math.exp(delta * 0.001), 5, 13);
     },
-    /** A hit that pushed the car along (nx, nz), `k` 0..1 how hard: the
-     *  camera is thrown on the way it was going, and comes back. */
-    kick(nx, nz, k) {
-      if (reduced || (kicked.t < SETTLES && k < kicked.k)) return;
-      Object.assign(kicked, { x: -nx, z: -nz, k: clamp(k, 0, 1), t: 0 });
-    },
+    kick: kick.kick,
     /**
      * This frame's pose for `car` (vehicle.js's). `still` holds the
      * camera where the hand has it (photo mode). Returns the roll to give
@@ -167,19 +192,7 @@ export function createChase(nav, { reduced = false } = {}) {
       nod = Math.min(NOD_FOR, nod + dt);
       pose.target.y -= Math.sin((nod / NOD_FOR) * Math.PI) * NOD * pose.position.distanceTo(pose.target);
       lean += (LEAN * clamp((Math.sign(car.slide) * car.slip) / LEAN_AT, -1, 1) * moving - lean) * (1 - Math.exp(-dt * 5));
-      let roll = 0;
-      if (kicked.t < SETTLES) {
-        // Out at once, back through where it was, and still.
-        const left = 1 - kicked.t / SETTLES;
-        const swung = Math.cos(kicked.t * 26) * left * left * kicked.k;
-        for (const at of [pose.position, pose.target]) {
-          at.x += kicked.x * KICK * swung;
-          at.z += kicked.z * KICK * swung;
-        }
-        roll = KICKED * Math.cos(kicked.t * 34) * left * left * kicked.k;
-        kicked.t += dt;
-      }
-      return lean + roll;
+      return lean + kick.shake(dt, pose);
     },
   };
 }

@@ -58,5 +58,6 @@ export function readPad(pad, afoot) {
     lookY: stick(pad.axes[3] ?? 0),
     door: down(1),
     road: down(3),
+    show: down(12),
   };
 }
