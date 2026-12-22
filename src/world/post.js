@@ -382,16 +382,56 @@ class GlassEffect extends Effect {
 // how the difference grows from one pixel's reach to two. Whole to 30 m,
 // three tenths by 80 and gone by 200: what is far is painted, not drawn.
 // None across what glows, and none from the rain, which leaves no depth.
+//
+// Under the lines, the page's first picture has its far street painted
+// (uInkBrush): past the crossing a pixel takes the mean of whichever of the
+// four squares about it is the most of one colour, so a wall of small signs
+// and windows is a few flat shapes with edges, as a background painter has
+// it, and not a thousand specks. Only the street: the towers over it keep
+// their names, and the sky is painted already.
 const INK = /* glsl */ `
   uniform float uInkLine;
   uniform float uInkTurn;
   uniform mat4 uInkCar;
   uniform vec4 uInkUp;
   uniform float uInkPale;
+  uniform float uInkBrush;
+  uniform vec4 uInkTall;
   float inkOver(float d) { return (1.0 - d * (1.0 - cameraNear / cameraFar)) / cameraNear; }
   float inkAt(vec2 uv) { return inkOver(readDepth(uv)); }
+  vec3 inkBrush(vec3 here, vec2 uv) {
+    vec2 o = max(1.0, resolution.y / 900.0) * texelSize;
+    vec4 sum[4];
+    float sq[4];
+    for (int i = 0; i < 4; i++) { sum[i] = vec4(0.0); sq[i] = 0.0; }
+    for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
+      vec3 t = texture2D(inputBuffer, uv + vec2(float(x), float(y)) * o).rgb;
+      // (A light is as bright as it shows: else one lamp is all the sum.)
+      float l = dot(t, vec3(0.2126, 0.7152, 0.0722));
+      t /= 1.0 + l;
+      l /= 1.0 + l;
+      if (x <= 0 && y <= 0) { sum[0] += vec4(t, l); sq[0] += l * l; }
+      if (x >= 0 && y <= 0) { sum[1] += vec4(t, l); sq[1] += l * l; }
+      if (x <= 0 && y >= 0) { sum[2] += vec4(t, l); sq[2] += l * l; }
+      if (x >= 0 && y >= 0) { sum[3] += vec4(t, l); sq[3] += l * l; }
+    }
+    vec3 best = here;
+    float least = 1e9;
+    for (int i = 0; i < 4; i++) {
+      vec4 m = sum[i] / 16.0;
+      float spread = sq[i] / 16.0 - m.a * m.a;
+      if (spread < least) { least = spread; best = m.rgb / max(1.0 - m.a, 0.05); }
+    }
+    return best;
+  }
   void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
     outputColor = inputColor;
+    if (uInkBrush > 0.0 && depth < 0.99999) {
+      float off = 1.0 / inkOver(depth);
+      float tall = dot(uInkTall, vec4((uv * 2.0 - 1.0) * resolution * 0.5 * uInkTurn * off, -off, 1.0));
+      float k = uInkBrush * smoothstep(54.0, 60.0, off) * (1.0 - smoothstep(34.0, 40.0, tall));
+      if (k > 0.0) outputColor.rgb = mix(inputColor.rgb, inkBrush(inputColor.rgb, uv), k);
+    }
     if (uInkLine <= 0.0) return;
     // A pixel at 900 tall.
     float s = resolution.y / 900.0;
@@ -452,7 +492,7 @@ const INK = /* glsl */ `
     k *= 1.0 - fins;
     k *= 1.0 - own * step(0.4, inputColor.r) * step(4.0 * inputColor.g, inputColor.r);
     // (#0b0d24 on screen, after the tone map and the grade.)
-    outputColor.rgb = mix(inputColor.rgb, mix(vec3(0.0297, 0.0290, 0.0402), vec3(0.3064, 0.2860, 0.4515), pale), k);
+    outputColor.rgb = mix(outputColor.rgb, mix(vec3(0.0297, 0.0290, 0.0402), vec3(0.3064, 0.2860, 0.4515), pale), k);
   }
 `;
 
@@ -467,6 +507,10 @@ class InkEffect extends Effect {
         // From the view to the S4's own space, and how pale its lines are.
         ["uInkCar", new THREE.Uniform(new THREE.Matrix4())],
         ["uInkPale", new THREE.Uniform(0)],
+        // How far the far street is painted (the page's first picture), and
+        // what uInkUp is, for that.
+        ["uInkBrush", new THREE.Uniform(0)],
+        ["uInkTall", new THREE.Uniform(new THREE.Vector4())],
         // A point in the view, dotted with this, is its height in the city.
         ["uInkUp", new THREE.Uniform(new THREE.Vector4())],
       ]),
@@ -595,6 +639,13 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
       ink.uniforms.get("uInkPale").value = pale;
       const e = camera.matrixWorld.elements;
       ink.uniforms.get("uInkUp").value.set(e[1], e[5], e[9], e[13]);
+    },
+    /** 0 to 1: the far street in flat brush shapes. */
+    setBrush(k) {
+      if (!ink) return;
+      ink.uniforms.get("uInkBrush").value = k;
+      const e = camera.matrixWorld.elements;
+      ink.uniforms.get("uInkTall").value.set(e[1], e[5], e[9], e[13]);
     },
     render(dt) {
       if (ink) ink.uniforms.get("uInkTurn").value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / composer.inputBuffer.height;
