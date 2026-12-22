@@ -48,9 +48,11 @@
 // billows as it climbs, and drawn twelve times a second. The puffs of a plume
 // are one shape: where they overlap the paler one is seen and they do not add
 // up. (The banks of haze over the works stay soft, in a draw of their own:
-// they are air.)
+// they are air. Over a roof a plume is soft too, one deep teal and a paler
+// heart: against the sky a cut-out was a grey slug.)
 import * as THREE from "three";
 import { COMMON, LAMPS } from "./glsl.js";
+import { ROOF_STEAM } from "./roof-paint.js";
 
 // Per kind of vent: puffs in the stream, seconds a puff lives, how high it
 // gets, its width leaving the vent and at the end, the wind (x, z, m/s), how
@@ -146,7 +148,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
         shape.set([kind.size[0], kind.size[1], kind.rise, kind.life], i * 4);
         motion.set([kind.wind[0], kind.wind[1], dice(v, k + w, 2), dice(v, k + w, 3) * Math.PI * 2], i * 4);
         look.set([kind.density, kind.tall, kind.lift, kind.hide], i * 4);
-        form.set([kind.fade, kind.glow, kind === SMOG ? 1 : 0, 0], i * 4);
+        form.set([kind.fade, kind.glow, kind === SMOG ? 1 : 0, kind === KINDS.roof ? 1 : 0], i * 4);
       }
       const pad = kind.size[1];
       bounds.expandByPoint(reach.set(at.x + kind.wind[0] * kind.life, at.y + kind.rise, at.z + kind.wind[1] * kind.life).addScalar(pad));
@@ -192,6 +194,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
       varying float vRise;
       varying float vFade;
       varying float vSmog;
+      varying float vRoof;
       varying vec3 vAmbient;
       varying vec3 vLight;
       varying vec3 vLightDir;
@@ -282,6 +285,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
         vDensity = aLook.x * smoothstep(reach + 2.0, reach * 1.6 + 6.0, distance(centre, uCam)) * sqrt(fog);
         vFade = aForm.x;
         vSmog = aForm.z;
+        vRoof = aForm.w;
         // (A bank of haze has no mouth.)
         vRise = aForm.z > 0.5 ? 9.0 : world.y - aVent.y;
         // A bank of haze thins out where it meets the ground, and seen from
@@ -311,6 +315,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
       varying float vRise;
       varying float vFade;
       varying float vSmog;
+      varying float vRoof;
       varying vec3 vAmbient;
       varying vec3 vLight;
       varying vec3 vLightDir;
@@ -365,6 +370,14 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
           cut = clamp(0.5 + (thickness - 0.1) / soft, 0.0, 1.0);
           paler = clamp(0.5 + (thickness - 0.26) / soft, 0.0, 1.0);
           density = cut * min(1.0, vDensity * 3.0);
+          // (Over a roof it is vapour and not a cut-out: it comes out of the
+          // dark softly, dragged by the rain, and is pale only at its heart.)
+          if (vRoof > 0.5) {
+            float drag = vnoise(vAt * vec2(5.0, 1.3)) * 0.6 + vnoise(vAt * vec2(11.0, 2.6)) * 0.4;
+            thickness *= 0.55 + 0.9 * drag;
+            density = smoothstep(0.0, 0.34, thickness) * min(1.0, vDensity * 2.4);
+            paler = smoothstep(0.16, 0.5, thickness);
+          }
         }
         if (density < 0.003) discard;
         float thick = smoothstep(0.1, 0.7, body * held);
@@ -390,6 +403,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
           float grey = dot(one, vec3(0.3, 0.5, 0.2));
           one = mix(vec3(grey) * vec3(0.8, 1.0, 1.22), one, 0.22);
           col = one * (0.34 + 0.22 * paler);
+          if (vRoof > 0.5) col = mix(${ROOF_STEAM[0]}, ${ROOF_STEAM[1]}, paler);
         }
         // It gives light more than it hides what is behind it.
         gl_FragColor = vec4(col * density, uCel > 0.0 && vSmog < 0.5 ? 0.0 : density * vAbsorb);
