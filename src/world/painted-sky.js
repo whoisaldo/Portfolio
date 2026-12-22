@@ -27,12 +27,21 @@ import { bitmapTexture } from "./pictures.js";
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 
-/** Half the moon's width. */
-export const MOON_RADIUS = 3.5 * DEG;
-/** Where it hangs, everywhere but over the Contact shot (moon.js): due east
- *  and a little south, over the end of the three streets that run that way
- *  (Corpo Row's boulevard, the plaza street and Santo Domingo's road). */
-export const MOON_AT = { azimuth: 4 * DEG, elevation: 12.5 * DEG };
+/** Half the moon's width: far more than a real one's, as it is drawn. */
+export const MOON_RADIUS = 7 * DEG;
+/** Where it hangs, everywhere but over the Contact shot (moon.js). A
+ *  background painter puts the moon where the street ends, so it has two
+ *  places: north over the avenue, behind ARASAKA's tower, for whoever stands
+ *  in the avenue; and for everyone else due east and a little south, over
+ *  the end of the streets that run that way (the plaza's deck, Corpo Row's
+ *  boulevard and Santo Domingo's road). It changes place only while neither
+ *  is in the picture, or on a cut. */
+export const MOONS = {
+  avenue: { azimuth: -84.5 * DEG, elevation: 15.5 * DEG },
+  east: { azimuth: 17 * DEG, elevation: 17 * DEG },
+};
+/** Which of them an eye at x, y, z is given. */
+export const moonFor = (x, y, z) => (Math.abs(x) < 40 && z > -520 && z < 90 && y < 7 ? "avenue" : "east");
 const CONTACT_EYE = new THREE.Vector3(456, 10.4, -203);
 
 // The kit's middle, and the three rows round it, nearest first: how far off,
@@ -49,15 +58,15 @@ const LAMPS_A_CARD = 5;
 
 // The clouds: which (CLOUDS, widest first), where its middle is and how high
 // its foot, in degrees, how wide, and which of the two layers it drifts
-// with. East over the moon and south-east over Contact's there are only low
-// ones: at a fortieth of a degree a second none of the great ones comes
+// with. Over the moons (north, east, and south-east for Contact's) there are
+// only low ones: at a fortieth of a degree a second none of the great ones comes
 // there in a visit.
 const SKY = [
   // The far layer: long and low.
-  [1, -100, 9.5, 50, 0], [2, -40, 7, 38, 0], [5, 22, 5.5, 26, 0], [0, 78, 6.5, 48, 0], [3, 132, 9, 38, 0],
+  [1, -108, 4.5, 50, 0], [2, -40, 7, 38, 0], [5, 22, 5.5, 26, 0], [0, 78, 6.5, 48, 0], [3, 132, 9, 38, 0],
   [6, 178, 7, 34, 0], [1, -138, 6, 40, 0], [7, -8, 21, 20, 0], [10, 48, 14, 20, 0], [9, 104, 22, 24, 0],
   // The near one: the great heaped ones, and scraps of them.
-  [4, -72, 13, 42, 1], [8, -124, 17, 34, 1], [4, 158, 12, 46, 1], [8, 208, 10, 36, 1], [11, -28, 17, 15, 1],
+  [4, -40, 15, 42, 1], [8, -128, 17, 34, 1], [4, 158, 12, 46, 1], [8, 208, 10, 36, 1], [11, -28, 17, 15, 1],
   [12, 14, 26, 8, 1], [13, -50, 34, 6, 1], [11, 128, 27, 18, 1], [2, -96, 36, 40, 1], [3, 70, 37, 34, 1],
 ];
 const DRIFT = [0.022 * DEG, 0.045 * DEG];
@@ -78,6 +87,7 @@ const SKY_FRAGMENT = /* glsl */ `
   uniform vec3 uCam;
   uniform vec3 uMoonTo;
   uniform float uMoonSize;
+  uniform float uPool;
   uniform vec3 uContactTo;
   uniform float uContactSize;
   uniform float uContact;
@@ -114,7 +124,7 @@ const SKY_FRAGMENT = /* glsl */ `
     float turn = atan(dir.z, dir.x) / ${TAU.toFixed(6)} + 0.5;
     vec3 col = ${vec(INKS.bands[0])};
     ${[[3.4, 1.0, 23], [9, 2.2, 19], [16.5, 3.2, 17], [27, 4.4, 13], [43, 5.6, 11]].map(([at, deep, n], i) => `col = mix(col, ${vec(INKS.bands[i + 1])}, over(${at.toFixed(1)}, el + ${deep.toFixed(1)} * cut(turn, ${n}.0, ${i * 31 + 3}.0) + ${(deep * 0.4).toFixed(2)} * cut(turn, ${n * 3 + 1}.0, ${i * 17 + 5}.0)));`).join("\n    ")}
-    col = pool(col, dir, uMoonTo, uMoonSize, 1.0 - uContact);
+    col = pool(col, dir, uMoonTo, uMoonSize, uPool * (1.0 - uContact));
     col = pool(col, dir, uContactTo, uContactSize, uContact);
     // The moon itself (over the Contact shot it is the card's, moon.js).
     if (uContact < 1.0 && dot(dir, uMoonTo) > 0.95) {
@@ -194,6 +204,10 @@ const CARD_FRAGMENT = /* glsl */ `
   float cutout(float m, float at) {
     return clamp((m - at) / max(fwidth(m), 0.02) + 0.5, 0.0, 1.0);
   }
+  float dice(vec2 n) { return fract(sin(dot(n, vec2(12.9898, 78.233))) * 43758.5453); }
+  float bristle(float row, float x) {
+    return mix(dice(vec2(row, floor(x))), dice(vec2(row, floor(x) + 1.0)), smoothstep(0.0, 1.0, fract(x)));
+  }
   void main() {
     if (vKind.x < 0.5) {
       // Four points, their sides drawn in.
@@ -211,7 +225,16 @@ const CARD_FRAGMENT = /* glsl */ `
       gl_FragColor = vec4(${vec(INKS.lamp)}, a);
       return;
     }
-    vec4 m = texture2D(uArt, vUv);
+    vec2 at = vUv;
+    if (vKind.x < 1.5) {
+      // A cloud's ends are a dry brush's: each hair of it stops a little
+      // short of the next or runs on past it.
+      float hair = vUv.y * 2048.0 / 5.0;
+      float i = floor(hair);
+      float run = mix(bristle(i, vUv.x * 60.0), bristle(i + 1.0, vUv.x * 60.0), smoothstep(0.25, 0.75, fract(hair)));
+      at.x += (run - 0.5) * 0.0085;
+    }
+    vec4 m = texture2D(uArt, at);
     // (A mast is thinner than a pixel far off: cut a little under the
     // middle it keeps its line.)
     float a = cutout(m.r, 0.42) * uIn;
@@ -283,10 +306,10 @@ function layCards() {
     for (let i = 0; i < many; i++) {
       const az = ((i + turn) / many) * TAU;
       const strip = STRIPS[strips[i % 2]];
-      // Low to the east, where the moon stands over the streets' ends, and
+      // Low where the moon stands over the streets' ends, and
       // elsewhere no two of one picture the same height.
-      const east = Math.cos(az - MOON_AT.azimuth);
-      const h = tall * (east > 0.86 ? 0.62 : 0.86 + 0.32 * roll());
+      const moonlit = Object.values(MOONS).some((m) => Math.cos(az - m.azimuth) > 0.86);
+      const h = tall * (moonlit ? 0.62 : 0.86 + 0.32 * roll());
       const w = Math.max(strip.aspect * h, ((TAU * r) / many) * 1.06);
       // The pictures' lit sides are their right: turned over on the south
       // side, so they face the moon from there too.
@@ -324,10 +347,12 @@ const LIT_APART = 0.5;
  * `moonUniforms` are Contact's moon's (moon.js), and `moonCard` its mesh.
  */
 export function createPaintedSky(scene, shared, { reduced = false, moonUniforms = null, moonCard = null } = {}) {
-  const to = new THREE.Vector3(Math.cos(MOON_AT.azimuth), Math.tan(MOON_AT.elevation), Math.sin(MOON_AT.azimuth)).normalize();
+  const places = Object.fromEntries(Object.entries(MOONS).map(([k, m]) => [k, new THREE.Vector3(Math.cos(m.azimuth), Math.tan(m.elevation), Math.sin(m.azimuth)).normalize()]));
+  let place = "east";
   const domeUniforms = {
     uCam: shared.uCam,
-    uMoonTo: { value: to },
+    uMoonTo: { value: places.east.clone() },
+    uPool: { value: 1 },
     uMoonSize: { value: Math.sin(MOON_RADIUS) },
     uContactTo: { value: new THREE.Vector3(1, 0, 0) },
     uContactSize: { value: 1 },
@@ -384,6 +409,31 @@ export function createPaintedSky(scene, shared, { reduced = false, moonUniforms 
   };
 
   const contact = new THREE.Vector3();
+  const looks = new THREE.Vector3();
+  const stood = new THREE.Vector3(Infinity, 0, 0);
+  let moved = -Infinity;
+  /** Whether a moon hung toward `to` is anywhere in this camera's picture. */
+  const framed = (camera, to) => {
+    const e = camera.projectionMatrix.elements;
+    const corner = Math.atan(Math.hypot((1 + Math.abs(e[8])) / e[0], (1 + Math.abs(e[9])) / e[5]));
+    return Math.acos(Math.min(1, Math.max(-1, looks.dot(to)))) < corner + MOON_RADIUS * 1.5;
+  };
+  const hang = (camera) => {
+    const cut = stood.distanceToSquared(camera.position) > 625;
+    stood.copy(camera.position);
+    const want = moonFor(camera.position.x, camera.position.y, camera.position.z);
+    const now = performance.now();
+    if (want !== place) {
+      camera.getWorldDirection(looks);
+      if (cut || (!framed(camera, places[place]) && !framed(camera, places[want]))) {
+        place = want;
+        domeUniforms.uMoonTo.value.copy(places[want]);
+        // (Its pool of brighter sky is wider than it is: it comes up.)
+        moved = cut ? -Infinity : now;
+      }
+    }
+    domeUniforms.uPool.value = Math.min(1, (now - moved) / 1500);
+  };
   let flash = 0;
   let litAt = -Infinity;
   return {
@@ -396,6 +446,7 @@ export function createPaintedSky(scene, shared, { reduced = false, moonUniforms 
       }
       if (uniforms.uArt.value && uniforms.uIn.value < 1) uniforms.uIn.value = reduced ? 1 : Math.min(1, (performance.now() - since) / 500);
 
+      hang(camera);
       // Contact's moon is the one in the sky only from its own roof, and on
       // the way up to it; from everywhere else the city has the other.
       let k = 0;

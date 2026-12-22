@@ -12,9 +12,9 @@ import { INKS } from "../data/world-sky.js";
 import { bitmapTexture, fallbackTexture } from "./pictures.js";
 
 // The moon as it is drawn where the city is cel animation (uCel 1): one flat
-// disc, five flat marks cut with a knife, and a halo of two flat rings with
+// disc, three flat seas cut with a knife, and a halo of two flat rings with
 // hard edges. q is the moon's own frame, 1 at its limb; the colour, and how
-// much of it, out to one and a half. The one over the Contact shot (below)
+// much of it, out to one and a fifth. The one over the Contact shot (below)
 // and the one over the rest of the city (painted-sky.js) are this.
 const flat = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
 export const DRAWN_MOON = /* glsl */ `
@@ -34,18 +34,16 @@ export const DRAWN_MOON = /* glsl */ `
   }
   vec4 drawnMoon(vec2 q) {
     float r = length(q);
-    // A long sea across the lower left, a broad one high on the right, and
-    // three small ones.
-    float d = moonMark(q, vec2(-0.34, -0.3), vec2(0.46, 0.2), 0.62, 3.0);
-    d = min(d, moonMark(q, vec2(0.36, 0.4), vec2(0.3, 0.19), -0.5, 11.0));
-    d = min(d, moonMark(q, vec2(0.5, -0.24), vec2(0.13, 0.17), 0.2, 23.0));
-    d = min(d, moonMark(q, vec2(-0.42, 0.42), vec2(0.15, 0.1), 0.4, 31.0));
-    d = min(d, moonMark(q, vec2(0.1, -0.66), vec2(0.17, 0.09), 0.1, 47.0));
+    // Three seas and no more: a long one across the lower left, a broad one
+    // high on the right with a bay in it, a small one low.
+    float d = moonMark(q, vec2(-0.36, -0.26), vec2(0.5, 0.23), 0.62, 3.0);
+    d = min(d, min(moonMark(q, vec2(0.3, 0.42), vec2(0.36, 0.2), -0.5, 11.0), moonMark(q, vec2(0.52, 0.12), vec2(0.17, 0.24), 0.3, 17.0)));
+    d = min(d, moonMark(q, vec2(0.3, -0.58), vec2(0.2, 0.1), 0.2, 47.0));
     vec3 col = mix(${flat(INKS.moon)}, ${flat(INKS.marks)}, moonIn(d));
     float disc = moonIn(r - 1.0);
-    float ring = moonIn(r - 1.2);
+    float ring = moonIn(r - 1.07);
     col = mix(mix(${flat(INKS.halo[1])}, ${flat(INKS.halo[0])}, ring), col, disc);
-    return vec4(col, moonIn(r - 1.5));
+    return vec4(col, moonIn(r - 1.2));
   }
 `;
 

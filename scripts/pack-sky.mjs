@@ -32,19 +32,19 @@ const BUDGET = 350e3;
 // the grade (src/world/post.js), so each is worked back through both: run
 // this again if either changes.
 const INKS = {
-  bands: ["#0f4a6b", "#08294f", "#07244a", "#051e42", "#031839", "#021230"],
+  bands: ["#0a3058", "#08294f", "#07244a", "#051e42", "#031839", "#021230"],
   pool: "#0b316d",
-  halo: ["#5b86c9", "#27579f"],
+  halo: ["#3a67b0", "#1c4588"],
   moon: "#e6f0ff",
-  marks: "#b9cbe8",
+  marks: "#a9bcda",
   star: "#a9c4ee",
-  cloud: "#2a1a52",
-  under: "#6b2a7a",
-  underFar: "#123a5c",
+  cloud: "#0d2450",
+  under: "#4a2f78",
+  underFar: "#1f4a86",
   flash: "#c9d2f2",
   // Nearest first: a layer's front, and its side turned to the moon.
-  city: ["#0a1a38", "#0e2a4c", "#13395c"],
-  side: ["#10264a", "#13345a", "#13395c"],
+  city: ["#050d22", "#071a38", "#09264a"],
+  side: ["#0a1a3a", "#0b2448", "#09264a"],
   amber: "#ffb000",
   cyan: "#19e6ff",
   lamp: "#ff3a2a",
