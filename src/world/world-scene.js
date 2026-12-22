@@ -1950,7 +1950,13 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // What the probe draws has no lights on it, so it needs programs of its
   // own: for what its six faces will see (garage-lighting.js), each made and
   // used before the next, so the page's own frames never queue behind them.
+  // (The drawn city needs none of it. Its cars are flat paint, which shows
+  // where a reflection falls and not what is in it, so theirs is of a plain
+  // room the same size and colours (garage-lighting.js, workshopScene): some
+  // forty-five programs fewer, which held up the frames of whoever drove up.)
+  const probeSource = () => (cel ? null : city.root);
   const prepareProbe = async () => {
+    if (cel) return;
     const view = new THREE.PerspectiveCamera(90, 1, 0.1, 60);
     const frustum = new THREE.Frustum();
     const seen = new Map();
@@ -2067,7 +2073,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     standOn();
     // The room can open before distant districts finish. Refresh its probe
     // against the completed world before releasing the shared bake buffers.
-    if (garageAvailable === "ready") garageCars?.captureProbe?.(city.root);
+    if (garageAvailable === "ready") garageCars?.captureProbe?.(probeSource());
     // The room and districts use the same bake. Keep it until both are in.
     if (!hasGaragePack(tier) || garageAvailable === "ready") releaseStreaming();
   };
@@ -2271,20 +2277,26 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (disposed) return false;
         // The completed room is still behind text. Cars and their static
         // lighting probe can now prepare against its actual surfaces.
-        if (!garageCars) garageCars = createGaragePresentation(runtime.default ?? runtime.createGarageCars, { scene, renderer, shared, tier, reduced, anchors: city.anchors, fixtures, road: car, camera, between: garageBetween }, { s6Available: !carModels.s6.unavailable });
+        if (!garageCars) garageCars = createGaragePresentation(runtime.default ?? runtime.createGarageCars, { scene, renderer, shared, tier, reduced, anchors: city.anchors, fixtures, road: car, camera, into: post.composer.inputBuffer, between: garageBetween }, { s6Available: !carModels.s6.unavailable });
         await garageCars.ready;
         if (!garagePaintBatch) {
           let inspection = garageCars.anchors().find((anchor) => anchor.carId === "s4")?.owner;
           while (inspection && inspection.parent !== car.car) inspection = inspection.parent;
           if (inspection) garagePaintBatch = createGaragePaintBatch(inspection);
-          if (garagePaintBatch) await renderer.compileAsync?.(garagePaintBatch.mesh, camera, scene);
+          if (garagePaintBatch && renderer.compileAsync) {
+            const was = renderer.getRenderTarget();
+            renderer.setRenderTarget(post.composer.inputBuffer);
+            const compiled = renderer.compileAsync(garagePaintBatch.mesh, camera, scene);
+            renderer.setRenderTarget(was);
+            await compiled;
+          }
         }
         if (disposed) return false;
         if (["s4", "s6"].some((id) => garageCars.stats?.[id]?.placeholder && !garageCars.stats[id].visitorOmitted)) throw new Error("A development car cannot be presented as a finished model.");
         await prepareProbe();
         const probeStreamed = streamed;
-        if (diagnostics) await diagnostics.during("garage-probe", () => garageCars.captureProbe?.(city.root));
-        else await garageCars.captureProbe?.(city.root);
+        if (diagnostics) await diagnostics.during("garage-probe", () => garageCars.captureProbe?.(probeSource()));
+        else await garageCars.captureProbe?.(probeSource());
         if (disposed) return false;
         if (!city.garageSolids.length) throw new Error("The workshop camera solids are unavailable.");
         // Validate the sampled camera after the actual car state has been
@@ -2412,7 +2424,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         // Streaming can finish during validation, before the ready-state
         // refresh in streamPacks can see this room. Capture its final scene.
         if (streamed) {
-          if (!probeStreamed) garageCars.captureProbe?.(city.root);
+          if (!probeStreamed) garageCars.captureProbe?.(probeSource());
           releaseStreaming();
         }
         garageAvailable = "ready";

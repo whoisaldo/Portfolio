@@ -486,7 +486,14 @@ export function createGarageCars(ctx) {
     if (renderer.compileAsync && ctx.camera) {
       for (const m of Object.values(made)) {
         m.root.visible = true;
-        try { await renderer.compileAsync(m.root, ctx.camera, scene); }
+        // (For what they are drawn into, which is not the screen: a program made
+        // for that is another one, and these were made again in the first frame
+        // with a parked car in it, 70 ms.)
+        const was = renderer.getRenderTarget();
+        if (ctx.into) renderer.setRenderTarget(ctx.into);
+        const compiled = renderer.compileAsync(m.root, ctx.camera, scene);
+        renderer.setRenderTarget(was);
+        try { await compiled; }
         finally { m.root.visible = false; }
         check();
       }
