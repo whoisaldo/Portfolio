@@ -207,10 +207,10 @@ test("one with a wall behind it goes aside, and one walled in stays, with the ty
   t.run(4, HELD, () => assert.ok(cut(t) < 0.12));
   assert.ok(moved(t) < 0.4 && t.car.z < 0.6);
   assert.ok(t.car.sliding && t.car.spin > 0.9);
-  // And a wall by itself.
+  // And a wall by itself: its nose comes round, and it goes off along it.
   const u = street({ walls: [[-20, 20, 2.6, 4]] });
   u.run(2, HELD);
-  assert.ok(u.car.sliding && Math.abs(u.car.v) < 0.1);
+  assert.ok(Math.abs(u.car.x) > 3 && u.car.v > 4, `${u.car.x}, ${u.car.v}`);
 });
 
 test("let go of, both stop at once", () => {

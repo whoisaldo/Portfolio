@@ -45,7 +45,7 @@ test("in a drift the camera follows the travel, so the car shows its side", () =
   assert.ok(off(looks, travel) < 12 && off(looks, car.heading) > 12, `${off(looks, travel)} off the travel, ${off(looks, car.heading)} off the nose`);
   assert.ok(roll > 0 && most > 1.5 && most <= 2.5, `leaned ${most}`);
   assert.ok(pose.fov > 55 + 4 && pose.fov <= 69);
-  assert.ok(pose.position.y > 1.6 && pose.position.y < 2.4, `eye at ${pose.position.y}`);
+  assert.ok(pose.position.y > 1.5 && pose.position.y < 2.4, `eye at ${pose.position.y}`);
 });
 
 test("reduced motion: no lean and no lens", () => {

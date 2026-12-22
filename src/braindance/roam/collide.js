@@ -7,7 +7,10 @@
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export const MASS = 1.3; // a traffic car's, over the S4's
+// A traffic car's, over the S4's: about half, so that the S4 goes through a
+// street and is not stopped by it. (How hard a hit looks and sounds is how
+// fast the two met, whatever they weigh.)
+export const MASS = 0.55;
 export const BOUNCE = 0.3;
 export const WALL_BOUNCE = 0.15;
 const STEEP = Math.SQRT1_2; // a wall met more squarely than 45 degrees
@@ -34,7 +37,7 @@ export const noseTurn = (right, off) => NOSE * clamp(right / 0.6, -1, 1) * clamp
 
 // How far a car can be sent off its line, metres and radians.
 export const MOVING = { far: 6, turn: 35 * DEG };
-export const PARKED = { far: 1.2, turn: 9 * DEG, stays: true };
+export const PARKED = { far: 4, turn: 35 * DEG, stays: true };
 // And one hit so hard that it is seen from over the road (overhead.js).
 export const THROWN = { near: 3, far: 6, turn: 70 * DEG };
 // One the S4 leans on with the throttle held (yield.js `shoulder`): how long

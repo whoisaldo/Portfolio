@@ -16,6 +16,8 @@
 // wheel is held either way the slide is held at an angle (tighter steering
 // into it than out of it). Let go of either and the same hands straighten
 // it. A slide only ever starts with Space, so nobody spins by accident.
+// Steered into, it also bends its own way round (BEND), so that Space takes
+// a street corner that the tyres alone would run wide of.
 //
 // A slide is worth holding: the longer, faster and further round it is, the
 // more it winds up (car.charge), and straightening out of it on the throttle
@@ -90,6 +92,25 @@ const AGAINST = 28 * DEG;
 const HOLD = 7; // 1/s
 const SLIDING = 8 * DEG;
 const STEADY = 4; // 1/s the yaw settles to the bend the car is in
+// Steered into, a slide bends the way it is going as well, and takes little
+// speed for it. (On its tyres alone it needs 30 m of road to come round a
+// corner at 80 km/h, and a street has 15.) How far round a second, at most,
+// and the m/s2 across that is held to.
+const BEND = 1.9;
+const PULL = 36;
+// It reads the road as it does: of these shares of that bend it takes the
+// tightest that keeps its inside off the kerb for as long as it looks. So
+// thrown early it slides on until the street opens, and then goes in.
+const BENDS = [1, 0.8, 0.6, 0.4, 0.2, 0, -0.2, -0.4];
+const READS = [0.08, 0.2, 0.35, 0.5, 0.7, 0.9]; // seconds
+const LETS = 0.75; // of what its tyres turn it by, let go of: it goes on the way it is going
+const KEPT = 0.65; // of the speed its tyres would scrub off, held on the throttle
+// And on its tyres with the wheel hard over, the engine is eased, so that W
+// held all the way round a corner does not carry the car out of it.
+const EASED = 0.9;
+// And they hold this much more at the speeds of a street, all of it at 50
+// km/h and none at 130.
+const STREET = 0.6;
 
 // The shove out of a slide: how far round it has to be to wind up, seconds of
 // a good one for all of it, how long it keeps once the slide is over, the
@@ -114,6 +135,8 @@ const CUT = 0.3; // of the drive, meanwhile
 // Held against something that does not give, the throttle spins the tyres.
 const GIVES = 1.5; // m/s forward at which it is giving
 const SPUN = 10; // m/s the tyres turn at
+const SWINGS = 2.4; // rad/s its nose comes round along a wall it is held to,
+const CLEARS = 1.6; // m/s off it meanwhile (its corners need the room)
 const DIP = 7; // m/s2 of braking its nose goes down as if for
 
 const TICK = 1 / 240; // seconds a step of the simulation may last
@@ -243,6 +266,8 @@ export function createVehicle(nav) {
     car.sliding = drifting = letGo = false;
     car.slope = car.camber = 0;
     vx = vz = wheel = yaw = surge = clutch = swung = 0;
+    along = null;
+    bend = 0;
     bob = 9;
     car.cut = true;
   };
@@ -312,6 +337,26 @@ export function createVehicle(nav) {
     return car.shifting ? CUT : 1;
   };
 
+  // The share of its bend to `side` (1 left) the S4 can take from here.
+  const bendTo = (side, speed) => {
+    const from = Math.atan2(vx, vz);
+    const most = Math.min(BEND, PULL / speed);
+    for (const k of BENDS) {
+      const clear = READS.every((t) => {
+        const round = most * k * side * t;
+        const [way, at] = [from + round / 2, from + round];
+        const x = car.x + Math.sin(way) * speed * t + Math.sin(at) * 1.5 + Math.cos(at) * side * 2.5;
+        const z = car.z + Math.cos(way) * speed * t + Math.cos(at) * 1.5 - Math.sin(at) * side * 2.5;
+        const under = nav.floor(x, z, car.y, CAR, 0.8);
+        return under === under;
+      });
+      if (clear) return k * most;
+    }
+    return BENDS.at(-1) * most;
+  };
+  let along = null; // the swing off a wall it is held to
+  let bend = 0; // rad/s a held slide comes round by
+
   /**
    * One frame. `input`: throttle, brake (0..1 each), steer (-1 right .. 1
    * left), hand (the Space brake). Returns the car.
@@ -326,6 +371,12 @@ export function createVehicle(nav) {
     const h = dt / steps;
     let leaning = 0;
     let ahead = false;
+    let wallX = 0; // the way out of a wall it is up against, last frame's end
+    let wallZ = 0;
+    if (speed0 > 6 && car.slip > 8 * DEG && (drifting || input.hand)) {
+      const to = bendTo(Math.sign(car.slide), speed0);
+      bend += (to - bend) * (1 - Math.exp(-dt * (to < bend ? 40 : 14)));
+    } else bend = 0;
     for (let s = 0; s < steps; s++) {
       const fromX = car.x;
       const fromZ = car.z;
@@ -382,6 +433,8 @@ export function createVehicle(nav) {
         if (Math.abs(v) <= 0.05) v = 0;
         braking = true;
       }
+      if (forward && v > 0 && !hand) a *= 1 - EASED * wheel * wheel * smooth(8, 12, v) * (1 - smooth(22, 36, v)) * (1 - smooth(5 * DEG, 12 * DEG, Math.abs(slip)));
+      if (along) a = Math.min(a, (1.5 - v) * 8);
       const extra = wind(h, Math.abs(slip) * (v > 0 ? 1 : 0), speed, input);
       if (extra && forward && v >= 0) a += extra * clamp((TOP + PAST - v) / 4, 0, 1);
       // Rolling and the air.
@@ -408,8 +461,9 @@ export function createVehicle(nav) {
       // The front wheels: the lock comes off with speed, to no more than
       // the front tyres can use (so half a stick is half a corner), unless
       // Space is throwing it; in a slide they point the way it is going.
+      const grip = 1 + STREET * (1 - smooth(14, 36, speed));
       const most = LOCK / Math.sqrt(1 + (v / 13) * (v / 13));
-      const lock = hand ? most : Math.min(most, (WHEELBASE * FRONT * G) / Math.max(1, v * v) + SLIP * 1.6);
+      const lock = hand ? most : Math.min(most, (WHEELBASE * FRONT * grip * G) / Math.max(1, v * v) + SLIP * 1.6);
       car.steer = wheel * lock + (clamp(-slip, -LOCK, LOCK) - wheel * lock) * hands;
 
       // Each axle's hold, positive to the left.
@@ -419,15 +473,21 @@ export function createVehicle(nav) {
       const nose = left + AXLE * yaw;
       const frontSlip = Math.atan2(nose * cos - v * sin, Math.max(3, Math.abs(v * cos + nose * sin)));
       const rearSlip = Math.atan2(left - AXLE * yaw, Math.max(3, Math.abs(v)));
-      const front = -FRONT * (G / 2 - SHIFT * surge) * Math.tanh(frontSlip / SLIP);
-      const rear = -REAR * (G / 2 + SHIFT * surge) * (hand ? LOCKED : 1) * Math.tanh(rearSlip / SLIP);
+      const front = -FRONT * grip * (G / 2 - SHIFT * surge) * Math.tanh(frontSlip / SLIP);
+      const rear = -REAR * (hand ? 1 : grip) * (G / 2 + SHIFT * surge) * (hand ? LOCKED : 1) * Math.tanh(rearSlip / SLIP);
       const across = (front * cos + rear) * alive;
       leaning = across;
 
       // Round the corner. The tyres turn it; the hands, when they are on,
       // take over from them and bring the slip to what is wanted.
       const crawl = (v * Math.tan(car.steer)) / WHEELBASE;
-      const round = (across * Math.cos(slip) + Math.max(0, a) * Math.abs(Math.sin(slip)) * side) / Math.max(speed, 4);
+      const into = Math.max(0, wheel * side) * (hand ? 1 : drifting ? input.throttle : 0);
+      const tyres = (across * Math.cos(slip) + Math.max(0, a) * Math.abs(Math.sin(slip)) * side) / Math.max(speed, 4);
+      // (What the tyres do not turn it by, or turn it by too much.)
+      const carve = (bend * side - tyres) * Math.min(1, into) * alive * smooth((hand ? 20 : 8) * DEG, (hand ? 34 : 20) * DEG, Math.abs(slip)) * smooth(6, 10, speed);
+      const loose = drifting && !hand ? Math.max(0, 1 - 3 * Math.abs(wheel)) * hands * LETS * tyres : 0;
+      const turns = carve - loose; // beside what the tyres do
+      const round = tyres + turns;
       yaw += ((AXLE * (front * cos - rear)) / TURNS) * alive * (1 - hands) * h;
       // (At speed the tyres alone leave it weaving.)
       if (!hand) yaw += (round - yaw) * alive * (1 - hands) * STEADY * h;
@@ -438,7 +498,19 @@ export function createVehicle(nav) {
       if (hand && !swing) yaw -= HOLD * 2 * Math.max(0, yaw * side - round * side) * side * smooth(50 * DEG, 75 * DEG, Math.abs(slip)) * h;
 
       // The slip the tyres take back, and at a crawl all of it.
+      const held = drifting && !hand ? input.throttle * hands : 0;
+      const had = Math.hypot(v, slide);
       slide = (slide - across * h) * Math.exp(-h * 9 * (1 - alive));
+      if (held && v > 0) {
+        const has = Math.hypot(v, slide);
+        const k = has > 0.1 && has < had ? 1 + (KEPT * held * (had - has)) / has : 1;
+        v *= k;
+        slide *= k;
+      }
+      if (turns) {
+        const [cc, cs] = [Math.cos(turns * h), Math.sin(turns * h)];
+        [v, slide] = [v * cc + slide * cs, slide * cc - v * cs];
+      }
       vx = fx * v - fz * slide;
       vz = fz * v + fx * slide;
       car.heading += yaw * h;
@@ -498,6 +570,7 @@ export function createVehicle(nav) {
           const nz = mz / len;
           const into = vx * nx + vz * nz;
           ahead ||= nx * fx + nz * fz < -0.7;
+          if (nx * fx + nz * fz < -0.25) [wallX, wallZ] = [nx, nz];
           if (into < 0) {
             const off = offWall(-into, Math.hypot(vx, vz));
             vx += off * nx;
@@ -523,6 +596,26 @@ export function createVehicle(nav) {
           }
         }
         if (!any) break;
+      }
+      // Held to a wall by its nose, W brings it round along it: the way the
+      // wheel is turned, or the shorter; and it goes on till it is round.
+      const pulling = forward && !hand && !input.above;
+      if ((wallX || wallZ) && !along && pulling && Math.hypot(vx, vz) < 3) {
+        const out = Math.atan2(wallX, wallZ);
+        const turns = [1, -1].map((k) => wrap(out + k * (Math.PI / 2 - 10 * DEG) - car.heading));
+        const pick = Math.abs(wheel) > 0.3 ? turns.find((t) => t * wheel > 0) : null;
+        along = { to: car.heading + (pick ?? turns.sort((p, q) => Math.abs(p) - Math.abs(q))[0]), x: wallX, z: wallZ, left: 1.6 };
+      }
+      wallX = wallZ = 0;
+      if (along) {
+        const off = wrap(along.to - car.heading);
+        along.left -= h;
+        if (!pulling || Math.abs(off) < 3 * DEG || along.left <= 0) along = null;
+        else {
+          car.heading += clamp(off, -SWINGS * h, SWINGS * h);
+          car.x += along.x * CLEARS * h;
+          car.z += along.z * CLEARS * h;
+        }
       }
       // Never off the road: if all that pushing has left its middle over
       // ground it cannot stand on, it stays where it was, stopped.
