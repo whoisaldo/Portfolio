@@ -47,6 +47,7 @@ import { createPost } from "./post.js";
 import { createGlass } from "./glass.js";
 import { createSkyline } from "./skyline.js";
 import { createRain } from "./rain.js";
+import { createSplash } from "./splash.js";
 import { createBolt } from "./bolt.js";
 import { createSoundscape } from "./soundscape.js";
 import { createTraffic, makeTrafficAhead } from "./traffic.js";
@@ -135,7 +136,6 @@ export async function preloadWorld(tier) {
 }
 
 const DEG = Math.PI / 180;
-const ZERO = new THREE.Vector3();
 // Look's picking (`pick`): the S4's bounds in its own frame, and scratch.
 const CAR_BOX = new THREE.Box3(new THREE.Vector3(-0.95, 0, -2.4), new THREE.Vector3(0.95, 1.45, 2.4));
 const _picker = new THREE.Raycaster();
@@ -300,6 +300,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const visiting = () => ((stage.garageVisit || stage.garageHold !== null) && visit ? visit : null);
   let skyline = null;
   let rain = null;
+  // How hard it rains by night (rain.js, set by free roam): -1 dry, 0 as on
+  // any night, 1 a heavy shower; and what a shower brings besides.
+  let pour = 0;
+  let splash = null;
   let bolt = null;
   let traffic = null;
   let car = null;
@@ -383,6 +387,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     cover = createCover(renderer, LIGHT_BOUNDS, { size: tier === "phone" ? 1024 : 2048 });
     cover.render(c.root);
     rain.setCover(cover);
+    if (cel && tier === "high") splash = createSplash(scene, shared, cover);
     if (cel && tier === "high") daylight = createDaylight(renderer, shared, LIGHT_BOUNDS, { reduced });
     bolt = createBolt(scene, shared);
     const shelter = c.anchors.get("anchor_shelter_garage");
@@ -563,6 +568,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     renderer.setSize(width, height, false);
     post.setSize(width, height);
     rain?.setViewHeight(height * ratio);
+    splash?.setViewHeight(height * ratio);
     camera.aspect = aspect;
     project();
     // The moon's size for this screen, about its own centre.
@@ -956,7 +962,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const flash = (dt) => {
     if (reduced || (daylight && daylight.night < 1)) return;
     storm.t += dt;
-    if (storm.t >= storm.next) {
+    // (And none in a heavy shower.)
+    if (storm.t >= storm.next && !(shared.uRain.value > 0)) {
       storm.t = 0;
       storm.next = 20 + Math.random() * 30;
       const n = Math.random() < 0.6 ? 2 : 1;
@@ -1115,8 +1122,11 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     city?.visibility.prepare(camera);
     if (daylight) lightUp();
     const night = !daylight || daylight.night > 0.5;
-    rain?.update(flow, camera, env.wet && night);
-    rain?.setCameraVelocity(shutter.fresh ? motion.vel : ZERO);
+    const raining = env.wet && night && pour >= 0;
+    shared.uRain.value = raining ? pour : 0;
+    rain?.setCameraVelocity(shutter.fresh ? motion.vel : null, camera, dt);
+    rain?.update(flow, camera, raining, pour);
+    splash?.update(camera, shared.uRain.value > 0, car?.car);
     bolt?.update();
     shafts?.update(shared.uHaze.value);
     // Searchlights: off the page, or in a directed frame that asks.
@@ -2684,6 +2694,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     else building.then((c) => c.dispose()).catch(() => {});
     skyline?.dispose();
     rain?.dispose();
+    splash?.dispose();
     cover?.dispose();
     daylight?.dispose();
     bolt?.dispose();
@@ -2836,6 +2847,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       if (name) daylight?.go(name, performance.now() / 1000);
       return daylight?.name ?? "night";
     },
+    /** How hard it rains by night: -1 dry, 0 to 1 light to heavy (rain.js). */
+    rain(k) {
+      pour = k;
+    },
     pause,
     resume,
     setQuality,
@@ -2846,7 +2861,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     },
     /** The pieces the braindance draws over and reads from. */
     get parts() {
-      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, quality, mirrorLayer: MIRROR_LAYER };
+      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, splash, quality, mirrorLayer: MIRROR_LAYER };
     },
     /**
      * The garage's visit, for the section, the film, Look and the

@@ -655,6 +655,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
         playing: playing || free,
         rate: free ? 1 : rate,
         dry: bd.light !== "night",
+        ...(free && roam.sky),
         beaconAt: roofBeacon,
       });
       if (spec.shot !== lastShot && spec.glitch > 0.5 && playing && !free) sounds.cut();

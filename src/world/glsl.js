@@ -67,6 +67,8 @@ export function createSharedUniforms(THREE) {
     // The braindance's hand (celLit in COMMON): 1 where the city is drawn as
     // cel animation, 0 on the page and in the film, which are as they were.
     uCel: { value: 0 },
+    // How hard it rains on it (rain.js): 0 as on any night, 1 a heavy shower.
+    uRain: { value: 0 },
     // How much of it is day (x) and dusk (y), neither at night, and which way
     // the sun is; the city's depth as the sun sees it, and a point's place in
     // that (daylight.js).
@@ -211,6 +213,7 @@ export const COMMON = /* glsl */ `
   uniform vec4 uLamps[${LAMPS}];
   uniform vec3 uLampColors[${LAMPS}];
   uniform float uCel;
+  uniform float uRain;
   uniform vec2 uSun;
   ${CEL_KEY}
 
@@ -460,6 +463,8 @@ export const COMMON = /* glsl */ `
   // toward the night's blue (#08294f on screen). What glows keeps more.
   // (Over Santo Domingo it is the sodium's, a brown dusk: #34200f.)
   vec3 celAir(vec3 col, vec3 p, float dist, float emissive) {
+    // (In a heavy shower what is past sixty metres is a step darker.)
+    col *= 1.0 - 0.15 * uRain * smoothstep(58.0, 62.0, dist);
     float k = dot(smoothstep(vec3(118.0, 205.0, 345.0), vec3(122.0, 212.0, 357.0), vec3(dist)), vec3(0.42, 0.30, 0.16));
     return mix(col, mix(vec3(0.0315, 0.0532, 0.0954), vec3(0.0900, 0.0520, 0.0308), celSodium(p.xz)), k * (1.0 - 0.35 * emissive));
   }
