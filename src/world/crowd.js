@@ -61,7 +61,7 @@ import { COMMON } from "./glsl.js";
 import { preloadProps } from "./props.js";
 import { createStreetLight, PROP_LIGHTS } from "./crowd-light.js";
 import { crossingsOf, createCrossers } from "./crowd-cross.js";
-import { CEL_FRAGMENT, CEL_FRAGMENT_HEAD, CEL_VERTEX_HEAD, CEL_VERTEX_HULL, CEL_VERTEX_PAINT, LEGS, outfit, POT, pots, withForm } from "./crowd-cel.js";
+import { CEL_BEARING, CEL_FRAGMENT, CEL_FRAGMENT_HEAD, CEL_VERTEX_HEAD, CEL_SHAPE, CEL_VERTEX_HULL, CEL_VERTEX_PAINT, CEL_WORN, dressed, gearOf, LEGS, outfit, POT, pots } from "./crowd-cel.js";
 import { figureGeometry, RIG, PART, TAG, STYLE, STYLE_COUNT, CARRIED, HOLD, POSES, POSE_TABLE, PHONE_AT, EMBER_AT, RIM_HALF, CANOPY } from "./crowd-people.js";
 
 const RIMS = ["#27dcf2", "#ff2e88", "#eceae4", "#fcee0a"];
@@ -472,10 +472,17 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
     };
     if (cel) {
       // (Out of a draw of its own, so the rest of them is who they were.)
-      const [top, legs, under] = outfit(where < corpo ? "corpo" : where < corpo + santo ? "santo" : "street", near.slice(0, -1), rng(Math.floor(d.look[3] * 2 ** 32)));
+      const own = rng(Math.floor(d.look[3] * 2 ** 32));
+      const district = where < corpo ? "corpo" : where < corpo + santo ? "santo" : "street";
+      const [top, legs, under] = outfit(district, near.slice(0, -1), own);
       worn.top = top;
       d.wear[0] = top;
       d.wear[1] = legs + 16 * under;
+      if (!kid && !old) {
+        d.wear[3] += 16 * gearOf(district, { free: Boolean(HAIR[cut].mask.includes(TAG.hair)) && !hair.hat && cut !== "hardhat", garment, umbrella }, own);
+        // (More arms of steel than anywhere the street is only lit.)
+        if (!(d.look[1] & FLAG.arm) && own() < 0.1) d.look[1] += FLAG.arm + (garment === GARMENTS.vest && !(d.look[1] & 32) ? 32 : 0);
+      }
     }
     return d;
   };
@@ -1525,6 +1532,7 @@ const VERTEX = /* glsl */ `
     else if (int(aRig.y + 0.5) == ${PART.rim} && bit(aLook.y, 14.0) < 0.5) worn = false;
     else if (tag > 31.5) worn = bit(aLook.x, ${f(TAG.hair)}) > 0.5 && bit(aLook.y, 2.0) + bit(aLook.y, 3.0) + bit(aLook.x, ${f(TAG.hardhat)}) < 0.5 && abs(styleOf(aLook.w) + ${f(STYLE.parted)} - tag) < 0.5;
     #ifdef CEL
+    ${CEL_WORN}
     // (A nostril is not drawn.)
     if (int(aRig.y + 0.5) == ${PART.line} && position.y > 1.612 && position.y < 1.64) worn = false;
     #endif
@@ -1772,6 +1780,9 @@ const VERTEX = /* glsl */ `
       // Lying down, a straight leg's foot points up, not along the ground.
       if (lean > 1.0 && knee < 0.5) ankle += 1.3;
     }
+    #ifdef CEL
+    ${CEL_BEARING}
+    #endif
     if (side > 0.0 && umbrella > 0.5) {
       sp = ${f(HOLD.umbrella.pitch)};
       sr = ${f(HOLD.umbrella.roll)};
@@ -1819,6 +1830,7 @@ const VERTEX = /* glsl */ `
       p = vec3(ex + (p.x - ex) * 1.12, 1.667 + (p.y - 1.667) * 1.4, p.z + 0.0012);
     }
     if (seg > 4.5) p.y *= LEGS;
+    ${CEL_SHAPE}
     drop *= LEGS;
     #endif
     float elbowX = shoulderX + side * ${f(RIG.elbowX - RIG.shoulderX)} * wide;
@@ -1852,7 +1864,7 @@ const VERTEX = /* glsl */ `
       #ifdef CEL
       p = vec3(0.0, ${f(RIG.headY)}, 0.0) + (p - vec3(0.0, ${f(RIG.headY)}, 0.0)) * (1.0 - 0.04 * (1.0 - kid));
       #endif
-    } else if ((tag < ${f(TAG.umbrella - 0.5)} || tag > ${f(TAG.umbrella + 0.5)}) && tag < ${f(CARRIED - 0.5)}) {
+    } else if ((tag < ${f(TAG.umbrella - 0.5)} || tag > ${f(TAG.umbrella + 0.5)}) && (tag < ${f(CARRIED - 0.5)} || tag > 48.5)) {
       if (garment > 1.5 && garment < 2.5 && part == ${PART.jacket}) p.xz += normalize(p.xz + 1e-5) * 0.024 * aux;
       p.x *= wide * (1.0 + 0.1 * frame * (smoothstep(1.1, 1.35, p.y) - 1.0 + smoothstep(0.95, 1.15, p.y)));
       if (kid < 0.5) p.x *= 1.0 + 0.05 * smoothstep(1.25, 1.4, p.y) + 0.1 * smoothstep(1.4, 1.44, p.y) * (1.0 - smoothstep(1.455, 1.475, p.y)) - 0.075 * exp(-pow((p.y - 1.06) / 0.08, 2.0));
@@ -2229,7 +2241,7 @@ const CARD_VERTEX = /* glsl */ `
     vec3 skin = uPal[${PAL.skin} + int(aWear.z + 0.5)];
     float facing = dot(face, toEye);
     // The top of the head, and all of it from behind: hair, a hat, a hood.
-    vec3 top = bit(mask, ${f(TAG.hardhat)}) > 0.5 ? uPal[${PAL.helmet} + int(mod(floor(aLook.z / 4.0), 3.0) + 0.5)] : bit(mask, ${f(TAG.hood)}) > 0.5 ? uPal[${PAL.shirt} + int(floor(aWear.y / 8.0) + 0.5)] : bit(flags, 2.0) > 0.5 ? uPal[${PAL.bag} + int(floor(aLook.z / 4.0) + 0.5)] : uPal[${PAL.hair} + int(aWear.w + 0.5)];
+    vec3 top = bit(mask, ${f(TAG.hardhat)}) > 0.5 ? uPal[${PAL.helmet} + int(mod(floor(aLook.z / 4.0), 3.0) + 0.5)] : bit(mask, ${f(TAG.hood)}) > 0.5 ? uPal[${PAL.shirt} + int(floor(aWear.y / 8.0) + 0.5)] : bit(flags, 2.0) > 0.5 ? uPal[${PAL.bag} + int(floor(aLook.z / 4.0) + 0.5)] : uPal[${PAL.hair} + int(mod(aWear.w, 16.0) + 0.5)];
     vJacket = vec4(jacket, bit(mask, ${f(TAG.umbrella)}) * (pose < -0.5 ? 1.0 : 1.0 - coveredAt(root)));
     vLegs = vec4(uPal[${PAL.trousers} + int(mod(aWear.y, 8.0) + 0.5)], bit(mask, ${f(TAG.skirt)}) * (1.0 + bit(flags, 11.0)));
     vSkin = vec4(skin, abs(facing));
@@ -2243,7 +2255,7 @@ const CARD_VERTEX = /* glsl */ `
     vJacket.rgb = uPot[int(aWear.x + 0.5)];
     vLegs.rgb = uPot[int(mod(aWear.y, 16.0) + 0.5)];
     vSkin.rgb = uPot[${POT.skin} + int(aWear.z + 0.5)];
-    vHair.rgb = uPot[bit(mask, ${f(TAG.hardhat)}) > 0.5 ? ${POT.helmet} + int(mod(floor(aLook.z / 4.0), 3.0) + 0.5) : bit(mask, ${f(TAG.hood)}) > 0.5 ? int(floor(aWear.y / 16.0) + 0.5) : bit(flags, 2.0) > 0.5 ? ${POT.bag} + int(floor(aLook.z / 4.0) + 0.5) : ${POT.hair} + int(aWear.w + 0.5)];
+    vHair.rgb = uPot[bit(mask, ${f(TAG.hardhat)}) > 0.5 ? ${POT.helmet} + int(mod(floor(aLook.z / 4.0), 3.0) + 0.5) : bit(mask, ${f(TAG.hood)}) > 0.5 ? int(floor(aWear.y / 16.0) + 0.5) : bit(flags, 2.0) > 0.5 ? ${POT.bag} + int(floor(aLook.z / 4.0) + 0.5) : ${POT.hair} + int(mod(aWear.w, 16.0) + 0.5)];
     vCloth.rgb = uPot[${POT.canopy} + int(mod(floor(flags / 32768.0), 8.0) + 0.5)];
     vLight.rgb = vec3(dot(dir, right) < 0.0 ? -1.0 : 1.0);
     #endif
@@ -2251,6 +2263,9 @@ const CARD_VERTEX = /* glsl */ `
     // it has them all.
     float trade = uPass.x > 0.5 ? 1.0 : smoothstep(uLod.z - uLod.w, uLod.z + uLod.w, eye);
     vAt = vec4(local, min(fade, trade), 0.0);
+    #ifdef CEL
+    vAt.w = mod(floor(aWear.w / 16.0 + 0.001), 8.0);
+    #endif
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   }
 `;
@@ -2290,6 +2305,12 @@ const CARD_FRAGMENT = /* glsl */ `
     float gap = 0.09 * front;
     float reach = 0.3 * (1.0 - front) * sin(vLight.a);
     float dHead = length((p - vec2(0.0, 1.645)) / vec2(0.8, 1.0)) - 0.112;
+    #ifdef CEL
+    // A crest or spikes stand up off it, a cloud is rounder than it.
+    if (vAt.w > 0.5 && vAt.w < 1.5) dHead = min(dHead, limb(p, vec2(0.0, 1.74), vec2(0.0, 1.97), 0.05 + 0.07 * (1.0 - front), 0.015 + 0.09 * (1.0 - front)));
+    else if (vAt.w > 2.5 && vAt.w < 3.5) dHead = min(dHead, min(limb(p, vec2(0.0, 1.72), vec2(0.11, 1.9), 0.07, 0.01), limb(p, vec2(0.0, 1.72), vec2(-0.1, 1.88), 0.07, 0.01)));
+    else if (vAt.w > 4.5) dHead = min(dHead, length(p - vec2(0.0, 1.76)) - 0.145);
+    #endif
     float dBody = limb(p, vec2(0.0, 1.36), vec2(0.0, 1.0), 0.215 * w, 0.17 * w);
     float dCoat = vLegs.a > 0.5 ? limb(p, vec2(0.0, 1.0), vec2(0.0, vLegs.a > 1.5 ? 0.37 : 0.58), 0.18 * w, (vLegs.a > 1.5 ? 0.23 : 0.215) * w) : 1e3;
     float dLegs = min(limb(p, vec2(-gap, 0.95), vec2(reach - gap, 0.06), 0.085, 0.05), limb(p, vec2(gap, 0.95), vec2(gap - reach, 0.06), 0.085, 0.05));
@@ -2387,7 +2408,7 @@ const _vp = new THREE.Matrix4();
 // As cel animation: the line round everyone within LINE_TO metres (it is
 // gone by then, crowd-cel.js), in pixels at 900 tall, and how near the eye
 // a pose stops being drawn on twos.
-const LINE = 1.5;
+const LINE = 1.6;
 const LINE_TO = 41;
 const TWOS = 0;
 const NAMES = ["aWalk", "aPath", "aBody", "aLook", "aWear"];
@@ -2458,7 +2479,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // (load: the closest figure is a few dozen milliseconds to build and
   // nobody is that near the hero's lens, so the figure with a face stands in
   // for it until the city's first frame is drawn and the page is idle.)
-  const figure = (far, close) => (cel ? withForm(figureGeometry(far, close)) : figureGeometry(far, close));
+  const figure = (far, close) => (cel ? dressed(figureGeometry(far, close), far) : figureGeometry(far, close));
   const PARTS = cel ? ["position", "normal", "aRig", "aForm", "aHull"] : ["position", "normal", "aRig"];
   const near = figure(false);
   const shapes = [near, near, figure(true), flat, flat];
