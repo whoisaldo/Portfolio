@@ -3,7 +3,7 @@
 // Not in world-assets.js: nothing the page loads by default is here. Only
 // src/world/painted-sky.js reads this, where the city is drawn as cel
 // animation (uCel 1) and not on a phone.
-export const worldPaintedSkyUrl = "/scenes/world/painted-sky.webp?v=9144fcdc1bc9";
+export const worldPaintedSkyUrl = "/scenes/world/painted-sky.webp?v=0adfe63b1972";
 // Each strip of skyline and each cloud: its place in the atlas (u, v, width,
 // height, v up), its width over its height, and a strip's mast lamps (across
 // and up it).
@@ -16,20 +16,20 @@ export const STRIPS = {
   far2: { rect: [0.5,0.36865,0.49805,0.16797], aspect: 2.96512, lamps: [] },
 };
 export const CLOUDS = [
-  { rect: [0,0.14893,0.51318,0.0415], aspect: 12.36471 },
-  { rect: [0.54932,0.29395,0.45068,0.05566], aspect: 8.09649 },
-  { rect: [0,0.07324,0.36816,0.03271], aspect: 11.25373 },
-  { rect: [0,0.10791,0.33789,0.03906], aspect: 8.65 },
-  { rect: [0,0.19238,0.31055,0.15723], aspect: 1.97516 },
-  { rect: [0.33984,0.10938,0.30176,0.0376], aspect: 8.02597 },
-  { rect: [0,0.05078,0.28857,0.02051], aspect: 14.07143 },
-  { rect: [0.51514,0.1499,0.27539,0.04053], aspect: 6.79518 },
-  { rect: [0.3125,0.21973,0.23486,0.12988], aspect: 1.80827 },
-  { rect: [0.60498,0.08545,0.19043,0.02051], aspect: 9.28571 },
-  { rect: [0.29053,0.0542,0.17627,0.01709], aspect: 10.31429 },
-  { rect: [0.37012,0.07959,0.15527,0.02637], aspect: 5.88889 },
-  { rect: [0.52734,0.08398,0.07568,0.02197], aspect: 3.44444 },
-  { rect: [0.46875,0.05615,0.05273,0.01514], aspect: 3.48387 },
+  { rect: [0,0.19189,0.40088,0.03271], aspect: 12.25373 },
+  { rect: [0.43018,0.30615,0.35205,0.04346], aspect: 8.10112 },
+  { rect: [0.23779,0.16406,0.2876,0.02588], aspect: 11.11321 },
+  { rect: [0.62012,0.19385,0.26416,0.03076], aspect: 8.5873 },
+  { rect: [0,0.22656,0.24268,0.12305], aspect: 1.97222 },
+  { rect: [0,0.16016,0.23584,0.02979], aspect: 7.91803 },
+  { rect: [0,0.14209,0.22559,0.01611], aspect: 14 },
+  { rect: [0.40283,0.19287,0.21533,0.03174], aspect: 6.78462 },
+  { rect: [0.24463,0.24805,0.18359,0.10156], aspect: 1.80769 },
+  { rect: [0.71191,0.17383,0.14893,0.01611], aspect: 9.24242 },
+  { rect: [0.22754,0.14502,0.1377,0.01318], aspect: 10.44444 },
+  { rect: [0.52734,0.16895,0.12158,0.021], aspect: 5.7907 },
+  { rect: [0.65088,0.17285,0.05908,0.01709], aspect: 3.45714 },
+  { rect: [0.36719,0.146,0.0415,0.01221], aspect: 3.4 },
 ];
 // The colours, worked back through the tone map and the grade to the linear
 // values that land on them.

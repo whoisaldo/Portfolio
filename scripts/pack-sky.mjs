@@ -248,7 +248,7 @@ for (const name of ["cloud1", "cloud2"]) {
       }
       mask[o + 1] = 255 * clamp((tone - 10) / 108);
     }
-    const [tw, th] = [Math.round(cw * 0.64), Math.round(ch * 0.64)];
+    const [tw, th] = [Math.round(cw * 0.5), Math.round(ch * 0.5)];
     cells.push({ name: `${name}-${i}`, cloud: true, w: tw, h: th, buffer: await sharp(mask, { raw: { width: cw, height: ch, channels: 3 } }).resize(tw, th, { kernel: "mitchell", fit: "fill" }).raw().toBuffer() });
   }
 }
@@ -256,7 +256,7 @@ for (const name of ["cloud1", "cloud2"]) {
 // What is nearly nothing or nearly whole is, and an edge is one of a few
 // steps: the shader cuts it at the middle, and flat runs pack to nothing.
 for (const c of cells) for (let i = 0; i < c.buffer.length; i++) {
-  c.buffer[i] = Math.round(clamp((c.buffer[i] - 32) / 191) * 6) * 42.5;
+  c.buffer[i] = Math.round(clamp((c.buffer[i] - 32) / 191) * 3) * 85;
 }
 
 // Shelves, tallest first.
