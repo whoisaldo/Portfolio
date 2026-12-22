@@ -445,6 +445,8 @@ const TAPE = /* glsl */ `
     float warm = smoothstep(0.08, 0.38, c.r - max(c.b * 1.35, c.g * 0.85));
     c = mix(vec3(grey(c)), c, mix(0.7, 1.0, warm));
     float lit = grey(c);
+    // (What is all but white has no colour left in it but the paper's.)
+    c = mix(c, vec3(1.0), 0.85 * smoothstep(0.82, 0.96, lit) * (1.0 - warm));
     vec3 low = SHADE * (1.0 - 0.6 * warm);
     c = low + c * (PAPER - low);
     float x = p.x / uPic.z - 0.49;
@@ -490,9 +492,15 @@ export function createDamage({ reduced = false, random = Math.random } = {}) {
   let now = null;
   const grid = (most) => 16 * Math.floor((random() * most) / 16);
   const slip = (least, most) => (random() < 0.5 ? -1 : 1) * (least + (most - least) * random());
-  const draw = (w, h, tears) => (tears
-    ? { blocks: [], tear: [h * (0.1 + 0.8 * random()), 7 + 16 * random(), slip(30, 90)] }
-    : { blocks: Array.from({ length: 3 + Math.floor(random() * 6) }, () => [grid(w - 160), grid(h - 16), 16 * (2 + Math.floor(random() * 8)), slip(16, 72)]), tear: null });
+  const draw = (w, h, tears) => {
+    if (tears) return { blocks: [], tear: [h * (0.1 + 0.8 * random()), 9 + 16 * random(), slip(30, 90)] };
+    // The blocks lie one on another, as a stretch of tape goes bad: a ragged
+    // patch, each row of it slipping its own way.
+    const rows = 3 + Math.floor(random() * 6);
+    const x = grid(w - 480);
+    const y = grid(h - 16 * rows);
+    return { blocks: Array.from({ length: rows }, (_, i) => [x + grid(144), y + 16 * i, 16 * (6 + Math.floor(random() * 15)), slip(24, 130)]), tear: null };
+  };
   return {
     step(dt, w, h) {
       if (reduced) return null;
@@ -503,7 +511,7 @@ export function createDamage({ reduced = false, random = Math.random } = {}) {
         if (left <= 0) now = null;
         // Its second drawing: the same place, slipped another way.
         else if (before > HELD && left <= HELD) {
-          for (const b of now.blocks) b[3] = slip(16, 72);
+          for (const b of now.blocks) b[3] = slip(24, 130);
           if (now.tear) now.tear[2] = slip(30, 90);
         }
       } else if (wait <= 0) {

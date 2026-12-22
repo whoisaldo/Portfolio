@@ -921,9 +921,11 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
       });
       return taking;
     },
-    /** What the photo camera writes over its picture, now. */
+    /** What the photo camera writes over its picture, now. (Its counter by
+     *  the second, for who asked for less motion.) */
     marks() {
-      return { count: counter(performance.now() - bd.countFrom), place: bd.place, light: ROAM.light[bd.roam === "off" ? "night" : bd.light], stamp: stampLine(clock.t) };
+      const ms = performance.now() - bd.countFrom;
+      return { count: counter(reduced ? Math.floor(ms / 1000) * 1000 + 1 : ms), place: bd.place, light: ROAM.light[bd.roam === "off" ? "night" : bd.light], stamp: stampLine(clock.t) };
     },
     /**
      * Free roam: put the recording down and take the S4 (true), or take the
