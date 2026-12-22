@@ -2722,7 +2722,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
           // it was a slab of the lamp's colour.
           vec3 street = quarterLight(vDress.w, held) * exp(-max(vWorld.y, 0.0) * 0.05) * mix(1.0, 0.55 * exp(-max(vWorld.y, 0.0) * 0.09), step(vHero.x, 0.5));
           vec3 tintCol = wallTint(vDress.y);
-          vec3 wallC = celLit(tintCol, mix(vec3(0.6), vec3(0.03), uCel) + spill * 3.2 + street * 1.6);
+          vec3 wallC = celLit(tintCol, mix(vec3(0.6), vec3(0.03), uCel) + spill * 3.2 + street * 1.6, vWorld);
           col += tintCol * street * 1.6 * (1.0 - win.a) * (1.0 - uCel);
           float um = vHero.y * vHero.z;
           float near = 1.0 - smoothstep(0.1, 0.45, max(fwidth(vCells.x), fwidth(vCells.y)));
@@ -2838,7 +2838,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         dressCode = mod(dressCode, 64.0);
         float faceLit = 0.0;
         if (pattern > 1.5 && vHero.x < 0.5 && onWall > 0.5 && parapet < 0.5 && vWorld.y > 4.6 && vForm.x < 4.5) {
-          vec3 solidWall = celLit(wallTint(vDress.y), mix(vec3(0.6), vec3(0.03), uCel) + spillAt(vWorld) * 3.2);
+          vec3 solidWall = celLit(wallTint(vDress.y), mix(vec3(0.6), vec3(0.03), uCel) + spillAt(vWorld) * 3.2, vWorld);
           float bay = floor(vCells.x);
           float fx = fract(vCells.x);
           float storey = floor(vCells.y);
@@ -2894,7 +2894,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
           float up = fract(vWorld.y / 36.0) * 36.0;
           float px = max(fwidth(vWorld.y), 0.05);
           float member = max(1.0 - smoothstep(1.5, 1.5 + px, brace), step(up, 2.4));
-          col = mix(col, celLit(wallTint(vDress.y), mix(vec3(1.3), vec3(0.1), uCel) + spillAt(vWorld) * 3.2) + uHazeColor * 0.2 * uHaze * (1.0 - held), member);
+          col = mix(col, celLit(wallTint(vDress.y), mix(vec3(1.3), vec3(0.1), uCel) + spillAt(vWorld) * 3.2, vWorld) + uHazeColor * 0.2 * uHaze * (1.0 - held), member);
           win.a *= 1.0 - member;
           faceLit *= 1.0 - member;
           float lip = step(up, 0.45) * mix(1.0, 0.3, smoothstep(0.4, 1.6, px)) * (1.0 - held);
@@ -2920,7 +2920,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
             // sixth bay.
             float far = smoothstep(0.1, 0.3, pxY);
             float slat = mix(0.45 + 0.55 * step(0.5, fract(vWorld.y * 2.6)), 0.72, far);
-            col = celLit(wallTint(vDress.y), mix(vec3(0.6), vec3(0.03), uCel) + spillAt(vWorld) * 3.2) * 1.3 * slat;
+            col = celLit(wallTint(vDress.y), mix(vec3(0.6), vec3(0.03), uCel) + spillAt(vWorld) * 3.2, vWorld) * 1.3 * slat;
             win.a = 0.0;
             faceLit = 0.0;
             float lamp = step(mod(floor(vCells.x), 6.0), 0.5) * step(abs(fract(vCells.x) - 0.5), 0.1) * step(abs(fy - 0.75), 0.08) * (1.0 - far);
@@ -3200,7 +3200,10 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         float farDim = mix(1.0, mix(0.6 + 0.4 * win.a * onWall, 1.0, smoothstep(1900.0, 2350.0, length(vWorld - uCam))), farOff);
         float under = freeEye() * uFarFree;
         col *= mix(1.0, farDim, under);
-        col = airFog(col, vWorld, max(max(max(win.a * 0.8 * onWall * (1.0 - parapet), max(crown, steps)), max(blade, sign)), max(max(screen, glassCrown * 0.6), max(screens, max(footLit, max(roofLit, faceLit))))));
+        float shines = max(max(max(win.a * 0.8 * onWall * (1.0 - parapet), max(crown, steps)), max(blade, sign)), max(max(screen, glassCrown * 0.6), max(screens, max(footLit, max(roofLit, faceLit)))));
+        // (As cel, what stands in a district is in its key: not its adverts.)
+        if (uCel > 0.0) col = mix(col, celGlow(col, vWorld, 0.0), min(shines * 1.5, 1.0) * (1.0 - screen));
+        col = airFog(col, vWorld, shines);
         col = sodiumBeyond(col, vWorld);
         col *= mix(farDim, 1.0, under);
         // For an eye above the roofs the air between is lit, as the sky

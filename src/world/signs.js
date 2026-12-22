@@ -884,7 +884,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
     // A caller may reword a sign (the braindance puts Ali's work on a few of
     // the avenue's); the face, its colour and its light stay the kit's.
     const base = id.replace(/_b$/, "").replace(/_far$/, "");
-    const spec = overrides?.[base] ? { ...specOf(mesh), ...overrides[base], key: `${base}_bd` } : specOf(mesh);
+    const spec = overrides?.[base] ? { ...specOf(mesh), ...overrides[base], key: `${base}_bd`, own: true } : specOf(mesh);
     if (!spec) continue;
     const w = mesh.userData.w || 1;
     const h = mesh.userData.h || 1;
@@ -976,7 +976,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
         U[i * 2] = (cell.x + u * cell.pw) / ATLAS;
         U[i * 2 + 1] = (cell.y + t * cell.ph) / HEIGHT;
         S[i * 2] = index;
-        S[i * 2 + 1] = spec.flicker && !reduced ? 1 : 0;
+        S[i * 2 + 1] = (spec.flicker && !reduced ? 1 : 0) + (spec.own ? 2 : 0);
       }
       // What it says its shop is, where it hangs, for the room under it.
       const mid = [0, 0, 0];
@@ -1068,7 +1068,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
         // A flickering tube cuts out for a frame or two at seeded moments,
         // and now and then stutters for longer.
         float t = floor(uTime * 14.0);
-        float cut = vSign.y * max(step(0.986, hash12(vec2(t, vSign.x * 7.13))),
+        float cut = mod(vSign.y, 2.0) * max(step(0.986, hash12(vec2(t, vSign.x * 7.13))),
                                    step(0.93, hash12(vec2(floor(uTime * 0.7), vSign.x))) * step(0.5, hash12(vec2(t, vSign.x))));
         float breathe = 1.0 + 0.5 * uBass + 0.2 * uLevel;
         // White tubes bloom far harder than coloured ones at the same gain:
@@ -1076,7 +1076,11 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
         float sat = max(tex.r, max(tex.g, tex.b)) - min(tex.r, min(tex.g, tex.b));
         float white = mix(0.62, 1.0, smoothstep(0.05, 0.4, sat / max(max(tex.r, max(tex.g, tex.b)), 1e-3)));
         vec3 col = tex * uIntensity * white * breathe * (1.0 - 0.82 * cut);
-        col = cityFog(col, vWorld, 1.0);
+        // (Drawn as cel, in its district's key, but for Ali's own work; and
+        // one sign in nine stays lit however far off it hangs.)
+        float stays = step(0.89, hash12(vec2(vSign.x, 3.7)));
+        if (vSign.y < 1.5) col = celGlow(col, vWorld, stays);
+        col = cityFog(col, vWorld, mix(1.0, max(stays, step(1.5, vSign.y)), uCel));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

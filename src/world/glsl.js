@@ -18,6 +18,7 @@
 // up the street still reads as a sign.
 
 import { SPILL_RANGE } from "./spill.js";
+import { CEL_KEY } from "./cel-key.js";
 
 /** How many of the kit's lamps (lamp_<name>) the city lights with. */
 export const LAMPS = 12;
@@ -92,13 +93,14 @@ export const COMMON = /* glsl */ `
   uniform vec4 uLamps[${LAMPS}];
   uniform vec3 uLampColors[${LAMPS}];
   uniform float uCel;
+  ${CEL_KEY}
 
   // How a surface takes the light that falls on it. On the page and in the
   // film, albedo times light. As cel animation (uCel 1) light comes in three
   // flat bands told apart by how much of it there is, an edge between each
   // and no gradient in any: near-black with a little blue in shadow, a dark
   // slate in the base band, and lit, the light's own hue at twice its
-  // saturation and one fixed value. What a thing is made of says how light or
+  // saturation, bent to its district's key, and one fixed value. What a thing is made of says how light or
   // dark its paint is in each, drawn close together as a painter's pots are
   // (this city's albedos run from a hundredth to three quarters).
   // (The constants are what the tone map and the grade (post.js) bring out
@@ -107,17 +109,17 @@ export const COMMON = /* glsl */ `
   const float CEL_FLOOR = 0.02;
   const float CEL_BASE = 0.4;
   const float CEL_LIT = 0.8;
-  vec3 celLit(vec3 albedo, vec3 light) {
+  vec3 celLit(vec3 albedo, vec3 light, vec3 world) {
     if (uCel <= 0.0) return albedo * light;
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
     float v = max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
     vec3 paint = albedo / v * clamp(pow(v * 10.0, 0.35), 0.45, 2.0);
-    vec3 shade = CEL_FLOOR + vec3(0.0079, 0.0080, 0.0119) * mix(vec3(1.0), paint, 0.5);
-    vec3 base = CEL_FLOOR + vec3(0.0575, 0.0634, 0.0848) * paint;
+    vec3 shade = CEL_FLOOR + vec3(0.0099, 0.0100, 0.0149) * mix(vec3(1.0), paint, 0.5);
+    vec3 base = CEL_FLOOR + vec3(0.0690, 0.0761, 0.1018) * paint;
     vec3 hue = light / max(max(light.r, max(light.g, light.b)), 1e-4);
     hue = max(mix(vec3(dot(hue, vec3(0.2126, 0.7152, 0.0722))), hue, 2.0), 0.0);
     hue /= max(max(hue.r, max(hue.g, hue.b)), 1e-4);
-    vec3 lit = CEL_FLOOR + hue * paint * 0.9;
+    vec3 lit = CEL_FLOOR + celKey(hue * paint, world) * 0.9;
     vec3 inks = mix(mix(shade, base, smoothstep(CEL_BASE - 0.0125, CEL_BASE + 0.0125, l)), lit, smoothstep(CEL_LIT - 0.0125, CEL_LIT + 0.0125, l));
     return mix(albedo * light, inks, uCel);
   }
@@ -312,9 +314,17 @@ export const COMMON = /* glsl */ `
   // glow of the lit city hanging in the wet air, so the end of a street is
   // brighter than its middle, as the plate has it. Santo Domingo's own air
   // is thicker and sodium, low over its yards.
+  // As cel animation the air is not a gradient: what is near is clear of it,
+  // and past that the city steps back in three flat layers, each further
+  // toward the night's blue (#08294f on screen). What glows keeps more.
+  vec3 celAir(vec3 col, float dist, float emissive) {
+    float k = dot(smoothstep(vec3(118.0, 205.0, 345.0), vec3(122.0, 212.0, 357.0), vec3(dist)), vec3(0.42, 0.30, 0.16));
+    return mix(col, vec3(0.0315, 0.0532, 0.0954), k * (1.0 - 0.35 * emissive));
+  }
   vec3 cityFog(vec3 col, vec3 p, float emissive) {
     vec3 d = p - uCam;
     float dist = length(d);
+    if (uCel > 0.0) return celAir(col, dist, emissive);
     // Santo Domingo's sodium air, as much of it as the look passes
     // through (three points along it, each by how low it is): read at the
     // far end alone, everything standing in the district was one orange
@@ -804,7 +814,7 @@ export const WINDOWS = /* glsl */ `
     float graze = pow(1.0 - min(rd.z, 1.0), 4.0) * fe;
     vec3 glass = vec3(0.01, 0.013, 0.02) * (1.0 - 0.35 * fe) + spill * mix(0.25, 0.1, fe) + uHazeColor * 0.05 * (1.0 - 0.6 * fe) * (0.4 + qy) * (0.5 + hash12(mix(cell, vec2(runId, cell.y), sys) + 1.9)) + uHazeColor * 0.16 * graze;
     vec3 wall = wallTint(tint) * (1.0 + (0.5 * hash12(cell * 0.31 + 0.7) - 0.25) * celFine());
-    vec3 celWall = celLit(wall, vec3(0.03) + spill * 3.2);
+    vec3 celWall = celLit(wall, vec3(0.03) + spill * 3.2, world);
     // (A sign's light on the wall is the sign's colour: the wall's tint is
     // for what the night lights, greyed under the signs, or a teal wall
     // under the street's white was a teal plane.)
