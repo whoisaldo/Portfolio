@@ -414,6 +414,33 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // The rare fourth is the district's own, and a little of it is in all.
         col = mix(col, ink4, max(fourth * mix(0.6, 1.0, go), 0.1));
 
+        // A heavy shower stands on it: flat pools with hard edges, more of
+        // them the longer it pours, dark, with the district's colour in them
+        // and none of the strokes, and here and there a thin pale edge.
+        float pool = 0.0;
+        #if PAINT == 0
+        if (uRain > 0.0) {
+          vec2 w = q * vec2(0.13, 0.75);
+          float field = vnoise(w + 21.0) * 0.72 + vnoise(w * 2.7 + 5.0) * 0.28 - mix(0.88, 0.6, uRain);
+          float line_ = field / max(fwidth(field), 1e-4);
+          pool = clamp(0.5 + line_, 0.0, 1.0);
+          col = mix(col, mix(v1 * 0.62, ink4, 0.1), pool);
+          if (pool > 0.0) {
+            // What hangs over the street stands in it upside down: torn bars
+            // down the look, in two flat values of the district's colour.
+            vec3 eye_ = normalize(vWorld - uCam);
+            vec2 seen_ = (viewMatrix * vec4(eye_, 0.0)).xz;
+            float across = seen_.x / max(-seen_.y, 0.1);
+            float down = distance(p, uCam.xz);
+            vec3 light = spillReflect(vWorld, normalize(vec3(eye_.x, max(-eye_.y, 0.12), eye_.z)));
+            float bar = vnoise(vec2(across * 17.0, down * 0.11) + 90.0) * 0.72 + vnoise(vec2(across * 90.0, down * 0.6) + 200.0) * 0.28;
+            float w_ = max(fwidth(bar), 1e-4);
+            col += flat_ * (0.026 * clamp(0.5 + (bar - 0.6) / w_, 0.0, 1.0) + 0.08 * clamp(0.5 + (bar - 0.68) / w_, 0.0, 1.0)) * pool * min(dot(light, vec3(1.4, 5.0, 0.5)), 1.0);
+          }
+          col += (v3 + ink4 * 0.5) * clamp(1.4 - abs(line_ - 0.6), 0.0, 1.0) * step(0.55, vnoise(q * vec2(0.4, 0.9) + 3.0)) * (1.0 - smoothstep(18.0, 40.0, distance(vWorld, uCam)));
+        }
+        #endif
+
         // By day the same strokes in pale concrete, dry, and at dusk in a dark
         // violet brown; and across either what stands between it and the sun.
         float sun = sunOut(vWorld);
@@ -465,6 +492,8 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
           vec4 way = uGlintWay[i];
           vec4 run = uGlintRun[i];
           float t = dot(g, way.xy);
+          // (Longer in a heavy shower, and whole where it lies in a pool.)
+          run.x *= 1.0 - 0.45 * uRain;
           if (t < run.x || t > run.y) continue;
           float u = dot(g, vec2(-way.y, way.x)) / (t * way.z);
           if (abs(u) > 1.0) continue;
@@ -477,7 +506,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
           float inner = step(0.2 + 0.62 * lead, s) * step(s, 0.95 - 0.25 * b) * step(abs(u), 0.42 + 0.25 * vnoise(vec2(t * 2.3, run.w + 5.0)));
           float core = run.z * step(0.55 + 0.35 * lead, s) * step(s, 0.98) * step(abs(u), 0.4);
           vec3 hue = celKey(celHue(uGlintHue[i]), vWorld);
-          col += hue * (0.06 * outer + (0.17 * inner + 0.5 * core) * (1.0 - 0.6 * over)) * way.w * wetK;
+          col += hue * (0.06 * outer + (0.17 * inner + 0.5 * core) * (1.0 - 0.6 * over * (1.0 - pool))) * (1.0 + 0.7 * pool) * way.w * wetK;
         }
 
         col = cityFog(col, vWorld, 0.35);

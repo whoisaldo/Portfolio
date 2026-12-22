@@ -15,7 +15,8 @@
 //              where the camera is. In free roam the car says its own revs,
 //              shifts and slip: each change is a dip in the note, a lift
 //              off the throttle up high burbles, and a slide squeals.
-//   the rain   pink-ish noise, louder at street level.
+//   the rain   pink-ish noise, louder at street level; a heavy shower drums
+//              on the car's roof.
 //   the roof   somebody's beacon, keying ALDO in Morse, there to be found.
 //   the editor the scanner charging, a scan landing, a layer switching, an
 //              achievement, a cut.
@@ -241,6 +242,28 @@ export function createSounds(audio) {
   const rainG = ac.createGain();
   rainG.gain.value = 0;
   rain.connect(rainHi).connect(rainLo).connect(rainG).connect(out);
+  // A heavy shower on the car's roof, from inside: single drops on thin
+  // steel, a hundred or so a second, no two as hard.
+  const drops = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const struck = drops.getChannelData(0);
+  for (let n = 0; n < 230; n++) {
+    const at = Math.floor(Math.random() * struck.length);
+    const hard = 0.25 + 0.75 * Math.random() ** 3;
+    const pitch = 190 + 260 * Math.random();
+    for (let i = 0, l = ac.sampleRate * 0.03; i < l; i++) {
+      const s = i / ac.sampleRate;
+      struck[(at + i) % struck.length] += hard * Math.exp(-s * 190) * (0.6 * Math.sin(2 * Math.PI * pitch * s) + 0.5 * (Math.random() * 2 - 1) * Math.exp(-s * 500));
+    }
+  }
+  const drum = ac.createBufferSource();
+  drum.buffer = drops;
+  drum.loop = true;
+  const drumTone = ac.createBiquadFilter();
+  drumTone.type = "lowpass";
+  drumTone.frequency.value = 1500;
+  const drumG = ac.createGain();
+  drumG.gain.value = 0;
+  drum.connect(drumTone).connect(drumG).connect(out);
 
   // ---- the beacon on the roof ----
   const beaconPan = ac.createPanner();
@@ -268,7 +291,7 @@ export function createSounds(audio) {
   const UNIT = 0.085;
   let beaconAt = 0;
 
-  const running = [easy.o, pull.o, wobble, intake, whine, tyre, squeal, waver, rain, beacon];
+  const running = [easy.o, pull.o, wobble, intake, whine, tyre, squeal, waver, rain, drum, beacon];
   for (const o of running) o.start();
 
   const lastPos = { x: 0, y: 0, z: 0 };
@@ -341,9 +364,11 @@ export function createSounds(audio) {
      * Once a frame: `car` { x, y, z, heading, v } in recording time (and
      * in free roam { gear, rpm, shifting, slip, throttle }, each worked out
      * of the speed or left out while it is undefined), `cam` and `fwd` the camera, `rate` the tape's speed (1, 2, 4), and
-     * whether it is playing.
+     * whether it is playing. The rain: `dry`, or how `heavy` it is (0 to 1),
+     * whether there is something `over` the player, and whether they are
+     * `inside` the car.
      */
-    update(dt, { car, cam, fwd, playing, rate = 1, dry = false, beaconAt: roof }) {
+    update(dt, { car, cam, fwd, playing, rate = 1, dry = false, heavy = 0, over = false, inside = false, beaconAt: roof }) {
       live += ((playing ? 1 : 0) - live) * Math.min(1, dt * 10);
       setListener(cam, fwd);
       place(panner, car.x, (car.y ?? 0) + 0.6, car.z);
@@ -388,7 +413,13 @@ export function createSounds(audio) {
       carBus.gain.setTargetAtTime(0.9 * live, t, 0.05);
       // The rain: louder down in the street, a hush when paused.
       const street = 1 - Math.min(1, Math.max(0, (cam.y - 4) / 40));
-      rainG.gain.setTargetAtTime((dry ? 0 : 1) * (0.05 + 0.07 * street) * (0.35 + 0.65 * live), t, 0.2);
+      // (A heavy shower is louder and lower, and under a deck it is at once
+      // outside and dull.)
+      const under = over ? heavy : 0;
+      rainG.gain.setTargetAtTime((dry ? 0 : 1) * (0.05 + 0.07 * street) * (0.35 + 0.65 * live) * (1 + 1.5 * heavy) * (1 - 0.45 * under), t, under > 0 ? 0.04 : 0.2);
+      rainHi.frequency.setTargetAtTime(700 - 420 * heavy, t, 0.2);
+      rainLo.frequency.setTargetAtTime(7000 - 6200 * under, t, 0.04);
+      drumG.gain.setTargetAtTime(dry || over || !inside ? 0 : 0.3 * heavy * live, t, 0.04);
       rain.playbackRate.setTargetAtTime(0.93 * (rate > 1 ? 1 + (rate - 1) * 0.2 : 1), t, 0.1);
       // The beacon, keyed on the audio clock.
       if (roof) {
@@ -467,6 +498,7 @@ export function createSounds(audio) {
       carBus.disconnect();
       panner.disconnect();
       rainG.disconnect();
+      drumG.disconnect();
       beaconPan.disconnect();
     },
   };

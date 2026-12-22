@@ -31,6 +31,7 @@ import * as THREE from "three";
 import { bd, set } from "../store.js";
 import { clamp } from "../../world/shots.js";
 import { PACKS } from "../../world/city.js";
+import { createWeather } from "../../world/rain.js";
 import { loadNav, CAR, WALK } from "./nav.js";
 import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
@@ -112,6 +113,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     if (packs.length === arrived) return;
     arrived = packs.length;
     nav.open(PACKS.reduce((bits, name, n) => (packs.includes(name) ? bits | (1 << n) : bits), 0));
+    parts.splash?.forget();
     if (!PACKS.every((name) => packs.includes(name))) return;
     clearInterval(watching);
     onDistricts();
@@ -366,6 +368,25 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     world.light?.(name);
     set({ light: world.light?.() ?? "night" });
   };
+  // The rain by night (world/rain.js): light, and now and then a heavy
+  // shower; ?rain= holds one. By day and at dusk it is dry. `sky` is what
+  // is heard of it (sounds.js).
+  const weather = createWeather({ reduced });
+  const sky = { heavy: 0, over: false, inside: false };
+  const rainOn = (dt, who, afoot) => {
+    const night = bd.light === "night";
+    if (!night) weather.clear();
+    const k = night ? weather.step(dt) : 0;
+    world.rain?.(k);
+    sky.dry = !night || k < 0;
+    sky.heavy = Math.max(k, 0);
+    if (!sky.heavy) return;
+    // (nav.room is the headroom over the ground nav.floor last found.)
+    nav.floor(who.x, who.z, who.y, WALK);
+    sky.over = nav.room < Infinity;
+    sky.inside = !afoot;
+    parts.splash?.around(nav, yielding?.around(who.x, who.z, who.y, 34) ?? []);
+  };
   // F with nowhere to stand beside the car: said on the bar for this long.
   let noRoom = 0;
   const drive = () => {
@@ -451,6 +472,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   return {
     car,
     walker,
+    sky,
     bounds,
     player,
     yielding,
@@ -506,8 +528,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       bikers.enter(car);
       set({ roam: "drive", show: false, district: districtAt(car.x, car.z), prompt: "" });
       // (?light=day starts there.)
-      const asked = new URLSearchParams(window.location.search).get("light") ?? "night";
+      const query = new URLSearchParams(window.location.search);
+      const asked = query.get("light") ?? "night";
       if (asked in ROAM.light) lightUp(asked);
+      weather.clear();
+      weather.hold = query.get("rain");
     },
     /** The car goes back to the recording. */
     leave() {
@@ -524,6 +549,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       showTracks(false);
       bikers.hide();
       lightUp("night");
+      world.rain?.(0);
       set({ roam: "off", district: "", prompt: "", locked: false });
     },
     /**
@@ -629,6 +655,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       spec.glitch = jolt > 0.02 ? jolt : 0;
       jolt *= Math.exp(-dt * 7);
       cityFrame(slow, spec, who.x, who.z);
+      rainOn(slow, who, afoot);
       const label = districtAt(who.x, who.z);
       // (Between two districts, on a street that is in neither's bounds, it
       // is still the one just left.)
