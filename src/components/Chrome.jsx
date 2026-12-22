@@ -137,8 +137,9 @@ export default function Chrome() {
           icon size and only names itself on hover. It stays when the page is
           put away (Look, Cinema): the music is half of the film. On a phone
           this corner is body text, so the switch is in the header there
-          (Navbar.jsx). */}
-      <div className="group fixed bottom-5 left-5 z-50 hidden md:flex items-center gap-3" data-mode-keep="">
+          (Navbar.jsx), and here only while the page is put away
+          (`sound-corner`, index.css). */}
+      <div className="group fixed bottom-5 left-5 sound-corner z-50 flex items-center gap-3" data-mode-keep="">
         <button
           type="button"
           onClick={toggleSound}
