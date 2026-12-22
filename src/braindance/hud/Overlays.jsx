@@ -7,6 +7,8 @@ import { bd, set, useBd } from "../store";
 import { ACHIEVEMENTS, CLUES, END, TUTORIAL } from "../../data/braindance";
 import { fmt } from "../format";
 import { DURATION } from "../recording";
+import CardArt from "../CardArt";
+import { SLASH } from "../../lib/hand";
 
 /** Over the reconstruction: the recording's name, until the city is in. */
 export function TitleCard() {
@@ -93,46 +95,54 @@ export function EndScreen({ engineRef }) {
   const foundSecrets = secrets.filter((c) => state.found.includes(c.id)).length;
   return (
     <div className="bd-end" data-bd-ui="" role="dialog" aria-label={END.title}>
-      <p className="bd-kicker">{END.kicker}</p>
-      <h2 className="bd-title">{END.title}</h2>
-      <dl className="bd-end-stats">
-        <div>
-          <dt>Clues</dt>
-          <dd>
-            {found}
-            <span>/ {open.length}</span>
-          </dd>
+      <CardArt paint="#ff3a2a" />
+      <div className="bd-end-card">
+        <p className="bd-kicker">{END.kicker}</p>
+        <h2 className="bd-title">
+          <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+            <path d={SLASH} fillRule="evenodd" />
+          </svg>
+          <span>{END.title}</span>
+        </h2>
+        <dl className="bd-end-stats">
+          <div>
+            <dt>Clues</dt>
+            <dd>
+              {found}
+              <span>/ {open.length}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Secrets</dt>
+            <dd>
+              {foundSecrets}
+              <span>/ {secrets.length}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Achievements</dt>
+            <dd>
+              {state.unlocked.length}
+              <span>/ {ACHIEVEMENTS.length}</span>
+            </dd>
+          </div>
+        </dl>
+        <p className="bd-copy">{found === open.length ? END.all : END.some}</p>
+        <div className="bd-end-actions">
+          <button type="button" className="bd-btn bd-btn-primary" onClick={() => { set({ ended: false }); engineRef.current?.seek(0); engineRef.current?.play(); }}>
+            {END.replay}
+          </button>
+          <button type="button" className="bd-btn" onClick={() => set({ journal: true, ended: false })}>
+            {END.journal}
+          </button>
+          <a className="bd-btn" href="mailto:aldo@sideband.studio">
+            {END.email}
+          </a>
         </div>
-        <div>
-          <dt>Secrets</dt>
-          <dd>
-            {foundSecrets}
-            <span>/ {secrets.length}</span>
-          </dd>
+        <div className="bd-boot-links">
+          <Link to={PLAYGROUND} className="bd-link">{END.cinematic}</Link>
+          <Link to="/" className="bd-link">{END.recruiters}</Link>
         </div>
-        <div>
-          <dt>Achievements</dt>
-          <dd>
-            {state.unlocked.length}
-            <span>/ {ACHIEVEMENTS.length}</span>
-          </dd>
-        </div>
-      </dl>
-      <p className="bd-copy">{found === open.length ? END.all : END.some}</p>
-      <div className="bd-end-actions">
-        <button type="button" className="bd-btn bd-btn-primary" onClick={() => { set({ ended: false }); engineRef.current?.seek(0); engineRef.current?.play(); }}>
-          {END.replay}
-        </button>
-        <button type="button" className="bd-btn" onClick={() => set({ journal: true, ended: false })}>
-          {END.journal}
-        </button>
-        <a className="bd-btn" href="mailto:aldo@sideband.studio">
-          {END.email}
-        </a>
-      </div>
-      <div className="bd-boot-links">
-        <Link to={PLAYGROUND} className="bd-link">{END.cinematic}</Link>
-        <Link to="/" className="bd-link">{END.recruiters}</Link>
       </div>
     </div>
   );

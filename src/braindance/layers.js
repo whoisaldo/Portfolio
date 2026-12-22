@@ -144,14 +144,16 @@ const FRAG = /* glsl */ `
     outCol += layerTint * front * 1.6;
 
     // ---- clues ----
-    // Inside a clue's box: a faint fill, scanlines climbing it, and the
-    // object's own outline, found where the depth jumps between this pixel
-    // and a neighbour (a scanner's silhouette). The fill grows under the
-    // pointer and with the scan's charge.
+    // Drawn over the city, not washed over it: the object's own outline in
+    // one flat colour, found where the depth jumps between this pixel and a
+    // neighbour (a scanner's silhouette), and one thin line climbing it
+    // twelve drawings a second. Under the pointer it is hatched, closer the
+    // further the scan has got.
     if (!sky) {
       float best = 0.0;
       float hov = 0.0;
       vec3 cc = vec3(0.0);
+      float low = 0.0;
       for (int i = 0; i < ${MAX_CLUES}; i++) {
         float k = uClueK[i].x;
         if (k <= 0.0) continue;
@@ -161,22 +163,26 @@ const FRAG = /* glsl */ `
           best = inside;
           hov = uClueK[i].y;
           cc = uClueColor[i];
+          low = uClueMin[i].y;
         }
       }
       if (best > 0.0) {
         float z0 = -getViewZ(depth);
-        float zx = -getViewZ(readDepth(uv + vec2(texelSize.x * 1.5, 0.0)));
-        float zy = -getViewZ(readDepth(uv + vec2(0.0, texelSize.y * 1.5)));
-        float zx2 = -getViewZ(readDepth(uv - vec2(texelSize.x * 1.5, 0.0)));
-        float zy2 = -getViewZ(readDepth(uv - vec2(0.0, texelSize.y * 1.5)));
-        float jump = max(max(zx, zy), max(zx2, zy2)) - z0;
-        float edge = smoothstep(0.04, 0.12, jump / max(z0, 0.5));
-        float climb = smoothstep(0.92, 1.0, fract(world.y * 0.8 - uClock * 0.5));
+        float edge = 0.0;
+        for (int i = 1; i <= 2; i++) {
+          vec2 o = texelSize * float(i) * 1.2 * max(1.0, resolution.y / 900.0);
+          float far = max(max(-getViewZ(readDepth(uv + vec2(o.x, 0.0))), -getViewZ(readDepth(uv - vec2(o.x, 0.0)))), max(-getViewZ(readDepth(uv + vec2(0.0, o.y))), -getViewZ(readDepth(uv - vec2(0.0, o.y)))));
+          edge += 0.5 * smoothstep(0.07, 0.12, (far - z0) / max(z0, 0.5));
+        }
+        // (What hangs lowest is lost in its own shadow: a car's fins there
+        // came out as drips.)
+        edge *= step(0.3, world.y - low);
+        float climb = step(0.965, fract(world.y * 0.8 - floor(uClock * 12.0) / 24.0));
         float h = min(hov, 1.0);
-        float charge = max(hov - 1.0, 0.0);
-        float fill = 0.05 + 0.09 * h + 0.2 * charge;
-        outCol = mix(outCol, cc * (0.25 + 1.3 * luma(outCol)), best * fill);
-        outCol += cc * best * (edge * (1.3 + 0.9 * h) + climb * (0.05 + 0.12 * h));
+        float charge = clamp(hov - 1.0, 0.0, 1.0);
+        vec2 px = uv * resolution * 900.0 / resolution.y;
+        float hatch = h * step(1.0 - (0.2 + 0.6 * charge), fract((px.x + px.y) / 13.0));
+        outCol = mix(outCol, cc, best * max(edge, max(0.55 * climb, 0.7 * hatch)));
       }
     }
 

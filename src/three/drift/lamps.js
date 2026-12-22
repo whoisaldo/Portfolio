@@ -67,8 +67,10 @@ const GLOW_VERT = /* glsl */ `
   void main() {
     vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
     float dist = -mv.z;
+    // Toward the eye, on its own line of sight: straight back along the view
+    // it slid off its lamp, out toward the picture's edge.
+    mv.xyz *= 1.0 - uLift / max(length(mv.xyz), 2.0 * uLift + 1e-4);
     mv.xy += position.xy * uSize;
-    mv.z += uLift;
     gl_Position = projectionMatrix * mv;
     vUv = uv;
     vec3 facing = mat3(modelMatrix) * uFacing;

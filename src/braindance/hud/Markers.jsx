@@ -66,7 +66,7 @@ export default function Markers({ engineRef }) {
               onBlur={() => setOver((o) => (o === id ? null : o))}
             >
               <span className="bd-mark-diamond" aria-hidden="true" ref={hover ? ring : undefined} />
-              {(hover || found) && (
+              {(hover || found) && state.open !== id && (
                 <span className="bd-mark-label">
                   <span className="bd-mark-kicker">{found ? c.kicker : "Unknown"}</span>
                   <span className="bd-mark-title">{found ? c.title : over === id ? "Click to scan" : "Hold to scan"}</span>

@@ -1030,7 +1030,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
      * lamps, 0..1. `cut` is a jump (a spawn, a reset): no wheel spin across
      * it and the light trails start again. Call `endFree` on the way out.
      */
-    free(dt, { x, y = 0, z, heading, pitch = 0, roll = 0, slope = pitch, camber = roll, ground: under = y, speed = 0, steer: toSteer = 0, ds = 0, brake: toBrake = 0, reverse: toReverse = 0, cut = false, v: along = speed }) {
+    free(dt, { x, y = 0, z, heading, pitch = 0, roll = 0, slope = pitch, camber = roll, ground: under = y, speed = 0, steer: toSteer = 0, ds = 0, brake: toBrake = 0, reverse: toReverse = 0, cut = false, v: along = speed, above = false }) {
       pace = along;
       clock += dt;
       held = false;
@@ -1055,6 +1055,9 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       brake += (toBrake - brake) * (1 - Math.exp(-dt * 12));
       reverse += (toReverse - reverse) * (1 - Math.exp(-dt * 8));
       setLamps();
+      // (Seen from over the road the tail lamps are flat shapes, and a glow on
+      // a car thrown tail up was a red ball beside it.)
+      if (above) for (const m of lamps.tails) m.uniforms.uGain.value = 0;
       if (!cut && Math.abs(v) > 0.5) drift.pushTrails(lamps.tailL, lamps.tailR, Math.abs(v), clock);
       finish(clock, dt);
       // The shadow and the headlamps' pool lie on the ground the car is on.

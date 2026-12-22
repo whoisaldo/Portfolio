@@ -83,7 +83,7 @@ export default function Hud({ engineRef }) {
   return (
     <>
       <div className={`bd-look ${state.mode === "edit" ? "is-edit" : ""} ${state.hover ? "is-scan" : ""} ${state.roam === "walk" ? "is-walk" : ""}`} {...handlers} aria-hidden="true" />
-      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""}`}>
+      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""} ${state.help ? "is-help" : ""} ${state.help || state.journal ? "is-panel" : ""}`}>
         {state.locked && <span className="bd-cross" aria-hidden="true" />}
         <Markers engineRef={engineRef} />
         {!roaming && <TitleCard />}

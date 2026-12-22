@@ -11,7 +11,7 @@
   --sheet-2: #1d2450;
 }
 /* Lettering in its ink, and the ink's own shadow. */
-.bd-root :is(.bd-chapter-title > span, .bd-roam-speed, .bd-roam-gear, .bd-title-big, .bd-boot .bd-title > span) {
+.bd-root :is(.bd-chapter-title > span, .bd-roam-speed, .bd-roam-gear, .bd-title-big, :is(.bd-boot, .bd-end) .bd-title > span) {
   -webkit-text-stroke: 0.15em var(--ink);
   paint-order: stroke fill;
   text-shadow: 0.05em 0.06em 0 var(--ink), 0.07em 0.09em 0 var(--ink);
@@ -220,6 +220,12 @@
 .bd-root .bd-call { background: var(--sheet); border: 4px solid var(--bd-teal); box-shadow: 0 0 0 4px var(--ink); }
 .bd-root .bd-call-icon { box-shadow: none; }
 
+/* The song by the ? in the recording as well, and what it says to a first
+   visitor on the left: the two ran into each other in the middle. */
+.bd-hud:not(.is-roam) .bd-radio { left: auto; right: 5rem; }
+.bd-root .bd-tutorial { left: 1.8rem; transform: none; }
+.bd-hud.is-help :is(.bd-minimap, .bd-radio), .bd-hud.is-panel .bd-title-card { visibility: hidden; }
+
 /* ---- the timeline ----------------------------------------------------------- */
 .bd-root .bd-timeline { left: 0; right: 0; bottom: 0; padding: 0.9rem 1.8rem 1rem; background: var(--sheet); border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; clip-path: none; }
 .bd-root .bd-tbtn { width: 2.2rem; color: #fff; background: var(--sheet-2); border: 0; }
@@ -260,7 +266,6 @@
 .bd-root .bd-title-card .bd-title-meta { margin-top: 1.4rem; font-weight: 700; letter-spacing: 0.04em; color: #fff; background: var(--sheet); }
 .bd-root .bd-title-big { font-size: clamp(3rem, 6.2vw, 6.4rem); color: #fff; animation: bd-paint 0.4167s steps(5, start); }
 .bd-root :is(.bd-tutorial, .bd-edit-hint) { color: #fff; background: var(--sheet); border: 4px solid var(--ink); }
-.bd-root .bd-end { background: rgb(4 5 15 / 0.9); }
 
 /* ---- jacking in: a title card --------------------------------------------------- */
 .bd-root :is(.bd-boot, .bd-loading) { display: block; padding: 0; overflow: hidden; background: #8a4dff; }
@@ -282,3 +287,25 @@
 .bd-loading .bd-small { margin-top: 0.4rem; color: #c3c8dc; }
 .bd-loading .bd-boot-links { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .bd-root :is(.bd-card, .bd-title-big) { animation: none; } }
+
+/* ---- the end: the same card in red, the car going the other way ------------------- */
+.bd-root .bd-end { display: block; overflow: hidden; background: #ff3a2a; animation: bd-end-in 0.3334s steps(4, start); }
+@keyframes bd-end-in { from { transform: translateX(112%); } }
+.bd-end .drive-card-art { left: -14%; width: 88%; height: 100%; transform: scaleX(-1); }
+.bd-end-card { position: absolute; right: clamp(1.5rem, 6vw, 6rem); top: 50%; width: min(38rem, 90vw); text-align: left; transform: translateY(-50%); }
+.bd-end .bd-kicker { width: fit-content; padding: 0.35rem 0.8rem; color: var(--ink); background: var(--bd-volt); }
+.bd-end .bd-title { position: relative; width: fit-content; margin-top: 1.2rem; font-size: clamp(3rem, min(6.4vw, 11vh), 6.4rem); line-height: 0.92; color: #fff; }
+.bd-end .bd-title > svg { position: absolute; left: -6%; bottom: -9%; width: 114%; height: 58%; fill: #8a4dff; transform: rotate(-1.6deg); }
+.bd-end .bd-title > span { position: relative; }
+.bd-end .bd-end-stats { gap: 4px; margin-top: 2rem; }
+.bd-end-stats > div { flex: 1; padding: 0.7rem 1rem 0.8rem; background: #fff; }
+.bd-end .bd-end-stats dt { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.04em; color: var(--ink); }
+.bd-end .bd-end-stats dd { color: var(--ink); font-size: 3rem; line-height: 1; }
+.bd-end .bd-end-stats dd span { font-size: 1.25rem; color: #4a4f6a; }
+.bd-end .bd-copy { max-width: none; margin: 4px 0 0; padding: 1rem 1.2rem; font-size: 1.125rem; color: #f4f4f8; background: var(--sheet); }
+.bd-end .bd-end-actions { justify-content: flex-start; }
+.bd-end .bd-btn { margin-top: 1.2rem; padding: 1rem 1.8rem; font-size: 1rem; letter-spacing: 0.04em; color: var(--ink); background: #fff; border: 0; }
+.bd-end .bd-btn-primary { background: var(--bd-volt); }
+.bd-end .bd-btn:hover { color: #fff; background: var(--ink); }
+.bd-end .bd-boot-links { width: fit-content; margin-top: 1rem; padding: 0.4rem 0.8rem; background: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .bd-root .bd-end { animation: none; } }

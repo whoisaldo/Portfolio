@@ -668,6 +668,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const drawn = ride.frame(car, stance.s, overhead.on ? overhead.matrix : null);
       // (The road's painted strokes are drawn out by speed: not in this.)
       drawn.v *= 1 - sandevistan.charge.k;
+      drawn.above = overhead.on;
       parts.car?.free(step, drawn);
       // (Its rear tyres, spinning for what it leans on.)
       for (const w of rears) w.rotation.x += (10 * car.spin * step) / 0.33;
