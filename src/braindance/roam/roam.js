@@ -55,6 +55,7 @@ import { createZip } from "./zip.js";
 import { createStatic } from "./static.js";
 import { createChaseBikers } from "./chase-bikers.js";
 import { ROAM, nextLight } from "./words.js";
+import { CORNER } from "../../world/crew-places.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
 // (a conditional request: a rebuilt city never meets a stale map of itself).
@@ -442,6 +443,14 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // F with nowhere to stand beside the car: said on the bar for this long.
   let noRoom = 0;
   let told = false; // of the way into the megabuilding
+  // Who stands outside Jacked and Coke, said once: slow by them at the wheel,
+  // or a few steps from them on foot.
+  let met = false;
+  const meet = (x, z, reach) => {
+    if (met || Math.hypot(x - CORNER.at[0], z - CORNER.at[2]) > reach) return;
+    met = true;
+    toast("hint", "Maine's crew", "Maine, Dorio, Rebecca, Kiwi and Pilar, outside Jacked and Coke.", 7000);
+  };
   const drive = () => {
     mode = "drive";
     stopping = false;
@@ -656,6 +665,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         stride.run = held("ShiftLeft", "ShiftRight");
         feet.step(step, stride);
         feet.pose(pose);
+        meet(walker.x, walker.z, 9);
       } else if (roof.on) {
         // The car stops where it is, and waits.
         vehicle.step(step, parked);
@@ -672,6 +682,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         vehicle.step(step, input);
         stance.frame(step, car, input.hand, bd.show ? 4 / 3 : 1);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
+        if (!overhead.on && Math.abs(car.v) < 8) meet(car.x, car.z, 18);
         // Slow before David's megabuilding: said once, that it can be gone into.
         if (!told && !overhead.on && Math.abs(car.v) < 6 && Math.abs(car.x) < 16 && car.z < -690 && car.z > -745) {
           told = true;
@@ -761,7 +772,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const fx = Math.sin(car.heading);
       const fz = Math.cos(car.heading);
       const { ahead: lead, side } = berth(car.v, !afoot && lens() === director ? director.settled : 0);
-      parts.crowd?.avoid?.(car.x + fx * lead, car.z + fz * lead, side, side + Math.abs(car.v) * 0.3);
+      parts.crowd?.avoid?.(car.x + fx * lead, car.z + fz * lead, side, side + Math.abs(car.v) * 0.3, fx, fz, car.v);
       spec.afoot = afoot;
       spec.carPosition.set(car.x, car.y, car.z);
       spec.carHeading = car.heading;

@@ -1016,6 +1016,9 @@ const EASE = 2;
 // An umbrella wants that much more room than its holder.
 const CLEAR = 1.45;
 const CLEAR_REACH = 2.9;
+// And how far from the middle of free roam's car, moving, they get to either
+// side of it: its half width and a pace and a half.
+const FLANK = 2.4;
 const BACK = 1.4;
 const NEAREST = 1.2;
 const BROLLY = 0.3;
@@ -1204,6 +1207,18 @@ const HEAD = /* glsl */ `
   // its side people keep and how far along their walk they start to. All
   // zero, and it is nobody.
   uniform vec4 uAvoid;
+  // Which way that car goes, and 1 while it does (0 stood still).
+  uniform vec3 uAvoidTo;
+  // How far someone at p gets out of the way of a car that is moving: to the
+  // side of it they are on. (Moved along its way instead, whoever crossed
+  // before it was drawn at its nose and, once it had gone by, at its boot, as
+  // if it had driven through them.)
+  vec2 aside(vec2 p) {
+    vec2 car = p - uAvoid.xy;
+    vec2 flank = vec2(uAvoidTo.y, -uAvoidTo.x);
+    float side = dot(car, flank);
+    return flank * (side < 0.0 ? -1.0 : 1.0) * max(${f(FLANK)} - abs(side), 0.0) * (1.0 - smoothstep(uAvoid.w, uAvoid.w + 3.0, abs(dot(car, uAvoidTo.xy))));
+  }
   ${COMMON}
 
   const float STRIDE = ${f(RIG.stride)};
@@ -1370,7 +1385,7 @@ const HEAD = /* glsl */ `
       if (uAvoid.z > 0.0) {
         vec2 car = at - uAvoid.xy;
         float side = dot(car, across);
-        at += across * (side < 0.0 ? -1.0 : 1.0) * max(uAvoid.z - abs(side), 0.0) * (1.0 - smoothstep(uAvoid.w, uAvoid.w + 3.0, abs(dot(car, aPath.xy))));
+        at += mix(across * (side < 0.0 ? -1.0 : 1.0) * max(uAvoid.z - abs(side), 0.0) * (1.0 - smoothstep(uAvoid.w, uAvoid.w + 3.0, abs(dot(car, aPath.xy)))), aside(at), uAvoidTo.z);
       }
     } else if (aBody.z < 1.5 || (aBody.z > 6.5 && aBody.z < 7.5) || (aBody.z > ${f(POSES.indexOf("queue") - 0.5)} && aBody.z < ${f(POSES.indexOf("queue") + 0.5)})) {
       // Standing with nothing to keep them where they are (not on a seat,
@@ -1382,7 +1397,7 @@ const HEAD = /* glsl */ `
       at += rel / d * max(${f(BACK)} + brolly - d * ${f(BACK / 2)}, 0.0) * among;
       // And back from free roam's car.
       vec2 car = at - uAvoid.xy;
-      at += car / (length(car) + 1e-4) * max(uAvoid.z - length(car), 0.0);
+      if (uAvoid.z > 0.0) at += mix(car / (length(car) + 1e-4) * max(uAvoid.z - length(car), 0.0), aside(at), uAvoidTo.z);
     }
     // Nobody free to choose stands looking at a blank wall a step off: idle,
     // on a phone or smoking, they turn their back to it, unless what is in
@@ -2475,6 +2490,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     uLod: { value: new THREE.Vector4(TRADES[0], TRADES[0] * BAND, TRADES[1], TRADES[1] * BAND) },
     uClose: { value: new THREE.Vector2(TRADES[2], TRADES[2] * BAND) },
     uAvoid: { value: new THREE.Vector4() },
+    uAvoidTo: { value: new THREE.Vector3(0, 1, 0) },
   };
   if (cel) {
     const { lit, shade } = pots();
@@ -2814,7 +2830,8 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
       light.finish();
     },
     /** Free roam: the car people step out of the way of, at (x, z), `side`
-     *  metres to either flank from `along` metres off; no arguments, no car. */
+     *  metres to either flank from `along` metres off, on its way (tx, tz)
+     *  at `v` m/s; no arguments, no car. */
     /** The traffic, if it was not handed over when the crowd was made:
      *  whoever waits at a crossing then crosses when it can be walked. */
     setTraffic(t) {
@@ -2827,8 +2844,9 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
         begin();
       }
     },
-    avoid(x = 0, z = 0, side = 0, along = 0) {
+    avoid(x = 0, z = 0, side = 0, along = 0, tx = 0, tz = 1, v = 0) {
       base.uAvoid.value.set(x, z, side, along);
+      base.uAvoidTo.value.set(tx, tz, THREE.MathUtils.smoothstep(Math.abs(v), 1.5, 3));
     },
     /** People in the city, and how many each draw held last frame. */
     stats() {
