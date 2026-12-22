@@ -16,7 +16,6 @@ import { LAYER_NAMES } from "../../data/braindance";
 import { SLASH, TORN } from "../../lib/hand";
 import { SEGMENTS, VERTEBRAE, dash, isRed, revsLit, spineLit } from "../roam/dash";
 import { ROAM, nextLight } from "../roam/words";
-import "./roam.css";
 
 /** The way in, on the timeline. */
 export function RoamButton({ engineRef }) {
@@ -74,6 +73,15 @@ export function Layers({ engineRef }) {
   );
 }
 
+/** The torn edge along the top of a strip. */
+export function Torn() {
+  return (
+    <svg className="bd-torn" viewBox="0 0 1440 16" preserveAspectRatio="none" aria-hidden="true">
+      <path d={TORN} />
+    </svg>
+  );
+}
+
 /** The strip that stands where the timeline stood. */
 export default function Roam({ engineRef }) {
   const state = useBd();
@@ -123,9 +131,7 @@ export default function Roam({ engineRef }) {
   }, [engineRef, driving]);
   return (
     <div className="bd-roam" data-bd-ui="">
-      <svg className="bd-roam-torn" viewBox="0 0 1440 16" preserveAspectRatio="none" aria-hidden="true">
-        <path d={TORN} />
-      </svg>
+      <Torn />
       <div className="bd-roam-read" aria-label={driving ? "Speed" : undefined}>
         {driving ? (
           <>

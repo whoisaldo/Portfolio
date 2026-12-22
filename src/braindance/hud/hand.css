@@ -1,0 +1,289 @@
+/* src/braindance/hud/hand.css: the braindance's interface, drawn. It comes
+   after braindance.css, which has where everything is and how it works.
+   ---------------------------------------------------------------------------
+   By the hand that drew the page (src/components/hand.css): flat ink,
+   one colour, hard edges, lettering in its own ink over a slash of paint.
+   Nothing glows, blurs or is one pixel wide, so it stands on a street at
+   night and on one at noon alike. */
+.bd-root {
+  --ink: #04050f;
+  --sheet: #070a1c;
+  --sheet-2: #1d2450;
+}
+/* Lettering in its ink, and the ink's own shadow. */
+.bd-root :is(.bd-chapter-title > span, .bd-roam-speed, .bd-roam-gear, .bd-title-big, .bd-boot .bd-title > span) {
+  -webkit-text-stroke: 0.15em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0.05em 0.06em 0 var(--ink), 0.07em 0.09em 0 var(--ink);
+}
+
+/* ---- where they are ------------------------------------------------------ */
+.bd-root .bd-header { top: 1.4rem; left: 1.6rem; text-shadow: none; }
+.bd-root .bd-rec {
+  width: fit-content;
+  padding: 0.3rem 0.7rem;
+  gap: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  background: var(--bd-volt);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+}
+.bd-root .bd-rec-dot { display: none; }
+.bd-root .bd-rec .bd-dim { color: inherit; font-weight: 500; white-space: pre; }
+.bd-root .bd-chapter-title {
+  position: relative;
+  width: fit-content;
+  margin: 0.7rem 0 0 0.5rem;
+  font-size: 3rem;
+  color: #fff;
+  /* (Painted on in five drawings, twelve a second.) */
+  animation: bd-paint 0.4167s steps(5, start);
+}
+.bd-root .bd-chapter-title > span { position: relative; }
+.bd-root .bd-chapter-title > svg {
+  position: absolute;
+  left: -7%;
+  top: 12%;
+  width: 120%;
+  height: 112%;
+  fill: #ff2e88;
+  transform: rotate(-1.6deg);
+}
+@keyframes bd-paint { from { clip-path: inset(-20% 120% -30% -10%); } to { clip-path: inset(-20% -20% -30% -10%); } }
+
+.bd-roam-layers { display: flex; gap: 4px; width: fit-content; margin-top: 1rem; padding: 4px; background: var(--ink); pointer-events: auto; }
+.bd-roam-layers button {
+  padding: 0.2rem 0.6rem;
+  font: 700 0.75rem/1.3 "JetBrains Mono Variable", ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #c3c8dc;
+  background: var(--sheet);
+  cursor: pointer;
+}
+.bd-roam-layers button:hover { color: #fff; background: var(--sheet-2); }
+.bd-roam-layers button.is-on { color: var(--ink); background: var(--bd-volt); }
+.bd-roam-layers .bd-layer-audio.is-on { background: var(--bd-teal); }
+.bd-roam-layers .bd-layer-thermal.is-on { background: var(--bd-red); }
+
+/* ---- the map -------------------------------------------------------------- */
+.bd-root .bd-minimap { top: 1.6rem; right: 1.9rem; gap: 0.9rem; }
+/* A ring of ink, and the paint under it a little out of true. */
+.bd-root .bd-minimap canvas { box-shadow: 0 0 0 6px var(--ink), -6px 7px 0 6px var(--bd-teal); }
+.bd-root .bd-gigs {
+  align-items: center;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  background: var(--sheet);
+  border: 3px solid var(--ink);
+}
+.bd-root .bd-gigs .bd-dim { color: #dde0ec; }
+.bd-root .bd-gigs:hover { background: var(--sheet-2); }
+
+/* ---- the radio, and the ? ------------------------------------------------- */
+.bd-hud.is-roam .bd-radio { left: auto; right: 5rem; bottom: 4.9rem; }
+/* (Up on the roof it goes where the street's name was, clear of the two who
+   are sat there.) */
+.bd-hud.is-roam.is-roof .bd-radio { inset: 1.4rem auto auto 1.6rem; }
+.bd-root .bd-radio {
+  padding: 0.5rem 0.9rem 0.55rem 0.75rem;
+  background: var(--sheet);
+  text-shadow: none;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+.bd-root .bd-radio-kicker { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; }
+.bd-root .bd-radio-text .bd-dim { color: #c3c8dc; font-size: 0.8125rem; }
+.bd-root .bd-radio-bars { height: 34px; gap: 3px; }
+.bd-root .bd-radio-bars span { width: 4px; }
+.bd-hud.is-roam .bd-help-btn { right: 1.6rem; bottom: 4.9rem; }
+.bd-root .bd-help-btn { width: 2.6rem; height: 2.6rem; font-size: 1rem; font-weight: 700; color: #fff; background: var(--sheet); border: 3px solid var(--ink); }
+.bd-root .bd-help-btn:hover { color: var(--ink); background: var(--bd-volt); }
+.bd-hud.is-roam .bd-help { bottom: 8.4rem; }
+
+/* ---- the strip ------------------------------------------------------------ */
+.bd-roam {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  height: 3.6rem;
+  padding: 0 1.6rem;
+  background: var(--sheet);
+}
+.bd-torn { position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: 12px; fill: var(--sheet); transform: scale(-1); pointer-events: none; }
+/* What it reads stands up out of the strip. */
+.bd-roam-read { position: relative; display: flex; align-items: flex-end; gap: 1.1rem; align-self: flex-end; padding-bottom: 0.7rem; }
+.bd-roam-foot { align-self: center; font: 700 1.4rem/1 "Chakra Petch", sans-serif; text-transform: uppercase; color: var(--bd-volt); }
+.bd-roam-dial { position: relative; }
+/* (Under the figures and out past them, clear of the holes in a nought.) */
+.bd-roam-dial > svg { position: absolute; left: -10%; bottom: -13%; width: 124%; height: 46%; fill: var(--bd-volt); transform: rotate(-2.2deg); }
+.bd-roam-speed {
+  position: relative;
+  display: block;
+  min-width: 3ch;
+  font: 700 5.6rem/0.78 "Chakra Petch", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+/* Over the gear, in the corner the figures leave. */
+.bd-roam-unit {
+  position: absolute;
+  left: calc(100% + 0.9rem);
+  top: -0.1rem;
+  padding: 0.2rem 0.45rem;
+  font: 700 0.8125rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--ink);
+}
+.bd-roam-gear { min-width: 3.4rem; margin-left: 0.4rem; font: 700 3.2rem/0.78 "Chakra Petch", sans-serif; text-align: center; color: #fff; }
+.bd-roam-gear.is-back { color: var(--bd-red); }
+/* The revs: a ladder of slabs that climbs, the last two red. The Sandevistan's
+   charge beside it: nine vertebrae, one over the other. Their ink is cut round
+   both, once, and drawn again only as one of them changes. */
+.bd-revs, .bd-spine { filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink)); }
+.bd-revs { display: flex; align-items: flex-end; gap: 3px; }
+.bd-revs span { width: 8px; background: var(--sheet-2); clip-path: polygon(0 5px, 100% 0, 100% 100%, 0 100%); }
+.bd-revs span.is-lit { background: #ffb000; }
+.bd-revs span.is-red.is-lit { background: var(--bd-red); }
+.bd-spine { display: grid; gap: 2px; width: 34px; }
+.bd-spine span { height: 7px; background: var(--sheet-2); clip-path: polygon(0 0, 30% 0, 38% 35%, 62% 35%, 70% 0, 100% 0, 84% 100%, 16% 100%); }
+.bd-spine span:nth-child(even) { margin: 0 4px; }
+.bd-spine span.is-lit { background: #39ff9c; }
+
+/* (Two rows of them where one does not fit: the strip has the height.) */
+.bd-roam-keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 0.95rem; min-width: 0; margin-left: auto; font: 500 0.9rem/1 "Barlow", system-ui, sans-serif; color: #fff; }
+.bd-roam-key { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.bd-roam-key > span { margin-left: 0.3rem; }
+.bd-roam-key.bd-dim { color: #c3c8dc; }
+.bd-root :is(kbd, .bd-gigs-key) {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.35rem;
+  font: 700 0.75rem/1 "JetBrains Mono Variable", ui-monospace, monospace;
+  color: var(--ink);
+  background: #fff;
+  border: 0;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.bd-roam-side { flex: none; }
+.bd-roam .bd-roam-out { margin: 0; height: 2.4rem; letter-spacing: 0.02em; font-size: 0.8125rem; color: var(--ink); background: var(--bd-volt); border: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.bd-roam .bd-roam-out:hover { background: #fff; }
+.bd-roam .bd-roam-out kbd { color: #fff; background: var(--ink); }
+@media (max-width: 1599px) {
+  .bd-roam { gap: 1rem; padding: 0 1.2rem 0 1.6rem; }
+  .bd-roam-keys { column-gap: 0.5rem; font-size: 0.8125rem; }
+  .bd-roam-key kbd { min-width: 1.35rem; padding: 0 0.28rem; }
+  .bd-roam-key > span { margin-left: 0.2rem; }
+  .bd-roam .bd-roam-out > span { width: min-content; min-width: 6.6rem; line-height: 1.05; text-align: left; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .bd-root .bd-chapter-title { animation: none; } }
+
+/* ---- what it says as it happens ------------------------------------------- */
+.bd-root .bd-toasts { top: 12.2rem; }
+.bd-root .bd-toast {
+  padding: 0.55rem 1.4rem 0.65rem 1rem;
+  background: var(--sheet);
+  border: 0;
+  border-left: 8px solid var(--bd-toast-c, var(--c));
+  backdrop-filter: none;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  animation: bd-paint 0.3334s steps(4, start);
+}
+.bd-root .bd-toast-head { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; }
+.bd-root .bd-toast-title { font-size: 1.25rem; line-height: 1.1; }
+.bd-root .bd-toast-line { color: #dde0ec; }
+@media (prefers-reduced-motion: reduce) { .bd-root .bd-toast { animation: none; } }
+
+/* ---- panels: the journal, the keys, a scan --------------------------------- */
+.bd-root :is(.bd-panel, .bd-card) {
+  background: var(--sheet);
+  border: 4px solid var(--ink);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.bd-root .bd-card { border-left: 10px solid var(--c); animation: bd-paint 0.3334s steps(4, start); }
+.bd-root :is(.bd-card-kicker, .bd-card-facts dt, .bd-mark-kicker, .bd-kicker, .bd-call-head) { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.04em; }
+.bd-root :is(.bd-panel, .bd-card, .bd-timeline, .bd-title-card) .bd-dim { color: #c3c8dc; }
+.bd-root :is(.bd-card-facts > div, .bd-journal h3, .bd-journal-ach li) { border-color: var(--sheet-2); border-width: 3px 0 0; }
+.bd-root .bd-journal h3 { border-width: 0 0 3px; font-size: 1.1rem; }
+.bd-root .bd-journal-ach li { border-width: 0; }
+.bd-root :is(.bd-journal-jump, .bd-ach-title, .bd-card-layer) { color: #c3c8dc; }
+.bd-root .bd-journal-jump { font-size: 0.8125rem; }
+.bd-root .bd-card-close { color: #fff; background: var(--sheet-2); border: 0; }
+.bd-root .bd-card-close:hover { color: var(--ink); background: var(--bd-volt); }
+.bd-root .bd-mark-label { background: var(--sheet); border-left-width: 6px; }
+.bd-root .bd-mark-diamond { border-width: 3px; box-shadow: 0 0 0 3px var(--ink); animation: none; }
+.bd-root .bd-leader path { stroke-width: 3; stroke-dasharray: none; }
+.bd-root .bd-call { background: var(--sheet); border: 4px solid var(--bd-teal); box-shadow: 0 0 0 4px var(--ink); }
+.bd-root .bd-call-icon { box-shadow: none; }
+
+/* ---- the timeline ----------------------------------------------------------- */
+.bd-root .bd-timeline { left: 0; right: 0; bottom: 0; padding: 0.9rem 1.8rem 1rem; background: var(--sheet); border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; clip-path: none; }
+.bd-root .bd-tbtn { width: 2.2rem; color: #fff; background: var(--sheet-2); border: 0; }
+.bd-root .bd-tbtn:hover { color: var(--ink); background: #fff; }
+.bd-root .bd-tbtn-main { width: 3rem; color: var(--ink); background: var(--bd-volt); }
+.bd-root :is(.bd-time, .bd-speed) { font-size: 0.9375rem; font-weight: 700; }
+.bd-root .bd-chapter-name { font-size: 0.875rem; font-weight: 700; letter-spacing: 0.04em; }
+.bd-root .bd-roam-in { height: 2.2rem; font-size: 0.8125rem; letter-spacing: 0.02em; color: var(--ink); background: var(--bd-volt); border: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.bd-root .bd-roam-in:hover { background: #fff; }
+.bd-root .bd-roam-in.is-loading { color: var(--ink); background: var(--bd-teal); }
+.bd-root .bd-roam-in kbd { color: #fff; background: var(--ink); }
+.bd-root .bd-track-name { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; color: #c3c8dc; }
+.bd-root .bd-track-name.is-on.bd-name-visual { color: var(--bd-volt); }
+.bd-root .bd-track-name.is-on.bd-name-audio { color: var(--bd-teal); }
+.bd-root .bd-track-name.is-on.bd-name-thermal { color: var(--bd-red); }
+.bd-root .bd-chapter { border-left: 3px solid var(--sheet-2); }
+.bd-root .bd-chapter-label { font-size: 0.75rem; letter-spacing: 0.02em; color: #c3c8dc; }
+.bd-root .bd-chapter.is-on .bd-chapter-label { color: #fff; font-weight: 700; }
+/* (The last is a sliver, and the strip ends there: it needs no name.) */
+.bd-root .bd-chapter:last-child .bd-chapter-label { display: none; }
+.bd-root .bd-lane { background: #0f1433; border: 0; }
+.bd-root .bd-lane.is-on { background: var(--sheet-2); }
+/* (A clue is a block of its layer's paint: dull until it is found, or its
+   layer is the one shown.) */
+.bd-root .bd-clue-mark { top: 2px; bottom: 2px; border: 0; box-shadow: inset -2px 0 0 var(--sheet); background: color-mix(in srgb, var(--c) 42%, var(--ink)); }
+.bd-root .bd-lane.is-on .bd-clue-mark { background: color-mix(in srgb, var(--c) 72%, var(--ink)); }
+.bd-root .bd-clue-mark.is-found { background: var(--c); }
+.bd-root .bd-head > span { left: -2px; width: 4px; background: #fff; box-shadow: 0 0 0 2px var(--ink); }
+.bd-root .bd-head > span::before { left: -5px; border-width: 7px; }
+
+/* ---- the title, a tip, the end ------------------------------------------------ */
+.bd-root .bd-chapter-line { width: fit-content; padding: 0.25rem 0.6rem; margin: 0.9rem 0 0; font-size: 0.9375rem; color: #fff; background: var(--sheet); }
+.bd-root .bd-layer-name { padding: 0.25rem 0.6rem; margin-top: 4px; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.04em; color: var(--ink); background: var(--bd-volt); border: 0; }
+.bd-root .bd-layer-name.bd-layer-audio { background: var(--bd-teal); }
+.bd-root .bd-layer-name.bd-layer-thermal { background: var(--bd-red); }
+.bd-root .bd-title-card { text-shadow: none; }
+.bd-root .bd-title-card :is(.bd-kicker, .bd-title-meta) { width: fit-content; margin-inline: auto; padding: 0.3rem 0.7rem; color: var(--ink); background: var(--bd-volt); }
+.bd-root .bd-title-card .bd-title-meta { margin-top: 1.4rem; font-weight: 700; letter-spacing: 0.04em; color: #fff; background: var(--sheet); }
+.bd-root .bd-title-big { font-size: clamp(3rem, 6.2vw, 6.4rem); color: #fff; animation: bd-paint 0.4167s steps(5, start); }
+.bd-root :is(.bd-tutorial, .bd-edit-hint) { color: #fff; background: var(--sheet); border: 4px solid var(--ink); }
+.bd-root .bd-end { background: rgb(4 5 15 / 0.9); }
+
+/* ---- jacking in: a title card --------------------------------------------------- */
+.bd-root :is(.bd-boot, .bd-loading) { display: block; padding: 0; overflow: hidden; background: #8a4dff; }
+.bd-boot .drive-card-art { left: 24%; width: 88%; height: 100%; }
+.bd-boot-card { position: absolute; left: clamp(1.5rem, 6vw, 6rem); top: 50%; max-width: none; transform: translateY(-50%); }
+.bd-boot .bd-kicker { width: fit-content; padding: 0.35rem 0.8rem; color: var(--ink); background: var(--bd-volt); }
+.bd-boot .bd-title { position: relative; width: min-content; min-width: 5.5em; margin-top: 1.4rem; font-size: clamp(3.2rem, 7.4vw, 7rem); line-height: 0.92; color: #fff; }
+.bd-boot .bd-title > svg { position: absolute; left: -7%; bottom: -9%; width: 116%; height: 58%; fill: #ff2e88; transform: rotate(-1.6deg); }
+.bd-boot .bd-title > span { position: relative; }
+.bd-boot .bd-copy { max-width: 34rem; margin-top: 2.2rem; padding: 1.1rem 1.4rem; font-size: 1.125rem; color: #f4f4f8; background: var(--sheet); clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
+.bd-boot .bd-btn { margin-top: 1.2rem; padding: 1.1rem 2.4rem; font-size: 1.125rem; letter-spacing: 0.04em; }
+.bd-boot .bd-btn:hover { background: #fff; }
+.bd-boot :is(.bd-small, .bd-boot-links) { width: fit-content; padding: 0.4rem 0.8rem; font-size: 0.9375rem; color: #fff; background: var(--ink); }
+.bd-boot .bd-small { margin-top: 1.2rem; }
+.bd-boot .bd-boot-links { margin-top: 4px; }
+.bd-root :is(.bd-boot-links, .bd-notice-links) .bd-link { font-size: 0.875rem; letter-spacing: 0.02em; color: #fff; }
+.bd-root .bd-boot-links .bd-link:hover { color: var(--bd-volt); }
+.bd-loading .drive-card-bar > span { background: #8a4dff; }
+.bd-loading .bd-small { margin-top: 0.4rem; color: #c3c8dc; }
+.bd-loading .bd-boot-links { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .bd-root :is(.bd-card, .bd-title-big) { animation: none; } }

@@ -29,6 +29,9 @@ import DriveCard, { DriveKeys } from "./DriveCard";
 import { useControls } from "./controls";
 import { BOOT } from "../data/braindance";
 import "./braindance.css";
+import "./hud/hand.css";
+import CardArt from "./CardArt";
+import { SLASH } from "../lib/hand";
 
 function isDesktop() {
   if (typeof window === "undefined") return false;
@@ -204,9 +207,15 @@ export default function Braindance() {
       {driving && <DriveKeys onLeave={leave} />}
       {!jacked && !card && (
         <div className="bd-boot">
+          <CardArt paint="#8a4dff" />
           <div className="bd-boot-card">
             <p className="bd-kicker">{BOOT.kicker}</p>
-            <h1 className="bd-title">{BOOT.title}</h1>
+            <h1 className="bd-title">
+              <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+                <path d={SLASH} fillRule="evenodd" />
+              </svg>
+              <span>{BOOT.title}</span>
+            </h1>
             <p className="bd-copy">{BOOT.line}</p>
             <button type="button" className="bd-btn bd-btn-primary" autoFocus onClick={jackIn}>
               {BOOT.jackIn}

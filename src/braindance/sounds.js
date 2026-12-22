@@ -26,7 +26,7 @@
 
 const MORSE = ".- .-.. -.. ---";
 
-function noiseBuffer(ac, seconds = 2) {
+export function noiseBuffer(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, ac.sampleRate * seconds, ac.sampleRate);
   const d = buffer.getChannelData(0);
   // Paul Kellet's pink filter, cheap version.
@@ -43,7 +43,7 @@ function noiseBuffer(ac, seconds = 2) {
   return buffer;
 }
 
-function clipper(ac, amount = 3) {
+export function clipper(ac, amount = 3) {
   const shaper = ac.createWaveShaper();
   const n = 1024;
   const curve = new Float32Array(n);
@@ -208,6 +208,11 @@ export function createSounds(audio) {
   };
   // Lifting off up high: 8 to 14 soft pops over the next 0.6 s, no two the
   // same.
+  // (Several can land at once: together they go no higher than six tenths.)
+  const pops = clipper(ac, 1.2);
+  const popsG = ac.createGain();
+  popsG.gain.value = 0.6;
+  pops.connect(popsG).connect(carBus);
   const burble = () => {
     for (let n = 8 + Math.floor(Math.random() * 7); n > 0; n--) {
       const at = now() + Math.random() * 0.6;
@@ -222,7 +227,7 @@ export function createSounds(audio) {
       g.gain.setValueAtTime(0.0001, at);
       g.gain.exponentialRampToValueAtTime(2.2 + Math.random() * 1.4, at + 0.003);
       g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-      s.connect(f).connect(g).connect(carBus);
+      s.connect(f).connect(g).connect(pops);
       s.start(at, Math.random());
       s.stop(at + dur + 0.01);
     }
