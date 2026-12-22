@@ -35,6 +35,7 @@ import { createWeather } from "../../world/rain.js";
 import { loadNav, CAR, WALK } from "./nav.js";
 import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
+import { createRooftop } from "./rooftop.js";
 import { createDirector } from "./director.js";
 import { createPasses } from "./passes.js";
 import { createOverhead } from "./overhead.js";
@@ -176,6 +177,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // is on: a cut to it, and a cut back.
   let fanned = false;
   const lens = () => (bd.show && !fanned ? director : chase);
+  // T: up to David and Lucy, and nothing driven meanwhile.
+  const roof = createRooftop({ reduced });
   // What it leaves on the road: rubber, and smoke (none with reduced motion).
   const marks = createMarks(parts.scene);
   const smoke = reduced ? null : createSmoke(parts.scene);
@@ -451,6 +454,21 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     drive();
     jolt = reduced ? 0 : 0.7;
   };
+  const toggleRoof = () => {
+    if (roof.on) roof.stop();
+    else {
+      if (overhead.on) land();
+      quiet();
+      passes.clear();
+      stopping = false;
+      if (document.pointerLockElement) document.exitPointerLock?.();
+      roof.go();
+    }
+    lens().reset();
+    keys.clear();
+    set({ roof: roof.on, locked: false });
+    jolt = reduced ? 0 : 0.5;
+  };
   const toggleShow = () => {
     if (mode !== "drive") return;
     set({ show: !bd.show });
@@ -532,7 +550,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     pace(dt) {
       const step = overhead.pace(dt, beats.step(dt));
       const held = keys.has("ShiftLeft") || keys.has("ShiftRight") || pushed.implant;
-      const said = bd.mode === "photo" ? "" : sandevistan.step(dt, { held, can: mode === "drive", hit: beats.impact });
+      const said = bd.mode === "photo" ? "" : sandevistan.step(dt, { held, can: mode === "drive" && !roof.on, hit: beats.impact });
       const { charge } = sandevistan;
       if (fanned !== (charge.on || charge.k > 0)) {
         fanned = !fanned;
@@ -557,7 +575,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     bikers,
     /** The rear-view screen, over the finished picture. */
     over(renderer) {
-      bikers.over(renderer, !bd.hud || bd.mode === "photo");
+      bikers.over(renderer, !bd.hud || roof.on || bd.mode === "photo");
     },
     /** Into the S4 at the foot of the avenue. */
     enter() {
@@ -571,7 +589,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       overhead.fresh();
       chase.reset();
       bikers.enter(car);
-      set({ roam: "drive", show: false, district: districtAt(car.x, car.z), prompt: "" });
+      roof.stop();
+      set({ roam: "drive", roof: false, show: false, district: districtAt(car.x, car.z), prompt: "" });
       // (?light=day starts there.)
       const query = new URLSearchParams(window.location.search);
       const asked = query.get("light") ?? "night";
@@ -582,6 +601,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     /** The car goes back to the recording. */
     leave() {
       on = false;
+      roof.stop();
+      parts.heroes?.away(false);
       parts.car?.riders?.(0, null);
       keys.clear();
       Object.assign(pushed, REST);
@@ -595,7 +616,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       bikers.hide();
       lightUp("night");
       world.rain?.(0);
-      set({ roam: "off", district: "", prompt: "", locked: false });
+      set({ roam: "off", roof: false, district: "", prompt: "", locked: false });
     },
     /**
      * One frame: step the player, put the S4 there, and write what the
@@ -609,7 +630,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const still = bd.mode === "photo";
       const step = still ? 0 : moving;
       const slow = still ? 0 : worldly;
-      const afoot = mode === "walk";
+      const afoot = mode === "walk" && !roof.on;
       const ahead = (held("KeyW", "ArrowUp") ? 1 : 0) - (held("KeyS", "ArrowDown") ? 1 : 0);
       const left = (held("KeyA", "ArrowLeft") ? 1 : 0) - (held("KeyD", "ArrowRight") ? 1 : 0);
       // The cars, for where the player was a frame ago: who brakes, and who
@@ -627,6 +648,12 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         stride.run = held("ShiftLeft", "ShiftRight");
         feet.step(step, stride);
         feet.pose(pose);
+      } else if (roof.on) {
+        // The car stops where it is, and waits.
+        vehicle.step(step, parked);
+        stance.frame(step, car, false);
+        struck(step, pose, slow, true);
+        spec.roll = 0;
       } else {
         // Stopping to let the player out, unless he drives on.
         mergeInput(ahead, left, keys.has("Space"), pushed, input);
@@ -658,7 +685,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       }
       overhead.draw(slow);
       vehicle.velocity(velocity);
-      bikers.frame(slow, still ? 0 : dt, { car, vx: velocity.x, vz: velocity.z, pose, allowed: !afoot && !spec.garage.active && Math.hypot(car.x - bay.x, car.z - bay.z) > 45 });
+      bikers.frame(slow, still ? 0 : dt, { car, vx: velocity.x, vz: velocity.z, pose, allowed: !afoot && !roof.on && !spec.garage.active && Math.hypot(car.x - bay.x, car.z - bay.z) > 45 });
       fought(pose);
       // (Its tail is in the air: neither rubber nor smoke comes off it.)
       const tyres = overhead.on ? Object.assign(raised, car, { sliding: false }) : car;
@@ -672,13 +699,17 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       parts.car?.free(step, drawn);
       // (Its rear tyres, spinning for what it leans on.)
       for (const w of rears) w.rotation.x += (10 * car.spin * step) / 0.33;
-      parts.car?.riders?.(step, afoot ? null : car);
+      // (In the car with the player, or on their roof: never both.)
+      const out = mode === "walk" || roof.on;
+      parts.car?.riders?.(step, out ? null : car);
+      parts.heroes?.away(!out);
+      if (roof.on && roof.frame(still ? 0 : dt, parts.shared.uTime.value, pose)) jolt = reduced ? 0 : 0.18;
       sandevistan.frame(still ? 0 : dt, slow);
       shouts.frame(step, pose);
       const pace = Math.hypot(car.v, car.slide);
       if (pace > 1) ahead3.set(car.x + (velocity.x / pace) * 400, car.y + 1.1, car.z + (velocity.z / pace) * 400);
       picture.frame(step, {
-        speed: afoot || reduced || overhead.on || sandevistan.charge.k > 0 ? 0 : pace,
+        speed: afoot || roof.on || reduced || overhead.on || sandevistan.charge.k > 0 ? 0 : pace,
         to: ahead3,
         impact: beats.impact && !still,
         red,
@@ -718,7 +749,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       spec.glitch = jolt > 0.02 ? jolt : 0;
       jolt *= Math.exp(-dt * 7);
       cityFrame(slow, spec, who.x, who.z);
-      rainOn(slow, who, afoot);
+      rainOn(slow, who, afoot || roof.on);
+      if (roof.on) sky.over = false;
       const label = districtAt(who.x, who.z);
       // (Between two districts, on a street that is in neither's bounds, it
       // is still the one just left.)
@@ -731,13 +763,18 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     /**
      * A key down or up, by its code. True if it was one of roam's: the
      * keys it holds (see HELD), R (the car back on the nearest road), F (out
-     * of the car, or into it), C (the other camera), L (the next light) and
-     * B (the bikers, at once).
+     * of the car, or into it), C (the other camera), L (the next light),
+     * B (the bikers, at once) and T (up to the roof, and down).
      */
     key(code, down, repeat = false) {
       // (Over the road, either only cuts back.)
       if (overhead.on && (code === "Escape" || code === "KeyC")) {
         if (down && !repeat) land();
+        return true;
+      }
+      if (code === "KeyT" || (roof.on && (code === "Escape" || code === "KeyF" || code === "KeyR" || code === "KeyC" || HELD.has(code)))) {
+        // (Up there, whatever drives or walks takes the player back down.)
+        if (down && !repeat) toggleRoof();
         return true;
       }
       if (code === "KeyB") {
@@ -760,6 +797,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     reset,
     toggleCar,
     toggleShow,
+    toggleRoof,
+    roof,
     director,
     overhead,
     passes,
@@ -802,7 +841,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     /** A drag on the city: swing the camera round the car, or on foot
      *  turn the head (the way the mouse goes). */
     drag(dx, dy) {
-      if (mode === "walk") feet.look(dx * 1.6, dy * 1.6);
+      if (roof.on) roof.drag(dx, dy);
+      else if (mode === "walk") feet.look(dx * 1.6, dy * 1.6);
       else lens().drag(dx, dy);
     },
     /** The held mouse (pointer lock): the head, on foot. */

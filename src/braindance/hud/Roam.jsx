@@ -89,7 +89,7 @@ export default function Roam({ engineRef }) {
   const gearRef = useRef(null);
   const revsRef = useRef(null);
   const spineRef = useRef(null);
-  const driving = state.roam === "drive";
+  const driving = state.roam === "drive" && !state.roof;
   useEffect(() => {
     let raf = 0;
     let shown = -1;
@@ -155,9 +155,16 @@ export default function Roam({ engineRef }) {
             </span>
           </>
         ) : (
-          <span className="bd-roam-foot">{ROAM.walk}</span>
+          <span className="bd-roam-foot">{state.roof ? ROAM.onRoof : ROAM.walk}</span>
         )}
       </div>
+      {state.roof ? (
+        <div className="bd-roam-keys">
+          {!state.pad && <Keys keys={["Drag"]} what={ROAM.drag} />}
+          {!state.pad && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
+          <Keys keys={[state.pad ? "↓" : "T"]} what={ROAM.down} />
+        </div>
+      ) : (
       <div className="bd-roam-keys">
         {state.pad ? (
           driving ? (
@@ -181,8 +188,10 @@ export default function Roam({ engineRef }) {
         {(!driving || state.pad) && <Keys keys={[state.pad ? "Y" : "R"]} what={ROAM.reset} />}
         {!state.pad && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
         {driving && <Keys keys={[state.pad ? "↑" : "C"]} what={ROAM.camera} />}
+        <Keys keys={[state.pad ? "↓" : "T"]} what={ROAM.roof} />
         {!driving && !state.pad && <span className="bd-roam-key bd-dim">{state.locked ? ROAM.unlock : ROAM.look}</span>}
       </div>
+      )}
       <div className="bd-roam-side">
         <button
           type="button"

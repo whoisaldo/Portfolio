@@ -500,7 +500,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // And the Trauma Team flyer that drifts past it.
     if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And the two on the roof over the avenue, where the city is drawn.
-    if (tier === "high" && cel) heroes = createHeroes(scene, shared, { reduced });
+    if (tier === "high" && cel) heroes = createHeroes(scene, shared, { reduced, page: !alwaysDirected });
     // The show's screens under the deck, its posters, and the corner bar.
     if (tier === "high") streetScreens = createStreetScreens(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     await maybeYield();
@@ -2877,7 +2877,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     },
     /** The pieces the braindance draws over and reads from. */
     get parts() {
-      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, splash, quality, mirrorLayer: MIRROR_LAYER };
+      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, splash, heroes, quality, mirrorLayer: MIRROR_LAYER };
     },
     /**
      * The garage's visit, for the section, the film, Look and the

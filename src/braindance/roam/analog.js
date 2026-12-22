@@ -61,5 +61,6 @@ export function readPad(pad, afoot) {
     door: down(1),
     road: down(3),
     show: down(12),
+    roof: down(13),
   };
 }

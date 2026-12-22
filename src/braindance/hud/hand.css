@@ -85,6 +85,9 @@
 
 /* ---- the radio, and the ? ------------------------------------------------- */
 .bd-hud.is-roam .bd-radio { left: auto; right: 5rem; bottom: 4.9rem; }
+/* (Up on the roof it goes where the street's name was, clear of the two who
+   are sat there.) */
+.bd-hud.is-roam.is-roof .bd-radio { inset: 1.4rem auto auto 1.6rem; }
 .bd-root .bd-radio {
   padding: 0.5rem 0.9rem 0.55rem 0.75rem;
   background: var(--sheet);
@@ -176,7 +179,9 @@
 .bd-roam .bd-roam-out kbd { color: #fff; background: var(--ink); }
 @media (max-width: 1599px) {
   .bd-roam { gap: 1rem; padding: 0 1.2rem 0 1.6rem; }
-  .bd-roam-keys { column-gap: 0.7rem; font-size: 0.875rem; }
+  .bd-roam-keys { column-gap: 0.5rem; font-size: 0.8125rem; }
+  .bd-roam-key kbd { min-width: 1.35rem; padding: 0 0.28rem; }
+  .bd-roam-key > span { margin-left: 0.2rem; }
   .bd-roam .bd-roam-out > span { width: min-content; min-width: 6.6rem; line-height: 1.05; text-align: left; white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .bd-root .bd-chapter-title { animation: none; } }

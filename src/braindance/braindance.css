@@ -130,6 +130,9 @@ html[data-braindance] .paper-grain::after { display: none; }
 .bd-hud.is-hidden { opacity: 0; }
 /* (Cut away with the picture, and back with it.) */
 .bd-hud.is-above { opacity: 0; transition: none; }
+/* On the roof the picture is theirs: the map, the clues' marks and the title
+   go, and the strip and the radio stay. */
+.bd-hud.is-roof :is(.bd-marks, .bd-minimap, .bd-header, .bd-rear, .bd-help-btn) { opacity: 0; visibility: hidden; transition: none; }
 .bd-hud.is-hidden [data-bd-ui] { pointer-events: none !important; }
 .bd-hud [data-bd-ui] { pointer-events: auto; }
 
