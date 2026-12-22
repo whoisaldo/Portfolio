@@ -1,5 +1,6 @@
 // src/hooks/index.js - small shared hooks. No dependencies.
 import { useState, useEffect, useRef } from "react";
+import { isolateSiblings } from "../lib/isolate";
 import { holdScroll } from "../lib/scroll";
 
 /** Subscribe to a media query. */
@@ -68,18 +69,7 @@ export function useFocusTrap(ref, active, onEscape, { isolate = false } = {}) {
     // A full-screen dialog can leave its background mounted (including
     // a live canvas). Keep that content out of tab and virtual-cursor
     // navigation, preserving any pre-existing state on decorative layers.
-    const siblings = isolate && node ? [...node.parentElement.children].filter((el) => el !== node) : [];
-    const restore = siblings.map((el) => {
-      const hidden = el.getAttribute("aria-hidden");
-      const inert = el.inert;
-      el.inert = true;
-      el.setAttribute("aria-hidden", "true");
-      return () => {
-        el.inert = inert;
-        if (hidden === null) el.removeAttribute("aria-hidden");
-        else el.setAttribute("aria-hidden", hidden);
-      };
-    });
+    const restore = isolate && node ? isolateSiblings(node) : null;
 
     const onKey = (e) => {
       if (e.key === "Escape") {
@@ -109,7 +99,7 @@ export function useFocusTrap(ref, active, onEscape, { isolate = false } = {}) {
       document.body.style.overflow = overflow;
       document.body.style.paddingRight = paddingRight;
       holdScroll(hold, false);
-      restore.forEach((fn) => fn());
+      restore?.();
       restoreTo.current?.focus?.({ preventScroll: isolate });
     };
   }, [active, ref, isolate]);

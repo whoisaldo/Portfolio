@@ -16,34 +16,15 @@ import React, { useEffect, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { sections } from "../data/site";
 import { scrollToSection } from "../lib/scroll";
-import {
-  getVolume,
-  setSoundEnabled,
-  setVolume,
-  soundEnabled,
-  unlockAudio,
-} from "../lib/audio";
-import { applyVolume, startAmbient, stopAmbient } from "../lib/ambient";
-import { CRUISE_GAIN, DROP } from "../lib/cues";
+import { getVolume, setVolume } from "../lib/audio";
+import { applyVolume } from "../lib/ambient";
+import { useSoundToggle } from "../hooks/useSoundToggle";
 
 export default function Chrome() {
   const [active, setActive] = useState(sections[0].id);
   const [progress, setProgress] = useState(0);
-  const [sound, setSound] = useState(() => soundEnabled());
+  const [sound, toggleSound] = useSoundToggle();
   const [volume, setVol] = useState(() => getVolume());
-
-  // Toggle the soundtrack at the drop without replaying the film.
-  const toggleSound = async () => {
-    const next = !sound;
-    setSound(next);
-    setSoundEnabled(next);
-    if (next) {
-      await unlockAudio();
-      startAmbient({ offset: DROP, gain: CRUISE_GAIN });
-    } else {
-      stopAmbient();
-    }
-  };
 
   // The slider writes through to the running mix on every input event rather
   // than on release, because a volume control you cannot hear while dragging
@@ -54,11 +35,9 @@ export default function Chrome() {
     applyVolume();
   };
 
-  // The console can switch the sound and the volume too (`sound on`,
-  // `volume 40`); this control follows, so the icon never lies.
+  // The console can set the volume too (`volume 40`); the slider follows.
   useEffect(() => {
     const onSound = (e) => {
-      if (typeof e.detail?.on === "boolean") setSound(e.detail.on);
       if (typeof e.detail?.volume === "number") setVol(e.detail.volume);
     };
     window.addEventListener("aly:sound", onSound);
@@ -156,8 +135,10 @@ export default function Chrome() {
       {/* Sound. Bottom left, quiet until you look for it. It is a preference
           control on a page that has deliberately little chrome, so it stays at
           icon size and only names itself on hover. It stays when the page is
-          put away (Look, Cinema): the music is half of the film. */}
-      <div className="group fixed bottom-5 left-5 z-50 flex items-center gap-3" data-mode-keep="">
+          put away (Look, Cinema): the music is half of the film. On a phone
+          this corner is body text, so the switch is in the header there
+          (Navbar.jsx). */}
+      <div className="group fixed bottom-5 left-5 z-50 hidden md:flex items-center gap-3" data-mode-keep="">
         <button
           type="button"
           onClick={toggleSound}
