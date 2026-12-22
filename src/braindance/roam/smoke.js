@@ -7,6 +7,10 @@
 // change twelve times a second and hold between, while the car they come
 // off stays at the frame rate.
 //
+// It also shows what a slide has wound up (vehicle.js, `charge`): the cloud
+// goes from lilac to butter to orange, a hard step each, and what comes off
+// the tyres as it is let go is the colour it had got to.
+//
 // Every puff is drawn twice in one instanced draw, all the lines first and
 // all the fills over them, so where puffs overlap they are one cloud with
 // one outline, whatever order they are in.
@@ -19,6 +23,10 @@ const LIFE = 8; // drawings
 const FILL = "#e8e4ff";
 const SHADE = "#8d84c4";
 const LINE = 0.028; // metres
+// What the cloud is painted, from each charge on: its fill and its shadow.
+export const TONES = [[0, FILL, SHADE], [0.35, "#ffe08a", "#c98a4a"], [0.8, "#ff8a3c", "#a8324a"]];
+/** Which of them a charge has got to. */
+export const toneAt = (charge) => TONES.reduce((n, [from], i) => (charge >= from ? i : n), 0);
 
 const fract = (v) => v - Math.floor(v);
 
@@ -97,6 +105,15 @@ export function createSmoke(scene) {
   let next = 0;
   let count = 0;
   let clock = 0;
+  let tone = 0;
+  let kick = 0; // drawings the tyres still smoke for, as it is let go
+  let lasting = 0; // drawings the colour stays, once it is let go
+  const paint = (n) => {
+    if (n === tone) return;
+    tone = n;
+    material.uniforms.uFill.value.set(TONES[n][1]);
+    material.uniforms.uShade.value.set(TONES[n][2]);
+  };
 
   const draw = () => {
     puffs.forEach((p, n) => {
@@ -114,10 +131,19 @@ export function createSmoke(scene) {
   return {
     mesh,
     frame(dt, car) {
+      if (car.fired > 0.18) {
+        // Let go: the tyres give it off for a few drawings more, dragged along
+        // with the car (puffs left where they were are behind it at once).
+        paint(toneAt(car.fired));
+        lasting = LIFE;
+        kick = 2 + Math.round(3 * car.fired);
+      }
       clock += dt;
       if (clock < TWOS) return;
       // (After a long frame, one drawing and not several at once.)
       clock %= TWOS;
+      if (lasting > 0) lasting--;
+      else paint(toneAt(car.charge ?? 0));
       for (const p of puffs) {
         if (p.age >= LIFE) continue;
         p.age++;
@@ -127,7 +153,8 @@ export function createSmoke(scene) {
         p.vx *= 0.86;
         p.vz *= 0.86;
       }
-      if (car.sliding) {
+      if (car.sliding || kick > 0) {
+        kick = Math.max(0, kick - 1);
         const pace = Math.hypot(car.v, car.slide);
         for (const w of car.rear) {
           const p = puffs[next];
@@ -174,6 +201,8 @@ export function createSmoke(scene) {
       draw();
     },
     clear() {
+      lasting = kick = 0;
+      paint(0);
       for (const p of puffs) p.age = LIFE;
       draw();
     },
