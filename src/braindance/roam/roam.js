@@ -45,6 +45,7 @@ import { HITS, LIFTS, createShouts } from "./shouts.js";
 import { createCrunch } from "./crunch.js";
 import { REST, larger, mergeInput } from "./analog.js";
 import { createZip } from "./zip.js";
+import { ROAM, nextLight } from "./words.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
 // (a conditional request: a rebuilt city never meets a stale map of itself).
@@ -325,6 +326,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   let jolt = 0;
   // F at speed: the car is braking itself to a stand to let the player out.
   let stopping = false;
+  // L: the light over the city, night, day and dusk in turn.
+  const lightUp = (name) => {
+    world.light?.(name);
+    set({ light: world.light?.() ?? "night" });
+  };
   // F with nowhere to stand beside the car: said on the bar for this long.
   let noRoom = 0;
   const drive = () => {
@@ -448,6 +454,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       showTracks(true);
       chase.reset();
       set({ roam: "drive", district: districtAt(car.x, car.z), prompt: "" });
+      // (?light=day starts there.)
+      const asked = new URLSearchParams(window.location.search).get("light") ?? "night";
+      if (asked in ROAM.light) lightUp(asked);
     },
     /** The car goes back to the recording. */
     leave() {
@@ -462,6 +471,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       ride.clear();
       picture.clear();
       showTracks(false);
+      lightUp("night");
       set({ roam: "off", district: "", prompt: "", locked: false });
     },
     /**
@@ -569,12 +579,16 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     },
     /**
      * A key down or up, by its code. True if it was one of roam's: the
-     * keys it holds (see HELD), R (the car back on the nearest road) and F
-     * (out of the car, or into it).
+     * keys it holds (see HELD), R (the car back on the nearest road), F
+     * (out of the car, or into it) and L (the next light).
      */
     key(code, down, repeat = false) {
       if (code === "KeyR" || code === "KeyF") {
         if (down && !repeat) (code === "KeyR" ? reset : toggleCar)();
+        return true;
+      }
+      if (code === "KeyL") {
+        if (down && !repeat) lightUp(nextLight(bd.light));
         return true;
       }
       if (!HELD.has(code)) return false;
