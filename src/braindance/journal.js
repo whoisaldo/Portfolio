@@ -11,28 +11,28 @@ const KEY = "aly.braindance.v1";
 function read() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
-    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [], met: Array.isArray(raw.met) ? raw.met : [] };
+    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [], met: Array.isArray(raw.met) ? raw.met : [], best: raw.best && typeof raw.best === "object" ? raw.best : {}, eddies: Number(raw.eddies) || 0 };
   } catch {
-    return { found: [], unlocked: [], met: [] };
+    return { found: [], unlocked: [], met: [], best: {}, eddies: 0 };
   }
 }
 
 function write() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked, met: bd.met }));
+    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked, met: bd.met, best: bd.best, eddies: bd.eddies }));
   } catch {
     // Private mode: the journal lasts the visit.
   }
 }
 
 export function loadJournal() {
-  const { found, unlocked, met } = read();
+  const { found, unlocked, met, best, eddies } = read();
   const known = new Set(CLUES.map((c) => c.id));
-  set({ found: found.filter((id) => known.has(id)), unlocked, met });
+  set({ found: found.filter((id) => known.has(id)), unlocked, met, best, eddies });
 }
 
 export function forgetJournal() {
-  set({ found: [], unlocked: [], met: [] });
+  set({ found: [], unlocked: [], met: [], best: {}, eddies: 0 });
   write();
 }
 
@@ -53,6 +53,15 @@ export function markMet(id) {
   set({ met: [...bd.met, id] });
   write();
   return true;
+}
+
+/** A gig was won: what it paid, and whether it was the best yet. */
+export function bank(gig, { value, medal, pay }) {
+  const was = bd.best[gig.id];
+  const better = !was || (gig.kind === "noise" ? value > was.value : value < was.value);
+  set({ eddies: bd.eddies + pay, ...(better && { best: { ...bd.best, [gig.id]: { value, medal } } }) });
+  write();
+  return better;
 }
 
 const GROUPS = {

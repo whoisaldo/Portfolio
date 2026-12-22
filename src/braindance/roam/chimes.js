@@ -1,0 +1,79 @@
+// src/braindance/roam/chimes.js: what the gigs sound like: the count in, a
+// gate, a link in a chain, a rocket on its way and down, and how it ended.
+// Made on the braindance's own bus, so its mute and its volume have it.
+export function createChimes(audio) {
+  if (!audio) return { play() {}, dispose() {} };
+  const ac = audio.context;
+  const bus = ac.createDynamicsCompressor();
+  bus.threshold.value = -20;
+  bus.ratio.value = 12;
+  const out = ac.createGain();
+  out.gain.value = 0.55;
+  bus.connect(out).connect(audio.over);
+  const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const d = noise.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const tone = (after, type, from, to, dur, gain) => {
+    const t = ac.currentTime + after;
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(bus);
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  };
+  const air = (after, from, to, dur, gain, type = "bandpass") => {
+    const t = ac.currentTime + after;
+    const s = ac.createBufferSource();
+    s.buffer = noise;
+    s.loop = true;
+    const f = ac.createBiquadFilter();
+    f.type = type;
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(bus);
+    s.start(t);
+    s.stop(t + dur + 0.03);
+  };
+  const SOUNDS = {
+    offer: () => [660, 990].forEach((f, i) => tone(i * 0.09, "triangle", f, f, 0.16, 0.22)),
+    tick: () => tone(0, "square", 440, 440, 0.13, 0.16),
+    go: () => {
+      tone(0, "square", 880, 880, 0.4, 0.2);
+      tone(0, "sawtooth", 220, 440, 0.3, 0.12);
+    },
+    gate: () => [784, 1175, 1568].forEach((f, i) => tone(i * 0.045, "triangle", f, f, 0.22, 0.24)),
+    slide: () => tone(0, "triangle", 620, 930, 0.14, 0.16),
+    close: () => tone(0, "triangle", 930, 1400, 0.12, 0.2),
+    dropped: () => tone(0, "sawtooth", 320, 90, 0.35, 0.2),
+    shaken: () => SOUNDS.gate(),
+    again: () => tone(0, "sawtooth", 110, 220, 0.5, 0.2),
+    struck: () => tone(0, "square", 160, 70, 0.22, 0.24),
+    fired: () => air(0, 500, 2600, 1.1, 0.2),
+    landed: () => {
+      tone(0, "sine", 110, 30, 0.8, 0.5);
+      air(0, 3800, 140, 0.6, 0.45, "lowpass");
+    },
+    blown: () => {
+      tone(0, "sine", 130, 26, 1.2, 0.8);
+      air(0, 6000, 120, 0.9, 0.8, "lowpass");
+    },
+    won: () => [523, 659, 784, 1047].forEach((f, i) => { tone(i * 0.085, "triangle", f, f, 0.7, 0.24); tone(i * 0.085, "square", f / 2, f / 2, 0.4, 0.05); }),
+    failed: () => [392, 330, 262, 196].forEach((f, i) => tone(i * 0.13, "sawtooth", f, f * 0.97, 0.4, 0.12)),
+  };
+  return {
+    play: (name) => SOUNDS[name]?.(),
+    dispose() {
+      bus.disconnect();
+      out.disconnect();
+    },
+  };
+}

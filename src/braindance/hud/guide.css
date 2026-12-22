@@ -18,6 +18,7 @@
   transform: translate(-50%, -140%);
   transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.12s;
 }
+.bd-lead[hidden] { display: none; }
 .bd-lead.is-shown { opacity: 1; transform: translate(-50%, 0); }
 .bd-lead-body { display: grid; align-content: center; min-width: 13.5rem; padding: 0.2rem 1rem 0.3rem 0.9rem; }
 .bd-lead-kicker { font: 700 0.75rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: 0.04em; color: var(--bd-volt); }
@@ -83,3 +84,52 @@
 .bd-take { position: absolute; left: 50%; bottom: 7.2rem; padding: 0.4rem 0.9rem; font: 700 0.9375rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: var(--bd-volt); box-shadow: 0 0 0 3px var(--ink); transform: translateX(-50%); }
 .bd-hud:is(.is-panel, .is-photo, .is-roof) .bd-take { display: none; }
 @media (prefers-reduced-motion: reduce) { .bd-lead, .bd-lead-way svg, .bd-pin .bd-face { transition: none; } .bd-cast-name, .bd-cast-line, .bd-atlas { animation: none; } }
+
+/* ---- gigs (Gig.jsx) --------------------------------------------------------- */
+.bd-offer { position: absolute; left: 50%; bottom: 7rem; display: flex; align-items: stretch; color: #fff; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink), 7px 8px 0 4px var(--bd-volt); transform: translateX(-50%); animation: bd-paint 0.25s steps(3, start); }
+.bd-offer-body { display: grid; align-content: center; padding: 0.3rem 1.2rem 0.4rem 1rem; }
+.bd-offer-who { font: 700 0.8125rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: 0.04em; color: var(--bd-volt); }
+.bd-offer-title { font: 700 1.5rem/1.1 "Chakra Petch", sans-serif; }
+.bd-offer-pitch { font: 500 0.9375rem/1.3 "Barlow", system-ui, sans-serif; color: #dde0ec; }
+.bd-offer-keys { display: grid; align-content: center; gap: 0.35rem; padding: 0 1rem; font: 700 0.875rem/1 "JetBrains Mono Variable", ui-monospace, monospace; background: var(--ink); white-space: nowrap; }
+.bd-medal { margin-left: 0.4rem; padding: 0 0.4rem; font-style: normal; color: var(--ink); background: #e8a15c; }
+.bd-medal.is-gold { background: #ffd52e; }
+.bd-medal.is-silver { background: #cfd6e4; }
+.bd-hud:has(.bd-job, .bd-result) :is(.bd-lead, .bd-take), .bd-hud:has(.bd-offer, .bd-result) .bd-take { display: none; }
+
+.bd-job { position: absolute; top: 1.4rem; left: 50%; display: flex; align-items: stretch; color: #fff; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink), 6px 7px 0 4px #ff2e88; transform: translateX(-50%); }
+/* (The rear-view screen has the top of the picture in a chase.) */
+.bd-job.is-chase { top: auto; bottom: 7.2rem; }
+.bd-job-clock { display: grid; place-items: center; min-width: 7.2rem; color: var(--ink); background: var(--bd-volt); }
+.bd-job-clock b { font: 700 2.3rem/1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; }
+.bd-job-clock.is-short { color: #fff; background: #e0162f; }
+.bd-job-how { display: grid; align-content: center; min-width: 10.5rem; padding: 0.2rem 1rem; }
+.bd-job-title { font: 700 0.75rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: 0.04em; color: #dde0ec; }
+.bd-job-figure { font: 700 1.5rem/1.1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-job-times { position: relative; display: grid; place-items: center; min-width: 4.2rem; font: 700 1.9rem/1 "Chakra Petch", sans-serif; color: #8a90ad; background: var(--ink); }
+.bd-job-times.is-on { color: #7dff2e; }
+.bd-job-times::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 5px; background: #7dff2e; transform: scaleX(var(--alive, 0)); transform-origin: left; }
+.bd-job-lives { display: flex; align-items: center; gap: 0.3rem; padding: 0 0.9rem; background: var(--ink); }
+.bd-job-lives i { width: 0.7rem; height: 1.6rem; background: #ff2438; transform: skewX(-14deg); }
+.bd-job-lives i.is-gone { background: #333a5c; }
+
+.bd-count { position: absolute; left: 50%; top: 34%; margin: 0; font: 700 clamp(8rem, 24vw, 20rem)/0.9 "Chakra Petch", sans-serif; font-style: italic; color: var(--bd-volt); transform: translate(-50%, -50%); animation: bd-count 0.9s cubic-bezier(0.1, 0.9, 0.3, 1); }
+.bd-count > span { -webkit-text-stroke: 0.08em var(--ink); paint-order: stroke fill; }
+@keyframes bd-count { from { transform: translate(-50%, -50%) scale(1.7); } to { transform: translate(-50%, -50%) scale(1); } }
+
+.bd-result { position: absolute; left: 50%; top: 22%; display: grid; justify-items: center; transform: translateX(-50%); }
+.bd-result p { margin: 0; }
+.bd-result-word { position: relative; font: 700 clamp(4rem, 11vw, 10rem)/0.95 "Chakra Petch", sans-serif; font-style: italic; text-transform: uppercase; white-space: nowrap; color: #fff; animation: bd-paint 0.25s steps(3, start); }
+.bd-result-word > span { position: relative; -webkit-text-stroke: 0.12em var(--ink); paint-order: stroke fill; text-shadow: 0.04em 0.05em 0 var(--ink); }
+.bd-result-word > svg { position: absolute; left: -12%; top: 6%; width: 124%; height: 110%; fill: var(--bd-volt); transform: rotate(-2deg); }
+.bd-result.is-lost .bd-result-word > svg { fill: #e0162f; }
+.bd-result-line { margin-top: 0.6rem !important; padding: 0.3rem 1rem; font: 600 1.25rem/1.3 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #fff; box-shadow: 0 0 0 4px var(--ink); }
+.bd-result-line em { margin-left: 0.7rem; padding: 0 0.4rem; font-style: normal; background: #7dff2e; }
+.bd-result-pay { margin-top: 0.7rem !important; font: 700 2.4rem/1 "Chakra Petch", sans-serif; color: #7dff2e; -webkit-text-stroke: 0.14em var(--ink); paint-order: stroke fill; }
+.bd-result-keys { display: flex; gap: 1.2rem; align-items: center; margin-top: 1rem !important; padding: 0.4rem 0.9rem; font: 700 1rem/1 "JetBrains Mono Variable", ui-monospace, monospace; color: #fff; background: var(--ink); }
+.bd-result-keys button { padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; pointer-events: auto; }
+.bd-atlas-gigs { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 0.8rem 0.6rem 1.1rem; }
+.bd-atlas-gigs button { padding: 0.3rem 0.6rem; font: 700 0.8125rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: var(--bd-volt); border: 0; cursor: pointer; }
+.bd-atlas-side li { flex-wrap: wrap; }
+.bd-lead-map .bd-lead-pay { grid-column: 1 / -1; color: #7dff2e; }
+@media (prefers-reduced-motion: reduce) { .bd-offer, .bd-count, .bd-result-word { animation: none; } }

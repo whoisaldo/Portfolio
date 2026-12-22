@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { bd, set, useBd } from "../store";
 import { CAST, STOPS } from "../roam/people";
 import { ROAM } from "../roam/words";
+import { GIGS } from "../roam/jobs";
 import Face from "./Face";
 
 const VIEW = { x0: -118, x1: 492, z0: -768, z1: 62 }; // metres: all there is to find
@@ -91,6 +92,10 @@ export default function CityMap({ engineRef }) {
     set({ atlas: false });
     roam?.dropAt(id);
   };
+  const play = (id) => {
+    set({ atlas: false });
+    roam?.gigs.play(id);
+  };
   // Each face where it is, as a share of the map's own box.
   const spot = ([x, z]) => {
     return { "--u": (x - (VIEW.x0 + VIEW.x1) / 2) / (VIEW.x1 - VIEW.x0), "--v": (z - (VIEW.z0 + VIEW.z1) / 2) / (VIEW.z1 - VIEW.z0) };
@@ -142,6 +147,16 @@ export default function CityMap({ engineRef }) {
                 <button type="button" className="bd-atlas-drop" onClick={() => drop(s.id)}>
                   {ROAM.drop}
                 </button>
+                {done && GIGS.some((g) => g.stop === s.id) && (
+                  <span className="bd-atlas-gigs">
+                    {GIGS.filter((g) => g.stop === s.id).map((g) => (
+                      <button key={g.id} type="button" onClick={() => play(g.id)}>
+                        {g.title}
+                        {state.best[g.id] && <em className={`bd-medal is-${state.best[g.id].medal}`}>{state.best[g.id].medal}</em>}
+                      </button>
+                    ))}
+                  </span>
+                )}
               </li>
             );
           })}

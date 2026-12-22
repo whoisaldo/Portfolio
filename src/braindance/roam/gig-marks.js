@@ -1,0 +1,208 @@
+// src/braindance/roam/gig-marks.js: what a gig puts in the city: the gates of
+// a run, and Smasher's rockets, from the ring on the road where one is coming
+// down to the burst when it has.
+//
+// Cards, all in one draw, each with what it is and how far into it. Drawn as
+// the show draws them: flat, hard edged, bursts on twos.
+import * as THREE from "three";
+import { COMMON } from "../../world/glsl.js";
+import { pot } from "../../world/cel-paint.js";
+import { BLAST, FUSE } from "./jobs.js";
+
+const MOST = 32;
+const GATE = [14, 7];
+const ink = (hex) => `vec3(${pot(hex).map((v) => v.toFixed(5)).join(", ")})`;
+const UP = new THREE.Vector3(0, 1, 0);
+
+export function createGigMarks(scene, shared) {
+  const card = new THREE.PlaneGeometry(1, 1);
+  const what = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  card.setAttribute("aWhat", what);
+  const mesh = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({
+    uniforms: { ...shared },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -6,
+    vertexShader: /* glsl */ `
+      attribute vec3 aWhat;
+      varying vec2 vC;
+      varying vec3 vWhat;
+      varying vec3 vWorld;
+      void main() {
+        vC = uv * 2.0 - 1.0;
+        vWhat = aWhat;
+        vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vWorld = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      ${COMMON}
+      varying vec2 vC;
+      varying vec3 vWhat; // which (0 gate, 1 ring, 2 rocket, 3 burst), how far in, its seed
+      varying vec3 vWorld;
+      float in_(float d) { return clamp(0.5 - d / max(fwidth(d), 1e-5), 0.0, 1.0); }
+      float slab(vec2 p, vec2 r) { vec2 q = abs(p) - r; return max(q.x, q.y); }
+      void main() {
+        int kind = int(vWhat.x + 0.5);
+        float t = vWhat.y;
+        vec3 col = vec3(0.0);
+        float a = 0.0;
+        if (kind == 0) {
+          // A frame across the road: posts, a beam with arrows running along
+          // it to the middle, and a veil of light between. t: 0 the next
+          // one, 1 one after it, over 2 just gone through.
+          vec2 p = vC * vec2(${(GATE[0] / 2).toFixed(1)}, ${(GATE[1] / 2).toFixed(1)});
+          float post = slab(vec2(abs(p.x) - 6.55, p.y), vec2(0.26, 3.4));
+          float beam = slab(p - vec2(0.0, 2.95), vec2(6.8, 0.44));
+          float frame = min(post, beam);
+          float gone = max(t - 2.0, 0.0);
+          vec3 on = t > 1.5 ? ${ink("#ffffff")} * 1.3 : t > 0.5 ? ${ink("#27dcf2")} : ${ink("#fcee0a")} * 1.15;
+          float arrows = in_(abs(fract((abs(p.x) + abs(p.y - 2.95) * 0.9) * 0.62 + uTime * 1.1) - 0.5) - 0.22) * in_(beam + 0.12);
+          float edge = in_(frame - 0.13);
+          col = mix(${ink("#070914")}, mix(on, ${ink("#070914")}, arrows * step(t, 0.5)), in_(frame));
+          float veil = in_(slab(p - vec2(0.0, -0.4), vec2(6.3, 2.95))) * (0.07 + 0.09 * step(0.5, fract(p.y * 1.6 - uTime * 1.4))) * (t > 0.5 && t < 1.5 ? 0.3 : 1.0);
+          col = mix(on, col, edge);
+          a = max(edge * (t > 0.5 && t < 1.5 ? 0.75 : 1.0), veil) * (1.0 - smoothstep(0.0, 0.45, gone));
+        } else if (kind == 1) {
+          // Where one is coming down: a ring that stays, one closing on it.
+          float r = length(vC) * 1.25;
+          float ang = atan(vC.y, vC.x);
+          float ring = abs(r - 1.0) - 0.055;
+          float close = abs(r - mix(1.25, 0.06, t)) - 0.035;
+          float ticks = max(abs(r - 0.82) - 0.07, abs(fract(ang * 1.9099) - 0.5) - 0.09);
+          float d = min(min(ring, close), ticks);
+          col = mix(${ink("#070914")}, ${ink("#ff2438")} * 1.35, in_(d));
+          a = max(in_(d - 0.03), in_(r - 0.98) * 0.24);
+          if (in_(d - 0.03) < 0.02) col = ${ink("#ff2438")};
+          a *= smoothstep(0.0, 0.08, t);
+        } else if (kind == 2) {
+          // A rocket, its flame, and the thread of smoke it leaves. (+y is on.)
+          float x = vC.x;
+          float y = vC.y;
+          float body = max(abs(x) - 0.2 * smoothstep(1.0, 0.82, y), 0.66 - y);
+          float beat = floor(uTime * 16.0) + vWhat.z;
+          float flame = max(abs(x) - 0.34 * smoothstep(0.02, 0.66, y) * (0.7 + 0.5 * hash12(vec2(floor(y * 9.0), beat))), y - 0.68);
+          float smoke = max(abs(x + 0.12 * sin(y * 9.0 + vWhat.z)) - mix(0.3, 0.06, smoothstep(-1.0, 0.3, y)), y - 0.2);
+          col = ${ink("#8d93a6")};
+          a = in_(smoke) * 0.6 * smoothstep(-1.0, -0.2, y);
+          float f = in_(flame);
+          col = mix(col, mix(${ink("#ff5a1e")}, ${ink("#fff3b8")} * 1.5, step(abs(x), 0.1)) * 1.2, f);
+          a = max(a, f);
+          float b = in_(body - 0.05);
+          col = mix(col, mix(${ink("#070914")}, mix(${ink("#d7dbe6")}, ${ink("#ff2438")}, step(0.9, y)), in_(body)), b);
+          a = max(a, b);
+        } else {
+          // The burst: a ragged star, yellow, then red round a hole, a new
+          // drawing every other frame of the show's. Never white, and never
+          // near what the bloom takes up (post.js): one may go off right by the lens, and it must
+          // not light the whole picture up (beats.js has the rule).
+          float beat = floor(t * 14.0);
+          float r = length(vC);
+          float ang = atan(vC.y, vC.x);
+          float n = 11.0;
+          float cell = floor(ang / 6.2832 * n + 0.5);
+          float spike = 0.46 + 0.42 * hash12(vec2(cell, beat + vWhat.z * 5.0));
+          float tip = abs(ang / 6.2832 * n - cell) * 2.0;
+          float size = mix(0.5, 1.05, 1.0 - exp(-t * 9.0));
+          float d = r / size - mix(spike + 0.12, 0.42, tip);
+          float hole = smoothstep(0.25, 1.0, t) * 1.05;
+          vec3 hot = t < 0.2 ? ${ink("#e8791e")} : ${ink("#c9301c")};
+          col = mix(hot, ${ink("#ffa92e")}, in_(d + 0.34) * step(t, 0.2));
+          col = mix(${ink("#1a0a12")}, col, in_(d + 0.05));
+          a = in_(d) * (1.0 - in_(r - hole * size)) * 0.92 * smoothstep(2.6, 5.6, distance(uCam, vWorld));
+        }
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(cityFog(col, vWorld, kind == 3 ? 0.3 : 1.0), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  }), MOST);
+  mesh.name = mesh.material.name = "gig_marks";
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  mesh.visible = false;
+  scene.add(mesh);
+
+  const at = new THREE.Matrix4();
+  const size = new THREE.Matrix4();
+  const [side, on, back, p, q] = Array.from({ length: 5 }, () => new THREE.Vector3());
+  let n = 0;
+  const put = (kind, t, seed, w, h) => {
+    if (n >= MOST) return;
+    mesh.setMatrixAt(n, at.multiply(size.makeScale(w, h, 1)));
+    what.setXYZ(n, kind, t, seed);
+    n++;
+  };
+  /** Where a rocket is, `u` of the way from the rack to its mark. */
+  const arc = (from, to, u, out) => out.set(from[0] + (to.x - from[0]) * u, from[1] * (1 - u) + 0.3 * u + 60 * u * (1 - u), from[2] + (to.z - from[2]) * u);
+  return {
+    mesh,
+    /** This frame's, for the job as it is (`s`, jobs.js), or null for none.
+     *  `gone` are gates just driven through: [{ x, z, turn, age }]. */
+    frame(s, { gone = [], from = [0, 4, 0], car = null } = {}) {
+      n = 0;
+      const eye = shared.uCam.value;
+      if (s && s.gates.length) {
+        for (let i = 0; i < 2; i++) {
+          const g = s.gates[s.gate + i];
+          if (!g || s.state === "over") break;
+          at.makeRotationY(g.turn).setPosition(g.x + Math.cos(g.turn) * 1.4, GATE[1] / 2 + 0.1, g.z - Math.sin(g.turn) * 1.4);
+          put(0, i, i, ...GATE);
+        }
+      }
+      for (const g of gone) {
+        at.makeRotationY(g.turn).setPosition(g.x + Math.cos(g.turn) * 1.4, GATE[1] / 2 + 0.1, g.z - Math.sin(g.turn) * 1.4);
+        put(0, 2 + g.age, 0, GATE[0] * (1 + g.age * 0.5), GATE[1] * (1 + g.age * 0.5));
+      }
+      for (const r of s?.rockets ?? []) {
+        if (r.age < 0) continue;
+        const u = r.age / FUSE;
+        if (!r.done) {
+          at.makeRotationX(-Math.PI / 2).setPosition(r.x, 0.14, r.z);
+          put(1, Math.min(u, 1), 0, BLAST * 2.5, BLAST * 2.5);
+          // On its way: turned about its own line to face the lens.
+          arc(from, r, Math.min(u, 0.995), p);
+          arc(from, r, Math.min(u + 0.02, 1.015), q);
+          on.copy(q).sub(p).normalize();
+          back.copy(eye).sub(p);
+          side.crossVectors(on, back).normalize();
+          back.crossVectors(side, on);
+          at.makeBasis(side, on, back).setPosition(p);
+          put(2, u, r.x, 0.9, 5.4);
+        } else {
+          p.set(r.x, 1.7, r.z);
+          // (One that hit goes off against the car's flank, and goes with it:
+          // where it fell is under the lens by then.)
+          if (r.hit && car) {
+            const [fx, fz] = [Math.sin(car.heading), Math.cos(car.heading)];
+            const side_ = (r.x - car.x) * fz - (r.z - car.z) * fx >= 0 ? 1 : -1;
+            r.side ??= side_;
+            p.set(car.x + fz * r.side * 2.1 + fx * 0.8, 1.25, car.z - fx * r.side * 2.1 + fz * 0.8);
+          }
+          back.copy(eye).sub(p).normalize();
+          side.crossVectors(UP, back).normalize();
+          on.crossVectors(back, side);
+          at.makeBasis(side, on, back).setPosition(p.addScaledVector(back, 1.2));
+          put(3, r.age - FUSE, r.x + r.z, r.hit ? 5 : 7, r.hit ? 5 : 7);
+        }
+      }
+      mesh.visible = n > 0;
+      mesh.count = n;
+      if (n) {
+        mesh.instanceMatrix.needsUpdate = true;
+        what.needsUpdate = true;
+      }
+    },
+    dispose() {
+      scene.remove(mesh);
+      card.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    },
+  };
+}

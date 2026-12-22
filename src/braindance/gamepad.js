@@ -23,6 +23,8 @@ export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], 
   let show = false;
   let roof = false;
   let map = false;
+  let gig = false;
+  let quit = false;
   const letGo = () => {
     if (holding) roam()?.analog();
     holding = false;
@@ -47,6 +49,8 @@ export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], 
         show = now.show;
         roof = now.roof;
         map = now.map;
+        gig = now.gig;
+        quit = now.quit;
       }
       const pushed = now.throttle > 0 || now.brake > 0 || now.steer !== 0 || now.hand || now.implant;
       if (pushed) {
@@ -60,11 +64,15 @@ export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], 
       if (!still && now.show && !show) player.toggleShow();
       if (!still && now.roof && !roof) player.toggleRoof();
       if (now.map && !map) player.toggleMap?.();
+      if (!still && now.gig && !gig) player.gigs?.take();
+      if (!still && now.quit && !quit) player.gigs?.leave();
       door = now.door;
       road = now.road;
       show = now.show;
       roof = now.roof;
       map = now.map;
+      gig = now.gig;
+      quit = now.quit;
     },
     letGo,
   };

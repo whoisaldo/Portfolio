@@ -11,6 +11,7 @@ import { createTrail } from "./trail";
 import { OFF, along, createRoads } from "./guide";
 import { CAST, STOPS, nextStop, stopOf } from "./people";
 import { CAR } from "./nav-build";
+import { warm } from "./warm";
 
 const AGAIN = 0.7; // seconds between looks for a better way
 const SLOW = 11; // m/s: at the wheel, slow enough to have come to see them
@@ -18,10 +19,12 @@ const SLOW = 11; // m/s: at the wheel, slow enough to have come to see them
 export function createLeads({ parts, graph, nav, reduced = false }) {
   const roads = createRoads(graph);
   const trail = createTrail(parts.scene, parts.shared, { reduced });
+  void warm(parts, trail.group);
   let way = null;
   let i = 0;
   let since = AGAIN;
   let goal = null;
+  let last = { x: 0, z: 0, heading: null };
   const height = (x, z) => nav.floor(x, z, 0.2, CAR, 0.6);
 
   const choose = (id) => {
@@ -40,6 +43,10 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
     },
     choose,
     next,
+    /** The way from the player to a stop, for a gig to be run along. */
+    wayTo(id) {
+      return roads.way(last, stopOf(id).at);
+    },
     /** Free roam begins: with somebody to look for. */
     start() {
       if (!goal || bd.met.includes(goal.id)) next(null);
@@ -52,11 +59,13 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
     /**
      * One frame. `who` is where the player is (x, y, z) and the way they
      * face, `afoot`, their `pace`, whether the picture is theirs to be led in
-     * (`free`), and whether time runs. Returns the stop they have just come
+     * (`free`), whether anybody can be found just now (`find`) or be led to
+     * (`lead`), and whether time runs. Returns the stop they have just come
      * to, or null.
      */
-    frame(dt, who, { afoot, pace, free, still }) {
-      const led = free && bd.guided && goal !== null && !still;
+    frame(dt, who, { afoot, pace, free, find = true, lead: leads = true, still }) {
+      last = { x: who.x, z: who.z, heading: who.heading };
+      const led = free && leads && bd.guided && goal !== null && !still;
       if (goal && !still) {
         since += dt;
         const now = way ? along(way, who.x, who.z, i) : null;
@@ -76,7 +85,7 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
       }
       bd.lead.shown = led;
       trail.frame(dt, way, i, goal && [goal.at[0], goal.id === "roof" ? goal.high - 3 : 0.1, goal.at[1]], led, height);
-      if (!free || still) return null;
+      if (!free || !find || still) return null;
       for (const stop of STOPS) {
         const reach = stop.reach[afoot ? 1 : 0];
         if (!reach || bd.met.includes(stop.id) || (!afoot && pace > SLOW)) continue;
