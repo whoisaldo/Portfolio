@@ -360,11 +360,11 @@ const CEL_SHADE = /* glsl */ `
     vec4 soft = vec4(0.006, 0.009, 0.013, max(chassis * 0.48, tyre * 0.72));
     // The footprint swept along uAway: its box about the nearest of its places.
     float s = clamp(dot(at, uAway) / max(dot(uAway, uAway), 1e-4), 0.0, 1.0);
-    vec2 q = abs(at - uAway * s) - vec2(1.02, 2.42) + 0.3;
+    vec2 q = abs(at - uAway * s) - vec2(1.02, 2.12) + 0.3;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.3;
     float end = smoothstep(0.0, 0.12, q.y - q.x);
     float run = at.x + at.y * 0.06 + 20.0 * step(0.0, at.y);
-    d += 0.03 - 0.05 * waver(at.y * 1.3 + 7.0 * step(0.0, at.x)) - end * (0.3 * strokes(run * 5.0) + 0.1 * strokes(run * 13.0 + 3.0));
+    d += 0.05 - 0.09 * waver(at.y * 1.3 + 7.0 * step(0.0, at.x)) - 0.03 * waver(at.y * 6.0 + 3.0 * step(0.0, at.x)) - end * (0.5 * strokes(run * 5.0) + 0.2 * strokes(run * 13.0 + 3.0));
     vec4 flat_ = vec4(0.0186, 0.0177, 0.0185, clamp(0.5 - d / max(fwidth(d), 1e-4), 0.0, 1.0));
     gl_FragColor = mix(flat_, soft, uInside);
   }`;

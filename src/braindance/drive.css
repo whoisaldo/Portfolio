@@ -50,24 +50,25 @@
 .drive-card.is-leaving { pointer-events: none; clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); animation: drive-off 0.3334s steps(4, start) forwards; }
 @keyframes drive-off { to { transform: translateX(-112%); } }
 
+/* Over the speed, where there is only road: nothing lies across the S4. */
 .drive-keys {
   position: absolute;
-  left: 50%;
-  bottom: 9.5rem;
+  left: 1.6rem;
+  bottom: 8rem;
   z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 1.75rem;
-  padding: 0.9rem 1.4rem;
-  transform: translateX(-50%);
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.9rem 1.2rem 0.9rem 0.9rem;
   background: rgb(7 10 28 / 0.94);
   border: 3px solid #04050f;
   color: #fff;
-  font: 500 0.9375rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace;
+  font: 500 0.875rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace;
   clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
 }
-.drive-keys p { display: flex; align-items: center; gap: 0.35rem; }
-.drive-keys span { margin-left: 0.3rem; white-space: nowrap; }
+.drive-keys p,
+.drive-keys button { display: grid; grid-template-columns: 4rem auto; align-items: center; justify-content: start; gap: 0.7rem; }
+.drive-keys kbd { justify-self: end; }
+.drive-keys span { white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
   .drive-card-bar > span { transition: none; }
