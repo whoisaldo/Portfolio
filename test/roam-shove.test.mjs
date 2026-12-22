@@ -8,6 +8,7 @@ import { createVehicle } from "../src/braindance/roam/vehicle.js";
 import { createYield } from "../src/braindance/roam/yield.js";
 import { createStance } from "../src/braindance/roam/stance.js";
 import { LEAN, SHOVED } from "../src/braindance/roam/collide.js";
+import { CAR } from "../src/braindance/roam/nav.js";
 
 const HL = 2.3;
 const HW = 0.95;
@@ -15,8 +16,9 @@ const NOSE = 2.36; // of the S4, ahead of its middle
 
 /** The S4 at the foot of a road going +z (its left is +x), `fps` frames a
  *  second. `moving` cars [{ x, z, v }] on their lines, `parked` ones
- *  [{ x, z, yaw }]; `walls`: [x0, x1, z0, z1] each. */
-function street({ moving = [], parked = [], walls = [], fps = 60 } = {}) {
+ *  [{ x, z, yaw }]; `walls`: [x0, x1, z0, z1] each; `kerbs` the same, which
+ *  only a car's wheels mind. */
+function street({ moving = [], parked = [], walls = [], kerbs = [], fps = 60 } = {}) {
   let clock = 0;
   const box = new THREE.Box3(new THREE.Vector3(-HW, 0, -HL), new THREE.Vector3(HW, 1.5, HL));
   const slots = [
@@ -24,7 +26,7 @@ function street({ moving = [], parked = [], walls = [], fps = 60 } = {}) {
     ...parked.map(({ x, z, yaw = 0 }) => ({ kind: 1, lamps: { box }, at: new THREE.Vector3(x, 0, z), parked: { x, z, yaw } })),
   ];
   const off = (w, x, z) => [x - Math.min(w[1], Math.max(w[0], x)), z - Math.min(w[3], Math.max(w[2], z))];
-  const fits = (x, z, r) => walls.every((w) => Math.hypot(...off(w, x, z)) >= r);
+  const fits = (x, z, r, y, bit) => (bit === CAR ? [...walls, ...kerbs] : walls).every((w) => Math.hypot(...off(w, x, z)) >= r);
   const wall = (p, r) => {
     let hit = 0;
     for (const w of walls) {
@@ -340,4 +342,17 @@ test("with no road to swerve to it stays in its lane, and one the S4 passes clea
     hit ||= rams.car.knock > 2.5;
   });
   assert.ok(!over && hit);
+});
+
+test("wedged against one at the kerb, going back and forth has it up over the kerb, and never into a wall", () => {
+  const round = [[1.1, 3, -4, 20], [-3, -1.1, -4, 20], [-3, 3, AHEAD + HL + 0.1, 20]];
+  const rock = (s) => {
+    for (let n = 0; n < 9; n++) {
+      s.run(1, HELD);
+      s.run(0.3, { brake: 1 });
+    }
+    return moved(s);
+  };
+  assert.ok(rock(street({ parked: [{ x: 0, z: AHEAD }], kerbs: round })) > 1, "over the kerb");
+  assert.ok(rock(street({ parked: [{ x: 0, z: AHEAD }], walls: round })) < 0.3, "not through a wall");
 });
