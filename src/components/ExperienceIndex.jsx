@@ -68,7 +68,7 @@ export default function ExperienceIndex() {
       <header className="rail-clear mb-14 md:mb-16">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
           <div>
-            <p className="mono-label text-volt mb-4">02 // Experience</p>
+            <p className="on-city mono-label text-volt mb-4">02 // Experience</p>
             <Glitch
               as="h2"
               className="font-display uppercase text-display-1 text-primary block"

@@ -296,7 +296,7 @@ export default function GarageControls({
   return (
     <div ref={root} className="gw-stage" data-garage-layout="cinematic" onKeyDown={onKeyDown}>
       {/* The label: where you are, read once. */}
-      <div ref={part("label")} className="gw-label">
+      <div ref={part("label")} className="on-city gw-label">
         <p className="mono-label text-volt">05 // Garage</p>
         <p className="gw-label-line mono-micro">
           <span className="text-primary tabular-nums">{pad(list.indexOf(named) + 1)} / {pad(list.length)}</span>

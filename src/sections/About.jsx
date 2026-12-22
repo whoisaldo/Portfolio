@@ -55,7 +55,7 @@ export default function About() {
     <section id="about" data-shot="about" className="relative bg-ink border-t border-ink-line world-clear">
       <div className="gutter pt-24 md:pt-32 pb-20 md:pb-24">
         <motion.header {...reveal} transition={{ duration: 0.6 }} className="rail-clear">
-          <p className="mono-label text-volt mb-4">03 // About</p>
+          <p className="on-city mono-label text-volt mb-4">03 // About</p>
           <Glitch
             as="h2"
             className="font-display uppercase text-display-1 text-primary block"
