@@ -18,6 +18,13 @@ import { TURF } from "./crew-places.js";
 import { PAINT_FRAGMENT, PAINT_VERTEX, painter } from "./street-paint.js";
 
 const FAR = 330;
+/** Whether any of it can be seen from (x, z): from its own street, or from
+ *  close by. From the avenue, where the film and the page go, there are houses
+ *  in the way, and drawing it for the first time there cost them a frame. */
+export const seenFrom = (x, z) => {
+  const d = Math.hypot(x - TURF.at[0], z - TURF.at[2]);
+  return d < 62 || (d < FAR && Math.abs(x - TURF.at[0]) < 34);
+};
 const [X, Y, Z] = TURF.at;
 const FRONT = Z - 1.38; // the pylons' face
 const DRUMS = [[-3.15, -0.75], [3.2, -0.85]];
@@ -324,8 +331,8 @@ export function createMaelstrom(scene, shared, { reduced = false, reflectLayer =
     gang,
     meshes: [solid, lit],
     update(here = true) {
-      gang.update(here);
-      const near = here && Math.hypot(shared.uCam.value.x - X, shared.uCam.value.z - Z) < FAR;
+      const near = here && seenFrom(shared.uCam.value.x, shared.uCam.value.z);
+      gang.update(near);
       solid.visible = lit.visible = near;
     },
     dispose() {

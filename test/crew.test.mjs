@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { ALL, HEADS, JOINTS, KINDS, PARTS, WHO, crewModel, faradayModel } from "../src/world/crew-model.js";
-import { ROUND, createCrew, createFaraday, crewAt, faradayAt } from "../src/world/crew.js";
-import { CORNER, CREW_SOLIDS, PLAZA, STANDS } from "../src/world/crew-places.js";
+import { ALL, HEADS, JOINTS, KINDS, MAELSTROM, PARTS, WHO, crewModel, dModel, faradayModel } from "../src/world/crew-model.js";
+import { ROUND, createCrew, createFaraday, crewAt, dAt, faradayAt, maelstromAt } from "../src/world/crew.js";
+import { seenFrom } from "../src/world/maelstrom.js";
+import { maelstromModel } from "../src/world/maelstrom-model.js";
+import { CORNER, CREW_SOLIDS, CROSSING, GANG, PLAZA, STANDS, TURF } from "../src/world/crew-places.js";
 import { JACKED_SOLIDS } from "../src/world/jacked.js";
 
 test("the five are whole: every point finite, every face painted and jointed, their feet on the ground", () => {
@@ -92,4 +94,33 @@ test("the flyer is never before the hologram's face, as the page's first picture
     const wide = (Math.atan2(3, Math.hypot(at.x - eye[0], at.z - eye[2])) * 180) / Math.PI;
     if (Math.abs(across(p) - her) < 2.2 + wide) assert.ok(up(p) > 18.2 || up(p) < 12.2, `before her face at ${at.t.toFixed(1)}: ${up(p).toFixed(1)}`);
   }
+});
+
+test("D, and Talia and Maelstrom's three, are whole, stand on the ground, and are solid where they stand", () => {
+  for (const [model, who, spot, stands, poseOf] of [[dModel, ["d"], CROSSING, { d: [0, 0] }, dAt], [maelstromModel, MAELSTROM, TURF, GANG, maelstromAt]]) {
+    const { position, normal, aKind, aPart } = model().attributes;
+    for (const v of [...position.array, ...normal.array]) assert.ok(Number.isFinite(v));
+    for (const k of aKind.array) assert.ok(k >= 0 && k < KINDS.length);
+    const low = {};
+    for (let i = 0; i < position.count; i++) {
+      const n = ALL[Math.floor(aPart.getX(i) / 5)];
+      assert.ok(who.includes(n), n);
+      low[n] = Math.min(low[n] ?? 9, position.getY(i));
+    }
+    for (const n of who) {
+      assert.ok(Math.abs(low[n]) < 0.03, `${n}'s feet are at ${low[n]}`);
+      const [x, z] = [spot.at[0] + stands[n][0], spot.at[2] + stands[n][1]];
+      if (spot === TURF) assert.ok(CREW_SOLIDS.some(({ min, max }) => x > min[0] && x < max[0] && z > min[2] && z < max[2]), n);
+    }
+    for (const t of [0, 3.8, 11, 19.5, ROUND]) {
+      const { turns } = poseOf(t, 0.4);
+      for (const n of who) for (const part of ["torso", "head", "right", "left"]) assert.ok(turns[`${n}_${part}`].every(Number.isFinite), `${n}_${part}`);
+    }
+  }
+});
+
+test("the Totentanz is drawn from its own street, and never from the avenue", () => {
+  for (const z of [-20, 1, 40, 200]) assert.ok(seenFrom(-78, z), `from its street at ${z}`);
+  assert.ok(seenFrom(-60, -40));
+  for (let z = -720; z <= 88; z += 8) for (const x of [-12, 0, 12]) assert.equal(seenFrom(x, z), false, `from the avenue at ${x}, ${z}`);
 });
