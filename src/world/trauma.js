@@ -48,7 +48,7 @@ const NONE = 99; // an edge with no line on it
 
 /** Faces with their own ink: every triangle is a face's middle and one of
  *  its edges, and carries how far it is from that edge in metres. */
-function sheet() {
+export function sheet() {
   const position = [];
   const normal = [];
   const kind = [];
@@ -205,7 +205,7 @@ function drum(m, x, y, r, z0, z1, k, cap, n = 12) {
   }
 }
 
-function boxAt(m, x0, y0, z0, x1, y1, z1, k, lines = true) {
+export function boxAt(m, x0, y0, z0, x1, y1, z1, k, lines = true) {
   const f = (...c) => m.face(c, k, lines);
   f([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
   f([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);

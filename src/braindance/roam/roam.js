@@ -56,6 +56,7 @@ import { createStatic } from "./static.js";
 import { createChaseBikers } from "./chase-bikers.js";
 import { ROAM, nextLight } from "./words.js";
 import { CORNER, PLAZA } from "../../world/crew-places.js";
+import { POST } from "../../world/ncpd-places.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
 // (a conditional request: a rebuilt city never meets a stale map of itself).
@@ -443,18 +444,16 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // F with nowhere to stand beside the car: said on the bar for this long.
   let noRoom = 0;
   let told = false; // of the way into the megabuilding
-  // Who stands outside Jacked and Coke, said once: slow by them at the wheel,
-  // or a few steps from them on foot.
-  let met = false;
-  let known = false; // and Faraday
+  // Whoever is known by name, said once: slow by them at the wheel, or a few
+  // steps from them on foot.
+  const strangers = [
+    [CORNER.at, "Maine's crew", "Maine, Dorio, Rebecca, Kiwi and Pilar, outside Jacked and Coke."],
+    [PLAZA.at, "Faraday", "The fixer, by his car at the edge of the plaza."],
+    [POST, "NCPD", "The Night City Police Department, at the foot of Arasaka Tower."],
+  ];
   const meet = (x, z, reach) => {
-    if (!known && Math.hypot(x - PLAZA.at[0], z - PLAZA.at[2]) < reach) {
-      known = true;
-      toast("hint", "Faraday", "The fixer, by his car at the edge of the plaza.", 7000);
-    }
-    if (met || Math.hypot(x - CORNER.at[0], z - CORNER.at[2]) > reach) return;
-    met = true;
-    toast("hint", "Maine's crew", "Maine, Dorio, Rebecca, Kiwi and Pilar, outside Jacked and Coke.", 7000);
+    const i = strangers.findIndex(([at]) => Math.hypot(x - at[0], z - at.at(-1)) < reach);
+    if (i >= 0) toast("hint", ...strangers.splice(i, 1)[0].slice(1), 7000);
   };
   const drive = () => {
     mode = "drive";

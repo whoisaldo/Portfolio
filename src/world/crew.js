@@ -14,7 +14,9 @@ import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
 import { STROKES } from "./heroes.js";
 import { CORNER, PLAZA, STANDS } from "./crew-places.js";
-import { ALL, HEADS, JOINTS, KINDS, PARTS, RIDE, TOWER, WHO, crewModel, faradayModel } from "./crew-model.js";
+import { OFFICERS } from "./ncpd-places.js";
+import { NCPD_GLSL } from "./ncpd-letters.js";
+import { ALL, HEADS, JOINTS, KINDS, PARTS, POLICE, RIDE, TOWER, WHO, crewModel, faradayModel, policeModel } from "./crew-model.js";
 
 const FAR = 130;
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
@@ -30,6 +32,8 @@ const PAINT = {
   BLACK: ["#2b2538", "#110e1b"], LIME: ["#c9ff3a", "#7fb52a"], GUN: ["#e0529c", "#7f2563"], CRATE: ["#3f7d74", "#1c3947"],
   FACE_F: ["#f0cdb0", "#3c1430"], SKIN_F: ["#f0cdb0", "#3c1430"], GREY_HAIR: ["#b9b4cc", "#4b3560"], RED_COAT: ["#9c1420", "#2a0716"], LAPEL: ["#5d1238", "#25081f"], SHIRT: ["#ded3ea", "#7c5f98"],
   CAR: ["#33131f", "#12060f"], GLASS: ["#20101f", "#120814"], DOOR: ["#7a1420", "#3c0a18"], TAIL: ["#ff3355", "#ff3355"], TYRE: ["#1b1420", "#0d0a12"], RING: ["#ffd93a", "#ffd93a"], DRUM: ["#3a1a4c", "#1a0c2a"], POOL: ["#ff4fa8", "#ff4fa8"],
+  FACE_1: ["#e8c9ad", "#6f5f78"], SKIN_1: ["#e8c9ad", "#6f5f78"], FACE_2: ["#f0d8c6", "#7c7391"], SKIN_2: ["#f0d8c6", "#7c7391"], FACE_3: ["#9a6644", "#3f2c44"], SKIN_3: ["#9a6644", "#3f2c44"],
+  HELMET: ["#2f4f59", "#12232f"], ARMOUR: ["#28454f", "#101f2b"], SLEEVE: ["#6f8f9c", "#304858"], SLACKS: ["#a3b1c2", "#4d5b78"], KIT: ["#27313d", "#10151f"], RIFLE: ["#3a4350", "#141a25"], WAND: ["#ff4a3c", "#ff4a3c"],
 };
 const vec = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
 const ink = (hex) => vec(pot(hex));
@@ -80,6 +84,7 @@ const FRAGMENT = /* glsl */ `
   const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
   const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][1])).join(", ")});
   ${STROKES}
+  ${NCPD_GLSL}
   vec3 line_(vec3 col, float d) { return mix(col, ${INK}, in_(d)); }
   // Maine: under the visor, a wide grin, a line down each cheek.
   vec3 maine(vec3 col, vec2 p, float lit) {
@@ -153,6 +158,18 @@ const FRAGMENT = /* glsl */ `
     col = line_(col, min(stroke(p, vec2(0.012, 0.176), vec2(0.03, 0.158), 0.0009), stroke(p, vec2(0.03, 0.158), vec2(0.027, 0.143), 0.0009)));
     return line_(col, min(stroke(p, vec2(-0.066, 0.07), vec2(-0.05, 0.052), 0.0009), stroke(p, vec2(-0.05, 0.052), vec2(-0.054, 0.03), 0.0009)));
   }
+  // An officer: level eyes in the peak's shade, a straight mouth. (soft: a
+  // finer brow, and lips.)
+  vec3 officer(vec3 col, vec2 p, float open, float soft, vec3 dark, vec3 iris) {
+    vec2 m = vec2(abs(p.x), p.y);
+    col = mix(col, dark, in_(0.127 - 0.12 * m.x - p.y));
+    col = mix(col, dark, in_(max(max(p.x - 0.009, -p.x - 0.006), max(p.y - 0.077 + 0.35 * m.x, 0.068 - p.y))));
+    col = eye(col, vec2(m.x - 0.034, p.y - 0.105), vec2(0.0172, mix(0.0082, 0.0098, soft)), 0.15, open, 0.0026, iris, ${ink("#eef0f6")}, ${ink("#a9a6bd")});
+    col = line_(col, stroke(m, vec2(0.014, 0.121), vec2(0.055, 0.129), mix(0.003, 0.0019, soft)));
+    if (soft > 0.5) col = mix(col, ${ink("#a8505c")}, in_(oval(p - vec2(0.0, 0.041), vec2(0.016, 0.0052))));
+    col = line_(col, stroke(p, vec2(-0.016, 0.041), vec2(0.017, 0.0415), 0.0012));
+    return mix(col, dark, in_(stroke(p, vec2(-0.007, 0.031), vec2(0.007, 0.031), 0.0012)));
+  }
   float grit(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
@@ -189,6 +206,9 @@ const FRAGMENT = /* glsl */ `
       else if (k == ${K.FACE_K}) col = kiwi(col, vHead.xy, open);
       else if (k == ${K.FACE_P}) col = pilar(col, vHead.xy);
       else if (k == ${K.FACE_F}) col = faraday(col, vHead.xy, open);
+      else if (k == ${K.FACE_1}) col = officer(col, vHead.xy, open, who == ${ALL.indexOf("radio")} ? 1.0 : 0.0, SHADE[k], ${ink("#7f9fb8")});
+      else if (k == ${K.FACE_2}) col = officer(col, vHead.xy, open, 1.0, SHADE[k], ${ink("#6f9a6a")});
+      else if (k == ${K.FACE_3}) col = officer(col, vHead.xy, open, 0.0, SHADE[k], ${ink("#8a5a38")});
     }
     vec2 h = vHead.xy;
     if (k == ${K.VISOR_M} && vHead.z > 0.03) {
@@ -235,10 +255,25 @@ const FRAGMENT = /* glsl */ `
     } else if (k == ${K.SKIN_R} && vPart % 5 == 1 && vBody.z > 0.0 && vBody.y > 1.345) {
       // Ink on her neck and chest.
       col = mix(col, ${ink("#d94f86")}, step(abs(vBody.x), 0.05) * step(0.35, fract(vBody.y * 21.0 + abs(vBody.x) * 14.0)));
+    } else if (k == ${K.ARMOUR}) {
+      // The force's name across the back and on a tab on the chest; the
+      // plate's edge.
+      if (vBody.z < 0.0) {
+        col = mix(col, ${ink("#c9f4ee")}, ncpdInk(vec2(-vBody.x, vBody.y - 1.37) / 0.068));
+        col = line_(col, abs(block(vBody.xy - vec2(0.0, 1.27), vec2(0.128, 0.155), 0.03)) - 0.0018);
+      } else {
+        vec2 b = vBody.xy - vec2(-0.082, 1.375);
+        col = mix(col, ${ink("#0f1a24")}, in_(block(b, vec2(0.056, 0.0185), 0.003)));
+        col = mix(col, ${ink("#c9f4ee")}, ncpdInk(b / 0.0245));
+        col = line_(col, min(abs(vBody.y - 1.21) - 0.0016, max(abs(vBody.x) - 0.0014, 1.21 - vBody.y)));
+      }
+    } else if (k == ${K.HELMET} && vPart % 5 == 2 && vHead.z > 0.0) {
+      // A badge on its brow.
+      col = mix(col, ${ink("#ffd45a")}, in_(max(abs(h.x) * 1.5 + abs(h.y - 0.2) - 0.02, -1.0)));
     } else if (k == ${K.CRATE}) {
       col = line_(col, min(abs(abs(vBody.x) - 0.12) - 0.004, abs(abs(vBody.z) - 0.1) - 0.004));
     }
-    float glow = k == ${K.CYAN} || k == ${K.TAIL} ? 1.0 : 0.3;
+    float glow = k == ${K.CYAN} || k == ${K.TAIL} || k == ${K.WAND} ? 1.0 : 0.3;
     vec2 c = vec2(vBody.x - ${RIDE.at[0].toFixed(3)}, vBody.y);
     if (k == ${K.CAR} && vBody.z > ${(RIDE.at[1] + 0.7).toFixed(3)} && vBody.y < 1.42 && abs(n.y) < 0.6) {
       // Its side: glass, the door's opening with its red seats, a line of
@@ -346,6 +381,26 @@ export function faradayAt(clock) {
   };
 }
 
+/** How the police stand at `clock`. `looks` is how far each has turned
+ *  their head to whoever is near, radians. */
+export function policeAt(clock, looks = {}) {
+  const t = ((clock % ROUND) + ROUND) % ROUND;
+  const w = (turns, off = 0) => Math.sin(((t / ROUND) * turns + off) * Math.PI * 2);
+  const shut = [3.1, 9.4, 15.2, 20.7, 25.6];
+  const said = spell(t, 4, 11, 0.7);
+  const back = spell(t, 14, 21, 0.7);
+  const wave = 0.5 + 0.5 * w(18);
+  const look = (n) => looks[n] ?? 0;
+  const turns = {
+    waver_torso: [0.01 * w(6), 0.05 * w(3), 0], waver_head: [0.04, 0.12 * w(3, 0.2) + look("waver"), 0], waver_right: [-0.05 - 0.2 * wave, 0, 0.34 - 0.62 * wave], waver_left: [0.03 * w(9), 0, 0],
+    rifle_torso: [0.012 * w(5, 0.4), 0.07 * w(2), 0], rifle_head: [0.03, 0.3 * w(2, 0.15) + look("rifle"), 0], rifle_right: [0, 0, 0], rifle_left: [0, 0, 0],
+    talker_torso: [0.012 * w(6, 0.2), 0, 0.02], talker_head: [0.02 + 0.05 * said * w(16), 0.1 + look("talker"), 0.03], talker_right: [0, 0, 0], talker_left: [-0.16 * said - 0.12 * said * w(16), 0.1 * said * w(8), 0],
+    radio_torso: [0.012 * w(7, 0.6), 0, -0.03], radio_head: [0.05 + 0.05 * back * w(14), -0.08 + look("radio"), 0.09], radio_right: [0, 0, 0], radio_left: [0, 0, 0],
+    watcher_torso: [0.012 * w(5, 0.8), 0.03 * w(2, 0.5), 0], watcher_head: [0.02, 0.35 * w(2, 0.4) + look("watcher"), 0], watcher_right: [0, 0, 0], watcher_left: [0, 0, 0],
+  };
+  return { turns, shut: ALL.map((n) => (POLICE.includes(n) ? spell(t, shut[POLICE.indexOf(n)], shut[POLICE.indexOf(n)] + 0.2, 0.08) : 0)) };
+}
+
 function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key, sign, neon, reduced }) {
   const parts = PARTS.map(() => new THREE.Matrix4());
   const uniforms = {
@@ -382,8 +437,8 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
   group.add(drawn, line);
   scene.add(group);
   const places = Object.fromEntries(who.map((n) => {
-    const [along, out, turned] = stands[n];
-    return [n, new THREE.Matrix4().makeRotationY(turned).setPosition(along, 0, out)];
+    const [along, out, turned, up = 0] = stands[n];
+    return [n, new THREE.Matrix4().makeRotationY(turned).setPosition(along, up, out)];
   }));
   const turn = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
@@ -405,8 +460,9 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
   group.traverse((o) => { o.frustumCulled = false; });
   return {
     group,
-    update() {
-      group.visible = shared.uCam.value.distanceTo(group.position) < FAR;
+    uniforms,
+    update(here = true) {
+      group.visible = here && shared.uCam.value.distanceTo(group.position) < FAR;
       if (group.visible && !reduced) pose(shared.uTime.value);
     },
     dispose() {
@@ -429,3 +485,31 @@ export const createFaraday = (scene, shared, { reduced = false } = {}) => figure
   name: "faraday", who: ["faraday"], geometry: faradayModel(), spot: PLAZA, stands: { faraday: [0, 0, 0] }, poseOf: faradayAt, reduced,
   key: [0.86, 0.3, 0.42], sign: [PLAZA.at[0] - 3.4, 2.6, PLAZA.at[2] - 1.6], neon: "#ff3fae",
 });
+
+/** The police at their post, who look round at whoever comes near them. Their
+ *  edge is lit by the cars' bars, red or blue as those are (`neon`). */
+export function createOfficers(scene, shared, { reduced = false } = {}) {
+  const [x0, z0] = [12, -491];
+  const looks = {};
+  const [red, blue] = ["#ff3448", "#4f8dff"].map((hex) => new THREE.Vector3(...pot(hex)));
+  let before = null;
+  const poseOf = (clock) => {
+    const dt = before === null ? 1 : Math.min(Math.max(clock - before, 0), 0.1);
+    before = clock;
+    const eye = shared.uCam.value;
+    for (const n of POLICE) {
+      const [x, , z, yaw] = OFFICERS[n];
+      const [dx, dz] = [eye.x - x, eye.z - z];
+      const turn = ((((Math.atan2(dx, dz) - yaw) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const want = Math.hypot(dx, dz) < 13 && Math.abs(turn) < 1.75 ? Math.max(-1.05, Math.min(1.05, turn)) : 0;
+      looks[n] = (looks[n] ?? 0) + (want - (looks[n] ?? 0)) * (1 - Math.exp(-dt * 4.5));
+    }
+    return policeAt(clock, looks);
+  };
+  const made = figures(scene, shared, {
+    name: "ncpd_officers", who: POLICE, geometry: policeModel(), spot: { at: [x0, 0, z0], faces: 0 }, reduced, poseOf,
+    stands: Object.fromEntries(POLICE.map((n) => [n, [OFFICERS[n][0] - x0, OFFICERS[n][2] - z0, OFFICERS[n][3], OFFICERS[n][1]]])),
+    key: [-0.5, 0.62, 0.5], sign: [12.4, 2.2, -492.4], neon: "#ff3448",
+  });
+  return { ...made, neon: (isRed) => made.uniforms.uNeon.value.copy(isRed ? red : blue) };
+}

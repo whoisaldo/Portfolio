@@ -64,6 +64,7 @@ import { crossingsOf, createCrossers } from "./crowd-cross.js";
 import { CEL_BEARING, CEL_FRAGMENT, CEL_FRAGMENT_HEAD, CEL_VERTEX_HEAD, CEL_SHAPE, CEL_VERTEX_HULL, CEL_VERTEX_PAINT, CEL_WORN, dressed, gearOf, LEGS, outfit, POT, pots, WARM } from "./crowd-cel.js";
 import { figureGeometry, RIG, PART, TAG, STYLE, STYLE_COUNT, CARRIED, HOLD, POSES, POSE_TABLE, PHONE_AT, EMBER_AT, RIM_HALF, CANOPY } from "./crowd-people.js";
 import { CREW_SOLIDS } from "./crew-places.js";
+import { NCPD_SOLIDS } from "./ncpd-places.js";
 
 const RIMS = ["#27dcf2", "#ff2e88", "#eceae4", "#fcee0a"];
 // The top of every pavement (the builder's PAVE_Y).
@@ -2752,8 +2753,8 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   const lay = () => {
     const { data, count, rows, paves } = people;
     const solid = [...furniture];
-    // (Maine's crew, who are drawn elsewhere: crew.js.)
-    if (cel) for (const { min, max } of CREW_SOLIDS) solid.push({ x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, cos: 1, sin: 0, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2 });
+    // (Maine's crew and the police, who are drawn elsewhere: crew.js.)
+    if (cel) for (const { min, max } of [...CREW_SOLIDS, ...NCPD_SOLIDS]) solid.push({ x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, cos: 1, sin: 0, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2 });
     for (let i = 0; i < Math.min(count, people.standing); i++) if (data[i * STRIDE + 10] > -0.5) solid.push({ x: data[i * STRIDE], z: data[i * STRIDE + 1], cos: 1, sin: 0, hx: 0.2, hz: 0.2 });
     base.uLanes.value?.dispose();
     const texels = layLanes(paves, rows + 1, solid);
