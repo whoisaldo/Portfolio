@@ -53,6 +53,16 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
     wayTo(id) {
       return roads.way(last, stopOf(id).at);
     },
+    /** Along a way of a gig's own, by these places, and no other. */
+    round(places) {
+      const round = roads.way(last, ...places);
+      if (!round) return null;
+      const end = round.pts.at(-1);
+      goal = { id: null, at: [end.x, end.z], high: 3, fixed: true };
+      way = round;
+      i = 0;
+      return round;
+    },
     /** Free roam begins: with somebody to look for. */
     start() {
       if (!goal || bd.met.includes(goal.id)) next(null);
@@ -76,7 +86,7 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
         since += dt;
         const now = way ? along(way, who.x, who.z, i) : null;
         if (now) i = now.i;
-        if (since >= AGAIN && (!way || now.off > OFF)) {
+        if (since >= AGAIN && !goal.fixed && (!way || now.off > OFF)) {
           since = 0;
           i = 0;
           way = roads.way({ x: who.x, z: who.z, heading: who.heading }, goal.at);
@@ -85,8 +95,10 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
         const lead = bd.lead;
         lead.left = Math.max(straight, way ? along(way, who.x, who.z, i).left : 0);
         // (Within the last block it is as it is seen, and not as it is driven.)
-        if (straight < 45) lead.left = straight;
-        lead.turn = straight < 45 ? null : now?.turn ?? null;
+        // (A way round comes past where it ends before it gets there.)
+        if (straight < 45 && !goal.fixed) lead.left = straight;
+        else if (goal.fixed) lead.left = way.pts.length - 1 - i;
+        lead.turn = straight < 45 && !goal.fixed ? null : now?.turn ?? null;
         lead.at = [goal.at[0], goal.high, goal.at[1]];
       }
       bd.lead.shown = led;

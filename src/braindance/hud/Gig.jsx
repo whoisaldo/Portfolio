@@ -11,12 +11,13 @@ import Face from "./Face";
 
 const clock = (t) => `${Math.floor(t)}.${Math.floor((t % 1) * 10)}`;
 const money = (n) => `€$ ${n.toLocaleString("en-US")}`;
-const worth = (gig, value) => (gig.kind === "noise" ? value.toLocaleString("en-US") : `${value.toFixed(1)} s`);
+const worth = (gig, value) => (gig.kind === "noise" ? value.toLocaleString("en-US") : gig.kind === "cruise" ? `${value} ${value === 1 ? GIG.knock : GIG.knocks}` : `${value.toFixed(1)} s`);
 
 /** What is counted beside the clock. */
 function going(gig, job) {
-  if (gig.kind === "run") return `${GIG.gate} ${Math.min(job.gate + 1, job.gates)} / ${job.gates}`;
+  if (gig.kind === "run" || gig.kind === "cruise") return `${GIG.gate} ${Math.min(job.gate + 1, job.gates)} / ${job.gates}`;
   if (gig.kind === "grab") return `${GIG.tap} ${job.gate} / ${job.gates}`;
+  if (gig.kind === "lift") return `${GIG.up} ${job.smashed} / ${gig.need}`;
   if (gig.kind === "smash") return `${GIG.cars} ${job.smashed} / ${gig.need}`;
   if (gig.kind === "noise") return `${job.points.toLocaleString("en-US")}`;
   if (gig.kind === "rockets") return `${Math.max(0, Math.round(gig.away - job.far))} m ${GIG.toGo}`;

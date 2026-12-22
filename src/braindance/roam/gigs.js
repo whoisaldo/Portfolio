@@ -13,7 +13,7 @@ const HARD = 8; // m/s two things meet at to count as hit
 const NEAR = 52; // metres from whoever has it that a gig is offered
 const STAYS = 11; // seconds its result is up
 
-export function createGigs({ parts, leads, bikers, vehicle, smoke = null, crunch = null, kick = () => {}, audio, reduced = false, place }) {
+export function createGigs({ parts, leads, bikers, vehicle, stance, home = () => {}, smoke = null, crunch = null, kick = () => {}, audio, reduced = false, place }) {
   const marks = createGigMarks(parts.scene, parts.shared);
   void warm(parts, marks.mesh);
   const chimes = createChimes(audio);
@@ -44,6 +44,9 @@ export function createGigs({ parts, leads, bikers, vehicle, smoke = null, crunch
       way = leads.wayTo(gig.to);
       if (!way) return false;
       leads.choose(gig.to);
+    } else if (gig.via) {
+      way = leads.round(gig.via);
+      if (!way) return false;
     }
     if (gig.kind === "rockets") parts.smasher?.arrive();
     job = createJob(gig, { way, from: [rack[0], rack[2]] });
@@ -83,7 +86,7 @@ export function createGigs({ parts, leads, bikers, vehicle, smoke = null, crunch
     },
     /** Whether the guide's arrows are wanted. */
     get led() {
-      return !job || job.s.gig.kind === "run" || job.s.gig.kind === "grab";
+      return !job || ["run", "grab", "cruise"].includes(job.s.gig.kind);
     },
     /** E: take what is offered, or the one just played again. */
     take() {
@@ -152,7 +155,7 @@ export function createGigs({ parts, leads, bikers, vehicle, smoke = null, crunch
       const blow = car.knock > 2.5 && car.hit.closing > HARD && struck > 0.6;
       if (blow) struck = 0;
       if (s.nodes.length && s.state === "on") nearest(s, car.x, car.z);
-      const heard = job.frame(dt, { x: car.x, z: car.z, vx: velocity.x, vz: velocity.z, slip: car.slip, passed: fresh, hit: blow, wrecked: blow && Boolean(car.hit.car), struck: bikers.events.filter((e) => e.what === "strike").length, lost });
+      const heard = job.frame(dt, { x: car.x, z: car.z, vx: velocity.x, vz: velocity.z, slip: car.slip, passed: fresh, hit: blow, wrecked: blow && Boolean(car.hit.car), struck: bikers.events.filter((e) => e.what === "strike").length, lost, lifted: stance.left });
       for (const what of heard) {
         if (what !== "over") chimes.play(what);
         if (what === "go") {
@@ -191,14 +194,18 @@ export function createGigs({ parts, leads, bikers, vehicle, smoke = null, crunch
       show.alive = s.alive;
       show.gate = s.gate;
       show.gates = s.gates.length || s.nodes.length;
-      show.smashed = s.smashed;
+      show.smashed = s.smashed || s.lifts;
       show.nodes = s.state === "over" ? [] : s.nodes;
       show.lives = Math.max(0, s.lives);
       show.wave = s.wave;
       show.far = s.far ?? 0;
       if (s.state === "over") {
         over += dt;
-        if (over > STAYS || !free) stop();
+        // (Lucy's ends where the two of them sit.)
+        if (s.gig.kind === "cruise" && s.result.won && over > 3.4) {
+          stop();
+          home();
+        } else if (over > STAYS || !free) stop();
       }
     },
     dispose() {

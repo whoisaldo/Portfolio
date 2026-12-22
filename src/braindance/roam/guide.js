@@ -12,8 +12,12 @@ export const OFF = 17; // metres from the way before another is found
 const BACK = 70; // metres turning round is counted as
 
 export function createRoads(graph) {
-  // (The deck and its ramps are left out: nobody is up there to be found.)
-  const edges = graph.edges.filter((e) => e.points.every(([, y]) => y < 0.5)).map((e) => ({ from: e.from, to: e.to, pts: e.points.map(([x, , z]) => [x, z]) }));
+  // (The deck and its ramps are left out: nobody is up there to be found. So
+  // is the street the ramp is built along: the ramp stands on it.)
+  const low = (e) => e.points.every(([, y]) => y < 0.5);
+  const over = graph.edges.filter((e) => !low(e)).flatMap((e) => e.points);
+  const built = (e) => e.points.filter(([x, , z]) => over.some(([a, , b]) => Math.abs(a - x) < 3 && Math.abs(b - z) < 3)).length > e.points.length / 4;
+  const edges = graph.edges.filter((e) => low(e) && !built(e)).map((e) => ({ from: e.from, to: e.to, pts: e.points.map(([x, , z]) => [x, z]) }));
   const at = new Map();
   edges.forEach((e, i) => {
     for (const n of [e.from, e.to]) at.set(n, [...(at.get(n) ?? []), i]);
@@ -97,10 +101,19 @@ export function createRoads(graph) {
     nearest,
     /** The way, as `{ pts: [{ x, z, turn }], turns: [{ i, side }] }`: a point a
      *  metre in the right-hand lane, corners rounded, each with the way it
-     *  runs (`turn`, a heading). */
-    way(from, to) {
-      const mid = middle(from, to);
-      if (!mid || mid.length < 2) return null;
+     *  runs (`turn`, a heading). By way of more places than one, in turn, if
+     *  it is given more. */
+    way(from, ...stops) {
+      let mid = [];
+      let at_ = from;
+      for (const to of stops) {
+        const leg = middle(at_, to);
+        if (!leg) return null;
+        mid = [...mid, ...(mid.length ? leg.slice(1) : leg)];
+        const [a, b] = [mid.at(-4) ?? mid[0], mid.at(-1)];
+        at_ = { x: b[0], z: b[1], heading: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+      }
+      if (mid.length < 2) return null;
       const n = mid.length;
       const head = mid.map((_, i) => {
         const p = mid[Math.max(i - ROUND, 0)];
