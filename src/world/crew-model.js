@@ -1,0 +1,228 @@
+// src/world/crew-model.js: Maine, Dorio, Rebecca, Kiwi and Pilar.
+//
+// Each stands on their own spot at the origin, facing +z, the left hand at
+// +x, in metres, built with the tools David and Lucy are (heroes-model.js).
+// Told apart by outline alone: Maine as wide as a door under a flat top;
+// Dorio near as tall in a long coat, a thumb up; Kiwi thin, arms folded, a
+// straight bob over a mask; Pilar all arms and red crest, with gold hands
+// too big for them; Rebecca up on a crate to be half their height, two long
+// tails of hair and a pink pistol nearly her own size.
+import { ball, box, fingers, head, limb, sheet, spike, wrap } from "./heroes-model.js";
+
+export const WHO = ["maine", "dorio", "rebecca", "kiwi", "pilar"];
+const LIMBS = ["still", "torso", "head", "right", "left"];
+export const PARTS = WHO.flatMap((who) => LIMBS.map((l) => `${who}_${l}`));
+const P = Object.fromEntries(PARTS.map((p, i) => [p, i]));
+export const KINDS = [
+  "FACE_M", "FACE_O", "FACE_R", "FACE_K", "FACE_P", "SKIN_M", "SKIN_O", "SKIN_R", "SKIN_P",
+  "BLOND", "WHITE_HAIR", "MINT", "CREAM", "RUST", "VISOR_M", "VISOR_P", "MASK",
+  "VEST", "AMBER", "SCARF", "CHROME", "TROUSER", "PAD", "BOOT", "BUCKLE",
+  "COAT", "QUILT", "PINK", "CYAN", "GLOVE", "ROUGE", "MAROON", "LEGGING", "GOLD", "PATTERN", "OLIVE",
+  "BLACK", "LIME", "GUN", "CRATE",
+];
+const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
+
+/** The chin of each, and the joints its parts turn about. */
+export const HEADS = { maine: [0, 1.8, 0.05], dorio: [0, 1.73, 0.03], rebecca: [0, 1.52, 0.03], kiwi: [0, 1.5, 0.03], pilar: [0, 1.76, 0.05] };
+export const JOINTS = {
+  maine: { torso: [0, 1.08, 0], head: [0, 1.8, 0], right: [-0.33, 1.62, 0], left: [0.33, 1.62, 0] },
+  dorio: { torso: [0, 1.02, 0], head: [0, 1.72, 0], right: [-0.26, 1.54, 0], left: [0.26, 1.54, 0] },
+  rebecca: { torso: [0, 1.02, 0], head: [0, 1.5, 0], right: [-0.13, 1.4, 0], left: [0.13, 1.4, 0] },
+  kiwi: { torso: [0, 0.94, 0], head: [0, 1.5, 0], right: [-0.15, 1.38, 0], left: [0.15, 1.38, 0] },
+  pilar: { torso: [0, 1.02, 0], head: [0, 1.75, 0], right: [-0.2, 1.58, 0], left: [0.2, 1.58, 0] },
+};
+
+const crease = (at, dir, every = 0.06, wide = 0.3) => ({ at, in: dir, reach: 0.15, every, wide, round: -0.5, tilt: 0.8 });
+/** A pair of legs: hips, knees and feet, `out` how far apart, `r` how thick. */
+function legs(m, p, { hip, knee, out, r, cloth, boot, sole, high = 0.3, base = 0, lean = 0.02 }) {
+  for (const s of [1, -1]) {
+    const [hx, kx, fx] = [s * out * 0.62, s * out * 0.9, s * out * 1.08];
+    limb(m, cloth, p, [[hx, hip, 0, r * 1.12], [kx, (hip + knee) / 2, 0.02, r], [kx, knee, 0.035, r * 0.8], [fx, (knee + base) / 2 + 0.04, 0.0, r * 0.82], [fx, base + high * 0.7, -0.02, r * 0.68]], 13, true, [crease(0.06, [-s, 0.2, 0.6]), crease(0.52, [0, 0, -1], 0.055), crease(0.95, [s * 0.4, 0, 1], 0.05)]);
+    limb(m, boot, p, [[fx, base + high, -0.02, r * 0.8], [fx, base + high * 0.4, -0.02, r * 0.68], [fx, base + 0.07, -0.01, r * 0.66]], 12);
+    limb(m, boot, p, [[fx, base + 0.075, -0.05, r * 0.62, 0.065], [fx + s * lean, base + 0.085, 0.07, r * 0.68, 0.072], [fx + s * lean * 2, base + 0.06, 0.18, r * 0.58, 0.05]], 10, true);
+    limb(m, sole, p, [[fx, base + 0.022, -0.09, r * 0.64, 0.022], [fx + s * lean, base + 0.022, 0.07, r * 0.76, 0.022], [fx + s * lean * 2, base + 0.022, 0.21, r * 0.6, 0.02]], 10, true);
+  }
+}
+/** An arm through its shoulder, elbow and wrist. */
+function arm(m, p, k, [a, b, c], [ra, rb, rc], fold = true) {
+  const mid = (u, v, t, r) => [...u.map((x, i) => x + (v[i] - x) * t), r];
+  const back = [a[0] + c[0] - 2 * b[0], a[1] + c[1] - 2 * b[1], a[2] + c[2] - 2 * b[2]];
+  limb(m, k, p, [[...a, ra], mid(a, b, 0.45, ra * 1.02), [...b, rb]], 13, true, fold ? [crease(0.97, back, 0.055)] : null);
+  limb(m, k, p, [[...b, rb], mid(b, c, 0.35, rb * 1.1), [...c, rc]], 13, true, fold ? [crease(0.04, back, 0.055), crease(0.92, [0, 1, 0.3], 0.045, 0.26)] : null);
+}
+/** A shut hand at `at`, `r` big, its knuckles toward `to`; `thumb` up. */
+function fist(m, p, k, [x, y, z], r, side, thumb = false) {
+  limb(m, k, p, [[x - side * r * 0.5, y, z, r * 0.62, r * 0.9], [x + side * r * 0.5, y, z + r * 0.1, r * 0.66, r * 0.95]], 14, true);
+  for (let i = 0; i < 4; i++) limb(m, k, p, [[x + side * r * 0.35, y + r * (0.62 - i * 0.42), z + r * 0.5, r * 0.25], [x - side * r * 0.35, y + r * (0.6 - i * 0.42), z + r * 0.85, r * 0.25], [x - side * r * 0.8, y + r * (0.58 - i * 0.42), z + r * 0.35, r * 0.22]], 6, true);
+  if (thumb) limb(m, k, p, [[x + side * r * 0.2, y + r * 0.6, z + r * 0.25, r * 0.34], [x + side * r * 0.24, y + r * 1.5, z + r * 0.2, r * 0.3], [x + side * r * 0.42, y + r * 2.25, z + r * 0.1, r * 0.24]], 10, true);
+}
+const skull = (w, d, tall = 1) => [[0, 0, 0, 0], [0.002, w * 0.4, d * 0.86, 0.012], [0.022, w * 0.66, d * 0.96, 0.04], [0.06, w * 0.88, d, 0.078], [0.11 * tall, w, d, 0.1], [0.165 * tall, w * 1.03, d * 0.98, 0.108], [0.21 * tall, w * 0.9, d * 0.84, 0.098], [0.24 * tall, w * 0.5, d * 0.5, 0.055], [0.25 * tall, 0, 0, 0]];
+
+function maine(m) {
+  const [still, torso, top, right, left] = LIMBS.map((l) => P[`maine_${l}`]);
+  legs(m, still, { hip: 1.06, knee: 0.56, out: 0.25, r: 0.142, cloth: K.TROUSER, boot: K.BOOT, sole: K.BLACK, high: 0.36 });
+  limb(m, K.TROUSER, still, [[0, 0.95, 0, 0.22, 0.16], [0, 1.12, 0, 0.235, 0.165]], 24);
+  for (const s of [1, -1]) {
+    limb(m, K.PAD, still, [[s * 0.225, 0.68, 0.075, 0.1, 0.075], [s * 0.228, 0.55, 0.095, 0.108, 0.075], [s * 0.232, 0.43, 0.075, 0.088, 0.066]], 14, true);
+    limb(m, K.SCARF, still, [[s * 0.236, 0.45, 0.13, 0.062, 0.022], [s * 0.238, 0.38, 0.1, 0.03, 0.02]], 8, true);
+  }
+  // A belt as broad as a corset, three buckles down it.
+  limb(m, K.BLACK, torso, [[0, 1.06, 0, 0.24, 0.17], [0, 1.18, 0.005, 0.225, 0.165], [0, 1.31, 0.01, 0.24, 0.17]], 26);
+  for (const y of [1.11, 1.19, 1.27]) box(m, K.BUCKLE, torso, [-0.045, y - 0.026, 0.165], [0.045, y + 0.026, 0.2]);
+  limb(m, K.SKIN_M, torso, [[0, 1.28, 0.01, 0.235, 0.165], [0, 1.42, 0.02, 0.275, 0.185], [0, 1.56, 0.025, 0.315, 0.195], [0, 1.67, 0.005, 0.29, 0.16], [0, 1.75, -0.01, 0.16, 0.12]], 30);
+  wrap(m, K.VEST, torso, [0, 0.005], [[1.0, 0.262, 0.196], [1.2, 0.262, 0.196], [1.42, 0.3, 0.208], [1.58, 0.335, 0.215], [1.71, 0.29, 0.175], [1.76, 0.2, 0.145]], 0.52, 0.02);
+  // Its collar stands out like a ruff, padded in orange inside.
+  wrap(m, K.VEST, torso, [0, -0.03], [[1.7, 0.2, 0.155], [1.8, 0.235, 0.19], [1.93, 0.285, 0.23]], 0.66, 0.02, (f) => 0.05 * Math.max(-f, 0) - 0.03 * Math.max(f, 0));
+  wrap(m, K.AMBER, torso, [0, -0.03], [[1.71, 0.178, 0.133], [1.8, 0.212, 0.168], [1.925, 0.262, 0.208]], 0.68, 0.016, (f) => 0.05 * Math.max(-f, 0) - 0.03 * Math.max(f, 0));
+  limb(m, K.SCARF, torso, [[0, 1.6, 0.05, 0.1, 0.13], [0, 1.655, 0.04, 0.165, 0.17], [0, 1.725, 0.02, 0.135, 0.13]], 18, true, [{ at: 0.5, in: [0.3, 0, 1], reach: 0.12, every: 0.036, wide: 0.34, round: -1, tilt: 0.5 }]);
+  for (const [s, p] of [[-1, right], [1, left]]) {
+    ball(m, K.SKIN_M, p, [s * 0.36, 1.6, 0], [0.135, 0.13, 0.13], 18);
+    const [e, w] = s < 0 ? [[-0.52, 1.3, 0.1], [-0.17, 1.42, 0.31]] : [[0.56, 1.29, -0.02], [0.36, 1.06, 0.16]];
+    arm(m, p, K.SKIN_M, [[s * 0.4, 1.56, 0], e, w], [0.125, 0.095, 0.068], false);
+    limb(m, K.CHROME, p, [[e[0], e[1] + 0.02, e[2], 0.103], [e[0] + (w[0] - e[0]) * 0.16, e[1] + (w[1] - e[1]) * 0.16, e[2] + (w[2] - e[2]) * 0.16, 0.108]], 16);
+    fist(m, p, K.CHROME, [w[0] - s * 0.03, w[1] + 0.02, w[2] + 0.03], 0.092, -s);
+  }
+  const [hx, hy, hz] = HEADS.maine;
+  limb(m, K.SKIN_M, torso, [[0, 1.7, 0.01, 0.1], [0, 1.86, 0.02, 0.095]], 18);
+  head(m, K.FACE_M, top, [hx, hy, hz], skull(0.097, 0.108), [0.062, 0.074, 0.12, 0.024, 0.017], 30, 3);
+  limb(m, K.BLOND, top, [[0, hy + 0.016, hz + 0.106, 0.022, 0.014], [0, hy - 0.012, hz + 0.1, 0.017, 0.013], [0, hy - 0.04, hz + 0.092, 0.004, 0.004]], 8, true);
+  limb(m, K.BLOND, top, [[0, hy + 0.158, hz - 0.006, 0.106, 0.116], [0, hy + 0.21, hz - 0.002, 0.112, 0.124], [0, hy + 0.29, hz + 0.008, 0.12, 0.136]], 8, false);
+  limb(m, K.VISOR_M, top, [[0, hy + 0.092, hz + 0.004, 0.11, 0.124], [0, hy + 0.122, hz + 0.006, 0.113, 0.13], [0, hy + 0.15, hz + 0.002, 0.109, 0.122]], 26);
+}
+
+function dorio(m) {
+  const [still, torso, top, right, left] = LIMBS.map((l) => P[`dorio_${l}`]);
+  legs(m, still, { hip: 1.02, knee: 0.55, out: 0.19, r: 0.11, cloth: K.BLACK, boot: K.BOOT, sole: K.BLACK, high: 0.34 });
+  limb(m, K.BLACK, torso, [[0, 0.96, 0, 0.19, 0.13], [0, 1.2, 0, 0.175, 0.125], [0, 1.34, 0.01, 0.2, 0.14]], 24);
+  limb(m, K.SKIN_O, torso, [[0, 1.3, 0.012, 0.195, 0.138], [0, 1.46, 0.02, 0.22, 0.145], [0, 1.58, 0, 0.2, 0.12], [0, 1.65, -0.01, 0.1, 0.085]], 24);
+  // The coat, to below the knee, broad at the shoulder.
+  wrap(m, K.COAT, still, [0, -0.01], [[0.42, 0.275, 0.225], [0.7, 0.262, 0.205], [1.0, 0.238, 0.178]], 0.4, 0.018, null, (u, y) => [0.2 * Math.max(0, 1 - Math.abs(y - 0.6) / 0.3), u * 3.2]);
+  wrap(m, K.COAT, torso, [0, -0.005], [[0.98, 0.238, 0.178], [1.2, 0.226, 0.172], [1.42, 0.27, 0.19], [1.56, 0.275, 0.18], [1.65, 0.17, 0.13]], 0.42, 0.02);
+  for (const s of [1, -1]) {
+    // Its lapels, wide and pink, one stud on each.
+    limb(m, K.PINK, torso, [[s * 0.1, 1.72, 0.06, 0.03, 0.012], [s * 0.15, 1.6, 0.165, 0.085, 0.014], [s * 0.125, 1.42, 0.205, 0.075, 0.014], [s * 0.065, 1.2, 0.185, 0.02, 0.012]], 8, false);
+    ball(m, K.BUCKLE, torso, [s * 0.17, 1.53, 0.2], [0.014, 0.014, 0.01], 8);
+    wrap(m, K.PINK, torso, [s * 0.0, -0.02], [[1.62, 0.135, 0.105], [1.7, 0.15, 0.12], [1.78, 0.165, 0.13]], 0.75, 0.016);
+    for (const y of [0.5, 0.59, 0.68]) {
+      limb(m, K.QUILT, still, [[s * 0.17, y, 0.185, 0.085, 0.03], [s * 0.19, y + 0.062, 0.178, 0.085, 0.03]], 8, false);
+      box(m, K.CYAN, still, [s * 0.185 - 0.035, y + 0.024, 0.2], [s * 0.185 + 0.035, y + 0.038, 0.22]);
+    }
+  }
+  for (const [s, p] of [[-1, right], [1, left]]) {
+    ball(m, K.QUILT, p, [s * 0.275, 1.53, 0], [0.108, 0.1, 0.11], 18);
+    const [e, w] = s < 0 ? [[-0.4, 1.26, 0.06], [-0.25, 1.33, 0.35]] : [[0.4, 1.24, -0.03], [0.36, 0.98, 0.07]];
+    arm(m, p, K.COAT, [[s * 0.3, 1.5, 0], e, w], [0.1, 0.086, 0.07]);
+    fist(m, p, K.GLOVE, [w[0], w[1] + 0.01, w[2] + 0.06], 0.062, s < 0 ? 1 : -1, s < 0);
+  }
+  const [, hy, hz] = HEADS.dorio;
+  limb(m, K.SKIN_O, torso, [[0, 1.62, 0.0, 0.072], [0, 1.78, 0.012, 0.066]], 18);
+  head(m, K.FACE_O, top, [0, hy, hz], skull(0.084, 0.095), [0.066, 0.078, 0.122, 0.021, 0.0115], 30, 3);
+  // White hair, short at the back, the fringe over one eye.
+  ball(m, K.WHITE_HAIR, top, [0, hy + 0.165, hz - 0.012], [0.099, 0.1, 0.118], 22, 0.42, 1);
+  for (const [a, dx, long, z] of [[-0.07, -0.25, 0.09, 0.07], [-0.045, -0.2, 0.115, 0.093], [-0.012, -0.16, 0.125, 0.104], [0.022, 0.1, 0.105, 0.102], [0.052, 0.3, 0.1, 0.088], [0.078, 0.35, 0.1, 0.058], [-0.092, -0.2, 0.11, 0.02], [0.094, 0.2, 0.12, 0.015]]) spike(m, K.WHITE_HAIR, top, [a, hy + 0.215, hz + z], [dx * 0.4, -1, 0.12], long, 0.024, 0);
+  for (const [a, y, dx, dy] of [[-0.05, 0.12, -0.3, -0.7], [0, 0.1, 0, -0.8], [0.05, 0.12, 0.3, -0.7], [0.085, 0.16, 0.9, -0.3], [-0.085, 0.16, -0.9, -0.3]]) spike(m, K.WHITE_HAIR, top, [a, hy + y + 0.05, hz - 0.095], [dx, dy, -0.7], 0.075, 0.034, 0);
+}
+
+function rebecca(m) {
+  const [still, torso, top, right, left] = LIMBS.map((l) => P[`rebecca_${l}`]);
+  const base = 0.46;
+  box(m, K.CRATE, still, [-0.36, 0, -0.3], [0.36, base, 0.3]);
+  for (const y of [0.05, base - 0.05]) box(m, K.BLACK, still, [-0.375, y - 0.025, -0.315], [0.375, y + 0.025, 0.315]);
+  legs(m, still, { hip: 1.03, knee: 0.8, out: 0.12, r: 0.054, cloth: K.SKIN_R, boot: K.BLACK, sole: K.LIME, high: 0.16, base });
+  limb(m, K.BLACK, still, [[0, 0.98, 0, 0.098, 0.078], [0, 1.08, 0, 0.094, 0.074]], 18);
+  limb(m, K.SKIN_R, torso, [[0, 1.06, 0, 0.084, 0.064], [0, 1.2, 0.006, 0.08, 0.062], [0, 1.36, 0.004, 0.1, 0.066], [0, 1.43, 0, 0.05, 0.045]], 18);
+  limb(m, K.BLACK, torso, [[0, 1.24, 0.008, 0.09, 0.07], [0, 1.34, 0.006, 0.1, 0.072]], 18);
+  // A jacket made for somebody else, black, piped in green.
+  wrap(m, K.BLACK, torso, [0, -0.01], [[0.93, 0.18, 0.142], [1.1, 0.176, 0.136], [1.28, 0.172, 0.13], [1.39, 0.15, 0.108], [1.44, 0.095, 0.082]], 0.5, 0.016, null, (u, y) => [0.24 * Math.max(0, 1 - Math.abs(y - 1.02) / 0.14), y / 0.05 + u]);
+  wrap(m, K.LIME, torso, [0, -0.01], [[0.945, 0.183, 0.145], [0.962, 0.183, 0.145]], 0.51, 0.012);
+  wrap(m, K.BLACK, torso, [0, -0.005], [[1.42, 0.09, 0.075], [1.49, 0.108, 0.094]], 0.7, 0.014);
+  wrap(m, K.LIME, torso, [0, -0.005], [[1.48, 0.111, 0.097], [1.493, 0.113, 0.099]], 0.71, 0.01);
+  for (const [s, p] of [[-1, right], [1, left]]) {
+    const [e, w] = s < 0 ? [[-0.26, 1.2, 0.05], [-0.205, 1.38, 0.17]] : [[0.27, 1.22, -0.04], [0.15, 1.07, 0.09]];
+    arm(m, p, K.BLACK, [[s * 0.145, 1.37, 0], e, w], [0.066, 0.068, 0.058]);
+    limb(m, K.LIME, p, [[...w, 0.062], [w[0] - (e[0] - w[0]) * 0.06, w[1] + (w[1] - e[1]) * 0.06, w[2] + (w[2] - e[2]) * 0.06, 0.062]], 14);
+    fist(m, p, K.SKIN_R, [w[0], w[1] + (s < 0 ? 0.045 : -0.02), w[2] + 0.03], 0.036, -s);
+  }
+  // The pistol, over her shoulder: pink slab, black grip, pale barrel cap.
+  const gun = (k, [x0, y0, z0], [x1, y1, z1]) => limb(m, k, right, [[x0, y0, z0, 0.028, 0.048], [x1, y1, z1, 0.028, 0.048]], 4, false);
+  gun(K.GUN, [-0.205, 1.5, 0.2], [-0.215, 1.66, -0.12]);
+  gun(K.BLACK, [-0.205, 1.4, 0.2], [-0.205, 1.5, 0.17]);
+  gun(K.CHROME, [-0.2155, 1.665, -0.13], [-0.217, 1.69, -0.18]);
+  const [, hy, hz] = HEADS.rebecca;
+  limb(m, K.SKIN_R, torso, [[0, 1.42, 0.0, 0.034], [0, 1.55, 0.008, 0.032]], 14);
+  head(m, K.FACE_R, top, [0, hy, hz], skull(0.088, 0.09, 0.98), [0.05, 0.058, 0.08, 0.009, 0.008], 30, 3);
+  // Mint hair, parted in the middle, a black band, and the two tails.
+  ball(m, K.MINT, top, [0, hy + 0.15, hz - 0.022], [0.102, 0.106, 0.112], 20, 0.46, 1);
+  wrap(m, K.MINT, top, [0, hz - 0.02], [[hy + 0.03, 0.09, 0.09], [hy + 0.155, 0.102, 0.112]], 1.05, 0.014);
+  for (const s of [1, -1]) {
+    limb(m, K.MINT, top, [[s * 0.014, hy + 0.242, hz + 0.05, 0.016, 0.012], [s * 0.056, hy + 0.205, hz + 0.074, 0.026, 0.014], [s * 0.094, hy + 0.135, hz + 0.046, 0.013, 0.022], [s * 0.1, hy + 0.04, hz + 0.034, 0.009, 0.016], [s * 0.094, hy - 0.05, hz + 0.03, 0.002, 0.003]], 10, false);
+    ball(m, K.LIME, top, [s * 0.1, hy + 0.235, hz - 0.035], [0.026, 0.026, 0.026], 10);
+    limb(m, K.MINT, top, [[s * 0.1, hy + 0.24, hz - 0.035, 0.022], [s * 0.19, hy + 0.32, hz - 0.06, 0.05, 0.042], [s * 0.29, hy + 0.25, hz - 0.09, 0.058, 0.046], [s * 0.32, hy + 0.05, hz - 0.1, 0.052, 0.042], [s * 0.29, hy - 0.16, hz - 0.08, 0.034, 0.028], [s * 0.34, hy - 0.3, hz - 0.07, 0.003]], 12, true);
+  }
+  wrap(m, K.BLACK, top, [0, hz - 0.012], [[hy + 0.175, 0.106, 0.12], [hy + 0.205, 0.1, 0.112]], 0.01, 0.01, (f) => 0.02 * f);
+}
+
+function kiwi(m) {
+  const [still, torso, top, right, left] = LIMBS.map((l) => P[`kiwi_${l}`]);
+  legs(m, still, { hip: 0.95, knee: 0.52, out: 0.1, r: 0.066, cloth: K.LEGGING, boot: K.ROUGE, sole: K.PINK, high: 0.4 });
+  limb(m, K.LEGGING, still, [[0, 0.86, 0, 0.122, 0.095], [0, 1.0, 0, 0.115, 0.09]], 20);
+  limb(m, K.ROUGE, torso, [[0, 0.92, 0, 0.128, 0.1], [0, 1.08, 0.004, 0.096, 0.08], [0, 1.26, 0.012, 0.118, 0.1], [0, 1.38, 0, 0.128, 0.08], [0, 1.44, 0, 0.06, 0.054]], 24, false);
+  limb(m, K.MAROON, torso, [[0, 0.985, 0.002, 0.116, 0.095], [0, 1.02, 0.002, 0.108, 0.09]], 20);
+  wrap(m, K.MAROON, torso, [0, 0], [[1.21, 0.134, 0.124], [1.32, 0.142, 0.118]], 0.08, 0.012);
+  // The coat's skirts, open in front, down to the calf.
+  wrap(m, K.MAROON, still, [0, -0.02], [[0.36, 0.21, 0.2], [0.62, 0.175, 0.155], [0.94, 0.136, 0.112]], 0.8, 0.014, null, (u, y) => [0.24 * Math.max(0, 1 - Math.abs(y - 0.5) / 0.3), u * 2.6]);
+  // High collar, up under the mask.
+  wrap(m, K.ROUGE, torso, [0, 0.002], [[1.41, 0.072, 0.062], [1.5, 0.074, 0.07], [1.56, 0.08, 0.078]], 0.12, 0.012);
+  // Arms folded: the right over the left.
+  arm(m, right, K.ROUGE, [[-0.15, 1.36, 0], [-0.21, 1.14, 0.06], [0.06, 1.17, 0.17]], [0.05, 0.043, 0.035]);
+  arm(m, left, K.ROUGE, [[0.15, 1.36, 0], [0.21, 1.14, 0.05], [-0.05, 1.12, 0.145]], [0.05, 0.043, 0.035]);
+  fingers(m, K.SKIN_O, right, 0.011, [0, 1, 2, 3].map((i) => [[0.07, 1.19 - i * 0.02, 0.175], [0.12, 1.195 - i * 0.021, 0.165], [0.165, 1.19 - i * 0.021, 0.125]]));
+  box(m, K.CYAN, right, [-0.2, 1.26, 0.03], [-0.176, 1.29, 0.075]);
+  const [, hy, hz] = HEADS.kiwi;
+  head(m, K.FACE_K, top, [0, hy, hz], skull(0.078, 0.088, 0.96), [0.06, 0.071, 0.11, 0.012, 0.01], 30, 3);
+  // The mask: two shells meeting on a ridge, a filter at each cheek.
+  limb(m, K.MASK, top, [[0, hy - 0.012, hz + 0.036, 0.034, 0.045], [0, hy + 0.02, hz + 0.044, 0.066, 0.066], [0, hy + 0.05, hz + 0.046, 0.076, 0.069], [0, hy + 0.077, hz + 0.056, 0.026, 0.05]], 4, false);
+  for (const s of [1, -1]) ball(m, K.MAROON, top, [s * 0.066, hy + 0.024, hz + 0.05], [0.017, 0.02, 0.02], 8);
+  // The bob, cream, dead straight: a cap, a curtain round three sides, a fringe.
+  ball(m, K.CREAM, top, [0, hy + 0.158, hz - 0.01], [0.107, 0.1, 0.116], 22, 0.48, 1);
+  wrap(m, K.CREAM, top, [0, hz - 0.008], [[hy - 0.012, 0.106, 0.106], [hy + 0.06, 0.112, 0.116], [hy + 0.162, 0.107, 0.117]], 0.8, 0.016);
+  limb(m, K.CREAM, top, [[0, hy + 0.149, hz + 0.042, 0.088, 0.053], [0, hy + 0.175, hz + 0.042, 0.092, 0.06], [0, hy + 0.21, hz + 0.03, 0.08, 0.06]], 22);
+}
+
+function pilar(m) {
+  const [still, torso, top, right, left] = LIMBS.map((l) => P[`pilar_${l}`]);
+  legs(m, still, { hip: 1.04, knee: 0.55, out: 0.15, r: 0.078, cloth: K.OLIVE, boot: K.BOOT, sole: K.RUST, high: 0.32 });
+  limb(m, K.OLIVE, still, [[0, 0.94, 0, 0.14, 0.1], [0, 1.08, 0, 0.132, 0.096]], 20);
+  limb(m, K.PATTERN, torso, [[0, 1.02, 0, 0.13, 0.095], [0, 1.24, 0.004, 0.128, 0.094], [0, 1.46, 0.01, 0.168, 0.11], [0, 1.6, 0, 0.16, 0.085], [0, 1.66, 0, 0.07, 0.06]], 24);
+  wrap(m, K.COAT, torso, [0, -0.005], [[1.12, 0.158, 0.12], [1.36, 0.168, 0.126], [1.54, 0.192, 0.13], [1.64, 0.13, 0.1]], 0.62, 0.016);
+  wrap(m, K.COAT, torso, [0, -0.01], [[1.62, 0.11, 0.09], [1.72, 0.135, 0.115]], 0.7, 0.014);
+  for (const [s, p] of [[-1, right], [1, left]]) {
+    ball(m, K.SKIN_P, p, [s * 0.205, 1.57, 0], [0.066, 0.066, 0.064], 14);
+    const [e, w] = s < 0 ? [[-0.44, 1.3, 0.12], [-0.34, 1.56, 0.4]] : [[0.5, 1.3, -0.06], [0.24, 1.05, 0.1]];
+    arm(m, p, K.SKIN_P, [[s * 0.22, 1.55, 0], e, w], [0.055, 0.042, 0.036], false);
+    const at = [w[0], w[1] + (s < 0 ? 0.02 : -0.01), w[2] + (s < 0 ? 0.05 : 0.02)];
+    limb(m, K.RUST, p, [[w[0] + (e[0] - w[0]) * 0.22, w[1] + (e[1] - w[1]) * 0.22, w[2] + (e[2] - w[2]) * 0.22, 0.05], [...w, 0.056]], 12);
+    // Gold, and half as big again as a hand should be.
+    fist(m, p, K.GOLD, at, 0.098, s < 0 ? 1 : -1, s < 0);
+  }
+  const [, hy, hz] = HEADS.pilar;
+  limb(m, K.SKIN_P, torso, [[0, 1.62, 0.0, 0.05], [0, 1.82, 0.02, 0.047]], 14);
+  head(m, K.FACE_P, top, [0, hy, hz], skull(0.082, 0.1), [0.064, 0.078, 0.13, 0.032, 0.013], 30, 3);
+  // A visor right round, one line of light across it.
+  limb(m, K.VISOR_P, top, [[0, hy + 0.098, hz + 0.006, 0.096, 0.118], [0, hy + 0.128, hz + 0.01, 0.1, 0.128], [0, hy + 0.158, hz + 0.004, 0.095, 0.116]], 24);
+  for (const s of [1, -1]) box(m, K.BUCKLE, top, [s * 0.098 - 0.014, hy + 0.09, hz - 0.03], [s * 0.098 + 0.014, hy + 0.17, hz + 0.02]);
+  // The beard, long and forked, and the crest.
+  limb(m, K.RUST, top, [[0, hy + 0.062, hz + 0.07, 0.072, 0.04], [0, hy + 0.01, hz + 0.075, 0.078, 0.05], [0, hy - 0.07, hz + 0.09, 0.055, 0.042], [0, hy - 0.15, hz + 0.1, 0.02, 0.02], [0, hy - 0.2, hz + 0.105, 0.002]], 14, false);
+  for (const [z, y, dz, long, w] of [[0.075, 0.215, 0.75, 0.15, 0.034], [0.045, 0.238, 0.38, 0.23, 0.04], [0.008, 0.25, 0.08, 0.28, 0.044], [-0.032, 0.245, -0.28, 0.29, 0.046], [-0.068, 0.215, -0.62, 0.27, 0.044], [-0.095, 0.165, -1.0, 0.24, 0.042], [-0.1, 0.105, -1.5, 0.2, 0.038]]) spike(m, K.RUST, top, [0, hy + y, hz + z], [0.02, 1, dz], long, w, 0.1);
+  for (const [z, y, dz, s] of [[0.03, 0.235, 0.2, 1], [-0.02, 0.24, -0.1, -1], [-0.06, 0.21, -0.5, 1], [-0.085, 0.15, -0.9, -1]]) spike(m, K.RUST, top, [s * 0.022, hy + y, hz + z], [s * 0.34, 1, dz], 0.17, 0.034, 0.1);
+}
+
+export function crewModel() {
+  const m = sheet();
+  maine(m);
+  dorio(m);
+  rebecca(m);
+  kiwi(m);
+  pilar(m);
+  return m.done();
+}

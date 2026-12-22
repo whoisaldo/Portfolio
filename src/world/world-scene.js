@@ -37,6 +37,7 @@ import { createNcart } from "./ncart.js";
 import { createMegabuilding } from "./megabuilding.js";
 import { createTrauma } from "./trauma.js";
 import { createHeroes } from "./heroes.js";
+import { createCrew } from "./crew.js";
 import { createStreetScreens } from "./street-screens.js";
 import { createCrowd } from "./crowd.js";
 import { figuresAhead } from "./crowd-people.js";
@@ -315,6 +316,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let megabuilding = null;
   let trauma = null;
   let heroes = null;
+  let crew = null;
   let streetScreens = null;
   let cover = null;
   // Night, day and dusk (daylight.js): the drawn city's alone.
@@ -505,6 +507,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And the two on the roof over the avenue, where the city is drawn.
     if (tier === "high" && cel) heroes = createHeroes(scene, shared, { reduced, page: !alwaysDirected });
+    // Maine's crew, outside Jacked and Coke.
+    if (tier === "high" && cel) crew = createCrew(scene, shared, { reduced });
     // The show's screens under the deck, its posters, and the corner bar.
     if (tier === "high") streetScreens = createStreetScreens(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     await maybeYield();
@@ -1150,6 +1154,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     megabuilding?.update();
     trauma?.update();
     heroes?.update();
+    crew?.update();
     traffic?.update(flow, env.traffic);
     city?.boards.update(dt, activeBoard());
     city?.towers.update(dt, activeTowers());
@@ -2800,6 +2805,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     megabuilding?.dispose();
     trauma?.dispose();
     heroes?.dispose();
+    crew?.dispose();
     streetScreens?.dispose();
     crowd?.dispose();
     steam?.dispose();

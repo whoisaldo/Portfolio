@@ -42,7 +42,7 @@ export const JOINTS = {
   ledge: [[0, 0, 0], null], terrace: [[0, 0, 0], null], house: [[0, 0, 0], null],
 };
 
-function sheet() {
+export function sheet() {
   const position = [];
   const normal = [];
   const kind = [];
@@ -109,7 +109,7 @@ function sheet() {
   };
 }
 
-const ease = (a, b, v) => {
+export const ease = (a, b, v) => {
   const u = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
@@ -140,7 +140,7 @@ function curved(path, per) {
  *  limb. `at` 0 to 1 along it, `in` which way the inside faces, `reach` how
  *  far along they go, `every` metres one, `wide` their widest (0.5 is all of
  *  it), `round` how far about the limb (1 not at all, -1 the whole way). */
-function limb(m, k, p, path, n = 14, soft = false, creases = null) {
+export function limb(m, k, p, path, n = 14, soft = false, creases = null) {
   path = path.map(([x, y, z, w, d = w]) => [x, y, z, w, d]);
   if (soft) {
     const curve = curved(path, (a, b) => (creases ? Math.max(4, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.02)) : 4));
@@ -196,7 +196,7 @@ function limb(m, k, p, path, n = 14, soft = false, creases = null) {
   m.grid(rings, k, p, folds);
 }
 
-function ball(m, k, p, [x, y, z], [rx, ry, rz], n = 16, from = 0, to = 1) {
+export function ball(m, k, p, [x, y, z], [rx, ry, rz], n = 16, from = 0, to = 1) {
   const rows = 9;
   m.grid(Array.from({ length: rows + 1 }, (_, i) => {
     const v = Math.PI * (1 - (from + (to - from) * (i / rows)));
@@ -209,10 +209,10 @@ function ball(m, k, p, [x, y, z], [rx, ry, rz], n = 16, from = 0, to = 1) {
 
 /** A head from the chin up: [height, half width, how far forward, back].
  *  `nose` is [its foot, its tip, its bridge, how far out, half its width]. */
-function head(m, k, p, [x, y, z], rows, nose, n = 44) {
+export function head(m, k, p, [x, y, z], rows, nose, n = 44, per = 4) {
   const [foot, tip, bridge, out, wide] = nose;
   const rise = (h) => out * (h < tip ? ease(foot, tip, h) : 0.1 + 0.9 * (1 - ease(tip, bridge, h) ** 0.75)) * (1 - ease(bridge, bridge + 0.03, h));
-  m.grid(curved(rows, () => 4).map(([h, w, f, b]) => Array.from({ length: n }, (_, j) => {
+  m.grid(curved(rows, () => per).map(([h, w, f, b]) => Array.from({ length: n }, (_, j) => {
     // Closest together straight ahead, where the nose is.
     const t = (j / n) * 2 - 1;
     const u = Math.PI / 2 - Math.PI * Math.sign(t) * Math.abs(t) ** 1.7;
@@ -224,9 +224,9 @@ function head(m, k, p, [x, y, z], rows, nose, n = 44) {
 }
 
 /** Fingers: each a list of the points it bends through. */
-const fingers = (m, k, p, r, lists) => lists.forEach((l) => limb(m, k, p, l.map((q, i) => [...q, r * (1 - 0.09 * i)]), 7, true));
+export const fingers = (m, k, p, r, lists) => lists.forEach((l) => limb(m, k, p, l.map((q, i) => [...q, r * (1 - 0.09 * i)]), 7, true));
 
-const box = (m, k, p, [x0, y0, z0], [x1, y1, z1]) => {
+export const box = (m, k, p, [x0, y0, z0], [x1, y1, z1]) => {
   const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
   const ring = (y, s) => [[x1, z0], [x0, z0], [x0, z1], [x1, z1]].reverse().map(([a, c]) => [x + (a - x) * s, y, z + (c - z) * s]).reverse();
   m.grid([ring(y0, 0), ring(y0, 1), ring(y1, 1), ring(y1, 0)], k, p);
@@ -235,7 +235,7 @@ const box = (m, k, p, [x0, y0, z0], [x1, y1, z1]) => {
 /** Cloth round a body and open in front: `rows` are [height, half width,
  *  half depth], `gap` how far round each side of the front stays open
  *  (radians), `rise(u)` lifts its top edge by the way round. */
-function wrap(m, k, p, [x, z], rows, gap, thick = 0.014, rise = null, crease = null) {
+export function wrap(m, k, p, [x, z], rows, gap, thick = 0.014, rise = null, crease = null) {
   const n = crease ? 34 : 24;
   if (crease) rows = curved(rows, (a, b) => Math.max(3, Math.ceil(Math.abs(b[0] - a[0]) / 0.018)));
   const ring = ([y, w, d], top) => {
@@ -258,7 +258,7 @@ function wrap(m, k, p, [x, z], rows, gap, thick = 0.014, rise = null, crease = n
 }
 
 /** A lock of hair, thick at its root and drawn out to a point. */
-const spike = (m, k, p, [x, y, z], [dx, dy, dz], long, wide, bend = 0.12) => {
+export const spike = (m, k, p, [x, y, z], [dx, dy, dz], long, wide, bend = 0.12) => {
   const l = Math.hypot(dx, dy, dz);
   const at = (u, w) => [x + (dx / l) * long * u, y + (dy / l) * long * u - bend * long * u * u * 0.5, z + (dz / l) * long * u + bend * long * u * u, w, w * 0.72];
   limb(m, k, p, [at(-0.12, wide * 0.8), at(0.2, wide), at(0.6, wide * 0.6), at(1, 0.0012)], 6);
@@ -463,7 +463,7 @@ function lucy(m) {
   }
 }
 
-const mix = (a, b, t) => a + (b - a) * t;
+export const mix = (a, b, t) => a + (b - a) * t;
 
 // What is up there with them: a board on the parapet to sit on, a vent on the
 // roof behind (FLOOR under the seat), a flask and two cans, and a string of

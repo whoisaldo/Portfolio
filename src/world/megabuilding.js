@@ -35,7 +35,7 @@ export const WELL = { x: [-13, 13], z: [-786, -763], top: 88.6 };
 // The light in it: how high each step is, and how much of it.
 const STEPS = [[WELL.top, 1], [79, 0.42], [68, 0.27], [56, 0.17], [43, 0.1], [30, 0.06]];
 
-const KINDS = ["FRONT", "SIDE", "UNDER", "TOP", "ORANGE", "LAMP", "SIGN", "NAME", "INK"];
+const KINDS = ["FRONT", "SIDE", "UNDER", "TOP", "ORANGE", "LAMP", "SIGN", "NAME", "WASH", "POOL", "INK"];
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 
 function sheet() {
@@ -134,6 +134,24 @@ export function megabuildingModel() {
     for (let z = WELL.z[0] + 1.2; z < south - 1; z += 2.1) m.box([west + 1.1, west + 1.16], [y - 0.42, y - 0.24], [z, z + 1.05], { front: K.LAMP, seed: tone });
   }
   for (const [y, z] of [[31, -770], [35.6, -779], [53, -768.6], [72, -776]]) m.box([west, west + 0.35], [y, y + 2.2], [z, z + 0.7], { front: K.LAMP, seed: 0.5 });
+  // The way in under it: green tubes along the ceiling and caged amber lamps
+  // down both walls, each with its own flat light on the wall and the floor.
+  for (let i = 0; i < 6; i++) {
+    const z = -745.4 - i * 2.5;
+    const x = i % 2 ? 1.5 : -1.5;
+    m.box([x - 0.07, x + 0.07], [3.72, 3.84], [z - 1.5, z], { front: K.LAMP, seed: 0.9 });
+    m.quad([x - 1.7, 0.168, z + 0.5], [x + 1.7, 0.168, z + 0.5], [x + 1.7, 0.168, z - 2.1], [x - 1.7, 0.168, z - 2.1], K.POOL, 0.9 + i * 0.01);
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const z = -746.4 - i * 3.3;
+      const x = s * 4.9;
+      m.box([Math.min(x, x - s * 0.16), Math.max(x, x - s * 0.16)], [2.5, 2.72], [z - 0.24, z + 0.24], { front: K.LAMP, seed: -0.5 });
+      const [a, b] = s > 0 ? [z - 1.5, z + 1.5] : [z + 1.5, z - 1.5];
+      m.quad([x + s * 0.03, 0.2, a], [x + s * 0.03, 0.2, b], [x + s * 0.03, 3.5, b], [x + s * 0.03, 3.5, a], K.WASH, 0.1 + i * 0.07);
+      m.quad([x - s * 0.1 - (s > 0 ? 2.2 : 0), 0.166, z + 1.3], [x - s * 0.1 + (s > 0 ? 0 : 2.2), 0.166, z + 1.3], [x - s * 0.1 + (s > 0 ? 0 : 2.2), 0.166, z - 1.3], [x - s * 0.1 - (s > 0 ? 2.2 : 0), 0.166, z - 1.3], K.POOL, 0.1 + i * 0.07);
+    }
+  }
   return m.done();
 }
 
@@ -267,7 +285,7 @@ const FRAGMENT = /* glsl */ `
       col = mix(col, INK, in_(min(abs(fract(p.y / 6.4 + vSeed) - 0.5) * 6.4 - 0.06, abs(fract(p.x / 8.2 + 0.3) - 0.5) * 8.2 - 0.05), w) * fine);
       if (vSeed > 0.9) col = mix(${ink("#4c1d12")}, ${ink("#7d4022")}, sun);
     } else if (k == ${K.LAMP}) {
-      col = vSeed > 0.4 ? ${ink("#ff4fb4")} : ${ink("#ffd05a")};
+      col = vSeed > 0.8 ? ${ink("#7dffb0")} : vSeed > 0.4 ? ${ink("#ff4fb4")} : ${ink("#ffd05a")};
       glow = 1.0;
     } else if (k == ${K.SIGN}) {
       // A warning triangle: red, a line inside its edge, and the mark.
@@ -280,6 +298,23 @@ const FRAGMENT = /* glsl */ `
       col = mix(col, INK, in_(mark, w));
       col = mix(col, INK, in_(e - 0.06, w));
       glow = 0.6 * (1.0 - sun);
+    } else if (k == ${K.WASH}) {
+      // The lamp's light on the wall: a cone cut in two flat steps, over
+      // green tile to the height of a hand.
+      vec2 q = vec2(abs(p.x - vSize.x * 0.5), p.y);
+      float cone = max(q.x - 0.34 - (2.55 - p.y) * 0.42, p.y - 2.6);
+      if (cone > 0.0) discard;
+      vec3 tile = p.y < 1.25 ? ${ink("#1f7a68")} : ${ink("#7d6a4c")};
+      col = mix(tile, tile * vec3(1.75, 1.4, 0.85), in_(cone + 0.32, w));
+      col = mix(col, INK, max(in_(abs(p.y - 1.25) - 0.03, w), in_(abs(fract(p.x * 1.6) - 0.5) / 1.6 - 0.012, w) * step(p.y, 1.25) * fine));
+      glow = 0.4 * (1.0 - sun);
+    } else if (k == ${K.POOL}) {
+      vec2 q = (p / vSize - 0.5) * 2.0;
+      float d = length(q) + (torn(p * 1.7 + vSeed * 50.0) - 0.5) * 0.5;
+      if (d > 0.82) discard;
+      vec3 hue = vSeed > 0.8 ? ${ink("#1f9c63")} : ${ink("#c98322")};
+      col = mix(hue * 0.45, hue, step(d, 0.55));
+      glow = 0.5 * (1.0 - sun);
     } else if (k == ${K.NAME}) {
       vec4 t = texture2D(uName, p / vSize);
       float wear = torn(p * vec2(1.3, 1.9) + 4.0);

@@ -93,22 +93,9 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-const FRAGMENT = /* glsl */ `
-  ${COMMON}
-  uniform vec3 uMoonAt;
-  uniform vec3 uLampAt;
-  uniform vec2 uBlink;
-  varying float vKind;
-  varying vec3 vHead;
-  varying vec3 vWorld;
-  varying vec3 vN;
-  varying float vHer;
-  varying vec2 vFold;
-  varying vec3 vBody;
-  flat varying int vPart;
-  const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
-  const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => (PAINT[k][1] ? ink(PAINT[k][1]) : vec(pot(shadowOf(PAINT[k][0]))))).join(", ")});
-
+/** How a face is drawn on a head in the shader: hard edges, ovals, strokes
+ *  and an eye. (crew.js draws with them too.) */
+export const STROKES = /* glsl */ `
   float in_(float d) { return clamp(0.5 - d / max(fwidth(d), 1e-5), 0.0, 1.0); }
   float oval(vec2 p, vec2 r) { return (length(p / r) - 1.0) * min(r.x, r.y); }
   float stroke(vec2 p, vec2 a, vec2 b, float w) {
@@ -141,6 +128,25 @@ const FRAGMENT = /* glsl */ `
   }
   // What the hair and the jaw keep the light off, in hard shapes.
   float fringed(float x, float at, float deep, float n) { return at - deep * abs(fract(x * n) - 0.5) * 2.0; }
+`;
+
+const FRAGMENT = /* glsl */ `
+  ${COMMON}
+  uniform vec3 uMoonAt;
+  uniform vec3 uLampAt;
+  uniform vec2 uBlink;
+  varying float vKind;
+  varying vec3 vHead;
+  varying vec3 vWorld;
+  varying vec3 vN;
+  varying float vHer;
+  varying vec2 vFold;
+  varying vec3 vBody;
+  flat varying int vPart;
+  const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
+  const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => (PAINT[k][1] ? ink(PAINT[k][1]) : vec(pot(shadowOf(PAINT[k][0]))))).join(", ")});
+
+  ${STROKES}
   vec3 davidFace(vec3 col, vec2 p, inout float lit) {
     vec2 m = vec2(abs(p.x), p.y);
     vec3 dark = SHADE[${K.FACE_D}];
