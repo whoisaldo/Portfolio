@@ -431,6 +431,8 @@
   .gw-label { text-shadow: none; }
   .gw-label .gw-label-line { margin-top: 0.5rem; }
 
+  #garage .garage-model-note { font-size: 0.8125rem; color: #dde0ec; }
+
   /* A marker: a flat square with an ink edge, white when it is the one. */
   .gw-pin { background: var(--gw-hue); color: var(--gw-ink); border: 3px solid var(--gw-ink); font-size: 0.8125rem; font-weight: 800; letter-spacing: 0; transition: none; }
   .gw-pin:is(:hover, :focus-visible, .is-on) { color: var(--gw-ink); background: #fff; }

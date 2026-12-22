@@ -441,7 +441,7 @@ export default function WorkDeck({ projects }) {
         {expanded && (
           <motion.div
             ref={fullRef}
-            className="fixed inset-0 z-[100] bg-ink-deep/92 backdrop-blur-sm p-3 md:p-6"
+            className="hand-deck-full fixed inset-0 z-[100] bg-ink-deep/92 backdrop-blur-sm p-3 md:p-6"
             data-lenis-prevent=""
             role="dialog"
             aria-modal="true"

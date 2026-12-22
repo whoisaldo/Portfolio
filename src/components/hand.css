@@ -158,7 +158,7 @@
     );
   }
   /* What is raised inside a panel is the second value of its one colour. */
-  #root [data-shell] [data-glass]:not([data-glass="none"]) :is(.bg-ink-raised, .bg-ink):not(.glass-fill) { background-color: var(--sheet-2); }
+  #root [data-shell] :where([data-glass]:not([data-glass="none"])) :is(.bg-ink-raised, .bg-ink):where(:not(.glass-fill)) { background-color: var(--sheet-2); }
   #root [data-shell] [data-glass] .hover\:bg-ink-raised:hover { background-color: var(--sheet-2); }
   #root [data-shell] .hand-numbers { gap: 4px; background: none; border: 0; }
   #root [data-shell] .hand-numbers > div { background: var(--sheet-2); }
@@ -243,6 +243,7 @@
   #root [data-shell] > header { background: var(--ink); border: 0; backdrop-filter: none; }
   .hand-torn { display: block; position: absolute; left: 0; top: calc(100% - 1px); width: 100%; height: 13px; fill: var(--ink); pointer-events: none; }
   .hand-torn.is-up { top: auto; bottom: calc(100% - 1px); transform: scale(-1); }
+  .hand-head { white-space: nowrap; }
   .hand-link { position: relative; isolation: isolate; }
   .hand-link > .hand-slash { left: -17px; top: -10px; width: calc(100% + 34px); height: calc(100% + 20px); visibility: hidden; }
   .hand-link[aria-current] > .hand-slash { visibility: visible; }
@@ -272,15 +273,34 @@
   #root [data-shell] .hand-deck [role="group"][aria-label="Screens"] button { border: 3px solid var(--ink); }
   #root [data-shell] .hand-deck [role="group"][aria-label="Screens"] [aria-pressed="true"] { border-color: var(--hue); }
   #root [data-shell] .deck-screen-on { animation: hand-screen 0.3334s steps(4, start); }
-  #root [data-shell] [role="dialog"] { background: rgb(4 5 15 / 0.96); backdrop-filter: none; }
+  #root [data-shell] .hand-deck-full { background: rgb(4 5 15 / 0.96); backdrop-filter: none; }
+
+  /* The working models on its screen: flat blocks for their boxes and lines. */
+  #root [data-shell] .demo-aside { border-color: var(--ink); border-width: 0 0 0 3px; }
+  #root [data-shell] .deck-demo :is(.border-ink-line, .em-node) { border-color: transparent; background-color: var(--sheet-2); color: #eef0f7; }
+  #root [data-shell] .deck-demo .em-node:hover { border-color: #fcee0a; }
+  #root [data-shell] .deck-demo .em-node.is-on { color: var(--ink); background: #fcee0a; }
+  #root [data-shell] .deck-demo .em-side-ipad .em-node.is-on { background: #ff2e88; }
+  #root [data-shell] .deck-demo .em-node.is-on * { color: inherit; }
+  #root [data-shell] .em-wire::before { height: 3px; background: #c3c8dc; }
+  #root [data-shell] .em-packet { top: -1px; box-shadow: none; }
 
   /* ---- the stack ----------------------------------------------------------------- */
   #root [data-shell] #stack li .chamfer-ring { display: none; }
   #root [data-shell] #stack li .chamfer-sm { padding: 0; }
   #root [data-shell] #stack li .chamfer-sm > .glass-fill { --chamfer: 8px; background: var(--sheet-2); padding-block: 0.45rem; padding-inline: 0.7rem; }
+  #root [data-shell] #stack li .chamfer-sm > .glass-fill > :is(span, svg) { transition: none; }
   #root [data-shell] #stack li .chamfer-sm > .glass-fill > span { color: #eef0f7; }
-  #root [data-shell] #stack li .chamfer-sm:hover > .glass-fill { background: var(--mark); }
+  #root [data-shell] #stack li .chamfer-sm:hover > .glass-fill { background: var(--hue); }
   #root [data-shell] #stack li .chamfer-sm:hover > .glass-fill > :is(span, svg) { color: var(--ink) !important; opacity: 1; }
+
+  /* ---- the terminal, and the cards of the other ways to look --------------------------- */
+  #root [data-shell] [aria-label="Console"] :is([class*="text-["], .text-xs):not(pre) { font-size: 0.8125rem; letter-spacing: 0.04em; }
+  #root [data-shell] [aria-label="Console"] [class*="text-bone/"] { color: #c3c8dc; }
+  #root [data-shell] [aria-label="Console"] [class*="border-"] { border-color: var(--ink); }
+  #root [data-shell] [aria-label="Console"] button[class*="border-"] { background: var(--sheet-2); }
+  #root [data-shell] [aria-label="Console"] .bg-ink-raised { background: var(--sheet-2); }
+  #root [data-shell] [data-mode-ui] .chamfer[class*="bg-ink/"] { background: var(--sheet); }
 
   /* ---- the footer -------------------------------------------------------------------- */
   #root [data-shell] > footer { background: var(--ink); border: 0; }
@@ -303,6 +323,13 @@
     to { clip-path: inset(0); }
   }
   @keyframes hand-roll { to { transform: rotate(144deg); } }
+}
+
+/* The header's one line, on the narrowest desktop. */
+@media (min-width: 1024px) and (max-width: 1279.98px) and (pointer: fine) {
+  .hand-head, .hand-head > div { gap: 1.05rem; }
+  .hand-head .mono-label { letter-spacing: 0; }
+  .hand-head .hand-btn > .chamfer { padding-inline: 0.9rem; }
 }
 
 @media (min-width: 1024px) and (pointer: fine) and (prefers-reduced-motion: reduce) {

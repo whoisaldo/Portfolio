@@ -11,7 +11,6 @@ import { Link } from "react-router-dom";
 import { DRIVE } from "../data/site";
 import { useMediaQuery } from "../hooks";
 import { hasGpuAcceleration } from "../lib/gpu";
-import { unlockAudio } from "../lib/audio";
 import { useIntroDone } from "../lib/intro";
 import { HAND } from "../lib/hand";
 import Panel from "./ui/Panel";
@@ -79,7 +78,6 @@ export default function DriveButton() {
       innerClassName="inline-flex items-center gap-2.5 px-7 py-3.5 mono-ui font-bold text-ink"
       onPointerEnter={prepare}
       onFocus={prepare}
-      onClick={() => unlockAudio()}
     >
       {DRIVE.label}
       <Wheel />

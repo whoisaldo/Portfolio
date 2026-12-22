@@ -109,7 +109,7 @@ export default function Braindance() {
 
   function jackIn() {
     if (jacked) return;
-    unlockAudio();
+    if (!drive) unlockAudio();
     setJacked(true);
   }
 
@@ -125,8 +125,12 @@ export default function Braindance() {
     };
     window.addEventListener("keydown", early);
     set({ status: "loading", progress: 0.1 });
-    import("./engine.js")
-      .then(({ createBraindance }) =>
+    // Waking the sound and building the city hold the page for a second: the
+    // card is on the screen first. (The second frame is the one that says the
+    // first was shown.)
+    const drawn = drive ? new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done)))).then(() => { unlockAudio(); }) : null;
+    Promise.all([import("./engine.js"), drawn])
+      .then(([{ createBraindance }]) =>
         createBraindance(canvasRef.current, {
           reduced: reducedRef.current,
           drive,
