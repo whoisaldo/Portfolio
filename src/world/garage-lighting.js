@@ -264,36 +264,6 @@ export function createGarageLighting({ scene, renderer, layer = null, fixtures =
     ready: Promise.resolve(),
     setFixtures,
     setInside() { /* Fixed room fixtures have no moving gain. The road rig handles its own handoff. */ },
-    /** The programs of the first capture made and used before it is taken, a
-     *  `slice` of the page's time to each: met by the capture itself, the
-     *  one it draws its stand-in room with held the page 60 ms. The room is
-     *  kept until `capture` has been, or the programs would go with it. */
-    async warm(camera, slice) {
-      const room = workshopScene();
-      const lamps = practicals(faces);
-      // (And the generator's own backdrop, drawn from inside.)
-      const back = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false }));
-      room.scene.add(lamps.group, back);
-      const into = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-      const before = renderer.getRenderTarget();
-      const known = new Set(renderer.info.programs);
-      renderer.setRenderTarget(into);
-      const making = renderer.compileAsync(room.scene, camera);
-      renderer.setRenderTarget(before);
-      await making;
-      for (const program of renderer.info.programs.filter((p) => !known.has(p))) {
-        await slice();
-        program.getUniforms();
-        program.getAttributes();
-      }
-      return () => {
-        lamps.dispose();
-        room.dispose();
-        back.geometry.dispose();
-        back.material.dispose();
-        into.dispose();
-      };
-    },
     capture(source = null) {
       if (disposed) throw new Error("The garage light rig is disposed.");
       const pmrem = new THREE.PMREMGenerator(renderer);
