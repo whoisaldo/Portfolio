@@ -20,7 +20,7 @@
 // without CSS: getLevels() read in this loop and smoothed with the same
 // asymmetric attack and decay src/lib/reactive.js uses. Silence is stillness.
 import * as THREE from "three";
-import { stage, subscribeStage } from "./stage.js";
+import { cityMayStream, stage, subscribeStage } from "./stage.js";
 import { createShots, makePose, copyPose, driftPose, clamp, easeInOut } from "./shots.js";
 import { TIERS, ADAPT } from "./quality.js";
 import { createSharedUniforms } from "./glsl.js";
@@ -236,7 +236,7 @@ function createRenderDiagnostics(renderer) {
   };
 }
 
-export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, reduced = false, effects = [], signs = null } = {}) {
+export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, reduced = false, effects = [], signs = null, alwaysDirected = false } = {}) {
   const quality = { ...TIERS[tier] };
   // The clean 1080p master is cropped inside the letterbox. Include
   // the bars in the development renderer's budget for that take only.
@@ -1500,7 +1500,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let postIntroStarted = false;
   const schedulePostIntro = () => {
     if (disposed || !warmed || postIntroStarted) return;
-    if (filming || stage.mode === "cinematic" || document.documentElement.dataset.gated || document.documentElement.dataset.intro) return;
+    const { gated, intro } = document.documentElement.dataset;
+    if (!cityMayStream({ mode: stage.mode, alwaysDirected, filming, gated: Boolean(gated), intro: Boolean(intro) })) return;
     postIntroStarted = true;
     void startDeferredCrowd();
     city?.logos?.load?.(stage.section === "experience" || stage.section === "about" ? "high" : "low");
