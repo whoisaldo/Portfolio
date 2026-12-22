@@ -134,8 +134,10 @@ export function moveShove(s, dt, clear, open) {
 }
 
 /** The room people give the S4 at `v` m/s: a circle this far ahead of its
- *  middle and this wide, which has the whole of the car in it. */
-export function berth(v) {
-  const ahead = clamp(v * 0.08, -1.3, 1.3);
+ *  middle and this wide, which has the whole of the car in it. `lens`: 0 to
+ *  1, how far the show's camera has settled behind it (director.js), which
+ *  has them out from between the two as well. */
+export function berth(v, lens = 0) {
+  const ahead = clamp(v * 0.08 - 1.3 * lens, -1.3, 1.3);
   return { ahead, side: 2.65 + Math.abs(ahead) };
 }

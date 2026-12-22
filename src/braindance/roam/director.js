@@ -270,6 +270,10 @@ export function createDirector(nav, { reduced = false } = {}) {
     get shot() {
       return shot;
     },
+    /** 0 to 1, how far it has settled low behind a car going nowhere. */
+    get settled() {
+      return shot === "tail" ? up : 0;
+    },
     reset() {
       start("tail");
       held = HOLD;
