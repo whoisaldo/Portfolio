@@ -245,6 +245,7 @@
   .hand-torn.is-up { top: auto; bottom: calc(100% - 1px); transform: scale(-1); }
   .hand-head { white-space: nowrap; }
   .hand-link { position: relative; isolation: isolate; }
+  .hand-here { margin: 0 auto 0 1.25rem; }
   .hand-link > .hand-slash { left: -17px; top: -10px; width: calc(100% + 34px); height: calc(100% + 20px); visibility: hidden; }
   .hand-link[aria-current] > .hand-slash { visibility: visible; }
   #root [data-shell] .hand-link[aria-current] { color: var(--on-hue); font-weight: 700; }
@@ -324,6 +325,8 @@
   }
   @keyframes hand-roll { to { transform: rotate(144deg); } }
 }
+
+@media (min-width: 1280px) and (pointer: fine) { .hand-here { display: block; } }
 
 /* The header's one line, on the narrowest desktop. */
 @media (min-width: 1024px) and (max-width: 1279.98px) and (pointer: fine) {
