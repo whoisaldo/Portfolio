@@ -43,13 +43,11 @@
 // its place among the vents as the kit lists them (by name), a bank's by
 // where it lies. Under reduced motion the steam hangs where it is.
 //
-// In the drawn city a puff is a cut-out: one flat tone of the vent's own
-// light and a paler one where it is thick, hard-edged, torn open by the same
-// billows as it climbs, and drawn twelve times a second. The puffs of a plume
+// In the drawn city a plume is two flat tones of the vent's own light, a deep
+// one and a paler heart, dragged by the rain and with no edge (a cut-out was a
+// grey slug beside the S4), drawn twelve times a second. The puffs of a plume
 // are one shape: where they overlap the paler one is seen and they do not add
-// up. (The banks of haze over the works stay soft, in a draw of their own:
-// they are air. Over a roof a plume is soft too, one deep teal and a paler
-// heart: against the sky a cut-out was a grey slug.)
+// up. (The banks of haze over the works are in a draw of their own.)
 import * as THREE from "three";
 import { COMMON, LAMPS } from "./glsl.js";
 import { ROOF_STEAM } from "./roof-paint.js";
@@ -362,22 +360,15 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
         float life = smoothstep(0.0, 0.15, vAge) * pow(1.0 - vAge, vFade);
         float tau = 1.8 * body * held * life * smoothstep(-0.2, 0.5, vRise);
         float density = (1.0 - exp(-tau)) * vDensity * vHigh;
-        // (Drawn: how thick it is, cut at two heights.)
-        float cut = 0.0, paler = 0.0;
+        float paler = 0.0;
         if (uCel > 0.0 && vSmog < 0.5) {
           float thickness = body * held * life * smoothstep(-0.2, 0.5, vRise);
-          float soft = max(fwidth(thickness), 1e-4);
-          cut = clamp(0.5 + (thickness - 0.1) / soft, 0.0, 1.0);
-          paler = clamp(0.5 + (thickness - 0.26) / soft, 0.0, 1.0);
-          density = cut * min(1.0, vDensity * 3.0);
-          // (Over a roof it is vapour and not a cut-out: it comes out of the
-          // dark softly, dragged by the rain, and is pale only at its heart.)
-          if (vRoof > 0.5) {
-            float drag = vnoise(vAt * vec2(5.0, 1.3)) * 0.6 + vnoise(vAt * vec2(11.0, 2.6)) * 0.4;
-            thickness *= 0.55 + 0.9 * drag;
-            density = smoothstep(0.0, 0.34, thickness) * min(1.0, vDensity * 2.4);
-            paler = smoothstep(0.16, 0.5, thickness);
-          }
+          // (Vapour and not a cut-out: it comes out of the dark softly,
+          // dragged by the rain, and is pale only at its heart.)
+          float drag = vnoise(vAt * vec2(5.0, 1.3)) * 0.6 + vnoise(vAt * vec2(11.0, 2.6)) * 0.4;
+          thickness *= 0.55 + 0.9 * drag;
+          density = smoothstep(0.0, 0.34, thickness) * min(1.0, vDensity * 2.4);
+          paler = smoothstep(0.16, 0.5, thickness);
         }
         if (density < 0.003) discard;
         float thick = smoothstep(0.1, 0.7, body * held);

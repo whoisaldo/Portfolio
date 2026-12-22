@@ -417,6 +417,10 @@ export function withForm(geometry) {
 // ---- the shaders -------------------------------------------------------------
 const f = (x) => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
+/** How near the page's first lens somebody is all dark, and from where on
+ *  they wear their colours, in metres. */
+export const HERO_NEAR = ["18.0", "24.0"];
+
 /** Legs a twentieth longer than built. */
 export const LEGS = 1.05;
 
@@ -522,6 +526,14 @@ export const CEL_VERTEX_PAINT = /* glsl */ `
     bool locks = (part == ${PART.hair} || part == ${PART.scalp}) && c == hair;
     if (glow > 0.5 || (locks && !dark)) low = col;
     else if (dark) col = low;
+    // Whoever stands near the page's first lens is a dark shape with one lit
+    // edge, and what the picture is of is behind them (the drive has none of
+    // it: uHero). A visor and a phone stay lit.
+    float framing = uHero * (1.0 - smoothstep(${HERO_NEAR[0]}, ${HERO_NEAR[1]}, distance(root.xz, uCam.xz)));
+    if (glow < 0.5) {
+      col = mix(col, uPotShade[c] * 0.3, framing);
+      low = mix(low, uPotShade[c] * 0.14, framing);
+    }
 
     // One light: on the side of them the brightest sign round them is, as
     // the eye sees them, and always far enough round to throw a shadow down
@@ -538,11 +550,11 @@ export const CEL_VERTEX_PAINT = /* glsl */ `
     vec3 L = normalize(vec3(toEye * cos(round_) + across * sin(round_), 0.3).xzy);
     vec3 V = normalize(uCam - world);
     // (Skin's shadow is the smaller.)
-    vTurn = vec3(dot(N, L) + (part == ${PART.skin} && face3 ? 0.12 : 0.05), dot(N, V), glow > 0.5 || dark || drawnOn(part) || locks || part == ${PART.shoe} ? 0.0 : 1.1 * uLine * (1.0 - smoothstep(18.0, 25.0, eye)));
+    vTurn = vec3(dot(N, L) + (part == ${PART.skin} && face3 ? 0.12 : 0.05), dot(N, V), glow > 0.5 || dark || drawnOn(part) || locks || part == ${PART.shoe} ? 0.0 : (1.1 - 0.45 * framing) * uLine * (1.0 - smoothstep(18.0, 25.0, eye)));
     // The rim is the scene's second colour: lavender, or teal where the
     // light is cyan.
     float peak = max(key.r, max(key.g, key.b));
-    vRim = mix(vec3(0.306, 0.286, 0.453), vec3(0.119, 0.731, 0.561), smoothstep(0.25, 0.6, (min(key.g, key.b) - key.r) / max(peak, 1e-3)));
+    vRim = mix(vec3(0.306, 0.286, 0.453), vec3(0.119, 0.731, 0.561), smoothstep(0.25, 0.6, (min(key.g, key.b) - key.r) / max(peak, 1e-3))) * (1.0 - 0.45 * framing);
     vFace = vec3(position.x * (dot(L.xz, vec2(face.y, -face.x)) < 0.0 ? -1.0 : 1.0), position.y, part == ${PART.skin} && seg > 0.5 && seg < 2.5 ? (uFigure > 0 && face3 && position.z > 0.0 ? 2.0 : 1.0) : 0.0);
     if (locks && !dark) {
       // The band of light round it, at its own height on each cut.
