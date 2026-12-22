@@ -2234,6 +2234,13 @@ const CARD_VERTEX = /* glsl */ `
     float dist = length(away);
     vec3 fog = mix(uFogColor, uHazeColor, uHaze * exp(-max(mid.y, 0.0) * 0.01) * smoothstep(40.0, 360.0, dist));
     vFog = vec4(fog + cityGlow(away, mid.y) * smoothstep(120.0, 900.0, dist), 1.0 - exp(-dist * uFogDensity));
+    #ifdef CEL
+    // As cel, the air everything else out there is in: what it leaves of
+    // black, and how much less than a mid grey stays of one.
+    vec3 dark = cityFog(vec3(0.0), mid, 0.0);
+    float thick = clamp(1.0 - (cityFog(vec3(0.4), mid, 0.0).g - dark.g) / 0.4, 0.0, 1.0);
+    vFog = vec4(dark / max(thick, 1e-3), thick);
+    #endif
 
     float mask = aLook.x;
     float flags = aLook.y;
