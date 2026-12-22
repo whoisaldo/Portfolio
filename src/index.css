@@ -761,7 +761,10 @@ html[data-world="on"] .hero-fade-b {
    soft glow under the type. The city is the picture at full colour, and the
    type stands on it the way the show's own captions do: small type on flat
    dark navy with a cut corner, and a heading in a thick ink line with a hard
-   drop shadow. Nothing here is on a phone, or with the city off. */
+   drop shadow. Nothing here is on a phone, or with the city off. A desktop
+   window of 1024px and up goes further and has none of this: the whole page
+   is drawn there, city or not (src/components/hand.css). */
+@media not all and (min-width: 1024px) and (pointer: fine) {
 html[data-cel] .paper-grain::before,
 html[data-cel] .paper-grain::after,
 html[data-cel] .deck-scanlines { display: none; }
@@ -816,6 +819,7 @@ html[data-cel][data-world="on"] :is(h1.font-display, [data-shot] h2.font-display
     var(--d) var(--d) var(--i), calc(-1 * var(--d)) var(--d) var(--i), var(--d) calc(-1 * var(--d)) var(--i), calc(-1 * var(--d)) calc(-1 * var(--d)) var(--i),
     0.017em 0.042em var(--i), -0.017em 0.042em var(--i), 0.017em -0.042em var(--i), -0.017em -0.042em var(--i),
     0.042em 0.017em var(--i), -0.042em 0.017em var(--i), 0.06em 0.06em var(--i), 0.075em 0.075em var(--i);
+}
 }
 /* Contact holds the city at full, for the moon and the headline over the
    sky. The link columns below sit on a pane of glass (Contact.jsx), and the

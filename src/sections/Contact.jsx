@@ -21,6 +21,8 @@ import { ArrowUpRight, Download } from "lucide-react";
 import { emails, links, profile } from "../data/profile";
 import Panel from "../components/ui/Panel";
 import Glitch from "../components/ui/Glitch";
+import { OnSlash } from "../components/ui/Hand";
+import { inDrawings } from "../lib/hand";
 
 const pdf = (import.meta.env.BASE_URL || "/") + "resume.pdf";
 
@@ -52,10 +54,10 @@ export default function Contact() {
         {/* ---- the address, at headline size ------------------------------ */}
         <motion.div
           {...reveal}
-          transition={{ duration: 0.7 }}
+          transition={inDrawings({ duration: 0.7 })}
           className="grid gap-x-10 gap-y-6 lg:grid-cols-12 rail-clear"
         >
-          <div className="on-city self-start justify-self-start lg:col-span-2 lg:mt-3">
+          <div className="on-city hand-tag self-start justify-self-start lg:col-span-2 lg:mt-3">
             <p className="mono-label text-volt mb-3">06</p>
             <Glitch as="h2" className="mono-label text-primary block">
               Contact
@@ -67,9 +69,11 @@ export default function Contact() {
               href={`mailto:${primary.value}`}
               className="group inline-block max-w-full"
             >
+              <OnSlash id="contact">
               <span className="ink-type font-display uppercase font-semibold text-primary text-xl sm:text-3xl lg:text-4xl xl:text-5xl leading-[1.05] tracking-tight break-words transition-colors duration-200 group-hover:text-volt">
                 <span className="ink-underline">{primary.value}</span>
               </span>
+              </OnSlash>
             </a>
 
             <p className="on-city prose-dark mt-7 max-w-[54ch]">
@@ -81,14 +85,14 @@ export default function Contact() {
         {/* ---- everything else, in three unequal columns ------------------- */}
         <motion.div
           {...reveal}
-          transition={{ duration: 0.7, delay: 0.1 }}
+          transition={inDrawings({ duration: 0.7, delay: 0.1 })}
           className="mt-16 md:mt-20 rail-clear"
         >
           <Panel glass innerClassName="grid gap-x-10 gap-y-12 p-6 md:p-10 lg:grid-cols-12">
             {/* 5 / 4 / 3 at every breakpoint; equal thirds would put the
                 section back in the middle of the page it is trying to get out of. */}
             <div className="lg:col-span-5">
-              <h3 className="mono-label text-volt">Other addresses</h3>
+              <h3 className="hand-tag mono-label text-volt">Other addresses</h3>
               <ul className="mt-6 space-y-5">
                 {secondary.map((email) => (
                   <li key={email.key}>
@@ -107,7 +111,7 @@ export default function Contact() {
             </div>
 
             <div className="lg:col-span-4">
-              <h3 className="mono-label text-volt">Résumé</h3>
+              <h3 className="hand-tag mono-label text-volt">Résumé</h3>
               <p className="prose-dark mt-6 max-w-[38ch]">
                 Rebuilt from source on every change, so it is never older than
                 the roles on this page.
@@ -119,7 +123,7 @@ export default function Contact() {
                 download="Ali_Younes_Resume.pdf"
                 edge="bg-volt hover:bg-volt-deep transition-colors duration-200"
                 fill="bg-volt"
-                className="scan-beam-host mt-7 inline-block"
+                className="hand-btn scan-beam-host mt-7 inline-block"
                 innerClassName="inline-flex items-center gap-3 px-6 py-3 mono-ui font-bold text-ink"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -128,7 +132,7 @@ export default function Contact() {
             </div>
 
             <div className="lg:col-span-3">
-              <h3 className="mono-label text-volt">Elsewhere</h3>
+              <h3 className="hand-tag mono-label text-volt">Elsewhere</h3>
               <ul className="mt-6 space-y-4">
                 {elsewhere.map((link) => (
                   <li key={link.label}>

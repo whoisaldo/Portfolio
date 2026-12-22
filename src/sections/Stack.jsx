@@ -36,7 +36,8 @@ import { motion } from "framer-motion";
 import { skills } from "../data/profile";
 import { iconFor } from "../data/stack-icons";
 import Panel from "../components/ui/Panel";
-import Glitch from "../components/ui/Glitch";
+import SectionTitle from "../components/ui/Hand";
+import { inDrawings } from "../lib/hand";
 
 const reveal = {
   initial: { opacity: 0, y: 18 },
@@ -70,7 +71,7 @@ function Mark({ name }) {
   return (
     <span
       aria-hidden="true"
-      className="w-[18px] h-[18px] shrink-0 grid place-items-center border
+      className="hand-gone w-[18px] h-[18px] shrink-0 grid place-items-center border
                  font-mono font-bold leading-none tracking-tight transition-opacity duration-200
                  opacity-75 group-hover:opacity-100"
       style={{
@@ -88,17 +89,9 @@ export default function Stack() {
   return (
     <section id="stack" data-shot="stack" className="relative bg-ink world-clear">
       <div className="gutter pb-24 md:pb-32">
-        <motion.header {...reveal} transition={{ duration: 0.6 }} className="rail-clear">
+        <motion.header {...reveal} transition={inDrawings({ duration: 0.6 })} className="rail-clear">
           <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-            <div>
-              <p className="on-city mono-label text-volt mb-4">04 // Stack</p>
-              <Glitch
-                as="h2"
-                className="font-display uppercase text-display-1 text-primary block"
-              >
-                Stack
-              </Glitch>
-            </div>
+            <SectionTitle id="stack" label="04 // Stack">Stack</SectionTitle>
             <Panel glass className="max-w-[44ch]" innerClassName="px-5 py-4">
               <p className="prose-dark">
                 Grouped by what it is for, never ranked. No bars and no
@@ -115,7 +108,7 @@ export default function Stack() {
             <motion.li
               key={group.group}
               {...reveal}
-              transition={{ duration: 0.5, delay: Math.min(i, 3) * 0.05 }}
+              transition={inDrawings({ duration: 0.5, delay: Math.min(i, 3) * 0.05 })}
             >
               {/* Natural height, not `h-full`. Stretching every module to its
                   row left Tools and Frontend with a third of a panel of void
@@ -126,7 +119,7 @@ export default function Stack() {
                     the garage bay wears, so the two read as the same machine. */}
                 <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-line">
                   <span className="hazard h-1.5 w-6 opacity-40 shrink-0" aria-hidden="true" />
-                  <h3 className="mono-label text-primary">{group.group}</h3>
+                  <h3 className="hand-tag mono-label text-primary">{group.group}</h3>
                   <span className="mono-micro text-faint tabular-nums ml-auto">
                     {String(group.items.length).padStart(2, "0")}
                   </span>

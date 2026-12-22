@@ -408,6 +408,39 @@
   .gw-label .mono-label { font-size: 0.6875rem; }
 }
 
+/* ---- the drawn page (src/components/hand.css): a desktop's garage in flat
+   orange and ink, its small print 13px and up ------------------------------ */
+@media (min-width: 1024px) and (pointer: fine) {
+  .gw-root, .gw-stage { --gw-hue: #ff8a1e; --gw-ink: #04050f; }
+  .gw-tab, .gw-step, .gw-text-button, .gw-action { font-size: 0.8125rem; letter-spacing: 0.04em; transition: none; }
+  .gw-tab, .gw-car-tab { color: #dde0ec; }
+  .gw-step, .gw-icon, .gw-text-button { color: #f4f4f8; }
+  .gw-tab::after { display: none; }
+  .gw-tab:hover { background: #141a3c; }
+  .gw-tab:is(.is-on, [aria-pressed="true"], [aria-expanded="true"]) { color: var(--gw-ink); background: var(--gw-hue); font-weight: 700; }
+  .gw-tab:is(.is-on, [aria-pressed="true"], [aria-expanded="true"]) :is(.text-dim, .gw-station-n) { color: inherit; }
+  .gw-tab.gw-tab.text-volt:not(:hover) { color: var(--gw-hue); }
+  .gw-station-n { color: #c3c8dc; }
+  .gw-bar { padding: 0; }
+  :is(.gw-step, .gw-icon, .gw-text-button, .gw-next .font-display):hover,
+  .gw-row[aria-pressed="true"],
+  .gw-row[aria-pressed="true"] .gw-row-index,
+  .gw-panel .mono-label.text-volt { color: var(--gw-hue); }
+  .gw-action { color: var(--gw-ink); }
+  .gw-row:hover { background: #141a3c; }
+  .gw-label { text-shadow: none; }
+  .gw-label .gw-label-line { margin-top: 0.5rem; }
+
+  /* A marker: a flat square with an ink edge, white when it is the one. */
+  .gw-pin { background: var(--gw-hue); color: var(--gw-ink); border: 3px solid var(--gw-ink); font-size: 0.8125rem; font-weight: 800; letter-spacing: 0; transition: none; }
+  .gw-pin:is(:hover, :focus-visible, .is-on) { color: var(--gw-ink); background: #fff; }
+  .gw-pin-label { padding: 5px 9px; color: #f4f4f8; background: var(--gw-ink); font-size: 0.8125rem; letter-spacing: 0.04em; transition: none; }
+
+  /* Focus: cyan, inside the control where a cut corner would clip it. */
+  :is(.gw-stage, .gw-root) :is(.gw-tab, .gw-step, .gw-icon, .gw-row, .gw-action, .gw-text-button, .gw-next, .gw-car-tab):focus-visible { outline: none !important; box-shadow: inset 0 0 0 3px var(--gw-ink), inset 0 0 0 6px #19e6ff !important; }
+  .gw-pin:focus-visible, .gw-markers:focus-visible { outline: 3px solid #19e6ff; outline-offset: 0; box-shadow: none; }
+}
+
 /* ---- reduced motion: nothing eases, nothing moves on its own ------------ */
 @media (prefers-reduced-motion: reduce) {
   .gw-root *,
