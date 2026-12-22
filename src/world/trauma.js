@@ -488,6 +488,9 @@ const CRAFT_FRAGMENT = /* glsl */ `
       float street = dot(spill, vec3(0.2126, 0.7152, 0.0722));
       vec3 hue = spill / max(max(spill.r, max(spill.g, spill.b)), 1e-3);
       col *= mix(vec3(1.0), 0.55 + 0.75 * hue, min(street * 0.5, 0.35) * lit);
+      // In the sun: its own paint, and a step under it where it turns away.
+      float sun = sunOut(vWorld);
+      if (sun > 0.0) col = mix(col, sunKept(sunLift(LIT[k]), vWorld), sun);
       // Its ink: a line of its own width near, a pixel far, gone with
       // distance before it can crowd the paint out.
       float px = fwidth(vInk);

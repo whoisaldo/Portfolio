@@ -1572,7 +1572,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (!cityMayStream({ mode: stage.mode, alwaysDirected, filming, gated: Boolean(gated), intro: Boolean(intro) })) return;
     postIntroStarted = true;
     void startDeferredCrowd();
-    void streetScreens?.load();
+    void streetScreens?.show(readyToDraw);
     city?.logos?.load?.(stage.section === "experience" || stage.section === "about" ? "high" : "low");
     prefetchVisibleSection();
     if (!crownsShown && crownsFallbackTimer === null) {
@@ -1910,7 +1910,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       }
     }
     revealTowersIfReady(true);
-    void streetScreens?.show();
+    void streetScreens?.show(readyToDraw, true);
     if (!disposed && city) {
       await construction.run(async () => {
         await between();

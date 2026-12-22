@@ -15,6 +15,10 @@
 // texture. The train is only drawn between the two portals.
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
+import { pot } from "./cel-paint.js";
+
+/** A day colour as the shader wants it, to come out as its hex. */
+const day = (hex) => `vec3(${pot(hex).map((v) => v.toFixed(4)).join(", ")})`;
 
 const LINE = { z: -80, floor: 15.6, x0: -92.6, x1: 134.6 };
 const CARS = 4;
@@ -245,14 +249,17 @@ const FRAGMENT = /* glsl */ `
     float glow = 0.0;
     vec3 own = vec3(0.0);
     const vec3 INK = vec3(0.0022, 0.0022, 0.005);
+    // By day (and at dusk, under its own brown light) each pot has another
+    // beside it, the show's own in the sun.
+    float sun = sunOut(vWorld);
     if (k < 0.5) {
       // The flank. u: metres along the train; y: metres over its floor.
       float u = vAt.x + BODY * 0.5;
       float y = vAt.y;
       float w = max(fwidth(u) + fwidth(y), 0.012) * 0.6;
-      const vec3 YELLOW = vec3(0.68, 0.38, 0.014);
-      const vec3 BROWN = vec3(0.07, 0.031, 0.013);
-      const vec3 TRIM = vec3(0.78, 0.46, 0.03);
+      vec3 YELLOW = mix(vec3(0.68, 0.38, 0.014), ${day("#f2d038")}, sun);
+      vec3 BROWN = mix(vec3(0.07, 0.031, 0.013), ${day("#6a4735")}, sun);
+      vec3 TRIM = mix(vec3(0.78, 0.46, 0.03), ${day("#f6d93f")}, sun);
       float upper = smoothstep(2.08 - w, 2.08 + w, y);
       paint = mix(BROWN, YELLOW, upper);
       // The girder's shadow, a hard edge along the top of the flank, and
@@ -292,6 +299,8 @@ const FRAGMENT = /* glsl */ `
         seam = ink(abs(u - j * CAR - bend) - 0.27, w);
       }
       black = max(black, ink(abs(y - 0.42) - 0.022, w));
+      // (In the sun: slate, and the bright street in its top edge.)
+      if (sun > 0.0) room = mix(room, mix(${day("#2c3d47")}, ${day("#a8c9c4")}, max(step(2.84, y), step(abs(fract((u - y * 0.55) / 2.65) - 0.5), 0.04))), sun);
       paint = mix(paint, INK, black);
       paint = mix(paint, room, pane);
       paint = mix(paint, INK, seam);
@@ -301,9 +310,11 @@ const FRAGMENT = /* glsl */ `
       // The nose: three values of black, by which way a facet looks.
       paint = mix(vec3(0.016, 0.02, 0.042), vec3(0.05, 0.064, 0.115), step(0.46, key));
       shade = vec3(0.005, 0.006, 0.014);
+      paint = mix(paint, mix(${day("#231f42")}, ${day("#3b3763")}, step(0.46, key)), sun);
     } else if (k < 2.5) {
       paint = vec3(0.4, 0.2, 0.012);
       shade = vec3(0.16, 0.075, 0.01);
+      paint = mix(paint, ${day("#d9a531")}, sun);
     } else if (k < 3.5) {
       float ahead = step(0.0, vAt.x * uDir);
       own = mix(vec3(2.0, 0.04, 0.07), vec3(1.7, 1.8, 1.95), ahead);
@@ -316,19 +327,26 @@ const FRAGMENT = /* glsl */ `
       vec2 f = fract(p);
       f = f * f * (3.0 - 2.0 * f);
       float worn = mix(mix(hash12(cell), hash12(cell + vec2(1.0, 0.0)), f.x), mix(hash12(cell + vec2(0.0, 1.0)), hash12(cell + 1.0), f.x), f.y);
-      worn += 0.2 * hash12(floor(p * 6.0));
-      float bare = step(0.93, worn);
+      // (Two sizes of tear together, thickest along its edges.)
+      vec2 q = vWorld.xy * vec2(1.7, 3.1) + vWorld.z * 3.1;
+      vec2 c2 = floor(q);
+      vec2 g = fract(q);
+      g = g * g * (3.0 - 2.0 * g);
+      float torn = mix(mix(hash12(c2), hash12(c2 + vec2(1.0, 0.0)), g.x), mix(hash12(c2 + vec2(0.0, 1.0)), hash12(c2 + 1.0), g.x), g.y);
+      worn = worn * 0.66 + torn * 0.34 + 0.05 * hash12(floor(q * 5.0));
+      float bare = step(mix(0.72, 0.64, sun), worn);
       float bolt = step(abs(fract(vWorld.x / 6.4) - 0.5), 0.006);
       paint = mix(mix(vec3(0.035, 0.2, 0.17), vec3(0.24, 0.32, 0.2), bare), INK, bolt);
       shade = mix(mix(vec3(0.008, 0.055, 0.055), vec3(0.05, 0.085, 0.065), bare), INK, bolt);
       lit = step(0.24, key);
+      paint = mix(paint, mix(mix(${day("#62bfa2")}, ${day("#cfdcae")}, bare), ${day("#1f3d4c")}, bolt), sun);
     } else if (k < 5.5) {
       paint = shade = INK;
     } else if (k < 6.5) {
-      paint = vec3(0.36, 0.31, 0.19);
+      paint = mix(vec3(0.36, 0.31, 0.19), ${day("#f0e6c4")}, sun);
       shade = vec3(0.06, 0.055, 0.05);
     } else if (k < 7.5) {
-      paint = vec3(0.075, 0.08, 0.085);
+      paint = mix(vec3(0.075, 0.08, 0.085), ${day("#8d9c98")}, sun);
       shade = vec3(0.02, 0.022, 0.03);
     } else {
       // Its belly, which is what a driver on the deck sees: brown pans
@@ -339,6 +357,7 @@ const FRAGMENT = /* glsl */ `
       float w = max(fwidth(along) + fwidth(across), 0.01) * 0.6;
       float rib = ink(abs(fract(along / 1.325 + 0.5) - 0.5) * 1.325 - 0.05, w);
       paint = mix(vec3(0.045, 0.021, 0.011), vec3(0.016, 0.009, 0.007), step(across, 0.38));
+      paint = mix(paint, mix(${day("#5b4030")}, ${day("#33251f")}, step(across, 0.38)), sun);
       paint = mix(paint, INK, max(rib, ink(abs(across - 0.38) - 0.025, w)));
       float lamp = ink(abs(across - 0.78) - 0.055, w) * (1.0 - rib) * step(0.24, abs(fract(along / CAR + 0.5) - 0.5));
       own = vec3(1.25, 0.86, 0.36) * lamp;
@@ -347,6 +366,9 @@ const FRAGMENT = /* glsl */ `
     }
     vec3 hue = spill / max(max(spill.r, max(spill.g, spill.b)), 1e-3);
     vec3 col = mix(shade, paint * mix(vec3(1.0), 0.55 + 0.75 * hue, min(street * 0.5, 0.35)), lit) + own;
+    if (sun > 0.0) {
+      col = mix(col, sunKept(paint, vWorld) + own, sun);
+    }
     col = cityFog(col, vWorld, max(glow, 0.2));
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>

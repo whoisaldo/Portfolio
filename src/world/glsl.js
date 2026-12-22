@@ -166,6 +166,21 @@ export const SUNLIGHT = /* glsl */ `
     vec3 day = mix(${pots("#101a24")} + paint * 0.06, paint * mix(vec3(0.42, 0.5, 0.54), vec3(1.0), on.x) + 0.015, on.y);
     return mix(day, day * vec3(0.62, 0.42, 0.34) + 0.012, duskOf());
   }
+  // And what must stay the colour it is known by (the train, the flyer, the
+  // bar, the screens' frames): its paint in the sun, one step under it in any
+  // shade, and that step never so deep that its own drawing is lost.
+  vec3 sunKept(vec3 paint, vec3 p) {
+    vec2 on = sunOn(p);
+    float lit = on.x * on.y;
+    vec3 day = paint * mix(mix(vec3(0.36, 0.38, 0.47), vec3(0.6, 0.59, 0.68), on.y), vec3(1.0), lit);
+    vec3 eve = paint * mix(mix(vec3(0.25, 0.17, 0.2), vec3(0.4, 0.27, 0.26), on.y), vec3(0.92, 0.55, 0.38), lit);
+    return mix(day, eve, duskOf());
+  }
+  // A night pot brought up to what it is by daylight.
+  vec3 sunLift(vec3 pot) {
+    float most = max(pot.r, max(pot.g, pot.b));
+    return pot / max(most, 1e-4) * clamp(pow(most, 0.66) * 1.04, 0.0, 0.84);
+  }
   #endif
   // The air: three flat steps back into the haze, pale teal by day and the
   // sunset's own by dusk. And what glows is by day only its paint, no

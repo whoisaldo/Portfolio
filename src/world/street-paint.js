@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { worldScreens } from "../data/world-screens.js";
+import { EARLY } from "./street-places.js";
 
 const c = new THREE.Color();
 const glsl = (name) => {
@@ -132,7 +133,17 @@ export function painter() {
   return m;
 }
 
+/** The corner bar and the place under the deck have their walls from the
+ *  first; every other poster waits, folded away, until the districts are in
+ *  (uAll 1), or it would hang in the air. A vertex shader's: standing(p) *
+ *  its position. */
+export const STANDING = /* glsl */ `
+  uniform float uAll;
+  float standing(vec3 p) { return uAll > 0.5${EARLY.map(({ x, z }) => ` || (p.x > ${x[0].toFixed(1)} && p.x < ${x[1].toFixed(1)} && p.z > ${z[0].toFixed(1)} && p.z < ${z[1].toFixed(1)})`).join("")} ? 1.0 : 0.0; }
+`;
+
 export const PAINT_VERTEX = /* glsl */ `
+  ${STANDING}
   uniform float uTime;
   uniform float uMotion;
   uniform vec3 uHub;
@@ -154,7 +165,7 @@ export const PAINT_VERTEX = /* glsl */ `
       p.yz = uHub.yz + vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a));
     }
     vWorld = p;
-    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+    gl_Position = standing(p) * projectionMatrix * viewMatrix * vec4(p, 1.0);
   }
 `;
 
@@ -232,6 +243,16 @@ export const PAINT_FRAGMENT = /* glsl */ `
       col = mix(col, ${glsl("base")}, max(ink(every(p.x, 0.17) - 0.02, w), ink(every(p.y, 0.62) - 0.02, w)) * fine + (1.0 - fine) * 0.4);
     } else if (k == 9.0) {
       glow = 1.0;
+    }
+    // By day and at dusk it stands in the sun, in its own colours.
+    float sun = sunOut(vWorld);
+    if (sun > 0.0 && glow < 0.5) {
+      vec3 paint = sunLift(col);
+      // (Concrete is blue only because the night is.)
+      float most = max(col.r, max(col.g, col.b));
+      float strong = (most - min(col.r, min(col.g, col.b))) / max(most, 1e-4);
+      paint = mix(paint, dot(paint, vec3(0.3, 0.5, 0.2)) * vec3(1.12, 1.08, 0.94), 0.85 * step(col.r, col.b) * (1.0 - smoothstep(0.72, 0.84, strong)));
+      col = mix(col, sunKept(paint, vWorld), sun);
     }
     col = cityFog(col, vWorld, glow);
     gl_FragColor = vec4(col, 1.0);
