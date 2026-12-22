@@ -10,14 +10,16 @@
 import { ball, box, fingers, head, limb, sheet, spike, wrap } from "./heroes-model.js";
 
 export const WHO = ["maine", "dorio", "rebecca", "kiwi", "pilar"];
-const LIMBS = ["still", "torso", "head", "right", "left"];
+export const LIMBS = ["still", "torso", "head", "right", "left"];
 /** The police at their post on the avenue (ncpd.js). */
 export const POLICE = ["waver", "rifle", "talker", "radio", "watcher"];
-/** And those who are not of the crew: Faraday with his car, the police, and D,
- *  of 2078, at the crossing (crossing.js). */
-export const ALL = [...WHO, "faraday", ...POLICE, "d"];
+/** Talia Yang and three of Maelstrom, before the Totentanz (maelstrom.js). */
+export const MAELSTROM = ["talia", "optics", "brute", "blades"];
+/** And those who are not of the crew: Faraday with his car, the police, D, of
+ *  2078, at the crossing (crossing.js), and Maelstrom. */
+export const ALL = [...WHO, "faraday", ...POLICE, "d", ...MAELSTROM];
 export const PARTS = ALL.flatMap((who) => LIMBS.map((l) => `${who}_${l}`));
-const P = Object.fromEntries(PARTS.map((p, i) => [p, i]));
+export const P = Object.fromEntries(PARTS.map((p, i) => [p, i]));
 export const KINDS = [
   "FACE_M", "FACE_O", "FACE_R", "FACE_K", "FACE_P", "SKIN_M", "SKIN_O", "SKIN_R", "SKIN_P",
   "BLOND", "WHITE_HAIR", "MINT", "CREAM", "RUST", "VISOR_M", "VISOR_P", "MASK",
@@ -27,11 +29,12 @@ export const KINDS = [
   "FACE_F", "SKIN_F", "GREY_HAIR", "RED_COAT", "LAPEL", "SHIRT", "CAR", "GLASS", "DOOR", "TAIL", "TYRE", "RING", "DRUM", "POOL",
   "FACE_1", "FACE_2", "FACE_3", "SKIN_1", "SKIN_2", "SKIN_3", "HELMET", "ARMOUR", "SLEEVE", "SLACKS", "KIT", "RIFLE", "WAND",
   "FACE_D", "SKIN_D", "HAIR_D", "DENIM", "COLLAR", "SUIT", "SEAM", "JAW",
+  "FACE_T", "SKIN_T", "HAIR_T", "PALE_T", "MASK_T", "PLATE_T", "JACKET_T", "SLEEVE_T", "VIOLET_T", "RED_T", "TAG_T", "LEATHER", "SKIN_X", "SKIN_Y", "OPTIC", "CABLE", "BLADE",
 ];
-const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
+export const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 
 /** The chin of each, and the joints its parts turn about. */
-export const HEADS = { maine: [0, 1.8, 0.05], dorio: [0, 1.73, 0.03], rebecca: [0, 1.52, 0.03], kiwi: [0, 1.5, 0.03], pilar: [0, 1.76, 0.05], faraday: [0, 1.62, 0.04], d: [0, 1.6, 0.045], ...Object.fromEntries(POLICE.map((who) => [who, [0, 1.56, 0.035]])) };
+export const HEADS = { maine: [0, 1.8, 0.05], dorio: [0, 1.73, 0.03], rebecca: [0, 1.52, 0.03], kiwi: [0, 1.5, 0.03], pilar: [0, 1.76, 0.05], faraday: [0, 1.62, 0.04], d: [0, 1.6, 0.045], talia: [0, 1.5, 0.035], optics: [0, 1.76, 0.04], brute: [0, 1.93, 0.07], blades: [0, 1.52, 0.12], ...Object.fromEntries(POLICE.map((who) => [who, [0, 1.56, 0.035]])) };
 export const JOINTS = {
   maine: { torso: [0, 1.08, 0], head: [0, 1.8, 0], right: [-0.33, 1.62, 0], left: [0.33, 1.62, 0] },
   dorio: { torso: [0, 1.02, 0], head: [0, 1.72, 0], right: [-0.26, 1.54, 0], left: [0.26, 1.54, 0] },
@@ -40,12 +43,16 @@ export const JOINTS = {
   pilar: { torso: [0, 1.02, 0], head: [0, 1.75, 0], right: [-0.2, 1.58, 0], left: [0.2, 1.58, 0] },
   faraday: { torso: [0, 1.0, 0], head: [0, 1.62, 0], right: [-0.2, 1.48, 0], left: [0.2, 1.48, 0] },
   d: { torso: [0, 1.0, 0], head: [0, 1.6, 0.01], right: [-0.19, 1.47, 0], left: [0.19, 1.47, 0] },
+  talia: { torso: [0, 0.98, 0], head: [0, 1.5, 0], right: [-0.165, 1.38, 0], left: [0.165, 1.38, 0] },
+  optics: { torso: [0, 1.02, 0], head: [0, 1.76, 0], right: [-0.25, 1.5, 0], left: [0.25, 1.5, 0] },
+  brute: { torso: [0, 1.08, 0], head: [0, 1.92, 0.02], right: [-0.44, 1.66, 0], left: [0.44, 1.66, 0] },
+  blades: { torso: [0, 0.98, 0], head: [0, 1.5, 0.08], right: [-0.18, 1.42, 0.05], left: [0.18, 1.42, 0.05] },
   ...Object.fromEntries(POLICE.map((who) => [who, { torso: [0, 0.98, 0], head: [0, 1.56, 0], right: [-0.2, 1.42, 0], left: [0.2, 1.42, 0] }])),
 };
 
-const crease = (at, dir, every = 0.06, wide = 0.3) => ({ at, in: dir, reach: 0.15, every, wide, round: -0.5, tilt: 0.8 });
+export const crease = (at, dir, every = 0.06, wide = 0.3) => ({ at, in: dir, reach: 0.15, every, wide, round: -0.5, tilt: 0.8 });
 /** A pair of legs: hips, knees and feet, `out` how far apart, `r` how thick. */
-function legs(m, p, { hip, knee, out, r, cloth, boot, sole, high = 0.3, base = 0, lean = 0.02 }) {
+export function legs(m, p, { hip, knee, out, r, cloth, boot, sole, high = 0.3, base = 0, lean = 0.02 }) {
   for (const s of [1, -1]) {
     const [hx, kx, fx] = [s * out * 0.62, s * out * 0.9, s * out * 1.08];
     limb(m, cloth, p, [[hx, hip, 0, r * 1.12], [kx, (hip + knee) / 2, 0.02, r], [kx, knee, 0.035, r * 0.8], [fx, (knee + base) / 2 + 0.04, 0.0, r * 0.82], [fx, base + high * 0.7, -0.02, r * 0.68]], 13, true, [crease(0.06, [-s, 0.2, 0.6]), crease(0.52, [0, 0, -1], 0.055), crease(0.95, [s * 0.4, 0, 1], 0.05)]);
@@ -55,19 +62,19 @@ function legs(m, p, { hip, knee, out, r, cloth, boot, sole, high = 0.3, base = 0
   }
 }
 /** An arm through its shoulder, elbow and wrist. */
-function arm(m, p, k, [a, b, c], [ra, rb, rc], fold = true) {
+export function arm(m, p, k, [a, b, c], [ra, rb, rc], fold = true) {
   const mid = (u, v, t, r) => [...u.map((x, i) => x + (v[i] - x) * t), r];
   const back = [a[0] + c[0] - 2 * b[0], a[1] + c[1] - 2 * b[1], a[2] + c[2] - 2 * b[2]];
   limb(m, k, p, [[...a, ra], mid(a, b, 0.45, ra * 1.02), [...b, rb]], 13, true, fold ? [crease(0.97, back, 0.055)] : null);
   limb(m, k, p, [[...b, rb], mid(b, c, 0.35, rb * 1.1), [...c, rc]], 13, true, fold ? [crease(0.04, back, 0.055), crease(0.92, [0, 1, 0.3], 0.045, 0.26)] : null);
 }
 /** A shut hand at `at`, `r` big, its knuckles toward `to`; `thumb` up. */
-function fist(m, p, k, [x, y, z], r, side, thumb = false) {
+export function fist(m, p, k, [x, y, z], r, side, thumb = false) {
   limb(m, k, p, [[x - side * r * 0.5, y, z, r * 0.62, r * 0.9], [x + side * r * 0.5, y, z + r * 0.1, r * 0.66, r * 0.95]], 14, true);
   for (let i = 0; i < 4; i++) limb(m, k, p, [[x + side * r * 0.35, y + r * (0.62 - i * 0.42), z + r * 0.5, r * 0.25], [x - side * r * 0.35, y + r * (0.6 - i * 0.42), z + r * 0.85, r * 0.25], [x - side * r * 0.8, y + r * (0.58 - i * 0.42), z + r * 0.35, r * 0.22]], 6, true);
   if (thumb) limb(m, k, p, [[x + side * r * 0.2, y + r * 0.6, z + r * 0.25, r * 0.34], [x + side * r * 0.24, y + r * 1.5, z + r * 0.2, r * 0.3], [x + side * r * 0.42, y + r * 2.25, z + r * 0.1, r * 0.24]], 10, true);
 }
-const skull = (w, d, tall = 1) => [[0, 0, 0, 0], [0.002, w * 0.4, d * 0.86, 0.012], [0.022, w * 0.66, d * 0.96, 0.04], [0.06, w * 0.88, d, 0.078], [0.11 * tall, w, d, 0.1], [0.165 * tall, w * 1.03, d * 0.98, 0.108], [0.21 * tall, w * 0.9, d * 0.84, 0.098], [0.24 * tall, w * 0.5, d * 0.5, 0.055], [0.25 * tall, 0, 0, 0]];
+export const skull = (w, d, tall = 1) => [[0, 0, 0, 0], [0.002, w * 0.4, d * 0.86, 0.012], [0.022, w * 0.66, d * 0.96, 0.04], [0.06, w * 0.88, d, 0.078], [0.11 * tall, w, d, 0.1], [0.165 * tall, w * 1.03, d * 0.98, 0.108], [0.21 * tall, w * 0.9, d * 0.84, 0.098], [0.24 * tall, w * 0.5, d * 0.5, 0.055], [0.25 * tall, 0, 0, 0]];
 
 function maine(m) {
   const [still, torso, top, right, left] = LIMBS.map((l) => P[`maine_${l}`]);

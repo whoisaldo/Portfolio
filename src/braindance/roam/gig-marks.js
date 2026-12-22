@@ -1,17 +1,18 @@
 // src/braindance/roam/gig-marks.js: what a gig puts in the city: the gates of
 // a run, and Smasher's rockets, from the ring on the road where one is coming
 // down to the burst when it has.
-// And the taps of Kiwi's grab.
+// And the taps of Kiwi's grab, and Arasaka's eyes over Talia's run.
 //
 // Cards, all in one draw, each with what it is and how far into it. Drawn as
 // the show draws them: flat, hard edged, bursts on twos.
 import * as THREE from "three";
 import { COMMON } from "../../world/glsl.js";
 import { pot } from "../../world/cel-paint.js";
-import { BLAST, FUSE } from "./jobs.js";
+import { BLAST, FUSE, WIDE } from "./jobs.js";
 
 const MOST = 32;
 const GATE = [14, 7];
+const EYE = 1.62; // times a gate's size
 const ink = (hex) => `vec3(${pot(hex).map((v) => v.toFixed(5)).join(", ")})`;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -43,7 +44,7 @@ export function createGigMarks(scene, shared) {
     fragmentShader: /* glsl */ `
       ${COMMON}
       varying vec2 vC;
-      varying vec3 vWhat; // which (0 gate, 1 ring, 2 rocket, 3 burst, 4 tap), how far in, its seed
+      varying vec3 vWhat; // which (0 gate, 1 ring, 2 rocket, 3 burst, 4 tap, 5 eye), how far in, its seed
       varying vec3 vWorld;
       float in_(float d) { return clamp(0.5 - d / max(fwidth(d), 1e-5), 0.0, 1.0); }
       float slab(vec2 p, vec2 r) { vec2 q = abs(p) - r; return max(q.x, q.y); }
@@ -89,6 +90,31 @@ export function createGigMarks(scene, shared) {
           float bars = step(0.45, hash12(vec2(floor(p.y * 9.0 - uTime * 5.0), floor(p.x * 3.0) + vWhat.z))) * in_(d + 0.24);
           col = mix(${ink("#070914")}, ${ink("#27dcf2")} * 1.2, max(in_(line), bars));
           a = max(in_(d) * 0.72, max(in_(line - 0.04), bars));
+        } else if (kind == 5) {
+          // One of Arasaka's eyes: a lid of black steel, a red iris in it that
+          // looks from side to side, and the fan of its light down to the
+          // road. t: 0 the next one, 1 one after it, over 2 shut.
+          vec2 p = vC * vec2(${(GATE[0] / 2).toFixed(1)}, ${(GATE[1] / 2).toFixed(1)});
+          float gone = max(t - 2.0, 0.0);
+          float open = t > 1.5 ? max(1.0 - gone * 7.0, 0.06) : t > 0.5 ? 0.55 : 1.0;
+          vec2 e = p - vec2(0.0, 2.05);
+          float look_ = t > 0.5 ? 0.0 : sin(uTime * 1.9 + vWhat.z) * 0.62;
+          float lens = max(length(vec2(e.x, abs(e.y) + 2.35 - 1.05 * open)) - 3.2, abs(e.x) - 2.6);
+          float iris = max(length(e - vec2(look_, 0.0)) - 0.86, lens);
+          vec3 red = ${ink("#ff2430")} * (t > 0.5 && t < 1.5 ? 0.45 : 1.15);
+          float rim = in_(lens - 0.26);
+          col = mix(${ink("#070914")}, red, in_(abs(lens - 0.13) - 0.05));
+          col = mix(col, ${ink("#2a0610")}, in_(lens));
+          col = mix(col, red, in_(iris));
+          col = mix(col, ${ink("#070914")}, in_(max(abs(length(e - vec2(look_, 0.0)) - 0.56) - 0.05, lens)));
+          col = mix(col, ${ink("#ffd9cf")}, in_(max(length(e - vec2(look_, 0.0)) - 0.24, lens)));
+          // (Straight up and down its edges, and bars running down it.)
+          float wide = mix(6.4, 1.6, clamp((p.y + 3.5) / 4.6, 0.0, 1.0));
+          float fan = max(max(abs(p.x - look_ * (1.1 - p.y) * 0.5) - wide, p.y - 1.2), -p.y - 3.45);
+          float veil = in_(fan) * (0.12 + 0.15 * step(0.55, fract(p.y * 1.3 + uTime * 1.2)) + 0.3 * in_(abs(fan + 0.08) - 0.05));
+          if (t > 0.5) veil *= t < 1.5 ? 0.35 : 0.0;
+          col = mix(red, col, rim);
+          a = max(rim, veil) * (1.0 - smoothstep(0.18, 0.45, gone));
         } else if (kind == 2) {
           // A rocket, its flame, and the thread of smoke it leaves. (+y is on.)
           float x = vC.x;
@@ -161,8 +187,14 @@ export function createGigMarks(scene, shared) {
         for (let i = 0; i < 2; i++) {
           const g = s.gates[s.gate + i];
           if (!g || s.state === "over") break;
-          at.makeRotationY(g.turn).setPosition(g.x + Math.cos(g.turn) * 1.4, GATE[1] / 2 + 0.1, g.z - Math.sin(g.turn) * 1.4);
-          put(0, i, i, ...GATE);
+          const big = s.gig.blink ? EYE : 1;
+          at.makeRotationY(g.turn).setPosition(g.x + Math.cos(g.turn) * 1.4 * big, (GATE[1] / 2) * big + 0.1, g.z - Math.sin(g.turn) * 1.4 * big);
+          put(s.gig.blink ? 5 : 0, i, i, GATE[0] * big, GATE[1] * big);
+          // The stretch of road an eye watches.
+          if (s.gig.blink && !i) {
+            at.makeRotationX(-Math.PI / 2).setPosition(g.x, 0.13, g.z);
+            put(1, 0.55 + 0.4 * Math.sin(shared.uTime.value * 5), 0, WIDE * 2.5, WIDE * 2.5);
+          }
         }
       }
       for (const [i, q] of (s && s.state !== "over" ? s.nodes : []).entries()) {
@@ -177,7 +209,9 @@ export function createGigMarks(scene, shared) {
       }
       for (const g of gone) {
         at.makeRotationY(g.turn).setPosition(g.x + Math.cos(g.turn) * 1.4, GATE[1] / 2 + 0.1, g.z - Math.sin(g.turn) * 1.4);
-        put(0, 2 + g.age, 0, GATE[0] * (1 + g.age * 0.5), GATE[1] * (1 + g.age * 0.5));
+        const swell = s?.gig.blink ? EYE : 1 + g.age * 0.5;
+        if (s?.gig.blink) at.setPosition(g.x + Math.cos(g.turn) * 1.4 * EYE, (GATE[1] / 2) * EYE + 0.1, g.z - Math.sin(g.turn) * 1.4 * EYE);
+        put(s?.gig.blink ? 5 : 0, 2 + g.age, 0, GATE[0] * swell, GATE[1] * swell);
       }
       for (const r of s?.rockets ?? []) {
         if (r.age < 0) continue;

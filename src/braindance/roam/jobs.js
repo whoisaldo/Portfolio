@@ -1,9 +1,11 @@
 // src/braindance/roam/jobs.js: the gigs: something to do for everybody found.
 //
-// Eleven, each about a minute, each out of what driving here already is:
+// Twelve, each about a minute, each out of what driving here already is:
 //
 //   run     through a line of gates, on the clock: from Maine to Afterlife; and
-//           from Afterlife to David's block with something that must not be shaken
+//           from Afterlife to David's block with something that must not be shaken;
+//           and for Talia, up the avenue under Arasaka's eyes, which only miss
+//           whoever goes by them on the Sandevistan
 //   grab    for Kiwi: five places to be, in whatever order gets round them;
 //           and for D: the same with the city's screens, each D's once reached
 //   smash   for Dorio: into other people's cars, hard
@@ -26,6 +28,7 @@ export const GIGS = [
   { id: "across", stop: "h4", kind: "run", by: null, name: "Megabuilding H4", title: "Across town", pitch: "From David's door to the workshop's.", to: "workshop", start: [-1.85, -690, 0], limit: 72, medals: [42, 54] },
   { id: "lucy", stop: "roof", kind: "cruise", by: "lucy", name: "Lucy", title: "The long way home", pitch: "Once round the block. Under eighty. No hurry.", start: [1.85, -34, Math.PI], via: [[60, -179], [120, -90], [60, 1], [0, -44]], cap: 80 / 3.6, limit: 150, lives: 5, medals: [0, 2] },
   { id: "d", stop: "crossing", kind: "grab", by: "d", name: "D", title: "On every screen", pitch: "Six screens, once round the block. Take them.", start: [96, -0.85, -Math.PI / 2], nodes: [[52, 1], [0, -16], [0, -104], [48, -179], [120, -148], [120, -44]], screens: true, lost: "Signal lost", limit: 80, medals: [38, 52] },
+  { id: "talia", stop: "turf", kind: "run", by: "talia", name: "Talia Yang", title: "Do not blink", pitch: "Arasaka's eyes. Shift as you pass, or they see you.", to: "court", start: [-81.85, -44, 0], limit: 65, lives: 3, blink: true, lost: "Seen", medals: [32, 43] },
   { id: "delivery", stop: "afterlife", kind: "run", by: null, name: "Afterlife", title: "Do not shake it", pitch: "To Megabuilding H4. It goes off if you hit things.", to: "h4", start: [440, -250, 0], limit: 110, lives: 4, medals: [62, 82] },
   { id: "faraday", stop: "faraday", kind: "chase", by: "faraday", name: "Faraday", title: "Lose them", pitch: "Two riders want what is in your boot.", start: [100, -181, Math.PI / 2], limit: 120, lives: 6, waves: 3, medals: [55, 80] },
   { id: "smasher", stop: "court", kind: "rockets", by: "smasher", name: "Adam Smasher", title: "Get out alive", pitch: "He has rockets. Do not drive straight.", start: [-1.85, -470, 0], away: 330, limit: 60, lives: 3, medals: [19, 27] },
@@ -34,7 +37,7 @@ export const gigOf = (id) => GIGS.find((g) => g.id === id) ?? null;
 export const PAY = { gold: 5000, silver: 3000, bronze: 1500 };
 export const COUNT = 3; // seconds, the count in
 const GATE = 95; // metres between two gates
-const WIDE = 11; // metres from a gate's middle that is through it
+export const WIDE = 11; // metres from a gate's middle that is through it
 const CHAIN = 2.6; // seconds a chain is kept alive with nothing new
 export const MOST = 8; // times over, the most a chain is worth
 const FUSE = 1.25; // seconds from a rocket's mark to its landing
@@ -57,7 +60,7 @@ export function gatesOf(way) {
  *  `from` where rockets come from; `random` for where they land. */
 export function createJob(gig, { way = null, from = null, random = Math.random } = {}) {
   const gates = gig.kind === "run" || gig.kind === "cruise" ? gatesOf(way) : [];
-  const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, nodes: (gig.nodes ?? []).map(([x, z]) => ({ x, z, done: false })), smashed: 0, lifts: 0, hasty: 0, wave: 0, back: 0, rockets: [], result: null };
+  const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, nodes: (gig.nodes ?? []).map(([x, z]) => ({ x, z, done: false })), smashed: 0, lifts: 0, hasty: 0, near: false, wave: 0, back: 0, rockets: [], result: null };
   let next = 1.1;
   const end = (won, why) => {
     const value = gig.kind === "noise" ? Math.round(s.points) : gig.kind === "cruise" ? gig.lives - s.lives : s.time;
@@ -81,10 +84,11 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
      * by, `hit` whether it has just hit something hard and `wrecked` whether
      * that was somebody's car, `struck` how many blows the
      * bikers landed, `lost` whether they were shaken, `lifted` whether two of
-     * its wheels have just left the road. Gives back what
+     * its wheels have just left the road, `fast` whether the Sandevistan is
+     * on. Gives back what
      * happened, by name.
      */
-    frame(dt, { x, z, vx = 0, vz = 0, slip = 0, passed = 0, hit = false, wrecked = false, struck = 0, lost = false, lifted = false }) {
+    frame(dt, { x, z, vx = 0, vz = 0, slip = 0, passed = 0, hit = false, wrecked = false, struck = 0, lost = false, lifted = false, fast = false }) {
       const out = [];
       if (s.state === "over") return out;
       if (s.state === "count") {
@@ -124,12 +128,25 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
         if (s.left <= 0) return end(false, "All four down");
       } else if (gig.kind === "run") {
         const g = gates[s.gate];
-        if (Math.hypot(g.x - x, g.z - z) < WIDE) {
+        const under = Math.hypot(g.x - x, g.z - z) < WIDE;
+        // (An eye misses whoever is fast at any moment under it, and has seen
+        // whoever comes out the other side and was not.)
+        const missed = gig.blink && s.near && !under;
+        s.near = under;
+        if (gig.blink ? under && fast : under) {
           s.gate++;
+          s.near = false;
           out.push("gate");
+          if (s.gate === gates.length) return [...out, ...end(true, gig.blink ? "never seen" : "made it")];
+        }
+        if (missed) {
+          s.gate++;
+          s.lives--;
+          out.push("struck");
+          if (s.lives <= 0) return [...out, ...end(false, gig.lost)];
           if (s.gate === gates.length) return [...out, ...end(true, "made it")];
         }
-        if (gig.lives && hit) {
+        if (gig.lives && !gig.blink && hit) {
           s.lives--;
           out.push("struck");
           if (s.lives <= 0) return [...out, ...end(false, "Boom")];

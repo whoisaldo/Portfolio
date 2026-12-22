@@ -21,6 +21,7 @@ const GLYPHS = {
   R: [[[0, 0], [0, 6], [3, 6], [4, 5], [4, 3.4], [3, 2.4], [0, 2.4]], [[2, 2.4], [4, 0]]],
   S: [[[4, 6], [1, 6], [0, 5], [0, 4], [1, 3], [3, 3], [4, 2], [4, 1], [3, 0], [0, 0]]],
   T: [[[0, 6], [4, 6]], [[2, 6], [2, 0]]],
+  Z: [[[0, 6], [4, 6], [0, 0], [4, 0]]],
   Y: [[[0, 6], [2, 3], [4, 6]], [[2, 3.2], [2, 0]]],
   " ": [],
 };
@@ -28,15 +29,15 @@ const wideOf = (ch) => (ch === "I" ? 0 : ch === " " ? 1.6 : ch === "M" ? 4.6 : 4
 
 /** `text` centred on (x, y), its letters `tall` pixels high and the whole of
  *  it `wide`, drawn in `c`'s strokeStyle; `heavy` is a stroke in sixths of
- *  the height. */
-export function letter(c, text, x, y, wide, tall, heavy = 1.15) {
+ *  the height, and `line` what is drawn of it, if that is not all. */
+export function letter(c, text, x, y, wide, tall, heavy = 1.15, line_ = heavy) {
   const gap = heavy + 0.75;
   const total = [...text].reduce((s, ch) => s + wideOf(ch) + gap, -gap) + heavy;
   const [sx, sy] = [wide / total, tall / (6 + heavy)];
   c.save();
   c.translate(x - wide / 2 + (heavy / 2) * sx, y + (3 * sy));
   c.scale(sx, -sy);
-  c.lineWidth = heavy;
+  c.lineWidth = line_;
   c.lineJoin = "miter";
   c.miterLimit = 3;
   c.lineCap = "square";
