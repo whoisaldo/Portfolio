@@ -99,6 +99,10 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
         if (straight < 45 && !goal.fixed) lead.left = straight;
         else if (goal.fixed) lead.left = way.pts.length - 1 - i;
         lead.turn = straight < 45 && !goal.fixed ? null : now?.turn ?? null;
+        // The way goes off behind them, at the wheel: first they turn round.
+        const at = way?.pts[Math.min(i + 5, way.pts.length - 1)];
+        const off = at && Math.abs(Math.atan2(Math.sin(at.turn - who.heading), Math.cos(at.turn - who.heading)));
+        lead.behind = Boolean(at) && !afoot && off > (lead.behind ? 1.2 : 1.9);
         lead.at = [goal.at[0], goal.high, goal.at[1]];
       }
       bd.lead.shown = led;

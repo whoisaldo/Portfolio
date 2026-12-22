@@ -178,7 +178,7 @@ export default function Roam({ engineRef }) {
         ) : (
           <>
             <Keys keys={["W", "A", "S", "D"]} what={driving ? "Drive" : "Walk"} />
-            {driving && <Keys keys={["Space"]} what="Brake" />}
+            {driving && <Keys keys={["Space"]} what="Drift" />}
             <Keys keys={["Shift"]} what={driving ? ROAM.implant : "Run"} />
             {/* (One row: while Capri is along, V has the bikers' place.) */}
             {driving && (state.capri ? <Keys keys={["V"]} what={ROAM.capri} /> : <Keys keys={["B"]} what={ROAM.fight} />)}

@@ -64,12 +64,12 @@ export default function Guide({ engineRef }) {
         el.style.setProperty("--turn", `${angle}rad`);
       }
       const words = metres(lead.left);
-      const next = lead.turn ? `${lead.turn.side} in ${metres(lead.turn.in)}` : bd.goal === "roof" && lead.left < 60 ? ROAM.goUp : ROAM.ahead;
+      const next = lead.behind ? (bd.pad ? ROAM.turnRoundPad : ROAM.turnRound) : lead.turn ? `${lead.turn.side} in ${metres(lead.turn.in)}` : bd.goal === "roof" && lead.left < 60 ? ROAM.goUp : ROAM.ahead;
       if (said !== words + next) {
         said = words + next;
         if (far.current) far.current.textContent = words;
         if (way.current) way.current.textContent = `${words} · ${next}`;
-        arrow.current?.style.setProperty("--turn", lead.turn ? (lead.turn.side === "left" ? "-90deg" : "90deg") : "0deg");
+        arrow.current?.style.setProperty("--turn", lead.behind ? "180deg" : lead.turn ? (lead.turn.side === "left" ? "-90deg" : "90deg") : "0deg");
       }
     };
     raf = requestAnimationFrame(tick);

@@ -35,7 +35,7 @@ export const ROAM = {
   // The guide (leads.js, hud/Guide.jsx, hud/CityMap.jsx).
   find: "Find",
   goTo: "Go to",
-  ahead: "straight on",
+  ahead: "straight on", turnRound: "turn round, hold W and A", turnRoundPad: "turn round",
   goUp: "T goes up",
   mapTitle: "Night City",
   found: "found",
@@ -76,7 +76,7 @@ export const nextLight = (name) => LIGHTS[(LIGHTS.indexOf(name) + 1) % LIGHTS.le
 /** The controls list while roaming (the ? panel). */
 export const ROAM_CONTROLS = [
   { keys: ["W", "A", "S", "D"], what: "Drive or walk (the arrows too)" },
-  { keys: ["Space"], what: "Brake" },
+  { keys: ["Space"], what: "Drift, with the wheel over; slow, it turns you round" },
   { keys: ["Shift"], what: "Sandevistan, held at the wheel; run, on foot" },
   { keys: ["F"], what: "Get out of the car, or back in beside it" },
   { keys: ["B"], what: "Pick a fight with Roadworks, at the wheel" },
