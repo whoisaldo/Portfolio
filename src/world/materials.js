@@ -29,6 +29,7 @@
 //   surface  everything else: paint, concrete, metal, roofs, lit by the spill.
 import * as THREE from "three";
 import { COMMON, LAMPS, VERT_WORLD, VERT_WORLD_COLOR, WINDOWS } from "./glsl.js";
+import { CEL_GROUND } from "./cel-key.js";
 import { GROUND, VNOISE } from "./ground.js";
 import { KIND, KIND_SOURCE } from "./kinds.js";
 import { SHOP_ROOM, HALL, PLAZA_ROOMS } from "./interiors.js";
@@ -173,6 +174,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         ${COMMON}
         ${VNOISE}
         ${GROUND}
+        ${CEL_GROUND}
         ${MARKS}
         uniform vec3 uColor;
         uniform sampler2D uMap;
@@ -494,7 +496,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // from each pool of light and the dark between them is dark.
           float santo = santoAt(vWorld.xz) * uHaze;
           light += SODIUM * santo * (0.5 + 0.5 * up) * exp(-max(vWorld.y, 0.0) * 0.02) * 1.6 * mix(0.3, 1.0, smoothstep(0.02, 0.3, dot(spill, vec3(0.5, 0.4, 0.1))));
-          vec3 col = celLit(albedo, light, vWorld) + (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
+          vec3 col = ((uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0 ? celFloor(albedo, light, vWorld) : celLit(albedo, light, vWorld)) + (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
           // And at a grazing angle every edge holds a little of the haze
           // behind it, so a dark shape stands off the dark behind it.
           vec3 V = normalize(uCam - vWorld);
@@ -562,7 +564,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
                 float poolK = mix(1.0, smoothstep(0.06, 0.32, bl) * 1.5, freeEye());
                 if (water > 0.01) give = mix(give, (back * (bl / (0.5 * bl + 0.07)) * 1.3 * poolK + sky * mix(0.1, 0.55, santoAt(vWorld.xz))) * (0.25 + 0.75 * graze) * (0.9 + 0.2 * vnoise(vWorld.xz * 6.0 + uTime * 0.7)), water * water);
               }
-              col += give / (1.0 + 0.35 * max(give.r, max(give.g, give.b)));
+              col += give / (1.0 + 0.35 * max(give.r, max(give.g, give.b))) * (1.0 - uCel);
             }
           }
           col = cityFog(col, vWorld, 0.0);

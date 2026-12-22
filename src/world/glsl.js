@@ -122,8 +122,10 @@ export const COMMON = /* glsl */ `
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
     float v = max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
     vec3 paint = albedo / v * clamp(pow(v * 10.0, 0.35), 0.45, 2.0);
-    vec3 shade = CEL_FLOOR + vec3(0.0099, 0.0100, 0.0149) * mix(vec3(1.0), paint, 0.5);
-    vec3 base = CEL_FLOOR + vec3(0.0690, 0.0761, 0.1018) * paint;
+    // (Santo Domingo's dark is deep brown: #1a1009 and #3f2a18.)
+    float brown = key > 0.0 ? celSodium(world.xz) : 0.0;
+    vec3 shade = CEL_FLOOR + mix(vec3(0.0099, 0.0100, 0.0149), vec3(0.0110, 0.0050, 0.0010), brown) * mix(vec3(1.0), paint, 0.5);
+    vec3 base = CEL_FLOOR + mix(vec3(0.0690, 0.0761, 0.1018), vec3(0.0900, 0.0520, 0.0260), brown) * paint;
     vec3 lit = celHue(light);
     if (key == 1.0) lit = celKey(lit, world);
     lit *= paint;
@@ -329,14 +331,15 @@ export const COMMON = /* glsl */ `
   // As cel animation the air is not a gradient: what is near is clear of it,
   // and past that the city steps back in three flat layers, each further
   // toward the night's blue (#08294f on screen). What glows keeps more.
-  vec3 celAir(vec3 col, float dist, float emissive) {
+  // (Over Santo Domingo it is the sodium's, a brown dusk: #34200f.)
+  vec3 celAir(vec3 col, vec3 p, float dist, float emissive) {
     float k = dot(smoothstep(vec3(118.0, 205.0, 345.0), vec3(122.0, 212.0, 357.0), vec3(dist)), vec3(0.42, 0.30, 0.16));
-    return mix(col, vec3(0.0315, 0.0532, 0.0954), k * (1.0 - 0.35 * emissive));
+    return mix(col, mix(vec3(0.0315, 0.0532, 0.0954), vec3(0.0900, 0.0520, 0.0308), celSodium(p.xz)), k * (1.0 - 0.35 * emissive));
   }
   vec3 cityFog(vec3 col, vec3 p, float emissive) {
     vec3 d = p - uCam;
     float dist = length(d);
-    if (uCel > 0.0) return celAir(col, dist, emissive);
+    if (uCel > 0.0) return celAir(col, p, dist, emissive);
     // Santo Domingo's sodium air, as much of it as the look passes
     // through (three points along it, each by how low it is): read at the
     // far end alone, everything standing in the district was one orange

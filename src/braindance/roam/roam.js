@@ -26,7 +26,6 @@ import { createVehicle } from "./vehicle.js";
 import { createChase } from "./chase.js";
 import { createMarks } from "./marks.js";
 import { createSmoke } from "./smoke.js";
-import { createShade } from "./shade.js";
 import { createWalker, BODY } from "./walker.js";
 import { createYield } from "./yield.js";
 import { REST, larger, mergeInput } from "./analog.js";
@@ -145,13 +144,11 @@ export async function createRoam({ parts, world, reduced = false, city = { board
   const vehicle = createVehicle(withCars(true));
   const car = vehicle.car;
   const chase = createChase(nav, { reduced });
-  // What it leaves on the road: rubber, smoke (none with reduced motion)
-  // and its shadow.
+  // What it leaves on the road: rubber, and smoke (none with reduced motion).
   const marks = createMarks(parts.scene);
   const smoke = reduced ? null : createSmoke(parts.scene);
-  const shade = createShade(parts.scene);
   const showTracks = (shown) => {
-    for (const drawn of [marks, smoke, shade]) if (drawn) drawn.mesh.visible = shown;
+    for (const drawn of [marks, smoke]) if (drawn) drawn.mesh.visible = shown;
     marks.clear();
     smoke?.clear();
   };
@@ -367,7 +364,6 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       }
       marks.frame(step, car);
       smoke?.frame(step, car);
-      shade.frame(car, pose.position);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
       parts.car?.free(step, car);
       car.cut = false;
@@ -487,7 +483,6 @@ export async function createRoam({ parts, world, reduced = false, city = { board
       }
       marks.dispose();
       smoke?.dispose();
-      shade.dispose();
       on = false;
     },
   };

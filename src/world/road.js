@@ -26,15 +26,23 @@
 //                change its nature when the mirror is shed or was never on.
 //
 // Drawn as cel animation (uCel, glsl.js: the braindance) it is another road
-// altogether, CEL below: two flat tones of tar, hard-edged puddles with a
-// crisp stepped reflection in them, flat paint, and nothing photographic. It
-// is a define, so the page's road and the film's are the program they were.
+// altogether, CEL below: brushwork. Long dry strokes lie along the way the
+// road runs, in three flat values of one slate and a rare fourth in the
+// district's colour, over broad slow patches, with crisp paint on top. They
+// are quiet while the S4 stands and are drawn out up to four times as long
+// as it picks up speed (ROAD_SPEED), so the road does the moving. It is wet
+// in light alone: signs and lamps lie on it as flat brushed smears toward
+// the eye, and no picture of the street is in it, so no mirror is drawn
+// (world-scene.js). It is a define, so the page's road and the film's are
+// the program they were.
 //
 // The `wet` switch in env.js takes the water, the mirror and the rain away
 // together and leaves a dry, dark road.
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
-import { GROUND, VNOISE } from "./ground.js";
+import { CEL_GROUND } from "./cel-key.js";
+import { GROUND, STREETS, VNOISE } from "./ground.js";
+import { deckShare, DECK_Y } from "./mirror.js";
 
 // The mirror at full, as world-scene.js sets uReflectGain: its share of the
 // reflection is uReflectGain over this, the baked light's the rest.
@@ -55,7 +63,124 @@ export const MIRROR_UNIFORMS = {
   uMirrorY: { value: 0 },
 };
 
-export function createRoadMaterial(shared, { maps, reflection, paint = false, reduced = false }) {
+// What glows near the eye, as the painted road's smears: this many at once.
+const GLINTS = 18;
+const HEADLIGHT = new THREE.Color(0.86, 0.94, 1);
+const TAIL_LIGHT = new THREE.Color(1, 0.06, 0.12);
+
+/**
+ * The lights that lie on the painted road, chosen again each frame for where
+ * the eye is: the signs, the kit's lamps and the cars' own lamps that
+ * count most, each told to the shader as a line of the look (which way, how
+ * wide, from where to where along the road). A light's weight falls to
+ * nothing as others pass it, so none comes or goes at a stroke.
+ */
+export function createGlints(shared) {
+  const list = (make) => Array.from({ length: GLINTS }, make);
+  const uniforms = {
+    uGlints: { value: 0 },
+    // The way to it (x, z), half its width a metre of the way, its weight.
+    uGlintWay: { value: list(() => new THREE.Vector4()) },
+    // Where along the way its smear begins and ends, how much of a white-hot
+    // core it has, and a number of its own.
+    uGlintRun: { value: list(() => new THREE.Vector4()) },
+    uGlintHue: { value: list(() => new THREE.Color()) },
+  };
+  // The streets a point is in or fronts on, a bit each: only what stands on
+  // the eye's own street is seen in its road.
+  const streetsAt = (x, z, past) => STREETS.reduce((bits, [axis, c, a, b, half], i) => {
+    const [across, along] = axis === "z" ? [x, z] : [z, x];
+    return Math.abs(across - c) < half + 5 + past && along > a - 10 && along < b + 10 ? bits | (1 << i) : bits;
+  }, 0);
+  let shines = [];
+  let ready = 0;
+  let frame = -1;
+  let last = 0;
+  const found = [];
+  const add = (x, z, y0, y1, half, color, score, core, seed) => found.push({ x, z, y0, y1, half, color, score, core, seed });
+  return {
+    uniforms,
+    set(given) {
+      shines = given;
+    },
+    update(renderer, scene, camera) {
+      if (renderer.info.render.frame === frame) return;
+      frame = renderer.info.render.frame;
+      const eye = camera.position;
+      const floor = deckShare(eye) > 0.5 ? DECK_Y : 0;
+      const up = eye.y - floor;
+      const now = performance.now();
+      const k = 1 - Math.exp(-Math.min((now - last) / 1000, 0.1) * 5);
+      last = now;
+      for (; ready < shines.length; ready++) Object.assign(shines[ready], { on: streetsAt(shines[ready].x, shines[ready].z, 3), k: 0 });
+      found.length = 0;
+      const here = streetsAt(eye.x, eye.z, 0);
+      const e = camera.matrixWorld.elements;
+      const ahead = (x, z) => -(x - eye.x) * e[8] - (z - eye.z) * e[10] > -2;
+      for (let i = 0; i < shines.length; i++) {
+        const s = shines[i];
+        const dx = eye.x - s.x;
+        const dz = eye.z - s.z;
+        const far = Math.hypot(dx, dz);
+        if (far > 80 || s.y0 < floor) { s.k = 0; continue; }
+        s.k += ((here & s.on ? 1 : 0) - s.k) * k;
+        const facing = (dx * s.nx + dz * s.nz) / Math.max(far, 1);
+        if (s.k < 0.01 || facing < 0.05 || !ahead(s.x, s.z)) continue;
+        const half = s.half * Math.max(facing, 0.25);
+        add(s.x, s.z, s.y0 - floor, s.y1 - floor, Math.min(half, 1.6), s.color, s.k * Math.min(facing * 4, 1) * Math.min(half + 0.4, 1.6) * (1 - far / 80) * 10 / (10 + far), 0, i);
+      }
+      shared.uLamps.value.forEach((l, i) => {
+        const far = Math.hypot(l.x - eye.x, l.z - eye.z);
+        if (l.y > floor && far < 80 && ahead(l.x, l.z)) add(l.x, l.z, l.y - floor - 0.2, l.y - floor + 0.2, 0.3, shared.uLampColors.value[i], (1 - far / 80) * 9 / (10 + far), 0.5, i);
+      });
+      // (traffic.js keeps every car whose lamps are lit, near the eye, in one
+      // mesh: where it is, the way it faces as long as half its width, and
+      // how lit its nose and its tail are.)
+      const cars = scene.getObjectByName("pools")?.geometry;
+      const { aAt, aFwd, aMode } = cars?.attributes ?? {};
+      for (let i = 0; aAt && aFwd && aMode && i < Math.min(cars.instanceCount, aAt.count); i++) {
+        const fx = aFwd.getX(i);
+        const fz = aFwd.getZ(i);
+        const hw = Math.hypot(fx, fz) || 1;
+        const dx = eye.x - aAt.getX(i);
+        const dz = eye.z - aAt.getZ(i);
+        const far = Math.hypot(dx, dz);
+        if (far > 70 || Math.abs(aAt.getY(i) - floor) > 1) continue;
+        const facing = (dx * fx + dz * fz) / (hw * Math.max(far, 1));
+        const nose = facing > 0;
+        const lit = Math.min(nose ? aMode.getX(i) : aMode.getY(i), 1);
+        if (lit < 0.05 || Math.abs(facing) < 0.1) continue;
+        const reach = aMode.getW(i) * (nose ? 1 : -1);
+        for (const side of [-0.66, 0.66]) {
+          const x = aAt.getX(i) + (fx / hw) * reach + fz * side;
+          const z = aAt.getZ(i) + (fz / hw) * reach - fx * side;
+          if (ahead(x, z)) add(x, z, 0.5, 0.9, 0.17, nose ? HEADLIGHT : TAIL_LIGHT, lit * Math.min(Math.abs(facing) * 3, 1) * (1 - far / 70) * (nose ? 12 : 7) / (10 + far), nose ? 1 : 0.4, i + (side > 0 ? 0.5 : 0));
+        }
+      }
+      found.sort((a, b) => b.score - a.score);
+      const least = Math.max(found[GLINTS]?.score ?? 0, 0.02);
+      const n = Math.min(GLINTS, found.length);
+      uniforms.uGlints.value = up > 0.1 ? n : 0;
+      for (let i = 0; i < n; i++) {
+        const g = found[i];
+        const dx = g.x - eye.x;
+        const dz = g.z - eye.z;
+        const far = Math.max(Math.hypot(dx, dz), 0.1);
+        uniforms.uGlintWay.value[i].set(dx / far, dz / far, Math.max(g.half, 0.12) / far, Math.min(1, Math.max(0, g.score / least - 1) * 1.5));
+        // Where its head and its foot would stand in still water, and the wet
+        // draws that out toward the eye.
+        uniforms.uGlintRun.value[i].set((far * up) / (up + g.y1) * 0.62, Math.min((far * up) / (up + g.y0) * 1.06, far), g.core, g.seed % 97);
+        uniforms.uGlintHue.value[i].copy(g.color);
+      }
+    },
+  };
+}
+
+/** How far the painted road is drawn out by the S4's speed: 0 standing (and
+ *  everywhere the car is not being driven), 1 at full. car.js writes it. */
+export const ROAD_SPEED = { value: 0 };
+
+export function createRoadMaterial(shared, { maps, reflection, paint = false, reduced = false, glints = null }) {
   const uniforms = {
     ...shared,
     uMap: { value: maps.asphalt || null },
@@ -65,6 +190,8 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
     // (world-scene.js still writes the old baked streaks' gain each frame.)
     uStreakGain: { value: reflection ? 0.1 : 1.1 },
     ...MIRROR_UNIFORMS,
+    uRoadSpeed: ROAD_SPEED,
+    ...glints?.uniforms,
     uWet: { value: 1 },
     // The koi's reflection on the square holds where plaza-koi.js holds the
     // fish with reduced motion (its second 12).
@@ -107,6 +234,13 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
       uniform float uMirrorY;
       uniform float uWet;
       uniform float uKoiTime;
+      uniform float uRoadSpeed;
+      #if CEL == 1
+      uniform int uGlints;
+      uniform vec4 uGlintWay[${GLINTS}];
+      uniform vec4 uGlintRun[${GLINTS}];
+      uniform vec3 uGlintHue[${GLINTS}];
+      #endif
       varying vec3 vWorld;
       varying vec2 vUv;
       #if PAINT == 1
@@ -191,117 +325,131 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
       #endif
 
       #if CEL == 1
-      // How much of the ground at p is water: a field, over its brim where a
-      // puddle stands. Puddles lie along the street they are in, about three
-      // times as long as they are wide, a junction's along both at once, and
-      // more of them near the kerbs. (Every number of colour below is what
-      // the tone map and the grade bring out as the one beside it.)
-      float celPool(vec2 p, float zk) {
-        float bend = vnoise(p * 1.28 + 3.7) - 0.5;
-        float f = 0.0;
-        if (zk > 0.0) f += zk * (vnoise(vec2(p.x * 1.15 + bend * 0.5, p.y * 0.38 + bend * 0.25)) * 0.74 + vnoise(vec2(p.x * 2.7, p.y * 0.88) + 9.1) * 0.26);
-        if (zk < 1.0) f += (1.0 - zk) * (vnoise(vec2(p.x * 0.38 + bend * 0.25, p.y * 1.15 + bend * 0.5)) * 0.74 + vnoise(vec2(p.x * 0.88, p.y * 2.7) + 9.1) * 0.26);
-        return f;
+      ${CEL_GROUND}
+      // The painted road. (Every number of colour below is what the tone map
+      // and the grade bring out as the one beside it.)
+      float celCut(float d, float px) { return clamp(0.5 - d / max(px, 1e-4), 0.0, 1.0); }
+      // One sheet of brush strokes: rows w metres wide over q (metres along
+      // the road, metres across it), each cut into lengths of about L with a
+      // stroke lying in keep of them, thickest a little past where it was
+      // set down and breaking up into bristles at both ends. grow draws them
+      // out from nothing. How much of a stroke is at q; past what a pixel
+      // can show, the sheet's own mean.
+      float celStrokes(vec2 q, vec2 px, float w, float L, float keep, float grow, float seed) {
+        float r = q.y / w + seed * 3.7;
+        float row = floor(r);
+        float fy = r - row;
+        float h0 = hash12(vec2(row, seed));
+        float len = L * (0.6 + 0.8 * h0);
+        float x = q.x / len + h0 * 37.0;
+        float cell = floor(x);
+        float h = hash12(vec2(cell + seed * 13.0, row));
+        float mean = keep * 0.42 * grow;
+        float lost = smoothstep(0.3, 1.1, px.y / w);
+        if (lost >= 1.0 || h > keep || grow <= 0.0) return mean * lost;
+        float h1 = fract(h * 91.7 + h0);
+        float h2 = fract(h1 * 57.3 + 0.13);
+        float half_ = (0.3 + 0.18 * h1) * grow;
+        float t = (x - cell - 0.5 - (h2 - 0.5) * (1.0 - 2.0 * half_)) / half_;
+        // Seven bristles to a stroke, each let go of the road at its own place.
+        float hair = hash12(vec2(floor(fy * 7.0) + row * 7.0, h * 311.0));
+        float wide = 0.5 * (0.45 + 0.55 * h2) * (1.0 - 0.7 * t * t);
+        float ends = (abs(t) - 1.0 + 0.5 * hair) * half_ * len;
+        return mix(celCut((abs(fy - 0.5) - wide) * w, px.y) * celCut(ends, px.x), mean, lost);
       }
       void main() {
         vec2 p = vWorld.xz;
-        vec3 toEye = uCam - vWorld;
-        float dist = length(toEye);
-        vec3 V = toEye / dist;
-
-        // Where this is in its street, or on the deck and its ramp over them.
+        // Which way the road runs here: a junction is its longer road's, cut
+        // from the other's with a ragged edge; the deck runs along x, its
+        // ramp along z.
         vec4 se;
         vec4 sf = streetAt(p, se);
-        float grade = step(vWorld.y, 0.3);
-        float zk = smoothstep(-0.5, 1.5, sf.x);
-        float inJ = smoothstep(0.0, 1.5, min(sf.x, sf.y));
-        float kerbIn = mix(max(max(sf.x, sf.y), 0.0), 6.0, inJ);
-        if (grade < 0.5) {
-          bool ramp = p.y < -84.6;
-          zk = ramp ? 1.0 : 0.0;
-          kerbIn = max(ramp ? min(-75.4 - p.x, p.x + 83.7) : min(p.y + 84.6, -76.3 - p.y), 0.0);
+        float rag = 0.7 * (hash12(floor(p / 0.16)) - 0.5) + 1.2 * (vnoise(p * 0.7) - 0.5);
+        bool zLonger = p.x < 60.0 || p.y < -300.0;
+        bool alongZ = zLonger ? sf.x > rag - 0.3 || sf.y < -50.0 : sf.y < rag - 0.3 && sf.x > -50.0;
+        if (vWorld.y > 0.3) alongZ = p.y < -84.6;
+        vec2 q = alongZ ? p.yx : p;
+        vec2 pxs = fwidth(p);
+        vec2 px = alongZ ? pxs.yx : pxs;
+        float go = uRoadSpeed;
+
+        // The district's colour, and how far this is into Santo Domingo.
+        vec3 flat_;
+        vec3 ink4;
+        celPlace(p, 0.0, flat_, ink4);
+        float brown = celSodium(p);
+
+        // Broad slow patches, base and second, long down the road, their
+        // edges dragged out by the brush.
+        float drag = hash12(vec2(floor(q.y / 0.11), floor(q.x / 5.0 + hash12(vec2(floor(q.y / 0.11), 3.0)) * 9.0)));
+        float patch_ = vnoise(vec2(q.x * 0.05, q.y * 0.3) + 4.0) * 0.7 + vnoise(vec2(q.x * 0.02, q.y * 0.13) + 11.0) * 0.3 - 0.5
+          + (drag - 0.5) * 0.12 * (1.0 - smoothstep(0.04, 0.12, px.y));
+        float body = clamp(patch_ / max(fwidth(patch_) * 0.7, 1e-4) + 0.5, 0.0, 1.0);
+        // Over them the strokes, in the value the patch is not, and the third
+        // here and there on top. At speed the short ones thin out and long
+        // ones are drawn over them, four times the length: none slides.
+        float thin = 1.0 - 0.65 * go;
+        float over = celStrokes(q, px, 0.35, 12.0, 0.4 * thin, 1.0, 1.0);
+        over = max(over, celStrokes(q, px, 0.13, 7.0, 0.2 * thin, 1.0, 2.0));
+        float third = celStrokes(q, px, 0.19, 9.0, 0.12 * thin, 1.0, 3.0);
+        if (go > 0.0) {
+          over = max(over, celStrokes(q, px, 0.26, 46.0, 0.6, go, 4.0));
+          third = max(third, celStrokes(q, px, 0.17, 38.0, 0.5, go, 5.0));
+          third = max(third, celStrokes(q, px, 0.09, 26.0, 0.4, go, 7.0));
         }
+        float fourth = celStrokes(q, px, 0.31, 13.0, 0.045, 1.0, 6.0);
+        if (go > 0.0) fourth = max(fourth, celStrokes(q, px, 0.14, 40.0, 0.22, go, 8.0));
+        // #10141f, #1a2130, #2a3346; in Santo Domingo #14100c, #241a12, #3a2918.
+        vec3 v1 = mix(vec3(0.0384, 0.0384, 0.0427), vec3(0.0304, 0.0256, 0.0219), brown);
+        vec3 v2 = mix(vec3(0.0525, 0.0553, 0.0655), vec3(0.0510, 0.0397, 0.0323), brown);
+        vec3 v3 = mix(vec3(0.0744, 0.0814, 0.1012), vec3(0.0837, 0.0614, 0.0445), brown);
+        float value = mix(body, 1.0 - body, over);
+        // (Standing still, half of that.)
+        float loud = mix(0.5, 1.0, go);
+        vec3 col = mix(v1, v2, mix(0.4, value, mix(0.65, 1.0, go)));
+        // (And at full speed the third is two steps paler: #46546f.)
+        col = mix(col, v3 * (1.0 + 0.9 * go), third * loud);
+        // The rare fourth is the district's own, and a little of it is in all.
+        col = mix(col, ink4, max(fourth * mix(0.6, 1.0, go), 0.1));
 
-        // The tar: two flat tones in patches a few strides across.
-        float patch_ = vnoise(mat2(0.8, -0.6, 0.6, 0.8) * p * 0.15 + 4.0) - 0.5;
-        float pw = max(fwidth(patch_), 1e-5);
-        // #121722, #1b2230
-        vec3 col = mix(vec3(0.0412, 0.0419, 0.0467), vec3(0.0538, 0.0568, 0.0662), clamp(patch_ / pw + 0.5, 0.0, 1.0));
-
-        // The water on it. (Far off a puddle is less than a pixel deep on
-        // the screen, and the road is a third water.)
-        float brim = mix(0.51, 0.615, smoothstep(0.3, 4.5, kerbIn));
-        float level = celPool(p, zk) - brim;
-        vec2 slope = vec2(dFdx(level), dFdy(level));
-        float lw = max(length(slope), 1e-5);
-        float deep = level / lw;
-        float finer = smoothstep(0.1, 0.35, lw);
-        float water = mix(clamp(deep + 0.5, 0.0, 1.0), 0.33, finer) * uWet;
         #if PAINT == 1
         // The plaza's square and its terraces are stone, wet as the street is.
         float stone = step(44.0, p.x) * step(p.x, 134.0) * step(-330.0, p.y) * step(p.y, -180.0)
           * max(smoothstep(0.15, 0.7, abs(vWorld.y)), step(47.5, p.x) * step(p.x, 108.5) * step(-264.5, p.y) * step(p.y, -189.5));
-        // Lane lines pale (#c3cad8); what is painted yellow, the crossings
-        // and the edge lines, #e0a01e; the walk figure's green.
+        // Lane lines white (#e3e8f2); what is painted yellow, the crossings
+        // and the edge lines, #e6ab22; the walk figure's green.
         float span = max(vPaint.r, max(vPaint.g, vPaint.b)) - min(vPaint.r, min(vPaint.g, vPaint.b));
-        vec3 paint = span < 0.25 ? vec3(0.5380, 0.5798, 0.6538) : (vPaint.r > vPaint.g ? vec3(0.6503, 0.3767, 0.0903) : vec3(0.0700, 0.4400, 0.2200));
-        col = stone > 0.5 ? celLit(vPaint, vec3(0.13) + spillGround(vWorld) * 1.6, vWorld) : paint;
-        // (Water lies over paint thinner than over tar.)
-        water *= stone > 0.5 ? 1.0 : 0.45;
+        vec3 paint = span < 0.25 ? vec3(0.7693, 0.8326, 0.9235) : (vPaint.r > vPaint.g ? vec3(0.6994, 0.4231, 0.0974) : vec3(0.0700, 0.4400, 0.2200));
+        col = stone > 0.5 ? celFloor(vPaint, vec3(0.13) + spillGround(vWorld) * 1.6, vWorld) : paint;
         #endif
 
-        // What the wet gives back.
-        vec3 R = vec3(-V.x, V.y, -V.z);
-        vec3 sharp = vec3(0.0);
-        vec3 soft = vec3(0.0);
-        vec3 smear = vec3(0.0);
-        float mk = 0.0;
-        #if MIRROR == 1
-        mk = uReflectOn * clamp(uReflectGain / ${MIRROR_FULL.toFixed(1)}, 0.0, 1.0) * (1.0 - smoothstep(0.15, 0.7, abs(vWorld.y - uMirrorY)));
-        if (mk > 0.001) {
-          vec4 a = uReflectMatrix * vec4(R, 0.0);
-          vec4 b = uReflectMatrix[1];
-          if (water > 0.01) sharp = textureLod(uReflect, a.xy / a.w, 0.0).rgb;
-          // A lamp, a headlight or a tail lamp (what the mirror's alpha
-          // counts past one: traffic.js, shafts.js) is drawn out down the
-          // road toward the eye; everything else is a breath of its colour.
-          if (water < 0.99) {
-            float low = max(-0.15, 0.012 - R.y);
-            for (int i = 0; i < 6; i++) {
-              float t = (float(i) + 0.5) / 6.0;
-              vec4 s = textureLod(uReflect, (a.xy + b.xy * mix(0.015, low, t)) / (a.w + b.w * mix(0.015, low, t)), 3.6);
-              soft += s.rgb / 6.0;
-              smear += s.rgb * clamp(s.a - 1.0, 0.0, 1.0) * (1.0 - t) / 3.0;
-            }
-          }
-        }
+        // The wet: light and no picture. Each light ahead is a smear down the
+        // road toward the eye, upright on the screen, in two flat bands and a
+        // third where the light is a lamp, broken over the strokes, and at
+        // both ends let go of a bristle at a time.
+        float wetK = uWet;
+        #if PAINT == 1
+        wetK *= stone > 0.5 ? 0.0 : 0.4;
         #endif
-        if (mk < 0.999) {
-          // No mirror: the baked light along the ray.
-          vec3 baked = tame(spillReflect(vWorld, R) * 0.3, 0.7);
-          sharp = mix(baked, sharp, mk);
-          soft = mix(baked, soft, mk);
-        }
-        soft *= mk;
-        smear *= mk;
-        #if PAINT == 0
-        col += min(soft, vec3(1.0)) * 0.03 * uWet;
-        #endif
-        col += smear / (1.0 + max(smear.r, max(smear.g, smear.b))) * 0.8 * uWet;
-
-        // In a puddle the street upside down, crisp, in four flat steps over
-        // the night's blue (#0d2c55), and its far shore a thin lit line
-        // (#3a4a66) one pixel wide.
-        if (water > 0.0) {
-          float v = max(sharp.r, max(sharp.g, sharp.b));
-          float x = min(sqrt(v * 0.9), 1.0) * 4.0;
-          float xw = clamp(fwidth(x) * 0.7, 0.02, 0.5);
-          float q = (floor(x) + smoothstep(0.5 - xw, 0.5 + xw, fract(x))) * 0.25;
-          vec3 night = vec3(0.0386, 0.0609, 0.1095);
-          vec3 pool = mix(night, max(sharp / max(v, 1e-3) * q * q, night), 0.8);
-          col = mix(col, pool, water);
-          float shore = clamp(1.25 - abs(deep - 0.6), 0.0, 1.0) * smoothstep(0.1, -0.1, slope.y / lw) * (1.0 - smoothstep(0.03, 0.1, lw));
-          col = mix(col, max(col, vec3(0.0991, 0.1193, 0.1627)), shore * uWet);
+        vec2 g = p - uCam.xz;
+        for (int i = 0; i < ${GLINTS}; i++) {
+          if (i >= uGlints) break;
+          vec4 way = uGlintWay[i];
+          vec4 run = uGlintRun[i];
+          float t = dot(g, way.xy);
+          if (t < run.x || t > run.y) continue;
+          float u = dot(g, vec2(-way.y, way.x)) / (t * way.z);
+          if (abs(u) > 1.0) continue;
+          float s = (t - run.x) / (run.y - run.x);
+          // (Two hands of bristles: broad ones and hairs, pointed.)
+          float a = vnoise(vec2(u * 5.0 + 9.0, run.w));
+          float b = vnoise(vec2(u * 17.0 + 40.0, run.w + 31.0));
+          float lead = 0.75 * a + 0.35 * b;
+          float outer = step(0.62 * lead, s) * step(s, 1.0 - 0.22 * (1.0 - a)) * step(abs(u), 0.7 + 0.3 * vnoise(vec2(t * 1.7, run.w)));
+          float inner = step(0.2 + 0.62 * lead, s) * step(s, 0.95 - 0.25 * b) * step(abs(u), 0.42 + 0.25 * vnoise(vec2(t * 2.3, run.w + 5.0)));
+          float core = run.z * step(0.55 + 0.35 * lead, s) * step(s, 0.98) * step(abs(u), 0.4);
+          vec3 hue = celKey(celHue(uGlintHue[i]), vWorld);
+          col += hue * (0.06 * outer + (0.17 * inner + 0.5 * core) * (1.0 - 0.6 * over)) * way.w * wetK;
         }
 
         col = cityFog(col, vWorld, 0.35);
@@ -795,6 +943,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
     `,
   });
   material.name = "asphalt";
+  if (glints) material.onBeforeRender = (renderer, scene, camera) => glints.update(renderer, scene, camera);
   return {
     material,
     uniforms,

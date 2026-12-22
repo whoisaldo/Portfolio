@@ -939,6 +939,10 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
   // 1,0 and 0,1, the way it faces, and its cell), for the floors that trace
   // a sign's reflection (src/world/wet.js).
   let indexBase = 0;
+  // Every face as a light over the road, a streamed district's too: its
+  // middle, how high its foot and its head are, the way it faces, half its
+  // width and its colour (road.js, the painted road's smears).
+  const shines = [];
   // (load: a few faces a step, for a district's faces built once the city
   // is live; build runs it straight through.)
   function* buildSteps(faces) {
@@ -1006,6 +1010,9 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
           turn: spec.turn ?? 0,
           sign: [index, spec.flicker && !reduced ? 1 : 0],
         });
+        const { u, v, color } = frames[frames.length - 1];
+        const end = o.clone().add(u).add(v);
+        shines.push({ x: (o.x + end.x) / 2, z: (o.z + end.z) / 2, y0: Math.min(o.y, end.y), y1: Math.max(o.y, end.y), nx: normal.x, nz: normal.z, half: Math.hypot(u.x, u.z) / 2, color });
       }
       g.setAttribute("position", new THREE.BufferAttribute(P, 3));
       g.setAttribute("normal", new THREE.BufferAttribute(N, 3));
@@ -1102,6 +1109,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
     texture,
     sources,
     frames,
+    shines,
     // (What dealStreet dealt, every standard face of every pack: for checks.)
     dealt,
     /** More faces on the same atlas and material (a streamed district's):
