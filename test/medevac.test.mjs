@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { TRAIN_ROUND, trainAt, trainClock } from "../src/world/ncart.js";
-import { traumaAt } from "../src/world/trauma.js";
+import { medevacAt } from "../src/world/medevac.js";
 
 const flights = () => {
   const seen = [];
   for (let c = 0; c < TRAIN_ROUND * 2; c += 0.1) {
-    const at = traumaAt(c, {});
+    const at = medevacAt(c, {});
     if (at) seen.push({ c, call: c + 1 > TRAIN_ROUND, ...at });
   }
   return seen;
@@ -24,7 +24,7 @@ test("the flyer drifts beside the train, the same way, then clears the girder", 
   for (const f of pass) if (f.z < -73 && f.z > -87) assert.ok(f.y > 27, `into the girder at ${f.t}`);
 });
 
-test("on its other round it stands on the plaza, still, with its jets out", () => {
+test("on its other round it stands on the plaza, still, with its fans still", () => {
   const down = flights().filter((f) => f.call && f.t > 20 && f.t < 39);
   assert.ok(down.length > 100);
   for (const f of down) assert.ok(Math.abs(f.y - 2.5) < 0.02 && f.push < 0.01 && Math.abs(f.pitch) < 0.01);

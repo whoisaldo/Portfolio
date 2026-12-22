@@ -358,7 +358,7 @@ const LEG = (LINE.x1 - LINE.x0 + BODY + NOSE * 2) / SPEED + REST;
 /** Seconds from one crossing to the next one the same way. */
 export const TRAIN_ROUND = 2 * LEG;
 /** The train's own second at the city's `clock` (0: about to set off along
- *  +x). What shares its scene keeps the same one (trauma.js). */
+ *  +x). What shares its scene keeps the same one (medevac.js). */
 export const trainClock = (clock) => clock - 5;
 
 /** Where the train's middle is at `clock`, or null while it is out of
