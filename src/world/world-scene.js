@@ -38,6 +38,8 @@ import { createMegabuilding } from "./megabuilding.js";
 import { createTrauma } from "./trauma.js";
 import { createHeroes } from "./heroes.js";
 import { createCrew, createFaraday } from "./crew.js";
+import { createNcpd } from "./ncpd.js";
+import { createArasaka } from "./arasaka.js";
 import { createStreetScreens } from "./street-screens.js";
 import { createCrowd } from "./crowd.js";
 import { figuresAhead } from "./crowd-people.js";
@@ -318,6 +320,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let heroes = null;
   let crew = null;
   let faraday = null;
+  let ncpd = null;
+  let arasaka = null;
   let streetScreens = null;
   let cover = null;
   // Night, day and dusk (daylight.js): the drawn city's alone.
@@ -513,6 +517,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (tier === "high" && cel) crew = createCrew(scene, shared, { reduced });
     // Faraday, on the plaza, by his car.
     if (tier === "high" && cel) faraday = createFaraday(scene, shared, { reduced });
+    // The NCPD, at the foot of Arasaka's court.
+    if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // And Arasaka's name over the court's doors, and the tower's face.
+    if (tier === "high" && cel) arasaka = createArasaka(scene, shared, { reflectLayer: REFLECT_LAYER });
     // The show's screens under the deck, its posters, and the corner bar.
     if (tier === "high") streetScreens = createStreetScreens(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     await maybeYield();
@@ -1162,6 +1170,9 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     heroes?.update();
     crew?.update();
     faraday?.update();
+    // (Once the court they stand in is: before that it is a hole.)
+    ncpd?.update(packsIn.includes("canyon"));
+    arasaka?.update(packsIn.includes("canyon"));
     traffic?.update(flow, env.traffic);
     city?.boards.update(dt, activeBoard());
     city?.towers.update(dt, activeTowers());
@@ -2823,6 +2834,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     heroes?.dispose();
     crew?.dispose();
     faraday?.dispose();
+    ncpd?.dispose();
+    arasaka?.dispose();
     streetScreens?.dispose();
     crowd?.dispose();
     steam?.dispose();

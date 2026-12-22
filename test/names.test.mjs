@@ -21,11 +21,15 @@ const NAMES = {
   "src/braindance/roam/capri.js": ["Capri, along for the ride"],
   "src/data/braindance.js": ['what: "Up to David and Lucy"'],
   "src/braindance/roam/words.js": ['capri: "Capri"', 'implant: "Sandevistan"', '"Sandevistan, held at the wheel'],
-  "src/braindance/roam/roam.js": ['"Megabuilding H4"', "Maine, Dorio, Rebecca, Kiwi and Pilar, outside Jacked and Coke"],
+  "src/braindance/roam/roam.js": ['"Megabuilding H4"', "Maine, Dorio, Rebecca, Kiwi and Pilar, outside Jacked and Coke", '"Faraday"', "The Night City Police Department, at the foot of Arasaka Tower"],
   "src/world/ads.js": ['"NICOLA"', '"kiroshi", "nicola"'],
+  "src/world/ncpd.js": ["the NCPD, the Night City Police Department", '["NIGHT CITY"', '["POLICE"', '["DEPARTMENT"', "export function createNcpd"],
+  "src/world/ncpd-letters.js": ["NCPD, as the show letters it"],
+  "src/world/traffic-cel.js": ["The NCPD's, as the ones at its post are"],
+  "src/world/arasaka.js": ['letter(c, "ARASAKA"', "export function createArasaka"],
   "src/data/world.js": ['"KIROSHI"', '"NICOLA"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
 };
-const HOOKS = ["createCrew(scene", "createFaraday(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
+const HOOKS = ["createNcpd(scene", "createArasaka(scene", "createCrew(scene", "createFaraday(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
 
 for (const [file, names] of Object.entries(NAMES)) {
   test(`${file} keeps its names`, async () => {

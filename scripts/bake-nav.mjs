@@ -27,6 +27,7 @@ import { NEED, blockOf, packNav, trimNav } from "../src/braindance/roam/nav-pack
 import { SCREEN_SOLIDS } from "../src/world/street-places.js";
 import { JACKED_SOLIDS } from "../src/world/jacked.js";
 import { CREW_SOLIDS } from "../src/world/crew-places.js";
+import { NCPD_SOLIDS } from "../src/world/ncpd-places.js";
 
 const WORLD = "public/scenes/world";
 export const NAV_FILE = `${WORLD}/nav.bin.gz`;
@@ -123,7 +124,7 @@ function solidBoxes(file, solids) {
     seen.add(String(box));
   }
   // And what the page builds itself: the screens under the deck, the corner bar.
-  boxes.push(...[...SCREEN_SOLIDS, ...JACKED_SOLIDS, ...CREW_SOLIDS].map(flat));
+  boxes.push(...[...SCREEN_SOLIDS, ...JACKED_SOLIDS, ...CREW_SOLIDS, ...NCPD_SOLIDS].map(flat));
   return { boxes: Float32Array.from([...boxes, S6].flat()), seals: Float32Array.from(file.boxes.filter((b) => b.kind === "building").flatMap(flat)) };
 }
 

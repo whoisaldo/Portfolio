@@ -10,12 +10,14 @@
 // compiles it in (CEL) and has everything else.
 import * as THREE from "three";
 import { pot } from "./cel-paint.js";
+import { NCPD_GLSL } from "./ncpd-letters.js";
 
 // Near black in five of sixteen, dark olive, oxblood, slate and navy in
 // most of the rest, and four that are loud.
 const PAINTS = ["#12141f", "#d01a7c", "#2e3320", "#15121c", "#4c131d", "#10172a", "#12918c", "#3c4254", "#14161f", "#253a2c", "#6d24ae", "#1c2658", "#17141d", "#ddd6be", "#5e1a22", "#c9481a"];
 export const CEL_PAINTS = PAINTS.map(pot);
 export const CEL_TAXI = pot("#f4dc0c");
+export const CEL_NCPD = pot("#dfeae6");
 
 // How each kind is squared up, in metres: its nose and its boot lifted, its
 // windscreen and its back glass stood more upright.
@@ -100,6 +102,7 @@ export const CEL_CAR_VERTEX_HEAD = /* glsl */ `
       }
 `;
 export const CEL_CAR_FRAGMENT_HEAD = /* glsl */ `
+      ${NCPD_GLSL}
       varying vec3 vAt;
       varying vec3 vAcross;
       varying vec3 vAlong;
@@ -138,7 +141,7 @@ export const CEL_CAR = /* glsl */ `
         float value = dot(vBody, vec3(0.2126, 0.7152, 0.0722));
         bool black = value < 0.047 && uBus < 0.5;
         bool dark = value < 0.115 && uBus < 0.5;
-        vec3 trim = dark ? (tag != 1 && (value > 0.047 || vBody.b > vBody.r * 1.01) ? ${c("#b8982e")} : ${c("#8f88bd")}) : vBody.b > 0.45 ? ${c("#d8267e")} : ${c("#0b0d24")};
+        vec3 trim = tag == 1 ? ${c("#1b222e")} : dark ? (tag != 1 && (value > 0.047 || vBody.b > vBody.r * 1.01) ? ${c("#b8982e")} : ${c("#8f88bd")}) : vBody.b > 0.45 ? ${c("#d8267e")} : ${c("#0b0d24")};
         // One light a car: down from over the side the street is brighter
         // on, and a little from the eye.
         vec2 across = normalize(vAcross.xz);
@@ -157,9 +160,16 @@ export const CEL_CAR = /* glsl */ `
         if (k == 0) {
           vec3 body = vBody;
           if (tag == 1) {
-            float door = step(0.3, vLocal.y) * step(vLocal.y, 0.68) * step(abs(vLocal.z), 1.25);
-            body = mix(${c("#1a1d2c")}, ${c("#e8ecf4")}, door);
-            body = mix(body, ${c("#2458c8")}, door * flank * step(abs(vLocal.y - 0.5), 0.05));
+            // The NCPD's, as the ones at its post are (ncpd.js): white over
+            // black, a panel of teal on the doors, the name on that, on the
+            // bonnet and on the boot.
+            float side = -sign(vLocal.x);
+            float panel = max(abs(vLocal.z + 0.04) + abs(vLocal.y - 0.56) * 0.55 - 0.98, abs(vLocal.y - 0.56) - 0.155);
+            body = mix(body, ${c("#1b222e")}, step(vLocal.y, 0.36));
+            body = mix(body, ${c("#1f7f80")}, flank * clamp(0.5 - panel / (aaY + aaZ), 0.0, 1.0));
+            body = mix(body, ${c("#c4fff4")}, flank * ncpdInk(vec2((vLocal.z + 0.04) * side, vLocal.y - 0.56) / 0.22));
+            float up = step(0.6, nl.y) * step(vLocal.y, uSeam.w + 0.12);
+            body = mix(body, ${c("#18222e")}, up * max(ncpdInk(vec2(vLocal.x, 1.5 - vLocal.z) / 0.28), ncpdInk(vec2(-vLocal.x, vLocal.z + 1.9) / 0.24)));
           }
           if (tag == 2) {
             float check = step(abs(vLocal.y - 0.72), 0.045) * flank * step(abs(vLocal.z), 1.6);

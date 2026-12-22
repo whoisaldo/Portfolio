@@ -31,7 +31,7 @@ import { createObject as createBaseCar, KINDS as BASE_KINDS } from "./traffic-ca
 import { createObject as createShowCar, KINDS as SHOW_KINDS } from "./traffic-cars-nc.js";
 import { nearBody, NEAR_KINDS } from "./traffic-near-build.js";
 import { createNetwork, roadVents } from "./traffic-net.js";
-import { CEL_CAR, CEL_CAR_FRAGMENT_HEAD, CEL_CAR_VERTEX_HEAD, CEL_PAINTS, CEL_SHADE, CEL_SHADE_HEAD, CEL_TAXI, squaredLamp, squareOf, withRim } from "./traffic-cel.js";
+import { CEL_CAR, CEL_CAR_FRAGMENT_HEAD, CEL_CAR_VERTEX_HEAD, CEL_NCPD, CEL_PAINTS, CEL_SHADE, CEL_SHADE_HEAD, CEL_TAXI, squaredLamp, squareOf, withRim } from "./traffic-cel.js";
 import { createStanding, dealer, wardrobe, KINDS as CAR_KINDS, BIKES, FIXED, TAG } from "./traffic-park.js";
 import { creased, coarse, drum, joined } from "./traffic-lod.js";
 import { createCraft, craftAt, padAt, PAD_STANDING, CRAFT } from "./traffic-sky.js";
@@ -1476,6 +1476,7 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
   for (const x of slots) {
     x.paint = new THREE.Color(x.body);
     if (cel) x.lidOf ? x.paint.copy(x.lidOf.paint) : x.paint.setRGB(...(x.tag === TAG.taxi ? CEL_TAXI : CEL_PAINTS[celPaint()]));
+    if (cel && x.tag === TAG.patrol) x.paint.setRGB(...CEL_NCPD);
     x.neon = new THREE.Color(x.accent);
     // A taxi waits and a patrol car stands with their lamps on; the rest of
     // the parked are dark.

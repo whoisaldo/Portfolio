@@ -11,8 +11,10 @@ import { ball, box, fingers, head, limb, sheet, spike, wrap } from "./heroes-mod
 
 export const WHO = ["maine", "dorio", "rebecca", "kiwi", "pilar"];
 const LIMBS = ["still", "torso", "head", "right", "left"];
-/** And one who is not of the crew, with his car (faraday.js). */
-export const ALL = [...WHO, "faraday"];
+/** The police at their post on the avenue (ncpd.js). */
+export const POLICE = ["waver", "rifle", "talker", "radio", "watcher"];
+/** And those who are not of the crew: Faraday with his car, and the police. */
+export const ALL = [...WHO, "faraday", ...POLICE];
 export const PARTS = ALL.flatMap((who) => LIMBS.map((l) => `${who}_${l}`));
 const P = Object.fromEntries(PARTS.map((p, i) => [p, i]));
 export const KINDS = [
@@ -22,11 +24,12 @@ export const KINDS = [
   "COAT", "QUILT", "PINK", "CYAN", "GLOVE", "ROUGE", "MAROON", "LEGGING", "GOLD", "PATTERN", "OLIVE",
   "BLACK", "LIME", "GUN", "CRATE",
   "FACE_F", "SKIN_F", "GREY_HAIR", "RED_COAT", "LAPEL", "SHIRT", "CAR", "GLASS", "DOOR", "TAIL", "TYRE", "RING", "DRUM", "POOL",
+  "FACE_1", "FACE_2", "FACE_3", "SKIN_1", "SKIN_2", "SKIN_3", "HELMET", "ARMOUR", "SLEEVE", "SLACKS", "KIT", "RIFLE", "WAND",
 ];
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 
 /** The chin of each, and the joints its parts turn about. */
-export const HEADS = { maine: [0, 1.8, 0.05], dorio: [0, 1.73, 0.03], rebecca: [0, 1.52, 0.03], kiwi: [0, 1.5, 0.03], pilar: [0, 1.76, 0.05], faraday: [0, 1.62, 0.04] };
+export const HEADS = { maine: [0, 1.8, 0.05], dorio: [0, 1.73, 0.03], rebecca: [0, 1.52, 0.03], kiwi: [0, 1.5, 0.03], pilar: [0, 1.76, 0.05], faraday: [0, 1.62, 0.04], ...Object.fromEntries(POLICE.map((who) => [who, [0, 1.56, 0.035]])) };
 export const JOINTS = {
   maine: { torso: [0, 1.08, 0], head: [0, 1.8, 0], right: [-0.33, 1.62, 0], left: [0.33, 1.62, 0] },
   dorio: { torso: [0, 1.02, 0], head: [0, 1.72, 0], right: [-0.26, 1.54, 0], left: [0.26, 1.54, 0] },
@@ -34,6 +37,7 @@ export const JOINTS = {
   kiwi: { torso: [0, 0.94, 0], head: [0, 1.5, 0], right: [-0.15, 1.38, 0], left: [0.15, 1.38, 0] },
   pilar: { torso: [0, 1.02, 0], head: [0, 1.75, 0], right: [-0.2, 1.58, 0], left: [0.2, 1.58, 0] },
   faraday: { torso: [0, 1.0, 0], head: [0, 1.62, 0], right: [-0.2, 1.48, 0], left: [0.2, 1.48, 0] },
+  ...Object.fromEntries(POLICE.map((who) => [who, { torso: [0, 0.98, 0], head: [0, 1.56, 0], right: [-0.2, 1.42, 0], left: [0.2, 1.42, 0] }])),
 };
 
 const crease = (at, dir, every = 0.06, wide = 0.3) => ({ at, in: dir, reach: 0.15, every, wide, round: -0.5, tilt: 0.8 });
@@ -308,6 +312,89 @@ function faraday(m) {
   drum(K.DRUM, 0, TOWER.tall, TOWER.r * 0.86);
   [[0.5, 1.7], [2.3, 3.5], [4.1, 5.3], [5.9, 6.9]].forEach(([a, b], i) => drum(K.RING, a, b, TOWER.r * (1 - i * 0.03)));
   m.flat([[-4.6, 0.02, 1.9], [4.4, 0.02, 1.9], [4.4, 0.02, -6], [-4.6, 0.02, -6]], K.POOL, still);
+}
+
+// The Night City police, as they stand about their cars in the show: a dark
+// round helmet with a short peak, a plate vest over grey sleeves, pale slacks
+// with pads at the knee, high boots. What each does with their hands is all
+// that tells one from the next, and the face under the peak.
+// (face, then each arm's elbow and wrist.)
+const DUTY = {
+  waver: { face: 1, right: [[-0.43, 1.4, 0.1], [-0.56, 1.64, 0.24]], left: [[0.37, 1.2, 0.03], [0.3, 1.16, 0.29]], wand: true },
+  rifle: { face: 2, slight: true, right: [[-0.35, 1.19, -0.07], [-0.13, 1.17, 0.2]], left: [[0.34, 1.17, 0.12], [0.15, 1.04, 0.33]], rifle: true },
+  talker: { face: 3, right: [[-0.41, 1.2, -0.09], [-0.2, 1.05, 0.1]], left: [[0.38, 1.2, 0.05], [0.27, 1.27, 0.32]] },
+  radio: { face: 1, slight: true, right: [[-0.4, 1.2, -0.08], [-0.2, 1.05, 0.1]], left: [[0.4, 1.3, 0.12], [0.15, 1.6, 0.09]] },
+  watcher: { face: 3, right: [[-0.38, 1.18, 0.0], [-0.1, 1.29, 0.19]], left: [[0.38, 1.18, 0.0], [0.1, 1.29, 0.19]] },
+};
+function officer(m, who) {
+  const [still, torso, top, right, left] = LIMBS.map((l) => P[`${who}_${l}`]);
+  const { face, slight, rifle, wand, ...arms } = DUTY[who];
+  const s_ = slight ? 0.92 : 1;
+  const [FACE, SKIN] = [K[`FACE_${face}`], K[`SKIN_${face}`]];
+  legs(m, still, { hip: 0.96, knee: 0.5, out: slight ? 0.13 : 0.155, r: 0.088 * s_, cloth: K.SLACKS, boot: K.KIT, sole: K.BLACK, high: 0.33 });
+  for (const s of [1, -1]) {
+    const x = s * (slight ? 0.13 : 0.155) * 0.92;
+    limb(m, K.HELMET, still, [[x, 0.585, 0.075, 0.056, 0.04], [x, 0.51, 0.09, 0.064, 0.044], [x, 0.43, 0.066, 0.05, 0.036]], 12, true);
+  }
+  limb(m, K.SLACKS, still, [[0, 0.88, 0, 0.162 * s_, 0.118], [0, 1.0, 0, 0.168 * s_, 0.122]], 24);
+  // The belt and what hangs from it: a holster, a pouch, cuffs.
+  limb(m, K.BLACK, torso, [[0, 0.975, 0, 0.176 * s_, 0.13], [0, 1.035, 0, 0.174 * s_, 0.13]], 26);
+  box(m, K.BUCKLE, torso, [-0.026, 0.985, 0.122], [0.026, 1.025, 0.142]);
+  box(m, K.KIT, torso, [-0.215 * s_, 0.8, -0.05], [-0.155 * s_, 1.0, 0.055]);
+  box(m, K.BLACK, torso, [-0.212 * s_, 0.99, -0.045], [-0.17 * s_, 1.07, 0.0]);
+  box(m, K.KIT, torso, [0.15 * s_, 0.94, 0.0], [0.205 * s_, 1.04, 0.09]);
+  // The shirt, and the vest with its plate, its pouches and its straps.
+  limb(m, K.SLEEVE, torso, [[0, 0.99, 0, 0.163 * s_, 0.118], [0, 1.2, 0.002, 0.165 * s_, 0.122], [0, 1.38, 0.006, 0.198 * s_, 0.128], [0, 1.465, 0, 0.196 * s_, 0.108], [0, 1.52, -0.006, 0.1, 0.075]], 26);
+  limb(m, K.ARMOUR, torso, [[0, 1.05, 0.004, 0.178 * s_, 0.142], [0, 1.09, 0.004, 0.186 * s_, 0.15], [0, 1.26, 0.006, 0.186 * s_, 0.155], [0, 1.4, 0.008, 0.196 * s_, 0.158], [0, 1.46, 0.004, 0.168 * s_, 0.14], [0, 1.485, 0, 0.14 * s_, 0.12]], 30);
+  for (const s of [1, -1]) limb(m, K.HELMET, torso, [[s * 0.118, 1.42, 0.14, 0.03, 0.02], [s * 0.128, 1.5, 0.06, 0.032, 0.022], [s * 0.128, 1.5, -0.05, 0.032, 0.022], [s * 0.118, 1.42, -0.135, 0.03, 0.02]], 10, true);
+  for (const x of [-0.108, 0, 0.108]) box(m, K.KIT, torso, [x * s_ - 0.043, 1.085, 0.12], [x * s_ + 0.043, 1.19, 0.186 - Math.abs(x) * 0.22]);
+  box(m, K.BLACK, torso, [0.075, 1.31, 0.13], [0.125, 1.41, 0.182]);
+  limb(m, K.BLACK, torso, [[0.112, 1.4, 0.16, 0.006], [0.12, 1.5, 0.15, 0.004]], 6);
+  for (const [s, p, [e, w]] of [[-1, right, arms.right], [1, left, arms.left]]) {
+    ball(m, K.SLEEVE, p, [s * 0.212 * s_, 1.42, 0], [0.078 * s_, 0.078, 0.08], 16);
+    arm(m, p, K.SLEEVE, [[s * 0.225 * s_, 1.4, 0], e, w], [0.072 * s_, 0.06 * s_, 0.045]);
+    limb(m, K.HELMET, p, [[e[0], e[1] + 0.012, e[2] - 0.01, 0.066 * s_], [e[0] + (w[0] - e[0]) * 0.12, e[1] + (w[1] - e[1]) * 0.12, e[2] + (w[2] - e[2]) * 0.12, 0.068 * s_]], 12);
+    const past = [0, 1, 2].map((c) => w[c] + (w[c] - e[c]) * 0.16);
+    limb(m, K.KIT, p, [[...w.map((c, i) => c - (w[i] - e[i]) * 0.14), 0.05], [...w, 0.044]], 12);
+    fist(m, p, K.KIT, past, 0.046, -s);
+    if (wand && s < 0) {
+      limb(m, K.BLACK, p, [[past[0] + 0.008, past[1] - 0.07, past[2] + 0.02, 0.017], [past[0] - 0.012, past[1] + 0.07, past[2] + 0.02, 0.019]], 10);
+      limb(m, K.WAND, p, [[past[0] - 0.012, past[1] + 0.07, past[2] + 0.02, 0.017], [past[0] - 0.035, past[1] + 0.31, past[2] + 0.028, 0.014]], 10, true);
+    }
+  }
+  if (rifle) {
+    // Held low across the body, its muzzle to the ground on the left.
+    const line = (t, y = 0, z = 0) => [-0.2 + t * 0.62, 1.29 - t * 0.44 + y, 0.215 + t * 0.15 + z];
+    const bar = (a, b, up, r, deep, k) => limb(m, k, torso, [[...line(a, up), r, deep], [...line(b, up), r, deep]], 8);
+    bar(0.02, 0.24, -0.02, 0.05, 0.02, K.RIFLE);
+    bar(0.22, 0.66, 0, 0.046, 0.027, K.RIFLE);
+    bar(0.64, 0.86, 0.006, 0.03, 0.022, K.KIT);
+    bar(0.84, 1.08, 0.01, 0.013, 0.013, K.RIFLE);
+    bar(0.34, 0.54, 0.062, 0.02, 0.018, K.KIT);
+    limb(m, K.KIT, torso, [[...line(0.42, -0.03), 0.026, 0.02], [...line(0.36, -0.19), 0.03, 0.02]], 8);
+    limb(m, K.BLACK, torso, [[0.13, 1.47, 0.1, 0.014, 0.006], [0.02, 1.38, 0.172, 0.014, 0.006], [...line(0.04, 0, -0.01), 0.014, 0.006]], 6);
+  }
+  const [, hy, hz] = HEADS[who];
+  limb(m, SKIN, torso, [[0, 1.46, 0.0, 0.056 * s_], [0, 1.6, 0.012, 0.052 * s_]], 16);
+  limb(m, K.KIT, torso, [[0, 1.47, 0.002, 0.082, 0.078], [0, 1.52, 0.004, 0.068, 0.066]], 16);
+  head(m, FACE, top, [0, hy, hz], skull(slight ? 0.075 : 0.081, 0.096, 0.98), slight ? [0.06, 0.071, 0.112, 0.018, 0.0095] : [0.064, 0.078, 0.122, 0.023, 0.0125], 30, 3);
+  if (slight) {
+    // Her hair, tied at the nape under the helmet.
+    ball(m, K.BLACK, top, [0, hy + 0.1, hz - 0.03], [0.086, 0.085, 0.09], 18);
+    ball(m, K.BLACK, top, [0, hy + 0.045, hz - 0.125], [0.036, 0.042, 0.036], 12);
+  }
+  for (const s of [1, -1]) if (!slight) ball(m, SKIN, top, [s * 0.082, hy + 0.092, hz - 0.012], [0.012, 0.027, 0.018], 10);
+  // The helmet: round, deep behind, a short peak, a strap under the chin.
+  ball(m, K.HELMET, top, [0, hy + 0.146, hz - 0.012], [0.112, 0.112, 0.128], 26, 0.5, 1);
+  wrap(m, K.HELMET, top, [0, hz - 0.012], [[hy + 0.052, 0.104, 0.12], [hy + 0.1, 0.112, 0.128], [hy + 0.15, 0.1125, 0.1285]], 0.86, 0.014);
+  limb(m, K.HELMET, top, [[0, hy + 0.158, hz + 0.05, 0.106, 0.012], [0, hy + 0.151, hz + 0.118, 0.092, 0.009], [0, hy + 0.146, hz + 0.146, 0.062, 0.006]], 16, true);
+  limb(m, K.KIT, top, [[0, hy + 0.15, hz - 0.012, 0.1145, 0.1305], [0, hy + 0.166, hz - 0.012, 0.1145, 0.1305]], 28);
+  for (const s of [1, -1]) limb(m, K.BLACK, top, [[s * 0.088, hy + 0.1, hz + 0.02, 0.006, 0.01], [s * 0.066, hy + 0.03, hz + 0.044, 0.005, 0.008], [s * 0.012, hy - 0.006, hz + 0.07, 0.005, 0.008]], 6);
+}
+export function policeModel() {
+  const m = sheet();
+  for (const who of POLICE) officer(m, who);
+  return m.done();
 }
 
 export function faradayModel() {

@@ -22,6 +22,8 @@
 //
 // No three.js in here: places come out as plain numbers.
 
+import { NCPD_KERB } from "./ncpd-places.js";
+
 export const KINDS = ["hatch", "sedan", "van", "wedge", "pickup", "micro"];
 // What else stands at a kerb (a standing thing's `kind` counts on from the
 // cars': KINDS.length is the motorbike).
@@ -88,7 +90,8 @@ export function wardrobe(seed) {
 // stand out over the garage street's west kerb; and the boulevard's north
 // kerb beside the braindance's chase, whose clues are low on that side of
 // the street; a place on the west street where Japantown's bags lie; and
-// the west street's west kerb where the bus stands at its stop.
+// the west street's west kerb where the bus stands at its stop; and the
+// avenue's east kerb before Arasaka's court, where the NCPD is.
 const CLEAR = [
   [-12, -5, -58, 20],
   [5, 12, -195, 20],
@@ -101,6 +104,7 @@ const CLEAR = [
   [125, 320, -341, -334],
   [-90, -84, -352.5, -346],
   [-90.5, -84, -339, -315],
+  NCPD_KERB,
 ];
 
 // The hydrants along the kerbs (design/night-city-world/props-source.json,
