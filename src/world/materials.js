@@ -40,6 +40,7 @@ import { MIRROR_UNIFORMS } from "./road.js";
 import { MARKS } from "./marks.js";
 import { createWetFloor } from "./wet.js";
 import { bitmapTexture } from "./pictures.js";
+import { paintElevation } from "./facade-paint.js";
 
 const advertAtlasCache = new Map();
 export function preloadAdverts(small = false) {
@@ -584,6 +585,9 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
 
   const painted = (key, map, { tiled = true } = {}) => {
     if (made.has(key)) return made.get(key);
+    // (Drawn as cel animation the photograph gives way to the same flats in
+    // flat paint: facade-paint.js.)
+    if (tiled && shared.uCel.value) textures.push(map = paintElevation(key, map));
     const m = keep(new THREE.ShaderMaterial({
       // (Where each elevation's picture has piers between its bays, as
       // shares of a tile: measured from the pictures' lit columns.)
@@ -622,6 +626,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // Lit rooms stay light and push past the bloom's threshold; the
           // concrete between them is lit by the street.
           float room = smoothstep(0.12, 0.45, lum);
+          // (Painted, a room is whatever is warm: its light, and who stands in
+          // it. By brightness its edge was half a room, a glowing outline
+          // round every dark window.)
+          if (uTiled > 0.5) room = mix(room, smoothstep(0.004, 0.02, tex.r - tex.b * 1.3), uCel);
           if (uTiled > 0.5) {
             // The picture's own lit rooms are the same in every tile, and a
             // megablock's face is five tiles wide: the same lamps bay after
@@ -638,9 +646,15 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             float run = floor((tile.x + floor(hash12(vec2(storey, 2.7)) * 3.0)) / 3.0);
             float busy = hash12(vec2(storey * 1.3, run + 5.1));
             float share = busy > 0.4 ? 0.92 : (busy > 0.15 ? 0.45 : 0.05);
+            // (Painted, a lit room is a whole flat shape, and a wall of them
+            // is a chequerboard: one in three, for the dark to be the wall's.)
+            if (uCel > 0.0) share *= 0.4;
             float on = step(hash12(vec2(tile.x * 4.0 + bay, storey) + 1.7), share);
             float office = step(0.72, hash12(vec2(floor(storey / 3.0), floor(tile.x / 2.0) + 9.4)));
             vec3 shut = tex * 0.1 + vec3(0.004, 0.006, 0.01);
+            // (And its dark glass is glass, not the room's amber turned low,
+            // which a green sign made a green room.)
+            shut = mix(shut, vec3(0.007, 0.010, 0.017) * (0.7 + lum), uCel);
             vec3 open = mix(tex, tex.bgr * vec3(0.9, 1.1, 1.05), office) * 1.22;
             tex = mix(tex, mix(shut, open, on), room);
             room *= on;
@@ -656,7 +670,15 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           col += tex * spillAt(vWorld) * 2.2 * (1.0 - room) + spillAt(vWorld) * 0.02;
           vec3 lamps = lampsAt(vWorld, normalize(vNormalW)) * 3.0;
           col += tex * lamps * (1.0 - room);
-          if (uCel > 0.0) col = mix(col, mix(celLit(tex, vec3(0.03) + spillAt(vWorld) * 2.2 + lamps, vWorld), tex * uGain * lit * 2.2, room), uCel);
+          if (uCel > 0.0) {
+            vec3 light = vec3(0.03) + spillAt(vWorld) * 2.2 + lamps;
+            vec3 flats = celLit(tex, light, vWorld);
+            // (A whole street wall in its signs' light stays under the signs.)
+            if (uTiled > 0.5) flats *= mix(1.0, mix(0.55, 1.0, min(uSun.x + uSun.y, 1.0)), smoothstep(CEL_LIT - 0.0125, CEL_LIT + 0.0125, dot(light, vec3(0.2126, 0.7152, 0.0722))));
+            // (And glass and the dark behind a rail hold little of it.)
+            if (uTiled > 0.5) flats *= mix(0.45, 1.0, smoothstep(0.008, 0.03, dot(tex, vec3(0.2126, 0.7152, 0.0722))));
+            col = mix(col, mix(flats, tex * uGain * lit * mix(2.2, 1.35, uTiled), room), uCel);
+          }
           if (room > 0.0) col = mix(col, celGlow(col, vWorld, 0.0), room);
           col = cityFog(col, vWorld, room * 0.7);
           gl_FragColor = vec4(col, 1.0);

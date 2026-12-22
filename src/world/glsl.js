@@ -280,6 +280,7 @@ export const COMMON = /* glsl */ `
     #endif
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
     float v = max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
+    if (key == 2.0 && shopLine(albedo, world)) return mix(albedo * light, shopLinePaint(world), uCel);
     if (key == 2.0 && shopLoft(world)) return mix(albedo * light, shopLoftPaint(v, l, world), uCel);
     if (key == 2.0 && uSun.x + uSun.y <= 0.0 && shopFront(world)) return mix(albedo * light, shopFrontPaint(v, world), uCel);
     #ifndef attribute

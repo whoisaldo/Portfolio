@@ -58,6 +58,16 @@ export const SHOP_LOFT = /* glsl */ `
   bool shopLoft(vec3 p) {
     return p.x > ${n(FRONT.x1 + 0.95)} && p.x < 463.0 && p.z > -207.75 && p.z < -200.4 && p.y > 0.05 && p.y < 6.3;
   }
+  // The bays' lines on the floor: road yellow, brighter under each bay's long
+  // lamp. (By the light map they were brown, and green once the last street's
+  // signs were in it.)
+  bool shopLine(vec3 albedo, vec3 p) {
+    return p.y < 0.05 && p.x > ${n(FRONT.x1 + 0.05)} && p.x < 475.5 && p.z > -229.5 && p.z < -200.5 && albedo.r > albedo.b * 3.0 && albedo.g > albedo.b * 2.0;
+  }
+  vec3 shopLinePaint(vec3 p) {
+    vec2 bay = abs(p.xz - vec2(463.0, p.z > -218.5 ? -215.0 : -222.0)) - vec2(3.1, 1.5);
+    return mix(${ink("#8a6015")}, ${ink("#e0a01e")}, step(length(max(bay, 0.0)), 1.6));
+  }
   // l: how much light, as celBands has it.
   vec3 shopLoftPaint(float v, float l, vec3 p) {
     vec3 c = mix(${ink("#13263a")}, ${ink("#294a58")}, step(CEL_BASE, l));
