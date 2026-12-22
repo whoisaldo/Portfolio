@@ -12,34 +12,76 @@ import { INKS } from "../data/world-sky.js";
 import { bitmapTexture, fallbackTexture } from "./pictures.js";
 
 // The moon as it is drawn where the city is cel animation (uCel 1): one flat
-// disc, three flat seas cut with a knife, and a halo of two flat rings with
-// hard edges. q is the moon's own frame, 1 at its limb; the colour, and how
-// much of it, out to one and a fifth. The one over the Contact shot (below)
-// and the one over the rest of the city (painted-sky.js) are this.
+// disc with the real one's seas on it in two flat tones, cut with a knife, a
+// few craters, and a halo of two flat rings with hard edges. q is the moon's
+// own frame, 1 at its limb; the colour, and how much of it, out to one and a
+// fifth. The one over the Contact shot (below) and the one over the rest of
+// the city (painted-sky.js) are this.
 const flat = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
+const at = (...v) => v.map((n) => n.toFixed(3)).join(", ");
+// The seas as anyone knows them, x to the east, y to the north: where, how
+// big, and how much taller than wide.
+const SEAS = [
+  [-0.27, 0.5, 0.31, 0.92], // Imbrium
+  [-0.66, 0.27, 0.23, 1.5], // Procellarum
+  [-0.56, -0.08, 0.22, 1.1],
+  [-0.58, -0.41, 0.1, 1.1], // Humorum
+  [-0.24, -0.33, 0.2, 0.85], // Nubium
+  [0.25, 0.46, 0.2, 0.95], // Serenitatis
+  [0.44, 0.15, 0.23, 0.85], // Tranquillitatis
+  [0.68, -0.08, 0.13, 1.5], // Fecunditatis
+  [0.5, -0.27, 0.09, 1.1], // Nectaris
+  [0.78, 0.31, 0.085, 1.3], // Crisium, on its own
+];
+// Craters on the bright ground, a rim that is thick on its shaded side: where, how big.
+const CRATERS = [
+  [-0.12, -0.7, 0.066], // Tycho
+  [0.1, -0.52, 0.036],
+  [0.24, -0.76, 0.045],
+  [-0.4, -0.72, 0.032],
+  [0.42, -0.56, 0.05],
+  [0.08, -0.06, 0.04],
+  [0.55, 0.62, 0.036],
+];
+// And in the seas, as a torn spot of the bright ground.
+const SPOTS = [
+  [-0.33, 0.13, 0.05], // Copernicus
+  [-0.62, 0.12, 0.03], // Kepler
+  [-0.7, 0.38, 0.028], // Aristarchus
+];
 export const DRAWN_MOON = /* glsl */ `
-  float moonSnip(float turn, float n, float seed) {
-    float x = turn * n;
-    vec2 at = mod(vec2(floor(x), floor(x) + 1.0), n) + seed;
-    vec2 h = fract(sin(at * 78.233) * 43758.5453);
-    return mix(h.x, h.y, fract(x)) - 0.5;
+  float moonHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
   }
-  float moonMark(vec2 q, vec2 at, vec2 size, float lean, float seed) {
-    vec2 p = q - at;
-    p = vec2(p.x * cos(lean) + p.y * sin(lean), p.y * cos(lean) - p.x * sin(lean)) / size;
-    return length(p) - 1.0 - 0.34 * moonSnip(atan(p.y, p.x) / 6.283185 + 0.5, 9.0, seed);
+  // Straight between its points, so what it bends has corners.
+  float moonCut(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    return mix(mix(moonHash(i), moonHash(i + vec2(1.0, 0.0)), f.x), mix(moonHash(i + vec2(0.0, 1.0)), moonHash(i + 1.0), f.x), f.y) - 0.5;
   }
   float moonIn(float d) {
     return clamp(0.5 - d / max(fwidth(d), 1e-5), 0.0, 1.0);
   }
+  float moonSea(vec2 q, vec2 c, float r, float tall) {
+    vec2 p = q - c;
+    p.y /= tall;
+    return length(p) - r;
+  }
+  float moonBite(vec2 q, vec2 c, float r) {
+    return max(length(q - c) - r, r * 0.74 - length(q - c - vec2(0.15, -0.13) * r));
+  }
   vec4 drawnMoon(vec2 q) {
     float r = length(q);
-    // Three seas and no more: a long one across the lower left, a broad one
-    // high on the right with a bay in it, a small one low.
-    float d = moonMark(q, vec2(-0.36, -0.26), vec2(0.5, 0.23), 0.62, 3.0);
-    d = min(d, min(moonMark(q, vec2(0.3, 0.42), vec2(0.36, 0.2), -0.5, 11.0), moonMark(q, vec2(0.52, 0.12), vec2(0.17, 0.24), 0.3, 17.0)));
-    d = min(d, moonMark(q, vec2(0.3, -0.58), vec2(0.2, 0.1), 0.2, 47.0));
-    vec3 col = mix(${flat(INKS.moon)}, ${flat(INKS.marks)}, moonIn(d));
+    vec2 bent = q + 0.2 * vec2(moonCut(q * 4.3 + 7.0), moonCut(q * 4.3 + 31.0)) + 0.09 * vec2(moonCut(q * 15.0 + 3.0), moonCut(q * 15.0 + 57.0));
+    float sea = 1e3;
+    ${SEAS.map(([x, y, s, t]) => `sea = min(sea, moonSea(bent, vec2(${at(x, y)}), ${at(s, t)}));`).join("\n    ")}
+    float spot = 1e3;
+    ${SPOTS.map(([x, y, s]) => `spot = min(spot, length(mix(q, bent, 0.4) - vec2(${at(x, y)})) - ${at(s)});`).join("\n    ")}
+    float bite = 1e3;
+    ${CRATERS.map(([x, y, s]) => `bite = min(bite, moonBite(q, vec2(${at(x, y)}), ${at(s)}));`).join("\n    ")}
+    // The darker tone lies in the seas' own middles, further in on one side.
+    float deep = sea + 0.085 + 0.16 * moonCut(q * 3.1 + 19.0);
+    vec3 col = mix(${flat(INKS.moon)}, ${flat(INKS.marks)}, max(moonIn(max(sea, -spot)), moonIn(bite)));
+    col = mix(col, ${flat(INKS.deep)}, moonIn(max(deep, 0.02 - spot)));
     float disc = moonIn(r - 1.0);
     float ring = moonIn(r - 1.07);
     col = mix(mix(${flat(INKS.halo[1])}, ${flat(INKS.halo[0])}, ring), col, disc);
