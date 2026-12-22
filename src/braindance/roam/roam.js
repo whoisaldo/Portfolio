@@ -19,6 +19,10 @@
 // (beats.js), and what is drawn and heard of it (picture.js, sparks.js,
 // shouts.js, smoke.js, crunch.js). `frame` below is where they meet.
 //
+// Shift, held at the wheel, is the Sandevistan (sandevistan.js, fan.js,
+// zip.js): the world goes at a twelfth of its pace and the S4 very nearly at
+// its own, so a frame here has two steps, the car's and the world's.
+//
 // Its own chunk, fetched once the braindance is up, with the map and the
 // builder's exports (the anchors, the road graph, the districts), so that G
 // has them. Nothing outside the braindance downloads any of it.
@@ -40,6 +44,7 @@ import { createSparks } from "./sparks.js";
 import { HITS, LIFTS, createShouts } from "./shouts.js";
 import { createCrunch } from "./crunch.js";
 import { REST, larger, mergeInput } from "./analog.js";
+import { createZip } from "./zip.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
 // (a conditional request: a rebuilt city never meets a stale map of itself).
@@ -77,7 +82,7 @@ export function preloadRoam(onProgress = null) {
   return files;
 }
 
-export async function createRoam({ parts, world, picture, audio = null, reduced = false, city = { boardSlot: 5, boardCount: 1, towers: [] }, onProgress = null, onDistricts = () => {} }) {
+export async function createRoam({ parts, world, picture, sandevistan, audio = null, reduced = false, city = { boardSlot: 5, boardCount: 1, towers: [] }, onProgress = null, onDistricts = () => {} }) {
   const [anchorFile, districtFile, graph, nav] = await preloadRoam(onProgress);
   const anchor = (name) => anchorFile.anchors.find((a) => a.name === name);
   const spawn = anchor("spawn_drive") ?? { at: [1.85, 0, -6], yaw: Math.PI };
@@ -168,8 +173,12 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
   const sparks = createSparks(picture);
   const shouts = createShouts(picture);
   const crunch = createCrunch(audio);
+  const zip = createZip(audio);
   await picture.warm(parts.renderer).catch(() => {});
-  let moving = 0; // the seconds of this frame the world moves for
+  await sandevistan.load({ car: parts.car?.car, scene: parts.scene, renderer: parts.renderer }).catch(() => {});
+  // The seconds of this frame the S4 moves for, and the world.
+  let moving = 0;
+  let worldly = 0;
   let red = false;
   let rubbed = 0; // seconds since it last rubbed along something
   let rub = 0;
@@ -184,6 +193,9 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     crunch.scrape(0);
     rub = 0;
     rubbed = 1;
+    sandevistan.clear();
+    zip.set(false);
+    chase.aside(false);
   };
   const showTracks = (shown) => {
     for (const drawn of [marks, smoke]) if (drawn) drawn.mesh.visible = shown;
@@ -192,7 +204,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     quiet();
   };
   /** What this frame's driving struck: seen, heard and felt. */
-  const struck = (step, pose) => {
+  const struck = (step, pose, slow) => {
     const { hit } = car;
     knocked += step;
     vehicle.velocity(velocity);
@@ -250,7 +262,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       const out = stance.s.side;
       for (const d of [1.4, -1.4]) smoke?.puff(car.x + fx * d + fz * out * 0.9, car.y, car.z + fz * d - fx * out * 0.9, fz * out, -fx * out, 3, 0.85);
     }
-    sparks.frame(step, scraping ? touch : null, rub, velocity.x, velocity.z);
+    sparks.frame(slow, scraping ? touch : null, rub, velocity.x, velocity.z);
   };
   const feet = createWalker(ground, { reduced });
   const walker = feet.w;
@@ -403,11 +415,24 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       return on;
     },
     /** How a frame of `dt` seconds goes for the world: all of it, or a
-     *  tenth of it for a moment after a hard hit. Once a frame, before
-     *  `frame`. */
+     *  tenth of it for a moment after a hard hit, or a twelfth while the
+     *  Sandevistan is on. Once a frame, before `frame`. */
     pace(dt) {
-      moving = beats.step(dt);
-      return moving;
+      const step = beats.step(dt);
+      const held = keys.has("ShiftLeft") || keys.has("ShiftRight") || pushed.implant;
+      const said = bd.mode === "photo" ? "" : sandevistan.step(dt, { held, can: mode === "drive", hit: beats.impact });
+      if (said) {
+        zip.set(said === "on");
+        chase.aside(said === "on", car);
+      }
+      const { charge } = sandevistan;
+      moving = step * charge.car;
+      worldly = step * charge.world;
+      return worldly;
+    },
+    /** The Sandevistan's charge, 0 to 1, for the bar. */
+    get charge() {
+      return sandevistan.charge.charge;
     },
     stance: stance.s,
     beats,
@@ -449,19 +474,20 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       // Photo mode holds the moment.
       const still = bd.mode === "photo";
       const step = still ? 0 : moving;
+      const slow = still ? 0 : worldly;
       const afoot = mode === "walk";
       const ahead = (held("KeyW", "ArrowUp") ? 1 : 0) - (held("KeyS", "ArrowDown") ? 1 : 0);
       const left = (held("KeyA", "ArrowLeft") ? 1 : 0) - (held("KeyD", "ArrowRight") ? 1 : 0);
       // The cars, for where the player was a frame ago: who brakes, and who
       // is near enough to be run into.
-      yielding?.frame(step, player);
+      yielding?.frame(slow, player);
       const fromX = walker.x;
       const fromZ = walker.z;
       if (afoot) {
         // The car waits where it was left, brake on.
         vehicle.step(step, parked);
         stance.frame(step, car, false);
-        struck(step, pose);
+        struck(step, pose, slow);
         stride.ahead = larger(ahead, pushed.throttle - pushed.brake);
         stride.side = -larger(left, pushed.steer);
         stride.run = held("ShiftLeft", "ShiftRight");
@@ -476,17 +502,21 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
         stance.frame(step, car, input.hand);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
         spec.roll = chase.frame(still ? dt : step, car, pose, still);
-        struck(step, pose);
+        struck(step, pose, slow);
       }
       marks.frame(step, car);
-      smoke?.frame(step, car);
+      smoke?.frame(slow, car);
       world.garage?.applyDirectedState?.({ active: false, p: null, hood: { s4: 0, s6: 0 }, lowering: 0, free: true });
-      parts.car?.free(step, ride.frame(car, stance.s));
+      const drawn = ride.frame(car, stance.s);
+      // (The road's painted strokes are drawn out by speed: not in this.)
+      drawn.v *= 1 - sandevistan.charge.k;
+      parts.car?.free(step, drawn);
+      sandevistan.frame(still ? 0 : dt, slow);
       shouts.frame(step, pose);
       const pace = Math.hypot(car.v, car.slide);
       if (pace > 1) ahead3.set(car.x + (velocity.x / pace) * 400, car.y + 1.1, car.z + (velocity.z / pace) * 400);
       picture.frame(step, {
-        speed: afoot || reduced ? 0 : pace,
+        speed: afoot || reduced || sandevistan.charge.k > 0 ? 0 : pace,
         to: ahead3,
         impact: beats.impact && !still,
         red,
@@ -525,7 +555,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       spec.mirror = 1 - clamp((pose.position.y - who.y - 6) / 22, 0, 1);
       spec.glitch = jolt > 0.02 ? jolt : 0;
       jolt *= Math.exp(-dt * 7);
-      cityFrame(step, spec, who.x, who.z);
+      cityFrame(slow, spec, who.x, who.z);
       const label = districtAt(who.x, who.z);
       // (Between two districts, on a street that is in neither's bounds, it
       // is still the one just left.)
@@ -572,15 +602,16 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
     /**
      * A controller's or the glass's own input, held until it is told
      * otherwise: throttle and brake 0 to 1, steer -1 right to 1 left, hand
-     * the handbrake. Whichever of this and the keys is pushed further is
+     * the handbrake, implant the Sandevistan. Whichever of this and the keys is pushed further is
      * what the car gets. With nothing given, all of it is let go. On foot
      * throttle and brake are ahead and back, and steer is sideways.
      */
-    analog({ throttle = 0, brake = 0, steer = 0, hand = false } = {}) {
+    analog({ throttle = 0, brake = 0, steer = 0, hand = false, implant = false } = {}) {
       pushed.throttle = clamp(throttle, 0, 1);
       pushed.brake = clamp(brake, 0, 1);
       pushed.steer = clamp(steer, -1, 1);
       pushed.hand = Boolean(hand);
+      pushed.implant = Boolean(implant);
     },
     /** Everything let go (the window lost the keyboard). */
     release() {
@@ -615,6 +646,7 @@ export async function createRoam({ parts, world, picture, audio = null, reduced 
       sparks.dispose();
       shouts.dispose();
       crunch.dispose();
+      zip.dispose();
       ride.dispose();
       picture.clear();
       on = false;

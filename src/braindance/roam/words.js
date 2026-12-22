@@ -25,13 +25,14 @@ export const ROAM = {
   unlock: "Esc frees the mouse",
   unit: "km/h",
   reverse: "R",
+  implant: "Sandevistan",
 };
 
 /** The controls list while roaming (the ? panel). */
 export const ROAM_CONTROLS = [
   { keys: ["W", "A", "S", "D"], what: "Drive or walk (the arrows too)" },
   { keys: ["Space"], what: "Brake" },
-  { keys: ["Shift"], what: "Run, on foot" },
+  { keys: ["Shift"], what: "Sandevistan, held at the wheel; run, on foot" },
   { keys: ["F"], what: "Get out of the car, or back in beside it" },
   { keys: ["R"], what: "Back onto the nearest road" },
   { keys: ["Drag"], what: "Look around; on foot a click holds the mouse, Esc lets go" },
