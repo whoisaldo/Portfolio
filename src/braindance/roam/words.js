@@ -23,18 +23,6 @@ export const ROAM = {
   reset: "Back onto the road",
   look: "Click the city to look with the mouse",
   unlock: "Esc frees the mouse",
-  // The same on the glass, short enough for three buttons across a phone.
-  outShort: "Get out",
-  inShort: "Get in",
-  stoppingShort: "Stopping",
-  noRoomShort: "No room",
-  resetShort: "Back on road",
-  leaveShort: "Leave",
-  gas: "Gas",
-  brake: "Brake",
-  hand: "Hand",
-  steer: "Steer",
-  feet: "Walk",
   unit: "km/h",
   reverse: "R",
 };
