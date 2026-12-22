@@ -6,7 +6,9 @@
 // its whole side. It leans into a slide and nods as the gears go up. The
 // faster it goes the lower the camera gets, down to about the boot lid's
 // height, and the wider the lens; and in a turn it looks into the turn, so
-// the car swings out across the picture. A drag swings it round the car by
+// the car swings out across the picture. Hard on the throttle the car pulls
+// away from it and hard on the brakes it closes in; and the shove a slide
+// pays out (vehicle.js `fired`) leaves it behind and opens the lens. A drag swings it round the car by
 // hand and it comes back behind when the hand lets go and the car moves on.
 //
 // It never goes through anything. Each frame the line from the car to
@@ -18,7 +20,8 @@
 // is not a jolt.
 //
 // With reduced motion the lens does not open with speed, a hit does not
-// kick it, and it neither drops, swings, leans nor nods.
+// kick it, it neither drops, swings, leans nor nods, and it keeps its
+// distance whatever the car does.
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -38,6 +41,10 @@ const LOW = 7.2 * DEG; // how much flatter it looks by then
 const SINK = 0.3; // and how much lower down the car, metres, mostly at the last
 const SWING = 1.5; // metres it looks into a turn, all of it at SWING_AT
 const SWING_AT = 10; // m/s2 across
+const HAUL = [0.8, 1.1]; // metres it closes in under braking, is left behind by the throttle
+const HAUL_AT = 13; // m/s2 along the car, for all of it
+const SHOT = 1.3; // metres a whole shove leaves it behind besides,
+const SHOT_WIDE = 9; // and the degrees the lens opens for it
 const KICK = 0.22; // metres a hit throws it, and the roll with it
 const KICKED = 1.2 * DEG;
 export const SETTLES = 0.4; // seconds
@@ -98,6 +105,11 @@ export function createChase(nav, { reduced = false } = {}) {
   // How far into its rush the car is, 0..1, and how far it swings, eased.
   let rush = 0;
   let swing = 0;
+  // How far the car has pulled away (or it has closed in), -1..1; the shove
+  // going on, 0..1, and what of it the lens has.
+  let haul = 0;
+  let shove = 0;
+  let shot = 0;
   const kick = createKick(reduced);
   let lean = 0;
   let nod = NOD_FOR;
@@ -117,7 +129,7 @@ export function createChase(nav, { reduced = false } = {}) {
       hand.idle = 9;
       radius = radiusNow;
       lift = 0;
-      lean = rush = swing = aside = asideTo = 0;
+      lean = rush = swing = haul = shove = shot = aside = asideTo = 0;
       kick.clear();
       nod = NOD_FOR;
       fresh = true;
@@ -193,6 +205,10 @@ export function createChase(nav, { reduced = false } = {}) {
         const ease = fresh ? 1 : 1 - Math.exp(-dt * 3);
         rush += (Math.min(1, pace / WIDE_AT) - rush) * ease;
         swing += (clamp((car.across ?? 0) / SWING_AT, -1, 1) * clamp((pace - 5) / 12, 0, 1) - swing) * ease;
+        haul += (clamp((car.surge ?? 0) / HAUL_AT, -1, 1) - haul) * (fresh ? 1 : 1 - Math.exp(-dt * 4.5));
+        if (car.fired > 0) shove = Math.max(car.fired, shove * (car.boost > 0 ? 1 : 0));
+        const pushed = shove * clamp((car.boost ?? 0) * 2, 0, 1);
+        shot += (pushed - shot) * (1 - Math.exp(-dt * (pushed > shot ? 12 : 3.5)));
       }
       const low = rush * rush * (3 - 2 * rush);
       // (Thrown into a turn the other way, it goes round to its outside.)
@@ -204,7 +220,7 @@ export function createChase(nav, { reduced = false } = {}) {
       focus.x = car.x + fx * 0.3;
       focus.y = car.y + FOCUS - SINK * low * low;
       focus.z = car.z + fz * 0.3;
-      const reach = radius + 1.1 * rush + ASIDE_BACK * off + ARC_BACK * arc;
+      const reach = radius + 1.1 * rush + (HAUL[haul > 0 ? 1 : 0] * haul + SHOT * shot) * (1 - off) + ASIDE_BACK * off + ARC_BACK * arc;
       // The first pitch, from the hand's up, whose line stays clear far
       // enough out; the last if none does.
       let best = 0;
@@ -241,7 +257,7 @@ export function createChase(nav, { reduced = false } = {}) {
       pose.target.set(car.x + fx * lead + fz * swing * SWING * (1 - off), car.y + 1.05 + 0.12 * low, car.z + fz * lead - fx * swing * SWING * (1 - off));
       // Looked up past level, it stays where it is over the road and tips.
       if (hand.pitch < LEVEL) pose.target.y += Math.tan(LEVEL - hand.pitch) * pose.position.distanceTo(pose.target);
-      pose.fov = 55 + WIDEN * rush;
+      pose.fov = 55 + WIDEN * rush + SHOT_WIDE * shot * (1 - off);
       pose.shift = 0;
       if (reduced) return 0;
       if (car.gear > gear && gear > 0) nod = 0;
