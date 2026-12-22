@@ -325,6 +325,9 @@ export function createSplash(scene, shared, cover) {
   let cars = [];
   let here = "";
   let edges = 0;
+  // (load) Drawn with the city's two warm-up frames, dry and so empty, or
+  // the first shower's first frame made both programs ready: 50 ms.
+  let unseen = 2;
   const put = (i, p, kind, w) => {
     at.setXYZW(i, ...p, kind);
     way.setXYZW(i, ...w);
@@ -392,7 +395,8 @@ export function createSplash(scene, shared, cover) {
     },
     /** Once a frame: `on` while it pours, `car` the S4 (or null). */
     update(camera, on, car) {
-      splash.visible = mist.visible = on;
+      splash.visible = mist.visible = on || unseen > 0;
+      if (unseen) unseen--;
       if (!on) return;
       material.uniforms.uS4On.value = car?.visible ? 1 : 0;
       if (car) material.uniforms.uS4.value.copy(car.matrixWorld);
