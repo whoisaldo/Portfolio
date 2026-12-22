@@ -33,9 +33,9 @@ export const DRIVE_CARD = {
   failed: "This browser could not build the city",
   back: "Back to the page",
   keys: [
-    { keys: ["W", "A", "S", "D"], what: "Drive" },
-    { keys: ["Space"], what: "Brake" },
-    { keys: ["F"], what: "Get out" },
+    { keys: ["W"], what: "Go" },
+    { keys: ["Shift"], what: "Hold for the Sandevistan" },
+    { keys: ["C"], what: "Show camera" },
   ],
 };
 
