@@ -353,7 +353,7 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         float t = (x - cell - 0.5 - (h2 - 0.5) * (1.0 - 2.0 * half_)) / half_;
         // Seven bristles to a stroke, each let go of the road at its own place.
         float hair = hash12(vec2(floor(fy * 7.0) + row * 7.0, h * 311.0));
-        float wide = 0.5 * (0.45 + 0.55 * h2) * (1.0 - 0.7 * t * t);
+        float wide = 0.5 * (0.35 + 0.65 * h2) * (1.0 - 0.85 * t * t);
         float ends = (abs(t) - 1.0 + 0.5 * hair) * half_ * len;
         return mix(celCut((abs(fy - 0.5) - wide) * w, px.y) * celCut(ends, px.x), mean, lost);
       }
@@ -393,12 +393,12 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         over = max(over, celStrokes(q, px, 0.13, 7.0, 0.2 * thin, 1.0, 2.0));
         float third = celStrokes(q, px, 0.19, 9.0, 0.12 * thin, 1.0, 3.0);
         if (go > 0.0) {
-          over = max(over, celStrokes(q, px, 0.26, 46.0, 0.6, go, 4.0));
-          third = max(third, celStrokes(q, px, 0.17, 38.0, 0.5, go, 5.0));
-          third = max(third, celStrokes(q, px, 0.09, 26.0, 0.4, go, 7.0));
+          over = max(over, celStrokes(q, px, 0.3, 42.0, 0.5, go, 4.0));
+          third = max(third, celStrokes(q, px, 0.2, 34.0, 0.3, go, 5.0));
+          third = max(third, celStrokes(q, px, 0.09, 24.0, 0.22, go, 7.0));
         }
         float fourth = celStrokes(q, px, 0.31, 13.0, 0.045, 1.0, 6.0);
-        if (go > 0.0) fourth = max(fourth, celStrokes(q, px, 0.14, 40.0, 0.22, go, 8.0));
+        if (go > 0.0) fourth = max(fourth, celStrokes(q, px, 0.16, 38.0, 0.09, go, 8.0));
         // #10141f, #1a2130, #2a3346; in Santo Domingo #14100c, #241a12, #3a2918.
         vec3 v1 = mix(vec3(0.0384, 0.0384, 0.0427), vec3(0.0304, 0.0256, 0.0219), brown);
         vec3 v2 = mix(vec3(0.0525, 0.0553, 0.0655), vec3(0.0510, 0.0397, 0.0323), brown);
@@ -407,8 +407,8 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // (Standing still, half of that.)
         float loud = mix(0.5, 1.0, go);
         vec3 col = mix(v1, v2, mix(0.4, value, mix(0.65, 1.0, go)));
-        // (And at full speed the third is two steps paler: #46546f.)
-        col = mix(col, v3 * (1.0 + 0.9 * go), third * loud);
+        // (And at full speed the third is a step paler: #35415a.)
+        col = mix(col, v3 * (1.0 + 0.35 * go), third * loud);
         // The rare fourth is the district's own, and a little of it is in all.
         col = mix(col, ink4, max(fourth * mix(0.6, 1.0, go), 0.1));
 
