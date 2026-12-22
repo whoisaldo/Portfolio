@@ -53,7 +53,7 @@ export default function Minimap({ engineRef }) {
       ctx.beginPath();
       ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 1, 0, Math.PI * 2);
       ctx.clip();
-      ctx.fillStyle = "rgba(6,6,10,0.78)";
+      ctx.fillStyle = "#070a1c";
       ctx.fillRect(0, 0, SIZE, SIZE);
       // The world, turned so the camera looks up the canvas. The camera's
       // yaw is atan2(dx, dz); "up" on the map is -z.
@@ -101,13 +101,10 @@ export default function Minimap({ engineRef }) {
       // The camera: the middle, looking up.
       ctx.save();
       ctx.translate(SIZE / 2, SIZE / 2);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 70);
-      g.addColorStop(0, "rgba(46,230,200,0.35)");
-      g.addColorStop(1, "rgba(46,230,200,0)");
-      ctx.fillStyle = g;
+      ctx.fillStyle = "rgba(46,230,200,0.3)";
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, 70, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5);
+      ctx.arc(0, 0, 58, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#2ee6c8";

@@ -17,13 +17,14 @@ import Minimap from "./Minimap";
 import Radio from "./Radio";
 import PhotoMode from "./PhotoMode";
 import Call from "./Call";
-import Roam from "./Roam";
+import Roam, { Layers } from "./Roam";
 import Rearview from "./Rearview";
 import { EditHint, EndScreen, TitleCard, Tutorial } from "./Overlays";
 import { CHAPTERS, CONTROLS, LAYER_NAMES } from "../../data/braindance";
+import { SLASH } from "../../lib/hand";
 import { ROAM, ROAM_CONTROLS } from "../roam/words";
 
-function Header() {
+function Header({ engineRef }) {
   const state = useBd();
   const ch = CHAPTERS[state.chapter];
   const roaming = state.roam !== "off";
@@ -35,12 +36,21 @@ function Header() {
         <span className="bd-dim"> · ALI_YOUNES.bd</span>
       </p>
       <p className="bd-chapter-title" key={roaming ? state.district : state.chapter}>
-        {roaming ? state.district : ch?.title}
+        {roaming && (
+          <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+            <path d={SLASH} fillRule="evenodd" />
+          </svg>
+        )}
+        <span>{roaming ? state.district : ch?.title}</span>
       </p>
       {!roaming && ch?.line && <p className="bd-chapter-line">{ch.line}</p>}
-      <p className={`bd-layer-name bd-layer-${state.layer}`}>
-        {LAYER_NAMES[state.layer]} layer
-      </p>
+      {roaming ? (
+        <Layers engineRef={engineRef} />
+      ) : (
+        <p className={`bd-layer-name bd-layer-${state.layer}`}>
+          {LAYER_NAMES[state.layer]} layer
+        </p>
+      )}
     </div>
   );
 }
@@ -75,11 +85,11 @@ export default function Hud({ engineRef }) {
   return (
     <>
       <div className={`bd-look ${state.mode === "edit" ? "is-edit" : ""} ${state.hover ? "is-scan" : ""} ${state.roam === "walk" ? "is-walk" : ""}`} {...handlers} aria-hidden="true" />
-      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""} ${roaming && state.light !== "night" ? "is-sunlit" : ""}`}>
+      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""}`}>
         {state.locked && <span className="bd-cross" aria-hidden="true" />}
         <Markers engineRef={engineRef} />
         {!roaming && <TitleCard />}
-        <Header />
+        <Header engineRef={engineRef} />
         <Minimap engineRef={engineRef} />
         <Radio engineRef={engineRef} />
         {roaming ? <Roam engineRef={engineRef} /> : <Timeline engineRef={engineRef} clues={windows} />}

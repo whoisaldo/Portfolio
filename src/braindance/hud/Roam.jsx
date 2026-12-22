@@ -2,18 +2,21 @@
 //
 // Two pieces. The way in sits on the timeline's transport row: one button,
 // with G beside it, that says what it is doing while the streets are being
-// mapped. Once roaming, the timeline gives its place to a bar in the same
-// ink: the car's speed, gear and revs (the simulation's own figures, and
-// nothing else: no power, no stat that is not measured), the charge of the
-// Sandevistan as a spine of nine bars that empties from the top, the keys that do
-// something here (the controller's, while one is in hand), the layers, and
-// the way back.
+// mapped. Once roaming, the timeline gives its place to a strip of ink with
+// a torn edge, drawn by the hand that drew the city and the page: the car's
+// speed on a slash of paint, its gear, and its revs as a ladder of slabs (the
+// simulation's own figures, and nothing else: no power, no stat that is not
+// measured), the charge of the Sandevistan as a spine of nine bars that
+// empties from the top, the keys that do something here (the controller's,
+// while one is in hand), and the way back.
 import React, { useEffect, useRef } from "react";
 import { bd, useBd } from "../store";
 import { LAYERS } from "../layers";
 import { LAYER_NAMES } from "../../data/braindance";
+import { SLASH, TORN } from "../../lib/hand";
 import { SEGMENTS, VERTEBRAE, dash, isRed, revsLit, spineLit } from "../roam/dash";
 import { ROAM, nextLight } from "../roam/words";
+import "./roam.css";
 
 /** The way in, on the timeline. */
 export function RoamButton({ engineRef }) {
@@ -48,7 +51,30 @@ function Keys({ keys, what }) {
   );
 }
 
-/** The bar that stands where the timeline stood. */
+/** Which layer the city is seen in, under the district's name. */
+export function Layers({ engineRef }) {
+  const { layer: on } = useBd();
+  return (
+    <div className="bd-roam-layers" role="group" aria-label="Layer">
+      {LAYERS.map((layer) => (
+        <button
+          key={layer}
+          type="button"
+          className={`bd-layer-${layer} ${on === layer ? "is-on" : ""}`}
+          aria-pressed={on === layer}
+          onClick={(event) => {
+            event.currentTarget.blur();
+            engineRef.current?.setLayer(layer);
+          }}
+        >
+          {LAYER_NAMES[layer]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The strip that stands where the timeline stood. */
 export default function Roam({ engineRef }) {
   const state = useBd();
   const speedRef = useRef(null);
@@ -95,23 +121,30 @@ export default function Roam({ engineRef }) {
     return () => cancelAnimationFrame(raf);
     // (Out of the car and back in, the figures are new elements.)
   }, [engineRef, driving]);
-  const e = engineRef.current;
   return (
-    <div className="bd-timeline bd-roam" data-bd-ui="">
+    <div className="bd-roam" data-bd-ui="">
+      <svg className="bd-roam-torn" viewBox="0 0 1440 16" preserveAspectRatio="none" aria-hidden="true">
+        <path d={TORN} />
+      </svg>
       <div className="bd-roam-read" aria-label={driving ? "Speed" : undefined}>
         {driving ? (
           <>
-            <span className="bd-roam-speed" ref={speedRef}>000</span>
-            <span className="bd-roam-unit">{ROAM.unit}</span>
-            <span className="bd-spine" ref={spineRef} aria-hidden="true">
-              {Array.from({ length: VERTEBRAE }, (_, i) => (
-                <span key={i} />
-              ))}
+            <span className="bd-roam-dial">
+              <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+                <path d={SLASH} fillRule="evenodd" />
+              </svg>
+              <span className="bd-roam-speed" ref={speedRef}>000</span>
+              <span className="bd-roam-unit">{ROAM.unit}</span>
             </span>
             <span className="bd-roam-gear" ref={gearRef} aria-hidden="true">1</span>
             <span className="bd-revs" ref={revsRef} aria-hidden="true">
               {Array.from({ length: SEGMENTS }, (_, i) => (
-                <span key={i} className={isRed(i) ? "is-red" : ""} />
+                <span key={i} className={isRed(i) ? "is-red" : ""} style={{ height: 12 + i * 2.6 }} />
+              ))}
+            </span>
+            <span className="bd-spine" ref={spineRef} aria-hidden="true">
+              {Array.from({ length: VERTEBRAE }, (_, i) => (
+                <span key={i} />
               ))}
             </span>
           </>
@@ -145,29 +178,12 @@ export default function Roam({ engineRef }) {
         {!driving && !state.pad && <span className="bd-roam-key bd-dim">{state.locked ? ROAM.unlock : ROAM.look}</span>}
       </div>
       <div className="bd-roam-side">
-        <div className="bd-roam-layers" role="group" aria-label="Layer">
-          {LAYERS.map((layer) => (
-            <button
-              key={layer}
-              type="button"
-              className={`bd-track-name bd-name-${layer} ${state.layer === layer ? "is-on" : ""}`}
-              aria-pressed={state.layer === layer}
-              onClick={(event) => {
-                event.currentTarget.blur();
-                e?.setLayer(layer);
-              }}
-            >
-              <span className="bd-dot" aria-hidden="true" />
-              {LAYER_NAMES[layer]}
-            </button>
-          ))}
-        </div>
         <button
           type="button"
           className="bd-roam-in bd-roam-out"
           onClick={(event) => {
             event.currentTarget.blur();
-            e?.setRoam(false);
+            engineRef.current?.setRoam(false);
           }}
         >
           <kbd>G</kbd>
