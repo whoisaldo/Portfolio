@@ -1,11 +1,14 @@
 // src/braindance/roam/jobs.js: the gigs: something to do for everybody found.
 //
-// Seven, each about a minute, each out of what driving here already is:
+// Ten, each about a minute, each out of what driving here already is:
 //
 //   run     through a line of gates, on the clock: from Maine to Afterlife; and
 //           from Afterlife to David's block with something that must not be shaken
 //   grab    for Kiwi: five places to be, in whatever order gets round them
 //   smash   for Dorio: into other people's cars, hard
+//   lift    for Pilar: onto two wheels, again and again
+//   cruise  for Lucy: round the block with nobody hurrying and nothing hit,
+//           and up to the roof
 //   noise   for Rebecca: sideways, and close past other cars, for points; one
 //           after another without hitting anything and they are worth more
 //   chase   for Faraday: the two bikers, lost three times over
@@ -16,8 +19,11 @@
 export const GIGS = [
   { id: "maine", stop: "crew", kind: "run", by: "maine", name: "Maine", title: "Beat the clock", pitch: "Afterlife. Forty-five seconds. Go.", to: "afterlife", start: [1.85, -166, Math.PI], limit: 45, medals: [23, 31] },
   { id: "rebecca", stop: "crew", kind: "noise", by: "rebecca", name: "Rebecca", title: "Make some noise", pitch: "Space throws it sideways. Scare somebody.", start: [1.85, -200, Math.PI], limit: 60, need: 1500, medals: [6000, 3500] },
-  { id: "kiwi", stop: "crew", kind: "grab", by: "kiwi", name: "Kiwi", title: "Data grab", pitch: "Five taps, any order. Drive through them.", start: [1.85, -166, Math.PI], nodes: [[60, -179], [120, -84], [120, -262], [-80, -120], [0, -330]], limit: 85, medals: [44, 60] },
+  { id: "kiwi", stop: "crew", kind: "grab", by: "kiwi", name: "Kiwi", title: "Data grab", pitch: "Five taps, any order. Drive through them.", start: [1.85, -166, Math.PI], nodes: [[60, -179], [120, -84], [120, -262], [0, -60], [0, -290]], limit: 95, medals: [52, 70] },
   { id: "dorio", stop: "crew", kind: "smash", by: "dorio", name: "Dorio", title: "Clear the road", pitch: "Five cars. Hit them like you mean it.", start: [1.85, -200, Math.PI], need: 5, limit: 75, medals: [32, 50] },
+  { id: "pilar", stop: "crew", kind: "lift", by: "pilar", name: "Pilar", title: "Two wheels", pitch: "Fast, then Space and hard over. Six times.", start: [1.85, -200, Math.PI], need: 6, limit: 70, medals: [30, 46] },
+  { id: "across", stop: "h4", kind: "run", by: null, name: "Megabuilding H4", title: "Across town", pitch: "From David's door to the workshop's.", to: "workshop", start: [-1.85, -690, 0], limit: 72, medals: [42, 54] },
+  { id: "lucy", stop: "roof", kind: "cruise", by: "lucy", name: "Lucy", title: "The long way home", pitch: "Once round the block. Under eighty. No hurry.", start: [1.85, -34, Math.PI], via: [[60, -179], [120, -90], [60, 1], [0, -44]], cap: 80 / 3.6, limit: 150, lives: 5, medals: [0, 2] },
   { id: "delivery", stop: "afterlife", kind: "run", by: null, name: "Afterlife", title: "Do not shake it", pitch: "To Megabuilding H4. It goes off if you hit things.", to: "h4", start: [440, -250, 0], limit: 110, lives: 4, medals: [62, 82] },
   { id: "faraday", stop: "faraday", kind: "chase", by: "faraday", name: "Faraday", title: "Lose them", pitch: "Two riders want what is in your boot.", start: [100, -181, Math.PI / 2], limit: 120, lives: 6, waves: 3, medals: [55, 80] },
   { id: "smasher", stop: "court", kind: "rockets", by: "smasher", name: "Adam Smasher", title: "Get out alive", pitch: "He has rockets. Do not drive straight.", start: [-1.85, -470, 0], away: 330, limit: 60, lives: 3, medals: [19, 27] },
@@ -48,11 +54,11 @@ export function gatesOf(way) {
 /** One gig, from the count in to its end. `way` is a run's (guide.js);
  *  `from` where rockets come from; `random` for where they land. */
 export function createJob(gig, { way = null, from = null, random = Math.random } = {}) {
-  const gates = gig.kind === "run" ? gatesOf(way) : [];
-  const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, nodes: (gig.nodes ?? []).map(([x, z]) => ({ x, z, done: false })), smashed: 0, wave: 0, back: 0, rockets: [], result: null };
+  const gates = gig.kind === "run" || gig.kind === "cruise" ? gatesOf(way) : [];
+  const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, nodes: (gig.nodes ?? []).map(([x, z]) => ({ x, z, done: false })), smashed: 0, lifts: 0, hasty: 0, wave: 0, back: 0, rockets: [], result: null };
   let next = 1.1;
   const end = (won, why) => {
-    const value = gig.kind === "noise" ? Math.round(s.points) : s.time;
+    const value = gig.kind === "noise" ? Math.round(s.points) : gig.kind === "cruise" ? gig.lives - s.lives : s.time;
     s.state = "over";
     s.result = { won, why, value, medal: won ? medalOf(gig, value) : null, pay: won ? PAY[medalOf(gig, value)] : 0 };
     return ["over"];
@@ -72,10 +78,11 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
      * radians to the way it points, and: `passed` how many cars it went close
      * by, `hit` whether it has just hit something hard and `wrecked` whether
      * that was somebody's car, `struck` how many blows the
-     * bikers landed, `lost` whether they were shaken. Gives back what
+     * bikers landed, `lost` whether they were shaken, `lifted` whether two of
+     * its wheels have just left the road. Gives back what
      * happened, by name.
      */
-    frame(dt, { x, z, vx = 0, vz = 0, slip = 0, passed = 0, hit = false, wrecked = false, struck = 0, lost = false }) {
+    frame(dt, { x, z, vx = 0, vz = 0, slip = 0, passed = 0, hit = false, wrecked = false, struck = 0, lost = false, lifted = false }) {
       const out = [];
       if (s.state === "over") return out;
       if (s.state === "count") {
@@ -90,7 +97,30 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
       s.time += dt;
       s.left = gig.limit - s.time;
       const pace = Math.hypot(vx, vz);
-      if (gig.kind === "run") {
+      if (gig.kind === "cruise") {
+        const g = gates[s.gate];
+        if (Math.hypot(g.x - x, g.z - z) < WIDE) {
+          s.gate++;
+          out.push("gate");
+          if (s.gate === gates.length) return [...out, ...end(true, "home")];
+        }
+        // Hurried for a second and a half on end, it is a knock like another.
+        s.hasty = pace > gig.cap ? s.hasty + dt : 0;
+        if (hit || s.hasty > 1.5) {
+          s.hasty = 0;
+          s.lives--;
+          out.push("struck");
+          if (s.lives <= 0) return [...out, ...end(false, "She got out")];
+        }
+        if (s.left <= 0) return end(false, "She fell asleep");
+      } else if (gig.kind === "lift") {
+        if (lifted) {
+          s.lifts++;
+          out.push("smash");
+          if (s.lifts >= gig.need) return [...out, ...end(true, "showed them")];
+        }
+        if (s.left <= 0) return end(false, "All four down");
+      } else if (gig.kind === "run") {
         const g = gates[s.gate];
         if (Math.hypot(g.x - x, g.z - z) < WIDE) {
           s.gate++;

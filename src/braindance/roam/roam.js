@@ -458,7 +458,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // Everybody there is to find, the way to them, and who has been found
   // (leads.js). `call` is a roll call that is up, and how far into it.
   const leads = createLeads({ parts, graph, nav, reduced });
-  const gigs = createGigs({ parts, leads, bikers, vehicle, smoke, crunch, kick: (nx, nz, k) => lens().kick(nx, nz, k), audio, reduced, place: (gig) => putAt(...gig.start) });
+  const gigs = createGigs({ parts, leads, bikers, vehicle, stance: stance.s, home: () => !roof.on && toggleRoof(), smoke, crunch, kick: (nx, nz, k) => lens().kick(nx, nz, k), audio, reduced, place: (gig) => putAt(...gig.start) });
   // What the workshop has put on the S4 (wares.js).
   const underglow = createUnderglow(parts.scene, parts.shared);
   const wear = () => {

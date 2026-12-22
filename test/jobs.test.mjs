@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { COUNT, FUSE, GIGS, MOST, PAY, createJob, gatesOf, gigOf, medalOf } from "../src/braindance/roam/jobs.js";
 import { createRoads } from "../src/braindance/roam/guide.js";
-import { CAST, stopOf } from "../src/braindance/roam/people.js";
+import { CAST, STOPS, stopOf } from "../src/braindance/roam/people.js";
+import { CAR, createNav } from "../src/braindance/roam/nav.js";
+import { unpackNav } from "../src/braindance/roam/nav-pack.js";
+import { navUrl } from "../src/data/nav-asset.js";
 import { SHELVES, WARES, trade, wearing } from "../src/braindance/roam/wares.js";
 
 const roads = createRoads(JSON.parse(readFileSync(new URL("../public/scenes/world/road-graph.json", import.meta.url))));
@@ -27,6 +31,28 @@ test("every gig is somebody's who can be found, and can be won, and paid for", (
     assert.equal(medalOf(g, g.kind === "noise" ? g.need : g.limit), "bronze");
   }
   assert.ok(PAY.gold > PAY.silver && PAY.silver > PAY.bronze);
+});
+
+test("a car fits the whole of the way to everybody, and round every gig", () => {
+  const nav = createNav(unpackNav(Uint8Array.from(gunzipSync(readFileSync(new URL(`../public${navUrl.split("?")[0]}`, import.meta.url)))).buffer));
+  const cell = (x, z) => `${Math.floor(x * 4)},${Math.floor(z * 4)}`;
+  const floor = new Set();
+  nav.each((x, y, z, m) => m & CAR && y < 0.6 && floor.add(cell(x, z)));
+  const clear = (from, stops, what) => {
+    const shut = roads.way(from, ...stops).pts.filter((p) => ![-0.7, 0, 0.7].every((s) => floor.has(cell(p.x + Math.cos(p.turn) * s, p.z - Math.sin(p.turn) * s))));
+    assert.deepEqual(shut.slice(0, 1), [], what);
+  };
+  for (const s of STOPS) clear({ x: 1.85, z: -300, heading: Math.PI }, [s.at], s.id);
+  for (const g of GIGS) {
+    const from = { x: g.start[0], z: g.start[1], heading: g.start[2] };
+    if (g.to) clear(from, [stopOf(g.to).at], g.id);
+    if (g.via) clear(from, g.via, g.id);
+    // (Taps are had in any order.)
+    for (const a of g.nodes ?? []) {
+      clear(from, [a], `${g.id} ${a}`);
+      for (const b of g.nodes) if (a !== b) clear({ x: a[0], z: a[1] }, [b], `${g.id} ${a} to ${b}`);
+    }
+  }
 });
 
 test("Maine's run is won by driving its gates in turn at a pace a person can, and lost by standing", () => {
@@ -133,8 +159,8 @@ test("Dorio wants cars hit, not walls; Afterlife's delivery stands three knocks 
   assert.ok(there.pts.length / gig.limit < 14, `${there.pts.length} m in ${gig.limit} s can be driven with care`);
   assert.ok(there.pts.length / gig.medals[0] < 27);
   // A run sets off the way its car is put down: never with a turn in the road.
-  for (const g of GIGS.filter((q) => q.to)) {
-    const set = roads.way({ x: g.start[0], z: g.start[1], heading: g.start[2] }, stopOf(g.to).at);
+  for (const g of GIGS.filter((q) => q.to || q.via)) {
+    const set = roads.way({ x: g.start[0], z: g.start[1], heading: g.start[2] }, ...(g.via ?? [stopOf(g.to).at]));
     assert.ok(Math.cos(set.pts[3].turn - g.start[2]) > 0.8, g.id);
   }
   const box = begin(createJob(gig, { way: there }));
@@ -157,4 +183,29 @@ test("the workshop takes money once, fits and takes off what is owned, and gives
   assert.equal(trade(p, "nothing"), null);
   // A gold or two buys something: nobody plays for an hour first.
   assert.ok(Math.min(...WARES.map((w) => w.price)) <= PAY.gold);
+});
+
+test("Pilar counts wheels leaving the road; Lucy minds a knock or being hurried, and is brought right round", () => {
+  const pilar = begin(createJob(gigOf("pilar")));
+  for (let i = 0; i < 6; i++) {
+    pilar.frame(DT, { x: 0, z: 0 });
+    pilar.frame(DT, { x: 0, z: 0, lifted: true });
+  }
+  assert.ok(pilar.s.result.won);
+  const gig = gigOf("lucy");
+  const round = roads.way({ x: gig.start[0], z: gig.start[1], heading: gig.start[2] }, ...gig.via);
+  assert.ok(round.pts.length > 520 && round.pts.length < 720, `${round.pts.length} m round`);
+  assert.deepEqual(round.turns.map((t) => t.side), ["right", "right", "right", "right"]);
+  const drive = (kmh) => {
+    const job = begin(createJob(gig, { way: round }));
+    let d = 0;
+    while (job.s.state === "on") {
+      d = Math.min(round.pts.length - 1, d + (kmh / 3.6) * DT);
+      const p = round.pts[Math.floor(d)];
+      job.frame(DT, { x: p.x, z: p.z, vx: (kmh / 3.6) * Math.sin(p.turn), vz: (kmh / 3.6) * Math.cos(p.turn) });
+    }
+    return job.s.result;
+  };
+  assert.deepEqual([drive(55).won, drive(55).medal, drive(55).value], [true, "gold", 0]);
+  assert.equal(drive(120).why, "She got out");
 });
