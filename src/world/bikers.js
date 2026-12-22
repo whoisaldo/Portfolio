@@ -57,7 +57,6 @@ const PAINT = {
 };
 export const KINDS = Object.keys(PAINT);
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
-export const NAMES = ["Tug", "Heron"];
 
 // Seven parts a bike, and the joint each turns about.
 export const PARTS = ["bike", "steer", "torso", "head", "arm", "fore", "loose"];

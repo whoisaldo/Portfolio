@@ -26,6 +26,11 @@ export const ROAM = {
   unit: "km/h",
   reverse: "R",
   implant: "Sandevistan",
+  // The two bikers (chase-bikers.js), and the screen that shows them.
+  fight: "Pick a fight",
+  rear: "Rear cam",
+  behind: "Roadworks behind",
+  riders: ["Tug", "Heron"],
 };
 
 /** The controls list while roaming (the ? panel). */
@@ -34,6 +39,7 @@ export const ROAM_CONTROLS = [
   { keys: ["Space"], what: "Brake" },
   { keys: ["Shift"], what: "Sandevistan, held at the wheel; run, on foot" },
   { keys: ["F"], what: "Get out of the car, or back in beside it" },
+  { keys: ["B"], what: "Pick a fight with Roadworks, at the wheel" },
   { keys: ["R"], what: "Back onto the nearest road" },
   { keys: ["Drag"], what: "Look around; on foot a click holds the mouse, Esc lets go" },
   { keys: ["Hold click"], what: "Scan a highlighted clue" },

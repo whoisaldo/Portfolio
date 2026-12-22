@@ -1,7 +1,8 @@
 // src/braindance/roam/shouts.js: the sound words.
 //
-// Four of them, in katakana cut here from straight-sided slabs, as if with
-// a knife: DON and GAN for a hit, KIII and GOO for two wheels off the road.
+// In katakana cut here from straight-sided slabs, as if with a knife: DON
+// and GAN for a hit, KIII and GOO for two wheels off the road, BUON and
+// GOGOGO for two bikes coming up behind, FU and FUN for the last of them.
 // Each stroke is a slab that narrows along its length, with a wider near-black
 // one behind all of them. A word is stuck to the world where the thing
 // happened, tilted, facing the lens, for six drawings: it lands too big,
@@ -21,7 +22,10 @@ const TO_ = [[0.34, 1.04, 0.13, 0.3, -0.04, 0.1], [0.36, 0.66, 0.12, 0.88, 0.36,
 const KA = [[0.02, 0.68, 0.1, 0.9, 0.76, 0.1], [0.82, 0.8, 0.11, 0.7, 0.02, 0.09], [0.76, 0.06, 0.1, 0.48, 0.16, 0.05], [0.42, 1.04, 0.11, 0.34, 0.5, 0.1], [0.36, 0.56, 0.1, 0.02, -0.02, 0.05]];
 const KO = [[0.06, 0.86, 0.11, 0.92, 0.9, 0.1], [0.84, 0.94, 0.11, 0.8, 0.02, 0.1], [0.0, 0.1, 0.11, 0.92, 0.08, 0.1]];
 const MARKS = [[0.8, 1.16, 0.065, 0.9, 0.9, 0.045], [1.02, 1.22, 0.065, 1.12, 0.96, 0.045]];
+const FU = [[0.04, 0.9, 0.11, 0.92, 0.94, 0.1], [0.84, 0.98, 0.12, 0.3, -0.04, 0.05]];
 const LETTERS = {
+  フ: { wide: 1, strokes: FU },
+  ブ: { wide: 1.14, strokes: [...FU, ...MARKS] },
   ド: { wide: 1.02, strokes: [...TO_, ...MARKS.map(([a, b, c, d, e, f]) => [a - 0.2, b, c, d - 0.2, e, f])] },
   ン: { wide: 1, strokes: [[0.06, 0.92, 0.12, 0.38, 0.7, 0.08], [0.04, 0.02, 0.13, 0.6, 0.28, 0.11], [0.54, 0.22, 0.12, 0.98, 0.94, 0.05]] },
   ガ: { wide: 1.14, strokes: [...KA, ...MARKS] },
@@ -31,9 +35,11 @@ const LETTERS = {
   ッ: { wide: 0.66, small: 0.66, strokes: [[0.06, 0.9, 0.12, 0.2, 0.56, 0.06], [0.42, 0.98, 0.12, 0.54, 0.64, 0.06], [0.98, 0.96, 0.12, 0.76, 0.36, 0.11], [0.8, 0.42, 0.11, 0.26, -0.04, 0.05]] },
   ォ: { wide: 0.7, small: 0.68, strokes: [[0.0, 0.66, 0.11, 1.0, 0.74, 0.1], [0.62, 1.06, 0.12, 0.62, 0.0, 0.1], [0.64, 0.06, 0.1, 0.42, 0.12, 0.05], [0.58, 0.68, 0.1, 0.04, 0.12, 0.05]] },
 };
-export const WORDS = { ドン: "#fcee0a", ガン: "#ff3a2a", キキィッ: "#fcee0a", ゴォ: "#ff3a2a" };
+export const WORDS = { ドン: "#fcee0a", ガン: "#ff3a2a", キキィッ: "#fcee0a", ゴォ: "#ff3a2a", ブォン: "#ff9a4a", ゴゴゴ: "#2ee6c8", フッ: "#eef4e6", フン: "#eef4e6" };
 export const HITS = ["ドン", "ガン"];
 export const LIFTS = ["キキィッ", "ゴォ"];
+export const COMING = ["ブォン", "ゴゴゴ"];
+export const LOST = ["フッ", "フン"];
 
 /** A word as one piece, middle at the origin: all the ink, then all the
  *  colour over it (`tone` 0 and 1), in the order they are to be drawn. */
@@ -136,7 +142,7 @@ export function createShouts(picture) {
     get word() {
       return last;
     },
-    /** One of `from` (HITS or LIFTS) at (x, y, z), leaning `side` (1 left,
+    /** One of `from` (HITS, LIFTS, COMING or LOST) at (x, y, z), leaning `side` (1 left,
      *  -1 right), unless one is up. */
     say(from, x, y, z, { side = 1, big = 1 } = {}) {
       if (now) return false;

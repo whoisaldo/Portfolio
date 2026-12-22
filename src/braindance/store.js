@@ -66,6 +66,8 @@ export const bd = {
   // has got, 0..1, or null when nothing is loading.
   roam: "off",
   roamLoading: null,
+  // The two bikers are on the S4's tail (roam/chase-bikers.js).
+  chase: false,
   // The district the player is in (its label), and what F does here: "out"
   // of the car, "stop" (it is braking to let the player out), "none" (no
   // room beside it to get out), "in" beside it, "far" from it on foot.
@@ -140,6 +142,7 @@ export function resetBd() {
     radio: true,
     roam: "off",
     roamLoading: null,
+    chase: false,
     district: "",
     prompt: "",
     locked: false,
