@@ -362,7 +362,8 @@ export function createLayers() {
         cc[i].copy(c.color);
       }
     },
-    /** Photo mode's filter: "off" | "noir" | "neon" | "film". */
+    /** Photo mode's filter: "off" | "noir" | "neon" | "film". (Its "tape" is
+     *  createTape, below, and "off" here.) */
     setFilter(name) {
       u("uFilter").value = { off: 0, noir: 1, neon: 2, film: 3 }[name] ?? 0;
     },
@@ -392,6 +393,225 @@ export function createLayers() {
         }
       }
       return switchFrom;
+    },
+  };
+}
+
+// ---- the tape ---------------------------------------------------------------
+// Photo mode's camera (camcorder.js) sees the city as a recording: a 4:3
+// picture on near black, its whites blown out to cream and its blacks lifted
+// to a dark green-grey, the colours a little faded but for red and orange,
+// fine stripes of red, green and blue down it, strongest in a band down the
+// middle, and faint lines across.
+//
+// It is not in the city's chain. It takes the frame as it came out on the
+// canvas and draws it back over it, so the chain's programs are the same with
+// it and without, the colours below land on the screen as written, and while
+// photo mode is closed there is nothing of it to run. Lengths are in the
+// page's pixels and the stripes are waves, so they do not beat when the
+// canvas is stretched over a finer screen.
+const BLOCKS = 8; // most that slip at once
+const TAPE = /* glsl */ `
+  uniform sampler2D uShot;
+  uniform vec2 uView;
+  uniform vec4 uQuad;      // what this quad covers: x, y from the bottom, w, h
+  uniform vec4 uPic;       // the picture, the same way
+  uniform float uSharp;    // drawn pixels to one of the page's
+  uniform float uBare;     // the picture alone, to its edges, top row first
+  uniform vec4 uBlocks[${BLOCKS}];  // x, y, width, slip
+  uniform int uBlockCount;
+  uniform vec3 uTear;      // y, half its height, slip
+  varying vec2 vUv;
+  const vec3 PAPER = vec3(0.949, 0.929, 0.894);
+  const vec3 SHADE = vec3(0.149, 0.200, 0.184);
+  const vec3 GLOW = vec3(0.914, 0.788, 0.627);
+  float grey(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+  vec3 shot(vec2 at) { return texture2D(uShot, at / uView).rgb; }
+  vec3 tape(vec2 p) {
+    vec2 at = p;
+    for (int i = 0; i < ${BLOCKS}; i++) {
+      if (i >= uBlockCount) break;
+      vec4 b = uBlocks[i];
+      if (p.x >= b.x && p.x < b.x + b.z && p.y >= b.y && p.y < b.y + 16.0) at.x += b.w;
+    }
+    float off = abs(p.y - uTear.x) / max(uTear.y, 1e-3);
+    if (off < 1.0) at.x += uTear.z * (1.0 - off * off);
+    at = uPic.xy + vec2(mod(at.x, uPic.z), at.y);
+    // The colours land a little apart, and what is bright spills a pixel.
+    vec3 c = vec3(shot(at + vec2(0.8, 0.0)).r, shot(at).g, shot(at - vec2(0.8, 0.0)).b);
+    vec3 soft = 0.25 * (shot(at + vec2(1.5, 0.6)) + shot(at + vec2(-0.6, 1.5)) + shot(at + vec2(-1.5, -0.6)) + shot(at + vec2(0.6, -1.5)));
+    c = max(c, mix(c, soft, 0.9 * smoothstep(0.3, 0.65, grey(soft))));
+    c = clamp(c * 1.3 - 0.025, 0.0, 1.0);
+    float warm = smoothstep(0.08, 0.38, c.r - max(c.b * 1.35, c.g * 0.85));
+    c = mix(vec3(grey(c)), c, mix(0.7, 1.0, warm));
+    float lit = grey(c);
+    // (What is all but white has no colour left in it but the paper's.)
+    c = mix(c, vec3(1.0), 0.85 * smoothstep(0.82, 0.96, lit) * (1.0 - warm));
+    vec3 low = SHADE * (1.0 - 0.6 * warm);
+    c = low + c * (PAPER - low);
+    float x = p.x / uPic.z - 0.49;
+    float k = (0.14 + 0.86 * exp(-x * x / 0.026)) * (1.0 - 0.62 * smoothstep(0.75, 1.0, lit));
+    vec3 stripe = clamp(1.3 * cos(6.2831853 * (p.x / 6.0 - vec3(0.0, 1.0, 2.0) / 3.0)), -1.0, 1.0);
+    c += k * stripe * (0.025 + 0.2 * c);
+    c *= 0.975 + 0.025 * cos(6.2831853 * p.y / 4.0);
+    return clamp(c, 0.0, 1.0);
+  }
+  void main() {
+    vec2 uv = uBare > 0.5 ? vec2(vUv.x, 1.0 - vUv.y) : vUv;
+    vec2 p = uQuad.xy + uv * uQuad.zw - uPic.xy;
+    if (uBare > 0.5) {
+      gl_FragColor = vec4(tape(p), 1.0);
+      return;
+    }
+    // How far outside the picture, its corners round.
+    vec2 q = abs(p - uPic.zw * 0.5) - uPic.zw * 0.5 + 6.0;
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 6.0;
+    float inside = clamp(0.5 - d * uSharp, 0.0, 1.0);
+    // Its edge leaks a warm light, the more the brighter the picture is there.
+    float edge = d > -4.0 ? 0.35 + 0.65 * smoothstep(0.05, 0.7, grey(shot(uPic.xy + clamp(p, vec2(3.0), uPic.zw - 3.0)))) : 0.0;
+    vec3 c = vec3(0.0);
+    if (inside > 0.0) c = mix(tape(p), GLOW, 0.55 * edge * smoothstep(-2.5, 0.0, d));
+    if (inside < 1.0) {
+      vec3 room = vec3(0.0784) + vec3(0.066, 0.062, 0.050) * exp(-max(d, 0.0) / 70.0);
+      float leak = 1.0 - smoothstep(-0.5, 3.5, d);
+      c = mix(mix(room, GLOW, leak * edge), c, inside);
+    }
+    gl_FragColor = vec4(c, 1.0);
+  }
+`;
+
+const HELD = 1 / 12; // seconds a drawing of the damage is up
+const APART = 5.2; // seconds from one to the next at least: two in any ten
+
+/** When the tape is damaged, and how: three to eight blocks of it slip
+ *  sideways, or one band tears, for two drawings. `step(dt, w, h)` gives what
+ *  is wrong with it now (null: nothing), over a picture `w` by `h`. */
+export function createDamage({ reduced = false, random = Math.random } = {}) {
+  let wait = 2 + 3 * random();
+  let left = 0;
+  let now = null;
+  const grid = (most) => 16 * Math.floor((random() * most) / 16);
+  const slip = (least, most) => (random() < 0.5 ? -1 : 1) * (least + (most - least) * random());
+  const draw = (w, h, tears) => {
+    if (tears) return { blocks: [], tear: [h * (0.1 + 0.8 * random()), 9 + 16 * random(), slip(30, 90)] };
+    // The blocks lie one on another, as a stretch of tape goes bad: a ragged
+    // patch, each row of it slipping its own way.
+    const rows = 3 + Math.floor(random() * 6);
+    const x = grid(w - 480);
+    const y = grid(h - 16 * rows);
+    return { blocks: Array.from({ length: rows }, (_, i) => [x + grid(144), y + 16 * i, 16 * (6 + Math.floor(random() * 15)), slip(24, 130)]), tear: null };
+  };
+  return {
+    step(dt, w, h) {
+      if (reduced) return null;
+      wait -= dt;
+      if (now) {
+        const before = left;
+        left -= dt;
+        if (left <= 0) now = null;
+        // Its second drawing: the same place, slipped another way.
+        else if (before > HELD && left <= HELD) {
+          for (const b of now.blocks) b[3] = slip(24, 130);
+          if (now.tear) now.tear[2] = slip(30, 90);
+        }
+      } else if (wait <= 0) {
+        now = draw(w, h, random() < 0.35);
+        left = 2 * HELD;
+        wait = APART + 3.8 * random();
+      }
+      return now;
+    },
+  };
+}
+
+/** The tape over a renderer's canvas. */
+export function createTape(renderer, { reduced = false } = {}) {
+  const damage = createDamage({ reduced });
+  const blocks = Array.from({ length: BLOCKS }, () => new THREE.Vector4());
+  const material = new THREE.ShaderMaterial({
+    name: "tape",
+    uniforms: {
+      uShot: { value: null },
+      uView: { value: new THREE.Vector2(1, 1) },
+      uQuad: { value: new THREE.Vector4() },
+      uPic: { value: new THREE.Vector4() },
+      uSharp: { value: 1 },
+      uBare: { value: 0 },
+      uBlocks: { value: blocks },
+      uBlockCount: { value: 0 },
+      uTear: { value: new THREE.Vector3(-1e4, 0, 0) },
+    },
+    vertexShader: "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: TAPE,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const u = material.uniforms;
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  const scene = new THREE.Scene();
+  scene.add(quad);
+  const eye = new THREE.Camera();
+  const size = new THREE.Vector2();
+  let shot = null;
+  // Its program, built with the city's and not on the first P.
+  renderer.compile(scene, eye);
+
+  return {
+    /** The canvas as it stands, taken and drawn back as the tape has it: a
+     *  view of `w` by `h` of the page's pixels, `pic` the picture in it. */
+    draw(dt, w, h, pic) {
+      renderer.getDrawingBufferSize(size);
+      if (shot?.image.width !== size.x || shot.image.height !== size.y) {
+        shot?.dispose();
+        shot = new THREE.FramebufferTexture(size.x, size.y);
+        shot.minFilter = shot.magFilter = THREE.LinearFilter;
+        u.uShot.value = shot;
+      }
+      u.uView.value.set(w, h);
+      u.uQuad.value.set(0, 0, w, h);
+      u.uPic.value.set(pic.x, h - pic.y - pic.h, pic.w, pic.h);
+      u.uSharp.value = size.x / w;
+      u.uBare.value = 0;
+      const wrong = damage.step(dt, pic.w, pic.h);
+      u.uBlockCount.value = wrong?.blocks.length ?? 0;
+      wrong?.blocks.forEach((b, i) => blocks[i].fromArray(b));
+      if (wrong?.tear) u.uTear.value.fromArray(wrong.tear);
+      else u.uTear.value.set(-1e4, 0, 0);
+      renderer.setRenderTarget(null);
+      renderer.copyFramebufferToTexture(shot);
+      renderer.render(scene, eye);
+    },
+    /** The picture alone, as last drawn, on a canvas `wide` or more across. */
+    save(wide) {
+      const w = Math.max(wide, Math.round(u.uPic.value.z * u.uSharp.value));
+      const h = Math.round((w * 3) / 4);
+      const target = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
+      const pixels = new Uint8ClampedArray(w * h * 4);
+      u.uQuad.value.copy(u.uPic.value);
+      u.uBare.value = 1;
+      renderer.setRenderTarget(target);
+      renderer.render(scene, eye);
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+      renderer.setRenderTarget(null);
+      target.dispose();
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h;
+      out.getContext("2d").putImageData(new ImageData(pixels, w, h), 0, 0);
+      return out;
+    },
+    /** Photo mode has closed: what it took of the graphics card goes back. */
+    rest() {
+      shot?.dispose();
+      shot = null;
+      u.uShot.value = null;
+    },
+    dispose() {
+      shot?.dispose();
+      material.dispose();
+      quad.geometry.dispose();
     },
   };
 }

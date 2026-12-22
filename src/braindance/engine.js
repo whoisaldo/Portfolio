@@ -22,7 +22,8 @@ import { loadWorld } from "../world/load.js";
 import { setStage } from "../world/stage.js";
 import { makePose, copyPose, clamp } from "../world/shots.js";
 import { createRecording, DURATION, CHAPTERS, HOLO_AT, HOLO_RING } from "./recording.js";
-import { createLayers, LAYER_COLORS } from "./layers.js";
+import { createLayers, createTape, LAYER_COLORS } from "./layers.js";
+import { UP, createRise, createShutter, drawMarks, counter, pictureRect, seesAt, stampLine } from "./camcorder.js";
 import { createAudio } from "./audio.js";
 import { bakeHeights, blankMap, drawMap, fillMap } from "./minimap.js";
 import { createScanner } from "./scanner.js";
@@ -34,6 +35,7 @@ import { createPicture } from "./roam/picture.js";
 import { createSandevistan } from "./roam/sandevistan.js";
 import { createHolocall, preloadHolocall } from "./holocall.js";
 import { SIGN_WORDS } from "../data/braindance.js";
+import { ROAM } from "./roam/words.js";
 import { fmt } from "./format.js";
 import { track } from "../lib/beacon.js";
 
@@ -199,7 +201,11 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const { city, camera } = parts;
   // Free roam's chunk and its map, fetched behind the recording so that G
   // does not wait on them (a failure here is asked for again then).
-  import("./roam/roam.js").then(({ preloadRoam }) => preloadRoam()).catch(() => {});
+  // (Photo mode writes the district's name, in the recording too.)
+  let districts = [];
+  import("./roam/roam.js").then(({ preloadRoam }) => preloadRoam()).then((files) => {
+    districts = files[1].districts;
+  }).catch(() => {});
   const recording = createRecording(city.anchors, city.road, { garage: () => world.garage, aspect: () => camera.aspect });
   layers.setCamera(camera);
   picture.setCamera(camera, parts.car?.toCar);
@@ -219,7 +225,13 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const roofBeacon = { x: 470, y: 40, z: -291 };
   // The wall only heat can read (a secret clue, src/braindance/tag.js).
   const tag = createTag(parts.scene);
+  // Photo mode's camera (camcorder.js): what it sees, how far it is raised,
+  // and the shot it is taking.
+  const tape = createTape(parts.renderer, { reduced });
+  const rise = createRise({ reduced });
+  const shutter = createShutter(audio);
   let captureNext = null;
+  let taking = null;
   const _fwd = new THREE.Vector3();
   let lastShot = -1;
   loadJournal();
@@ -513,6 +525,20 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     // The camera: the recording's, the editor's, or the photo camera's,
     // eased between them so a switch is a move and not a cut.
     const mode = bd.mode;
+    // The one the photo camera is raised in, drawing by drawing: it starts
+    // on its own tape, with nothing else open over the picture.
+    const raised = rise.step(now, mode === "photo");
+    if (raised !== bd.rise) {
+      if (raised === 1 || (raised === UP && !bd.rise)) {
+        const { x, z } = free ? roam.player : camera.position;
+        const here = districts.find(({ bounds: b }) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)?.label;
+        set({ photo: { ...bd.photo, filter: "tape" }, place: bd.district || here || "Night City", open: null, help: false, journal: false });
+      }
+      if (seesAt(raised) && !seesAt(bd.rise)) bd.countFrom = now;
+      if (!raised) tape.rest();
+      set({ rise: raised });
+    }
+    const taped = seesAt(raised) && bd.photo.filter === "tape";
     const target = !free && (mode === "edit" || mode === "photo") ? 1 : 0;
     edit.k += (target - edit.k) * (1 - Math.exp(-dt * 5));
     if (target && (!edit.ready || edit.chapter !== spec.chapter)) enterEdit();
@@ -630,7 +656,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     spec.levels = audio?.levels();
     layers.setOverdrive(bd.overdrive, spec.levels?.bass ?? 0);
     for (const fn of hooks) fn(dt, t, spec, shown);
-    layers.update(dt, { rewind: playing && dir < 0 ? 1 : 0, paused: playing || free ? 0 : 1 });
+    layers.update(dt, { rewind: playing && dir < 0 ? 1 : 0, paused: playing || free || taped ? 0 : 1 });
     // Roam or the pre-query application already placed the S4. Preserve
     // the recording spec for consumers without advancing the car at draw.
     const carOnRoad = spec.car;
@@ -639,6 +665,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     if (free) roam.over(parts.renderer);
     spec.car = carOnRoad;
     spec.pose = recordingPose;
+    if (taped) tape.draw(dt, canvas.clientWidth, canvas.clientHeight, pictureRect(canvas.clientWidth, canvas.clientHeight));
     if (captureNext) {
       // Read in the same task as the draw: the drawing buffer is only
       // guaranteed until the browser composites it.
@@ -835,16 +862,32 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     get edit() {
       return edit;
     },
-    /** Photo mode's shutter: the next frame, stamped, as a PNG download. */
+    /** Photo mode's shutter: the next frame as a PNG download. On the tape
+     *  it is the camera's picture alone, with what the camera writes on it;
+     *  with another filter the whole frame, stamped. One at a time, and no
+     *  more than three a second: each is a white drawing. */
     capture() {
-      return new Promise((resolve) => {
+      if (!seesAt(bd.rise)) return Promise.resolve(false);
+      taking ??= new Promise((resolve) => {
+        shutter();
         captureNext = (c) => {
-          const out = document.createElement("canvas");
-          out.width = c.width;
-          out.height = c.height;
+          const taped = bd.photo.filter === "tape";
+          let out;
+          if (taped) out = tape.save(1440);
+          else {
+            out = document.createElement("canvas");
+            out.width = c.width;
+            out.height = c.height;
+            out.getContext("2d").drawImage(c, 0, 0);
+          }
           const ctx = out.getContext("2d");
-          ctx.drawImage(c, 0, 0);
-          if (bd.photo.stamp) {
+          if (bd.photo.stamp && taped) {
+            const marks = document.createElement("canvas");
+            marks.width = out.width;
+            marks.height = out.height;
+            drawMarks(marks.getContext("2d"), out.width, out.height, api.marks());
+            ctx.drawImage(marks, 0, 0);
+          } else if (bd.photo.stamp) {
             const s = out.height / 900;
             ctx.save();
             ctx.font = `600 ${Math.round(15 * s)}px "JetBrains Mono Variable", ui-monospace, monospace`;
@@ -852,25 +895,40 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
             ctx.fillStyle = "rgba(252,238,10,0.95)";
             ctx.shadowColor = "rgba(0,0,0,0.9)";
             ctx.shadowBlur = 8 * s;
-            const line = `ALI_YOUNES.bd  ·  ${fmt(clock.t)}  ·  NIGHT CITY  ·  aliyounes.dev/braindance`;
-            ctx.fillText(line.toUpperCase(), 28 * s, out.height - 24 * s);
+            ctx.fillText(stampLine(clock.t), 28 * s, out.height - 24 * s);
             ctx.fillRect(28 * s, out.height - 50 * s, 46 * s, 3 * s);
             ctx.restore();
           }
+          set({ shot: reduced ? "saving" : "white" });
+          window.setTimeout(() => set({ shot: "saving" }), 83);
+          const lit = new Promise((done) => window.setTimeout(done, 350));
           out.toBlob((blob) => {
-            if (!blob) return resolve(false);
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = `braindance-${fmt(clock.t).replace(":", "m")}s.png`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-            unlock("shutter");
-            resolve(true);
+            if (blob) {
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = `braindance-${fmt(clock.t).replace(":", "m")}s.png`;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+              unlock("shutter");
+            }
+            lit.then(() => {
+              set({ shot: "" });
+              resolve(Boolean(blob));
+            });
           }, "image/png");
         };
+      }).finally(() => {
+        taking = null;
       });
+      return taking;
+    },
+    /** What the photo camera writes over its picture, now. (Its counter by
+     *  the second, for who asked for less motion.) */
+    marks() {
+      const ms = performance.now() - bd.countFrom;
+      return { count: counter(reduced ? Math.floor(ms / 1000) * 1000 + 1 : ms), place: bd.place, light: ROAM.light[bd.roam === "off" ? "night" : bd.light], stamp: stampLine(clock.t) };
     },
     /**
      * Free roam: put the recording down and take the S4 (true), or take the
@@ -967,6 +1025,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
       sounds?.dispose();
       tag.dispose();
       holocall?.dispose();
+      tape.dispose();
       audio?.dispose();
       parts.scene.remove(fill, fill.target, fillMirror);
       fill.dispose();

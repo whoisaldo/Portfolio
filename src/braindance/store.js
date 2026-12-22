@@ -56,7 +56,15 @@ export const bd = {
   // Fractions of the load, for the loading line.
   progress: 0,
   // Photo mode: lens change in degrees, roll in degrees, filter, stamp.
-  photo: { fov: 0, roll: 0, filter: "off", stamp: true },
+  // "tape" is the camera's own picture (createTape, layers.js).
+  photo: { fov: 0, roll: 0, filter: "tape", stamp: true },
+  // The camera photo mode raises (camcorder.js): the drawing of its rise it
+  // is on, the shot it is taking ("" none, "white" the one white drawing,
+  // "saving"), where it is, and when it began to count (ms).
+  rise: 0,
+  shot: "",
+  place: "",
+  countFrom: 0,
   // The Konami code's reward.
   overdrive: false,
   // The song on the car's radio, or the city alone.
@@ -142,7 +150,10 @@ export function resetBd() {
     help: false,
     ended: false,
     progress: 0,
-    photo: { fov: 0, roll: 0, filter: "off", stamp: true },
+    photo: { fov: 0, roll: 0, filter: "tape", stamp: true },
+    rise: 0,
+    shot: "",
+    place: "",
     overdrive: false,
     radio: true,
     roam: "off",
