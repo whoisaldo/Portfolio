@@ -673,6 +673,16 @@ kbd {
 .bd-revs span { flex: 1; transform: skewX(-45deg); background: rgba(236, 234, 228, 0.16); }
 .bd-revs span.is-lit { background: var(--bd-volt); }
 .bd-revs span.is-red.is-lit { background: var(--bd-red); }
+/* The Sandevistan's charge: nine vertebrae, one over the other, each a short
+   bar with a notch either side of its middle. */
+.bd-spine { display: grid; gap: 1.5px; align-self: center; width: 22px; margin-left: 0.55rem; }
+.bd-spine span {
+  height: 3.5px;
+  background: rgba(236, 234, 228, 0.16);
+  clip-path: polygon(0 0, 30% 0, 38% 35%, 62% 35%, 70% 0, 100% 0, 84% 100%, 16% 100%);
+}
+.bd-spine span:nth-child(even) { margin: 0 2.5px; }
+.bd-spine span.is-lit { background: #b6ff2e; }
 .bd-roam-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.1rem; font-size: 0.88rem; color: rgba(236, 234, 228, 0.82); }
 .bd-roam-key { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
 .bd-roam-key > span { margin-left: 0.25rem; }

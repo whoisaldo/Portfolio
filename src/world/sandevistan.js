@@ -6,7 +6,8 @@ import { poseAt } from "../three/drift/path.js";
 import { toFloat } from "./merge.js";
 import { TRAIL as COLORS } from "../lib/cues.js";
 
-async function silhouette(car, meshes, phone) {
+/** The S4's own shape as one mesh of about `most` triangles, in its space. */
+export async function silhouette(car, meshes, phone, most = phone ? 7400 : 17500, error = 0.04) {
   const { MeshoptSimplifier } = await import("meshoptimizer/simplifier");
   await MeshoptSimplifier.ready;
   car.updateMatrixWorld(true);
@@ -22,7 +23,7 @@ async function silhouette(car, meshes, phone) {
   // Keep the silhouette, mirrors and wheel arches. Details under the hood
   // and inside each wheel would get drawn six times at speed.
   const [indices] = MeshoptSimplifier.simplifySloppy(
-    merged.index.array, merged.attributes.position.array, 3, null, (phone ? 7400 : 17500) * 3, 0.04,
+    merged.index.array, merged.attributes.position.array, 3, null, most * 3, error,
   );
   const [remap, count] = MeshoptSimplifier.compactMesh(indices);
   const geo = new THREE.BufferGeometry();

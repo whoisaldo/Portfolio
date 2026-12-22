@@ -1,0 +1,31 @@
+// The city calls its places, machines and people by their names. A name that
+// goes missing, or a piece swapped for another, fails here.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const NAMES = {
+  "src/world/trauma.js": ['fillText("TRAUMA TEAM"'],
+  "src/world/ncart.js": ["the NCART, Night City's rapid transit", "export function createNcart"],
+  "src/world/heroes-model.js": ["David and Lucy", "function david(m)", "function lucy(m)"],
+  "src/world/heroes.js": ["vec3 davidFace(", "vec3 lucyFace("],
+  "src/world/heroes-car.js": ["// David:", "// Lucy:"],
+  "src/world/jacked.js": ["JACKED AND COKE"],
+  "src/world/street-words.js": ['"JACKED"', '"AND COKE"', '"KIROSHI"', '"MILITECH"', '"TRAUMA TEAM"', '"TALES OF"', '"REAL WATER"'],
+  "src/braindance/roam/sandevistan.js": ['super("Sandevistan"'],
+  "src/braindance/roam/words.js": ['implant: "Sandevistan"', '"Sandevistan, held at the wheel'],
+  "src/data/world.js": ['"KIROSHI"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
+};
+const HOOKS = ["createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
+
+for (const [file, names] of Object.entries(NAMES)) {
+  test(`${file} keeps its names`, async () => {
+    const source = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
+    for (const name of names) assert.ok(source.includes(name), `${name} is missing from ${file}`);
+  });
+}
+
+test("the city builds each of them", async () => {
+  const source = await readFile(new URL("../src/world/world-scene.js", import.meta.url), "utf8");
+  for (const hook of HOOKS) assert.ok(source.includes(hook), `${hook}…) is missing from the city`);
+});

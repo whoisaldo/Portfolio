@@ -18,3 +18,8 @@ export const SEGMENTS = LIT_AT.length;
 export const isRed = (i) => LIT_AT[i] >= RED_LINE;
 /** How many segments are lit at `rpm`. */
 export const revsLit = (rpm) => LIT_AT.filter((at) => rpm >= at).length;
+
+// The Sandevistan's charge, as a spine: how many of its bars are lit, a bar
+// going out only once all of its share is spent.
+export const VERTEBRAE = 9;
+export const spineLit = (charge) => Math.ceil(Math.min(1, Math.max(0, charge)) * VERTEBRAE - 1e-6);
