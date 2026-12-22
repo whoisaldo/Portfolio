@@ -34,6 +34,7 @@ import { createKoi, preloadKoi } from "./koi.js";
 import { createPlazaKoi } from "./plaza-koi.js";
 import { createNcart } from "./ncart.js";
 import { createTrauma } from "./trauma.js";
+import { createStreetScreens } from "./street-screens.js";
 import { createCrowd } from "./crowd.js";
 import { figuresAhead } from "./crowd-people.js";
 import { createSteam } from "./steam.js";
@@ -305,6 +306,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let plazaKoi = null;
   let ncart = null;
   let trauma = null;
+  let streetScreens = null;
   let cover = null;
   let crowd = null;
   let steam = null;
@@ -477,6 +479,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (tier === "high") ncart = createNcart(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And the Trauma Team flyer that drifts past it.
     if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // The show's screens under the deck, its posters, and the corner bar.
+    if (tier === "high") streetScreens = createStreetScreens(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     await maybeYield();
     if (disposed) return c;
     // (load: the post chain's own programs first, while the GPU has nothing
@@ -1521,6 +1525,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (!cityMayStream({ mode: stage.mode, alwaysDirected, filming, gated: Boolean(gated), intro: Boolean(intro) })) return;
     postIntroStarted = true;
     void startDeferredCrowd();
+    void streetScreens?.load();
     city?.logos?.load?.(stage.section === "experience" || stage.section === "about" ? "high" : "low");
     prefetchVisibleSection();
     if (!crownsShown && crownsFallbackTimer === null) {
@@ -2640,6 +2645,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     plazaKoi?.dispose();
     ncart?.dispose();
     trauma?.dispose();
+    streetScreens?.dispose();
     crowd?.dispose();
     steam?.dispose();
     searchlights?.dispose();
