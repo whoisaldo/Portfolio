@@ -73,6 +73,8 @@ export const bd = {
   prompt: "",
   // On foot the mouse is held (pointer lock) while this is true.
   locked: false,
+  // Whether a controller was the last thing used, for the bar's key hints.
+  pad: false,
 };
 
 const subs = new Set();
@@ -141,6 +143,7 @@ export function resetBd() {
     district: "",
     prompt: "",
     locked: false,
+    pad: false,
   });
   notify();
 }

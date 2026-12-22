@@ -139,7 +139,7 @@ export function constrainGarageCamera(collision, from, into, aspect, out) {
   return true;
 }
 
-export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false } = {}) {
+export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false, tier = "high" } = {}) {
   // The intro's arrangement: the scene's own loop rests while this one
   // draws (world-scene.js checks stage.mode before it runs a frame).
   setStage({ mode: "cinematic" });
@@ -147,14 +147,14 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const audio = createAudio();
   const trackLoading = audio?.load().catch(() => null);
   const holoLoading = preloadHolocall().catch(() => null);
-  const mod = await loadWorld("high");
+  const mod = await loadWorld(tier);
   onProgress?.(0.85);
   const layers = createLayers();
   let firstFrame = false;
   // Free roam's player is a long way from the workshop (frame, below).
   let farFromWorkshop = false;
   const world = mod.createWorldScene(canvas, {
-    tier: "high",
+    tier,
     effects: [layers.effect],
     // Ali's work on a few of the avenue's signs, here and nowhere else.
     signs: SIGN_WORDS,
@@ -638,7 +638,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     if (sounds) {
       camera.getWorldDirection(_fwd);
       sounds.update(dt, {
-        car: { x: spec.carPosition.x, y: spec.carPosition.y, z: spec.carPosition.z, v: playing || free ? spec.car.v : 0, slide: free ? roam.car.slide : 0 },
+        car: { x: spec.carPosition.x, y: spec.carPosition.y, z: spec.carPosition.z, v: playing || free ? spec.car.v : 0, slide: free ? roam.car.slide : 0, ...(free && { gear: roam.car.gear, rpm: roam.car.rpm, shifting: roam.car.shifting, slip: roam.car.slip, throttle: roam.car.throttle }) },
         cam: camera.position,
         fwd: _fwd,
         playing: playing || free,
