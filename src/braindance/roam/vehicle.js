@@ -16,6 +16,8 @@
 // wheel is held either way the slide is held at an angle (tighter steering
 // into it than out of it). Let go of either and the same hands straighten
 // it. A slide only ever starts with Space, so nobody spins by accident.
+// Steered into, it also bends its own way round (CARVE), so that Space takes
+// a street corner that the tyres alone would run wide of.
 //
 // A slide is worth holding: the longer, faster and further round it is, the
 // more it winds up (car.charge), and straightening out of it on the throttle
@@ -90,6 +92,16 @@ const AGAINST = 28 * DEG;
 const HOLD = 7; // 1/s
 const SLIDING = 8 * DEG;
 const STEADY = 4; // 1/s the yaw settles to the bend the car is in
+// Steered into, a slide bends the way it is going as well, and takes no speed
+// for it: the most, rad/s. (On its tyres alone it needs 30 m of road to come
+// round a corner at 80 km/h, and a street has 15.)
+const CARVE = 1.15;
+// And on its tyres with the wheel hard over, the engine is eased, so that W
+// held all the way round a corner does not carry the car out of it.
+const EASED = 0.9;
+// And they hold this much more at the speeds of a street, all of it at 50
+// km/h and none at 130.
+const STREET = 0.6;
 
 // The shove out of a slide: how far round it has to be to wind up, seconds of
 // a good one for all of it, how long it keeps once the slide is over, the
@@ -382,6 +394,7 @@ export function createVehicle(nav) {
         if (Math.abs(v) <= 0.05) v = 0;
         braking = true;
       }
+      if (forward && v > 0 && !hand) a *= 1 - EASED * wheel * wheel * smooth(8, 12, v) * (1 - smooth(22, 36, v)) * (1 - smooth(5 * DEG, 12 * DEG, Math.abs(slip)));
       const extra = wind(h, Math.abs(slip) * (v > 0 ? 1 : 0), speed, input);
       if (extra && forward && v >= 0) a += extra * clamp((TOP + PAST - v) / 4, 0, 1);
       // Rolling and the air.
@@ -408,8 +421,9 @@ export function createVehicle(nav) {
       // The front wheels: the lock comes off with speed, to no more than
       // the front tyres can use (so half a stick is half a corner), unless
       // Space is throwing it; in a slide they point the way it is going.
+      const grip = 1 + STREET * (1 - smooth(14, 36, speed));
       const most = LOCK / Math.sqrt(1 + (v / 13) * (v / 13));
-      const lock = hand ? most : Math.min(most, (WHEELBASE * FRONT * G) / Math.max(1, v * v) + SLIP * 1.6);
+      const lock = hand ? most : Math.min(most, (WHEELBASE * FRONT * grip * G) / Math.max(1, v * v) + SLIP * 1.6);
       car.steer = wheel * lock + (clamp(-slip, -LOCK, LOCK) - wheel * lock) * hands;
 
       // Each axle's hold, positive to the left.
@@ -419,15 +433,17 @@ export function createVehicle(nav) {
       const nose = left + AXLE * yaw;
       const frontSlip = Math.atan2(nose * cos - v * sin, Math.max(3, Math.abs(v * cos + nose * sin)));
       const rearSlip = Math.atan2(left - AXLE * yaw, Math.max(3, Math.abs(v)));
-      const front = -FRONT * (G / 2 - SHIFT * surge) * Math.tanh(frontSlip / SLIP);
-      const rear = -REAR * (G / 2 + SHIFT * surge) * (hand ? LOCKED : 1) * Math.tanh(rearSlip / SLIP);
+      const front = -FRONT * grip * (G / 2 - SHIFT * surge) * Math.tanh(frontSlip / SLIP);
+      const rear = -REAR * (hand ? 1 : grip) * (G / 2 + SHIFT * surge) * (hand ? LOCKED : 1) * Math.tanh(rearSlip / SLIP);
       const across = (front * cos + rear) * alive;
       leaning = across;
 
       // Round the corner. The tyres turn it; the hands, when they are on,
       // take over from them and bring the slip to what is wanted.
       const crawl = (v * Math.tan(car.steer)) / WHEELBASE;
-      const round = (across * Math.cos(slip) + Math.max(0, a) * Math.abs(Math.sin(slip)) * side) / Math.max(speed, 4);
+      const into = Math.max(0, wheel * side) * (hand ? 1 : drifting ? input.throttle : 0);
+      const carve = CARVE * side * into * alive * smooth((hand ? 20 : 8) * DEG, (hand ? 34 : 24) * DEG, Math.abs(slip)) * smooth(6, 10, speed);
+      const round = (across * Math.cos(slip) + Math.max(0, a) * Math.abs(Math.sin(slip)) * side) / Math.max(speed, 4) + carve;
       yaw += ((AXLE * (front * cos - rear)) / TURNS) * alive * (1 - hands) * h;
       // (At speed the tyres alone leave it weaving.)
       if (!hand) yaw += (round - yaw) * alive * (1 - hands) * STEADY * h;
@@ -439,6 +455,10 @@ export function createVehicle(nav) {
 
       // The slip the tyres take back, and at a crawl all of it.
       slide = (slide - across * h) * Math.exp(-h * 9 * (1 - alive));
+      if (carve) {
+        const [cc, cs] = [Math.cos(carve * h), Math.sin(carve * h)];
+        [v, slide] = [v * cc + slide * cs, slide * cc - v * cs];
+      }
       vx = fx * v - fz * slide;
       vz = fz * v + fx * slide;
       car.heading += yaw * h;
