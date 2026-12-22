@@ -8,10 +8,13 @@
 // Painted as the crowd is (crowd-cel.js): each thing one colour in the
 // moon's light and one out of it, a hard edge between the two, and a dark
 // line round every piece (the same mesh once more, inside out and a line's
-// width larger). The neon behind them is the second light, a thin hard rim:
-// green on him, magenta on her. The faces are drawn on: eyes, brows and
-// mouths, the implant lines on his temples, are shapes laid on the head in
-// the shader, so they stay flat and sharp.
+// width larger). Cloth creases in tapered folds, each a hard shape of shade
+// with a line down it (heroes-model.js says where). The neon behind them is
+// the second light, a broad hard edge: green on him, magenta on her. What is
+// drawn on them, the faces, the plates at his temples, the jacket's pockets
+// and piping, are shapes laid on in the shader, so they stay flat and sharp.
+//
+// By day and at dusk the sun takes the moon's place and the neon is out.
 //
 // Two draws, and none from further off than anyone could make them out.
 import * as THREE from "three";
@@ -27,10 +30,10 @@ const FAR = 150;
 
 // In the moon's light, and out of it. It turns skin and hair blue.
 const PAINT = {
-  SKIN_D: ["#c18d77", "#574262"], FACE_D: ["#c18d77", "#574262"], HAIR_D: ["#3a2b38", "#120d1c"],
-  SKIN_L: ["#e6dcea", "#8390cf"], FACE_L: ["#e6dcea", "#8390cf"], HAIR_L: ["#dcdcf6", "#8d84cf"],
-  YELLOW: ["#f2e20c", "#8f6212"], BAND: ["#dfe9ea", "#7c8a9c"], PANEL: ["#5e8085", "#2c3d50"], TROUSER: ["#33233a", "#170f22"], SHIRT: ["#262233", "#110e1b"], BOOT: ["#3a3444", "#17131f"],
-  WHITE: ["#eceaf6", "#8f8fc4"], HOOD: ["#2c2740", "#131022"], TOP: ["#35304a", "#171326"], LEG: ["#4a4362", "#221c36"], RED: ["#e2393c", "#7c1730"],
+  SKIN_D: ["#d39c84", "#5e3c50"], FACE_D: ["#d39c84", "#5e3c50"], EAR_D: ["#d39c84", "#5e3c50"], HAIR_D: ["#33262f", "#150f1c"],
+  SKIN_L: ["#ece1ee", "#8c93d2"], FACE_L: ["#ece1ee", "#8c93d2"], HAIR_L: ["#dedef8", "#9189d2"],
+  YELLOW: ["#f4e30d", "#94640f"], BAND: ["#dfe9ea", "#7c8a9c"], PANEL: ["#67898e", "#30425a"], TROUSER: ["#46304a", "#1f142a"], SHIRT: ["#2b2637", "#131020"], BOOT: ["#453d50", "#1a1522"],
+  WHITE: ["#efedf8", "#9391c8"], HOOD: ["#2f2a44", "#151125"], TOP: ["#383350", "#181428"], LEG: ["#554d70", "#262040"], BAND_L: ["#1f1b2e", "#0f0c18"], RED: ["#e2393c", "#7c1730"],
   WALL: ["#34405a"], STEEL: ["#6c7890"], CAN: ["#c8d3dc", "#5f6c88"], FLASK: ["#b8433c"], BULB: ["#ffd48a", "#ffd48a"], WIRE: ["#1a1d2c"],
 };
 const vec = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
@@ -64,8 +67,15 @@ const VERTEX = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vN;
   varying float vHer;
+  varying vec2 vFold;
+  varying vec3 vBody;
+  flat varying int vPart;
+  attribute vec2 aFold;
   void main() {
     vHer = step(0.0, position.x);
+    vFold = aFold;
+    vPart = int(aPart + 0.5);
+    vBody = position - vec3(position.x < 0.0 ? ${SEAT.D.toFixed(4)} : ${SEAT.L.toFixed(4)}, 0.0, 0.0);
     vKind = aKind;
     vHead = position - (int(aPart + 0.5) == ${P.headD} ? vec3(${[SEAT.D, ...HEAD.D].map((v) => v.toFixed(4)).join(", ")}) : vec3(${[SEAT.L, ...HEAD.L].map((v) => v.toFixed(4)).join(", ")}));
     mat4 m = modelMatrix * uParts[int(aPart + 0.5)];
@@ -86,6 +96,9 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vN;
   varying float vHer;
+  varying vec2 vFold;
+  varying vec3 vBody;
+  flat varying int vPart;
   const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
   const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => (PAINT[k][1] ? ink(PAINT[k][1]) : vec(pot(shadowOf(PAINT[k][0]))))).join(", ")});
 
@@ -95,56 +108,126 @@ const FRAGMENT = /* glsl */ `
     vec2 d = b - a;
     return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)) - w;
   }
-  // An eye: its white, its iris, a glint, and the heavy line of its lid.
+  float block(vec2 p, vec2 r, float c) {
+    vec2 q = abs(p) - r + c;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - c;
+  }
+  // An eye: its white with the lid's shade across the top, a small iris, a
+  // glint, and the lid's line, heavy and drawn out past the corner.
   // open: 1, or 0 shut. up: how far its outer corner lifts.
-  vec3 eye(vec3 col, vec2 p, vec2 r, float up, float open, vec3 iris, vec3 white) {
+  vec3 eye(vec3 col, vec2 p, vec2 r, float up, float open, float heavy, vec3 iris, vec3 white, vec3 dim) {
     p.y -= up * p.x;
-    float d = max(oval(p, r), p.y - r.y * (1.5 * open - 0.75));
-    vec2 q = p - vec2(-0.001, 0.0005);
-    vec3 in_eye = mix(white, iris, in_(oval(q, vec2(r.y * 0.92, r.y * 1.05))));
-    in_eye = mix(in_eye, ${INK}, in_(oval(q, vec2(r.y * 0.42, r.y * 0.55))));
-    in_eye = mix(in_eye, ${ink("#f4f7ff")}, in_(oval(q - vec2(0.003, 0.0035), vec2(0.0021))));
-    col = mix(col, in_eye, in_(d) * step(0.25, open));
-    float lid = r.y * (1.5 * open - 0.75) * (1.0 - 0.75 * pow(p.x / r.x, 2.0));
-    return mix(col, ${INK}, in_(max(abs(p.y - lid) - 0.0022 - 0.0012 * p.x / r.x, abs(p.x) - r.x * 1.1)));
+    float lid = r.y * (1.7 * open - 0.85) * (1.0 - 0.7 * pow(p.x / r.x, 2.0)) + 0.0012 * open;
+    float d = max(oval(p, r), p.y - lid);
+    vec3 ball = mix(white, dim, in_(lid - 0.0042 - p.y));
+    vec2 q = p - vec2(-0.0012, 0.0006);
+    ball = mix(ball, ${INK}, in_(oval(q, vec2(r.y * 0.72, r.y * 1.02))));
+    ball = mix(ball, iris, in_(oval(q, vec2(r.y * 0.72, r.y * 1.02) - 0.0013)));
+    ball = mix(ball, ${INK}, in_(oval(q, vec2(r.y * 0.3, r.y * 0.46))));
+    ball = mix(ball, ${ink("#ffffff")}, in_(oval(q - vec2(0.0026, 0.0036), vec2(0.0021, 0.0025))));
+    col = mix(col, ball, in_(d) * step(0.25, open));
+    float along = p.x / r.x;
+    float line = max(abs(p.y - lid) - heavy * (0.62 + 0.38 * along), abs(along - 0.06) * r.x - r.x * 1.12);
+    // The lower lid only at its outer half.
+    float under = max(abs(oval(p, r)) - 0.0007, max(0.1 * r.x - p.x, p.y + r.y * 0.25));
+    return mix(col, ${INK}, in_(min(line, under + 1.0 - step(0.25, open))));
   }
-  vec3 davidFace(vec3 col, vec2 p, float lit) {
+  // What the hair and the jaw keep the light off, in hard shapes.
+  float fringed(float x, float at, float deep, float n) { return at - deep * abs(fract(x * n) - 0.5) * 2.0; }
+  vec3 davidFace(vec3 col, vec2 p, inout float lit) {
     vec2 m = vec2(abs(p.x), p.y);
-    col = eye(col, vec2(m.x - 0.034, p.y - 0.112), vec2(0.0165, 0.0094), 0.1, uBlink.x, ${ink("#7d5136")}, ${ink("#e4e6f0")});
-    // Straight heavy brows, low at the nose.
-    col = mix(col, ${ink("#1d131c")}, in_(stroke(m, vec2(0.014, 0.1285), vec2(0.05, 0.1405), 0.0036)));
-    col = mix(col, ${ink("#1d131c")}, in_(stroke(m, vec2(0.05, 0.1405), vec2(0.06, 0.137), 0.0022)));
-    col = mix(col, ${INK}, in_(stroke(p, vec2(-0.015, 0.0445), vec2(0.017, 0.0465), 0.0014)));
-    col = mix(col, mix(SHADE[${K.FACE_D}], LIT[${K.FACE_D}], 0.0), in_(oval(p - vec2(0.001, 0.0365), vec2(0.011, 0.0022))));
-    return mix(col, ${ink("#4b2f3a")}, in_(stroke(p, vec2(0.009, 0.077), vec2(-0.006, 0.0745), 0.0013)));
+    vec3 dark = SHADE[${K.FACE_D}];
+    // The hair's shade over the brow.
+    float shade = fringed(p.x + 0.011, 0.1655, 0.017, 21.0) - p.y;
+    // Beside the nose and under its tip.
+    shade = min(shade, max(max(p.x - 0.0085, -p.x - 0.0062), max(p.y - 0.0785 + 0.35 * abs(p.x), 0.0708 - p.y)));
+    lit *= 1.0 - in_(shade);
+    col = mix(col, dark, in_(shade));
+    // Narrow eyes under straight heavy brows, a tired mark beneath each.
+    vec2 e = vec2(m.x - 0.0345, p.y - 0.1085);
+    col = eye(col, e, vec2(0.0174, 0.0086), 0.19, uBlink.x, 0.0026, ${ink("#8a5a38")}, ${ink("#eef0f6")}, ${ink("#a9a6bd")});
+    col = mix(col, ${ink("#8d4b4c")}, in_(stroke(m, vec2(0.026, 0.0945), vec2(0.045, 0.0962), 0.0011)));
+    float brow = stroke(m, vec2(0.0135, 0.1232), vec2(0.034, 0.1335), 0.0038);
+    brow = min(brow, stroke(m, vec2(0.034, 0.1335), vec2(0.0575, 0.136), 0.0026));
+    col = mix(col, ${ink("#21151f")}, in_(brow));
+    // The mouth: level, one corner up a little.
+    col = mix(col, ${INK}, in_(min(stroke(p, vec2(-0.0165, 0.0425), vec2(0.011, 0.0428), 0.0013), stroke(p, vec2(0.011, 0.0428), vec2(0.0195, 0.0458), 0.0011))));
+    return mix(col, dark, in_(stroke(p, vec2(-0.006, 0.0335), vec2(0.0075, 0.0335), 0.0013)));
   }
-  // His temples: shaved to grey, three pale lines of an implant stepping up
-  // and back over the ear. (p: how far forward, and up.)
+  // His temples: a steel plate where the hair is shaved, waved white lines
+  // across it that step up and back over the ear, two small plates before
+  // the ear. (p: how far forward, and up.)
   vec3 davidSide(vec3 col, vec2 p, float lit) {
-    float shaved = max(0.088 + 0.5 * max(p.x - 0.012, 0.0) - p.y, p.x - 0.056 - 0.25 * (p.y - 0.13));
-    col = mix(col, mix(${ink("#2b2740")}, ${ink("#80788c")}, lit), in_(shaved));
+    float plate = max(0.106 + 0.32 * max(p.x - 0.006, 0.0) + 0.1 * max(-p.x, 0.0) - p.y, p.x - 0.05 - 0.22 * (p.y - 0.14) - 0.006 * step(0.146, p.y));
+    float small = min(block(p - vec2(0.022, 0.09), vec2(0.0085, 0.0062), 0.0015), block(p - vec2(0.019, 0.074), vec2(0.0068, 0.0058), 0.0015));
+    float all = min(plate, small);
+    vec3 steel = mix(${ink("#4d4c6c")}, ${ink("#a3a7b6")}, lit);
+    col = mix(col, ${INK}, in_(all - 0.0012));
+    col = mix(col, steel, in_(all));
     float d = 1.0;
-    for (int i = 0; i < 3; i++) {
-      vec2 q = p - vec2(-0.013, 0.014) * float(i);
-      d = min(d, stroke(q, vec2(0.034, 0.129), vec2(0.014, 0.137), 0.0026));
-      d = min(d, stroke(q, vec2(0.014, 0.137), vec2(0.004, 0.156), 0.0026));
-      d = min(d, stroke(q, vec2(0.004, 0.156), vec2(-0.022, 0.163), 0.0026));
+    for (int i = 0; i < 4; i++) {
+      vec2 q = p - vec2(-0.004, 0.0145) * float(i);
+      d = min(d, stroke(q, vec2(0.046, 0.121), vec2(0.026, 0.123), 0.0024));
+      d = min(d, stroke(q, vec2(0.026, 0.123), vec2(0.014, 0.134), 0.0024));
+      d = min(d, stroke(q, vec2(0.014, 0.134), vec2(-0.012, 0.137), 0.0024));
+      d = min(d, stroke(q, vec2(-0.012, 0.137), vec2(-0.026, 0.148), 0.0024));
+      d = min(d, stroke(q, vec2(-0.026, 0.148), vec2(-0.06, 0.15), 0.0024));
     }
-    col = mix(col, ${INK}, in_(d - 0.0014));
-    return mix(col, mix(${ink("#8f9bbd")}, ${ink("#e3e8ee")}, lit), in_(d));
+    d = max(d, plate + 0.002);
+    return mix(col, mix(${ink("#9aa3c8")}, ${ink("#f0f3f6")}, lit), in_(d));
   }
-  vec3 lucyFace(vec3 col, vec2 p, float lit) {
+  vec3 lucyFace(vec3 col, vec2 p, inout float lit) {
     vec2 m = vec2(abs(p.x), p.y);
-    // Red round the eye, out past its corner, then the eye.
-    vec2 q = vec2(m.x - 0.034, p.y - 0.099);
-    vec2 r = q - vec2(0.0025, 0.2 * q.x - 0.0012);
-    col = mix(col, ${ink("#e0303f")}, in_(min(oval(r, vec2(0.0205, 0.0142)), stroke(m, vec2(0.048, 0.1035), vec2(0.0625, 0.1105), 0.0026))));
-    col = eye(col, q, vec2(0.0172, 0.0116), 0.2, uBlink.y, ${ink("#6f8fb4")}, ${ink("#f1f1fa")});
-    col = mix(col, ${INK}, in_(stroke(m, vec2(0.049, 0.1085), vec2(0.06, 0.115), 0.0018)));
-    col = mix(col, ${ink("#8d86c8")}, in_(stroke(m, vec2(0.018, 0.1225), vec2(0.05, 0.1285), 0.0017)));
-    col = mix(col, mix(${ink("#8f3a62")}, ${ink("#ee6a5e")}, lit), in_(oval(p - vec2(0.0, 0.0385), vec2(0.0125, 0.0054))));
-    col = mix(col, ${INK}, in_(stroke(p, vec2(-0.0135, 0.0402), vec2(0.0135, 0.0406), 0.0011)));
-    return mix(col, ${ink("#9b7ea8")}, in_(stroke(p, vec2(0.006, 0.0665), vec2(-0.004, 0.065), 0.0011)));
+    vec3 dark = SHADE[${K.FACE_L}];
+    float shade = fringed(p.x + 0.004, 0.113, 0.013, 26.0) - p.y;
+    shade = min(shade, max(max(p.x - 0.0062, -p.x - 0.0045), max(p.y - 0.0672 + 0.35 * abs(p.x), 0.0612 - p.y)));
+    lit *= 1.0 - in_(shade);
+    col = mix(col, dark, in_(shade));
+    // Red all round the eye, broad beneath it and out past its corner.
+    vec2 q = vec2(m.x - 0.0345, p.y - 0.095);
+    vec2 w = q - vec2(0.002, 0.2 * q.x - 0.0016);
+    float red = min(oval(w, vec2(0.0212, 0.0152)), max(stroke(m, vec2(0.047, 0.0985), vec2(0.0665, 0.1085), 0.0034 - 0.12 * max(m.x - 0.05, 0.0)), 0.0));
+    col = mix(col, mix(${ink("#a02a55")}, ${ink("#e8323f")}, lit), in_(red));
+    col = eye(col, q, vec2(0.0182, 0.0126), 0.2, uBlink.y, 0.0026, ${ink("#7fa3c4")}, ${ink("#f7f7fd")}, ${ink("#b3b3dc")});
+    // Lashes, two, off the corner.
+    col = mix(col, ${INK}, in_(min(stroke(m, vec2(0.05, 0.1055), vec2(0.0622, 0.1135), 0.0013), stroke(m, vec2(0.047, 0.1085), vec2(0.0565, 0.1165), 0.001))));
+    col = mix(col, ${ink("#8d86c8")}, in_(stroke(m, vec2(0.017, 0.1175), vec2(0.05, 0.1235), 0.0015)));
+    // Her lips, a shine on the lower, the corners turned up.
+    float lips = min(oval(p - vec2(0.0, 0.0385), vec2(0.0118, 0.0052)), oval(vec2(m.x - 0.0045, p.y - 0.0412), vec2(0.0058, 0.0026)));
+    col = mix(col, mix(${ink("#8f3a62")}, ${ink("#ee6a5e")}, lit), in_(lips));
+    col = mix(col, ${ink("#ffd9d2")}, in_(oval(p - vec2(0.003, 0.0362), vec2(0.0036, 0.0011))) * lit);
+    float mouth = min(stroke(m, vec2(0.0, 0.0398), vec2(0.011, 0.0402), 0.0009), stroke(m, vec2(0.011, 0.0402), vec2(0.0152, 0.0422), 0.0008));
+    return mix(col, ${INK}, in_(mouth));
+  }
+  // His jacket: piping round the shoulder, a pocket low on each side with its
+  // flap, a line of stitching by the opening; behind, a yoke and one seam.
+  vec3 jacket(vec3 col, vec3 p, float lit) {
+    vec3 grey = mix(${ink("#4d5a70")}, ${ink("#a9b6bd")}, lit);
+    vec3 line = mix(${ink("#4a2f12")}, ${ink("#7c5a08")}, lit);
+    vec2 m = vec2(abs(p.x), p.y);
+    if (p.z > -0.03) {
+      float pocket = block(m - vec2(0.128, 0.128), vec2(0.044, 0.046), 0.008);
+      col = mix(col, grey, in_(abs(pocket) - 0.0042));
+      col = mix(col, ${INK}, in_(abs(abs(pocket) - 0.0042) - 0.0009));
+      col = mix(col, line, in_(max(abs(p.y - 0.15) - 0.001, pocket + 0.004)));
+      float pipe = min(stroke(m, vec2(0.088, 0.565), vec2(0.128, 0.505), 0.0052), stroke(m, vec2(0.128, 0.505), vec2(0.128, 0.42), 0.0052));
+      pipe = min(pipe, stroke(m, vec2(0.128, 0.42), vec2(0.168, 0.385), 0.0052));
+      col = mix(col, ${INK}, in_(pipe - 0.0014));
+      col = mix(col, grey, in_(pipe));
+      return mix(col, line, in_(abs(m.x - 0.078 - 0.05 * max(p.y - 0.45, 0.0)) - 0.001));
+    }
+    float yoke = abs(p.y - 0.455 - 0.16 * p.x * p.x) - 0.001;
+    col = mix(col, line, in_(yoke));
+    return mix(col, line, in_(max(abs(p.x) - 0.001, p.y - 0.455)));
+  }
+  // Her top: seams that follow her, and red piping at the neck.
+  vec3 fitted(vec3 col, vec3 p, float lit) {
+    if (p.z < 0.0) return col;
+    vec2 m = vec2(abs(p.x), p.y);
+    float seam = min(stroke(m, vec2(0.052, 0.42), vec2(0.036, 0.27), 0.0009), stroke(m, vec2(0.036, 0.27), vec2(0.056, 0.12), 0.0009));
+    col = mix(col, ${INK}, in_(seam));
+    float red = min(stroke(m, vec2(0.03, 0.417), vec2(0.066, 0.404), 0.0026), stroke(m, vec2(0.066, 0.404), vec2(0.098, 0.418), 0.0026));
+    return mix(col, mix(${ink("#7c1730")}, ${ink("#e2393c")}, lit), in_(red));
   }
   // Her hair: silver, a hard band of light round the crown, and down the
   // long locks blue, then teal, then pink.
@@ -162,22 +245,50 @@ const FRAGMENT = /* glsl */ `
   void main() {
     int k = int(floor(vKind + 0.5));
     vec3 n = normalize(vN);
-    float l = dot(n, uMoonAt);
+    bool theirs = k < ${K.WALL};
+    bool his = vHer < 0.5;
+    float sun = sunOut(vWorld);
+    float l = dot(n, sun > 0.5 ? uSunTo : uMoonAt);
     float lit = in_(0.12 - l);
-    vec3 col = mix(SHADE[k], LIT[k], lit);
+    // The jaw's shade down the neck, cut on a slant; the collar's inside.
+    if ((k == ${K.SKIN_D} && vPart == ${P.torsoD}) || (k == ${K.SKIN_L} && vPart == ${P.torsoL} && vBody.y > 0.535)) {
+      lit *= 1.0 - in_((his ? 0.598 : 0.562) + (his ? 0.55 : 0.4) * vBody.x - vBody.y);
+    }
+    // The folds.
+    // No two alike: each its own width.
+    float off = abs(fract(vFold.y) - 0.5);
+    float wide = vFold.x * mix(0.62, 1.38, fract(sin(floor(vFold.y) * 12.9898 + float(vPart) * 4.1) * 43758.5453));
+    lit *= 1.0 - in_(off - wide + 0.012) * smoothstep(0.015, 0.03, vFold.x);
+    vec3 shade = SHADE[k];
+    vec3 light = LIT[k];
+    if (sun > 0.0) {
+      float dusk = duskOf();
+      shade = mix(shade, light * mix(vec3(0.52, 0.46, 0.6), vec3(0.42, 0.26, 0.46), dusk), sun);
+      light = mix(light, light * mix(vec3(1.12, 1.08, 0.98), vec3(1.22, 0.86, 0.6), dusk), sun);
+    }
+    vec3 col = mix(shade, light, lit);
+    // A line down each fold, thinning out where its shade does; what would
+    // be less than a pixel wide only tints it.
+    float thick = 0.03 * smoothstep(0.03, 0.16, wide);
+    float px = max(fwidth(vFold.y), 1e-5);
+    if (px < 0.3 && vFold.x > 0.03) col = mix(col, mix(shade * 0.55, ${INK}, 0.35), clamp(0.5 - (off - thick) / px, 0.0, 1.0) * min(thick * 2.0 / px, 1.0));
+    if (k == ${K.YELLOW} && vPart == ${P.torsoD} && vBody.y < 0.6) col = jacket(col, vBody, lit);
+    if (k == ${K.TOP} && vPart == ${P.torsoL}) col = fitted(col, vBody, lit);
     if (k == ${K.FACE_D}) {
       if (vHead.z > 0.0) col = davidFace(col, vHead.xy, lit);
       if (abs(vHead.x) > 0.035 || vHead.z < 0.0) col = davidSide(col, vHead.zy, lit);
     }
+    if (k == ${K.EAR_D}) col = mix(col, shade, in_(stroke(vHead.zy, vec2(-0.02, 0.124), vec2(-0.012, 0.1), 0.0045)));
     if (k == ${K.FACE_L} && vHead.z > 0.0) col = lucyFace(col, vHead.xy, lit);
     if (k == ${K.HAIR_L}) col = lucyHair(col, vHead, lit);
-    if (k != ${K.BULB}) {
-      // The neon behind: a thin hard rim, on what turns from the eye.
+    if (k != ${K.BULB} && sun < 0.5) {
+      // The neon behind: a broad hard edge, on what turns from the eye. None
+      // on a thing so small that it would only be a speck.
       vec3 v = normalize(uCam - vWorld);
-      float rim = in_(0.66 + dot(n, v) - max(dot(n, normalize(uLampAt - vWorld)), 0.0) * 1.1);
-      bool theirs = k < ${K.WALL};
-      vec3 neon = mix(${ink("#52ff8e")}, ${ink("#ff3fd8")}, vHer);
-      col = mix(col, theirs ? neon : ${ink("#ffb45e")}, rim * (theirs ? 1.0 : 0.25));
+      float d = 0.52 + dot(n, v) - max(dot(n, normalize(uLampAt - vWorld)), 0.0) * 1.1;
+      float rim = in_(d) * (1.0 - smoothstep(0.16, 0.3, fwidth(d)));
+      vec3 neon = his ? ${ink("#52ff8e")} : ${ink("#ff3fd8")};
+      col = mix(col, theirs ? neon : ${ink("#ffb45e")}, rim * (theirs ? (k == ${K.HAIR_D} ? 0.0 : 1.0) : 0.25));
     }
     col = cityFog(col, vWorld, k == ${K.BULB} ? 1.0 : 0.3);
     gl_FragColor = vec4(col, 1.0);
@@ -252,6 +363,10 @@ export function createHeroes(scene, shared, { reduced = false } = {}) {
   const line = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms,
     side: THREE.BackSide,
+    // (Behind what it runs round, so it never breaks through where two meet.)
+    polygonOffset: true,
+    polygonOffsetFactor: 1.5,
+    polygonOffsetUnits: 4,
     vertexShader: HULL,
     fragmentShader: `void main() {
       gl_FragColor = vec4(${INK}, 1.0);

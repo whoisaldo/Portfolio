@@ -6,11 +6,11 @@ import { createRiders } from "../src/world/heroes-car.js";
 
 test("the two on the roof are whole: every point finite, every face painted and jointed", () => {
   const g = heroesModel();
-  const { position, normal, aKind, aPart } = g.attributes;
-  for (const v of [...position.array, ...normal.array]) assert.ok(Number.isFinite(v));
+  const { position, normal, aKind, aPart, aFold } = g.attributes;
+  for (const v of [...position.array, ...normal.array, ...aFold.array]) assert.ok(Number.isFinite(v));
   for (const k of aKind.array) assert.ok(k >= 0 && k < KINDS.length);
   for (const p of aPart.array) assert.ok(p >= 0 && p < PART_COUNT);
-  assert.ok(g.index.count / 3 < 40000);
+  assert.ok(g.index.count / 3 < 60000);
 });
 
 test("a joint comes after the one it hangs from, so one pass poses them all", () => {
