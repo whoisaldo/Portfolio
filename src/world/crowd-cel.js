@@ -435,13 +435,13 @@ export const CEL_VERTEX_HEAD = /* glsl */ `
   // square on to the eye it is seen, and the rim's width in pixels; the
   // rim's colour; and on a face or a neck where on it (metres, the light's
   // side plus; 1 for skin there, 2 for the front of a face, 3 on hair, 4 on
-  // an arm that is a machine), and whether that jaw is steel and what a
-  // phone lights of it.
+  // an arm that is a machine), and whether that jaw is steel, what a phone
+  // lights of it, and how warm they are there (WARM, below).
   varying vec3 vShade;
   varying vec3 vTurn;
   varying vec3 vRim;
   varying vec3 vFace;
-  varying vec2 vOdd;
+  varying vec3 vOdd;
   bool drawnOn(int part) {
     return ((part < 24 ? ${maskOf(0)} >> part : ${maskOf(24)} >> (part - 24)) & 1) == 1;
   }
@@ -550,7 +550,9 @@ export const CEL_VERTEX_PAINT = /* glsl */ `
       vFace = vec3(atan(position.x, position.z + 0.01), position.y - up - 0.12 * (position.z + 0.01), 3.0);
     }
     if (machine && glow < 0.5) vFace = vec3(0.0, position.y, 4.0);
-    vOdd = vec2(bit(gear, 6.0), abs(aBody.z - ${f(POSES.indexOf("phone"))}) < 0.5 || (walking && phoneUp > 0.5 && umbrella < 0.5) ? 1.0 : 0.0);
+    vOdd = vec3(bit(gear, 6.0), abs(aBody.z - ${f(POSES.indexOf("phone"))}) < 0.5 || (walking && phoneUp > 0.5 && umbrella < 0.5) ? 1.0 : 0.0, 0.0);
+    if (glow < 0.5 && part != ${PART.canopy} && part != ${PART.bag} && part != ${PART.tote} && part != ${PART.crate} && part != ${PART.brim} && part != ${PART.flap} && part != ${PART.metal} && part != ${PART.paper} && !(machine && (part == ${PART.sleeve} || part == ${PART.skin})))
+      vOdd.z = c == skin ? 1.0 : locks ? 0.36 : part == ${PART.shoe} || part == ${PART.sole} ? 0.3 : c == legs ? 0.58 : 0.74;
     vShade = cityFog(low, world, glow);
     vColor = cityFog(col, world, glow);
 `;
@@ -567,12 +569,17 @@ export const CEL_VERTEX_HULL = /* glsl */ `
     gl_Position = drawnOn(part) || thick <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
 `;
 
+// How warm a person is, for whoever looks at heat (the braindance's thermal
+// layer, src/braindance/layers.js). It is in the alpha of the city's frame,
+// which nothing else reads: 1 is cold, as all else is, and half is skin.
+export const WARM = /* glsl */ `1.0 - 0.5 * vOdd.z * (0.8 + 0.2 * on)`;
+
 export const CEL_FRAGMENT_HEAD = /* glsl */ `
   varying vec3 vShade;
   varying vec3 vTurn;
   varying vec3 vRim;
   varying vec3 vFace;
-  varying vec2 vOdd;
+  varying vec3 vOdd;
   const vec3 STEEL = vec3(${pot("#aab2c4").map((v) => v.toFixed(4)).join(", ")});
   const vec3 STEEL_LOW = vec3(${pot("#4c5470").map((v) => v.toFixed(4)).join(", ")});
   const vec3 INKED = vec3(${pot(INK).map((v) => v.toFixed(4)).join(", ")});

@@ -61,7 +61,7 @@ import { COMMON } from "./glsl.js";
 import { preloadProps } from "./props.js";
 import { createStreetLight, PROP_LIGHTS } from "./crowd-light.js";
 import { crossingsOf, createCrossers } from "./crowd-cross.js";
-import { CEL_BEARING, CEL_FRAGMENT, CEL_FRAGMENT_HEAD, CEL_VERTEX_HEAD, CEL_SHAPE, CEL_VERTEX_HULL, CEL_VERTEX_PAINT, CEL_WORN, dressed, gearOf, LEGS, outfit, POT, pots } from "./crowd-cel.js";
+import { CEL_BEARING, CEL_FRAGMENT, CEL_FRAGMENT_HEAD, CEL_VERTEX_HEAD, CEL_SHAPE, CEL_VERTEX_HULL, CEL_VERTEX_PAINT, CEL_WORN, dressed, gearOf, LEGS, outfit, POT, pots, WARM } from "./crowd-cel.js";
 import { figureGeometry, RIG, PART, TAG, STYLE, STYLE_COUNT, CARRIED, HOLD, POSES, POSE_TABLE, PHONE_AT, EMBER_AT, RIM_HALF, CANOPY } from "./crowd-people.js";
 
 const RIMS = ["#27dcf2", "#ff2e88", "#eceae4", "#fcee0a"];
@@ -2152,7 +2152,7 @@ const FRAGMENT = /* glsl */ `
     if (dither > vFade.x || dither < vFade.y) discard;
     #if defined(CEL) && !defined(HULL)
     ${CEL_FRAGMENT}
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, ${WARM});
     #else
     gl_FragColor = vec4(vColor, 1.0);
     #endif
@@ -2348,7 +2348,12 @@ const CARD_FRAGMENT = /* glsl */ `
     else if (mod(floor(lit / 2.0), 2.0) > 0.5 && length(p - vec2(0.07, 1.27)) < max(0.045, 0.8 * px)) col = vec3(0.6, 0.85, 1.0) * 2.2;
     else glow = 0.0;
     col = mix(col, vFog.rgb, glow > 0.5 ? 1.0 - pow(1.0 - vFog.a, 0.45) : vFog.a);
+    #ifdef CEL
+    // (How warm they are: WARM, crowd-cel.js.)
+    gl_FragColor = vec4(col, glow > 0.5 || canopy <= 0.0 ? 1.0 : 0.65);
+    #else
     gl_FragColor = vec4(col, 1.0);
+    #endif
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

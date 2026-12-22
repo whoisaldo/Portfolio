@@ -9,11 +9,17 @@
 //             they stand: a box in the world tints what is inside it, with
 //             a bright rim where its surface meets the box's edge and
 //             scanlines climbing it.
-//   audio     the picture drained to a dark teal, and rings running out
-//             across every surface from each sound source, like sonar.
-//   thermal   a heat palette: everything starts cold, lit surfaces a little
-//             warmer, and the heat sources (the engine, the exhaust, the
-//             brakes, the driver, the vents) glow where they stand.
+//   audio     the picture painted again in five flat teals, its ink kept,
+//             and rings cut out of flat paint running out across every
+//             surface from each sound source, twelve drawings a second.
+//   thermal   seven flat tones from cold to white hot, with a hard edge
+//             between each and the next: lit surfaces a little warmer, lamps
+//             hot, and the heat sources (the engine, the exhaust, the
+//             brakes, the driver, the vents) where they stand.
+//
+// Colours land on the screen as they are written: the effect does not say it
+// reads the depth, which would put it before the bloom and the tone map (see
+// roam/picture.js), and every sign's halo would keep its own colour over it.
 //
 // Two waves move through the world: the reconstruction, which builds the
 // city outward from a point when the braindance starts (beyond it, only a
@@ -22,7 +28,7 @@
 // frame and drags tracking lines through it; pausing greys it a little,
 // as an editor holding a frame does.
 import * as THREE from "three";
-import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
+import { BlendFunction, Effect } from "postprocessing";
 
 export const MAX_SOURCES = 16;
 export const MAX_CLUES = 8;
@@ -34,7 +40,16 @@ export const LAYER_COLORS = {
 };
 export const LAYERS = ["visual", "audio", "thermal"];
 
+// A colour as it is on screen, in the linear light the chain works in.
+const paint = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(", ")})`;
+// Shadow to light, and the rings near to far.
+const TEALS = ["#031413", "#08302f", "#0f534d", "#2a9483", "#a4ffe4"].map(paint);
+const RINGS = ["#e2fff6", "#2ee6c8", "#168676", "#0e5a51"].map(paint);
+// Cold to white hot.
+const HEATS = ["#06041a", "#190c4a", "#4c1080", "#b3126e", "#ff4a1c", "#ffb81f", "#fff4d0"].map(paint);
+
 const FRAG = /* glsl */ `
+  uniform highp sampler2D uDepth;
   uniform mat4 uProjInv;
   uniform mat4 uCamWorld;
   uniform vec3 uCamPos;
@@ -55,26 +70,31 @@ const FRAG = /* glsl */ `
   uniform float uRewind;
   uniform float uPaused;
   uniform float uClock;
+  uniform vec4 uCar;         // where the S4 stands, w which way it faces
+  uniform float uDrawn;      // the clock on twos
   uniform float uFilter;     // photo mode: 0 off, 1 noir, 2 neon, 3 film
   uniform float uOverdrive;
   uniform float uBassK;
 
   float bdh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
-  vec3 heatRamp(float h) {
-    h = clamp(h, 0.0, 1.25);
-    vec3 c0 = vec3(0.012, 0.01, 0.05);
-    vec3 c1 = vec3(0.10, 0.03, 0.34);
-    vec3 c2 = vec3(0.52, 0.03, 0.42);
-    vec3 c3 = vec3(0.98, 0.20, 0.06);
-    vec3 c4 = vec3(1.0, 0.78, 0.16);
-    vec3 c5 = vec3(1.0, 1.0, 0.92);
-    vec3 c = mix(c0, c1, smoothstep(0.0, 0.22, h));
-    c = mix(c, c2, smoothstep(0.22, 0.45, h));
-    c = mix(c, c3, smoothstep(0.45, 0.66, h));
-    c = mix(c, c4, smoothstep(0.66, 0.86, h));
-    c = mix(c, c5, smoothstep(0.86, 1.15, h));
-    return c;
+  float bdDepth(vec2 at) { return texture2D(uDepth, at).r; }
+  // A hard edge at e, soft for as long as w.
+  float cut(float e, float x, float w) { return clamp((x - e) / w + 0.5, 0.0, 1.0); }
+
+  vec3 teals(float v) {
+    vec3 c = mix(${TEALS[0]}, ${TEALS[1]}, cut(0.10, v, 0.02));
+    c = mix(c, ${TEALS[2]}, cut(0.21, v, 0.02));
+    c = mix(c, ${TEALS[3]}, cut(0.42, v, 0.03));
+    return mix(c, ${TEALS[4]}, cut(0.74, v, 0.04));
+  }
+  vec3 heats(float h, float w) {
+    vec3 c = mix(${HEATS[0]}, ${HEATS[1]}, cut(0.115, h, w));
+    c = mix(c, ${HEATS[2]}, cut(0.24, h, w));
+    c = mix(c, ${HEATS[3]}, cut(0.42, h, w));
+    c = mix(c, ${HEATS[4]}, cut(0.58, h, w));
+    c = mix(c, ${HEATS[5]}, cut(0.76, h, w));
+    return mix(c, ${HEATS[6]}, cut(1.0, h, w));
   }
 
   float boxDist(vec3 p, vec3 lo, vec3 hi) {
@@ -88,45 +108,80 @@ const FRAG = /* glsl */ `
   // chain works in.
   float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
-  void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+  void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
     vec3 col = inputColor.rgb;
+    float depth = bdDepth(uv);
     bool sky = depth >= 0.99999;
     vec4 ndc = vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
     vec4 view = uProjInv * ndc;
     view /= view.w;
     vec3 world = (uCamWorld * vec4(view.xyz, 1.0)).xyz;
     float camDist = sky ? 4000.0 : length(world - uCamPos);
-    float lum = luma(col);
+    // How bright it is to the eye, and how far one pixel reaches there.
+    float seen = pow(clamp(luma(col), 0.0, 1.0), 1.0 / 2.2);
+    float foot = clamp(length(fwidth(world)), 0.002, 4.0);
+
+    // Under the S4's bumpers its fins are lost in its shadow, here too, and
+    // the road that shows between them.
+    vec3 car = world - uCar.xyz;
+    vec2 along = vec2(sin(uCar.w), cos(uCar.w));
+    float fins = sky ? 0.0 : step(1.85, abs(dot(car.xz, along))) * step(abs(dot(car.xz, along)), car.y < 0.03 ? 2.36 : 2.6) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.12) * step(car.y, 0.33) * step(-0.5, car.y);
 
     // ---- thermal ----
-    float heat = sky ? 0.02 : 0.08 + 0.42 * sqrt(clamp(lum, 0.0, 1.6)) * 0.8;
-    heat *= mix(1.0, 0.45, smoothstep(60.0, 700.0, camDist));
-    if (!sky) {
-      for (int i = 0; i < ${MAX_SOURCES}; i++) {
-        if (uHeatK[i] <= 0.0) continue;
-        vec3 d = world - uHeat[i].xyz;
-        float r = uHeat[i].w;
-        heat += uHeatK[i] * exp(-dot(d, d) / (r * r));
+    vec3 thermal = vec3(0.0);
+    if (uMode.z + uPrevMode.z > 0.0) {
+      float heat = 0.05 + 0.4 * seen + 0.36 * smoothstep(0.86, 0.98, seen);
+      heat *= sky ? 0.3 : mix(1.0, 0.7, smoothstep(60.0, 700.0, camDist));
+      // People are warm: the city's frame says who and where (WARM,
+      // src/world/crowd-cel.js).
+      float warm = clamp(2.0 - 2.0 * texture2D(inputBuffer, uv).a, 0.0, 1.0);
+      if (!sky && warm > 0.15) heat = 0.12 + 0.75 * warm;
+      if (!sky) {
+        // The edges of a hot place lick about, six drawings a second.
+        float t = floor(uDrawn * 6.0) * 2.4;
+        float lick = sin(world.x * 5.3 + world.y * 3.1 + t) + sin(world.y * 4.9 - world.z * 4.3 + t * 1.7) + sin(world.z * 6.1 + world.x * 2.7 - t * 0.6);
+        for (int i = 0; i < ${MAX_SOURCES}; i++) {
+          if (uHeatK[i] <= 0.0) continue;
+          vec3 d = world - uHeat[i].xyz;
+          float r = uHeat[i].w;
+          heat += uHeatK[i] * exp(-dot(d, d) * (1.0 + 0.07 * lick) / (r * r));
+        }
       }
+      heat *= 1.0 - fins;
+      thermal = heats(heat, clamp(fwidth(heat), 0.002, 0.03));
     }
-    // A thermal camera's sensor: coarse bands and a little grain.
-    float grain = bdh(uv * 900.0 + floor(uClock * 30.0)) - 0.5;
-    float banded = floor((heat + grain * 0.025) * 18.0) / 18.0;
-    vec3 thermal = heatRamp(mix(heat, banded, 0.55));
-    thermal = pow(thermal, vec3(2.2)) * 1.25;
 
     // ---- audio ----
-    vec3 teal = vec3(0.10, 0.85, 0.75);
-    vec3 audio = vec3(lum) * vec3(0.10, 0.30, 0.32) * 0.9;
-    if (!sky) {
-      for (int i = 0; i < ${MAX_SOURCES}; i++) {
-        if (uSoundK[i] <= 0.0) continue;
-        float r = length(world - uSound[i].xyz);
-        float reach = uSound[i].w;
-        float fall = exp(-r / reach) * uSoundK[i];
-        float wave = sin(r * 1.35 - uClock * 7.0);
-        float ring = smoothstep(0.86, 1.0, wave) * fall;
-        audio += teal * (ring * 1.6 + fall * 0.12);
+    vec3 teal = ${RINGS[1]};
+    vec3 audio = vec3(0.0);
+    if (uMode.y + uPrevMode.y > 0.0) {
+      audio = teals(seen);
+      if (!sky) {
+        // The nearest source's ring wins where two cross, so no paint is
+        // laid over paint. A ring is a broad band and a thin one behind it,
+        // close together where they start and wider apart as they run.
+        float most = 0.0;
+        float gone = 1.0;
+        for (int i = 0; i < ${MAX_SOURCES}; i++) {
+          if (uSoundK[i] <= 0.0) continue;
+          float reach = uSound[i].w * (0.7 + 0.8 * uSoundK[i]);
+          float r = length(world - uSound[i].xyz);
+          float soft = clamp(fwidth(r), 0.002, 4.0);
+          float far = min(r / reach, 1.0);
+          float root = sqrt(far + 0.002);
+          float gap = root * reach / 3.5;
+          float at = (fract(root * 7.0 - uDrawn * 1.1) - 0.5) * gap;
+          float wide = gap * 0.12 * (1.0 - far);
+          float ring = max(1.0 - cut(wide, abs(at), soft), 1.0 - cut(0.22 * wide, abs(at + 2.3 * wide), soft));
+          ring *= (1.0 - smoothstep(0.25, 0.6, soft / gap)) * step(far, 0.999);
+          if (ring > most) { most = ring; gone = far; }
+        }
+        // What it crosses keeps its form: a tone down in the dark of it, a
+        // tone up in its light, and on what is all but white, dark.
+        float tone = (gone < 0.1 ? 0.0 : gone < 0.5 ? 1.0 : 2.0) + (seen < 0.1 ? 1.0 : seen > 0.7 ? 0.0 : seen > 0.21 ? -1.0 : 0.0);
+        if (seen > 0.7) tone = max(tone, 1.0) + 1.0;
+        vec3 run = tone < 0.5 ? ${RINGS[0]} : tone < 1.5 ? ${RINGS[1]} : tone < 2.5 ? ${RINGS[2]} : ${RINGS[3]};
+        audio = mix(audio, run, most * (1.0 - fins));
       }
     }
 
@@ -137,11 +192,13 @@ const FRAG = /* glsl */ `
       float r = sky ? 3000.0 : length(world - uSwitch.xyz);
       float edge = uSwitch.w - r;
       mode = edge > 0.0 ? uMode : uPrevMode;
-      front = smoothstep(6.0, 0.0, abs(edge)) * (1.0 - smoothstep(300.0, 900.0, uSwitch.w));
+      // (One flat band, and a thin one ahead of it.)
+      float band = 0.8 + 0.012 * uSwitch.w;
+      front = sky ? 0.0 : max(1.0 - cut(band, abs(edge - band), foot), 1.0 - cut(0.18 * band, abs(edge + band), foot)) * step(uSwitch.w, 900.0);
     }
     vec3 outCol = col * mode.x + audio * mode.y + thermal * mode.z;
     vec3 layerTint = vec3(0.99, 0.93, 0.04) * mode.x + teal * mode.y + vec3(1.0, 0.23, 0.16) * mode.z;
-    outCol += layerTint * front * 1.6;
+    outCol = mix(outCol, layerTint, front);
 
     // ---- clues ----
     // Drawn over the city, not washed over it: the object's own outline in
@@ -171,7 +228,7 @@ const FRAG = /* glsl */ `
         float edge = 0.0;
         for (int i = 1; i <= 2; i++) {
           vec2 o = texelSize * float(i) * 1.2 * max(1.0, resolution.y / 900.0);
-          float far = max(max(-getViewZ(readDepth(uv + vec2(o.x, 0.0))), -getViewZ(readDepth(uv - vec2(o.x, 0.0)))), max(-getViewZ(readDepth(uv + vec2(0.0, o.y))), -getViewZ(readDepth(uv - vec2(0.0, o.y)))));
+          float far = max(max(-getViewZ(bdDepth(uv + vec2(o.x, 0.0))), -getViewZ(bdDepth(uv - vec2(o.x, 0.0)))), max(-getViewZ(bdDepth(uv + vec2(0.0, o.y))), -getViewZ(bdDepth(uv - vec2(0.0, o.y)))));
           edge += 0.5 * smoothstep(0.07, 0.12, (far - z0) / max(z0, 0.5));
         }
         // (What hangs lowest is lost in its own shadow: a car's fins there
@@ -204,7 +261,7 @@ const FRAG = /* glsl */ `
     // ---- the editor's state ----
     if (uPaused > 0.0) {
       float l = luma(outCol);
-      outCol = mix(outCol, vec3(l) * vec3(0.92, 0.96, 1.05), 0.28 * uPaused);
+      outCol = mix(outCol, vec3(l) * vec3(0.92, 0.96, 1.05), 0.28 * uPaused * mode.x);
     }
     if (uRewind > 0.0) {
       float band = step(0.94, fract(uv.y * 3.0 + uClock * 1.7));
@@ -221,10 +278,10 @@ const FRAG = /* glsl */ `
       float l = luma(outCol);
       vec3 lo = vec3(0.10, 0.02, 0.22);
       vec3 hi = vec3(0.15, 0.95, 0.90);
-      outCol = mix(outCol, mix(lo, hi, smoothstep(0.0, 0.7, l)) * (0.6 + l), 0.65) + vec3(0.9, 0.1, 0.6) * smoothstep(0.6, 1.4, l) * 0.4;
+      outCol = mix(outCol, mix(lo, hi, smoothstep(0.0, 0.7, l)) * (0.6 + l), 0.65) + vec3(0.9, 0.1, 0.6) * smoothstep(0.35, 0.95, l) * 0.4;
     } else if (uFilter > 2.5) {
       float g = bdh(uv * 1300.0 + uClock) - 0.5;
-      outCol = outCol * vec3(1.08, 0.98, 0.86) + g * 0.035;
+      outCol = outCol * vec3(1.08, 0.98, 0.86) + g * 0.02 * sqrt(max(luma(outCol), 0.0));
       vec2 q = uv - 0.5;
       outCol *= 1.0 - dot(q, q) * 1.1;
     }
@@ -246,8 +303,8 @@ export class LayerEffect extends Effect {
     const v3 = () => new THREE.Vector3();
     super("BraindanceLayers", FRAG, {
       blendFunction: BlendFunction.NORMAL,
-      attributes: EffectAttribute.DEPTH,
       uniforms: new Map([
+        ["uDepth", new THREE.Uniform(null)],
         ["uProjInv", new THREE.Uniform(new THREE.Matrix4())],
         ["uCamWorld", new THREE.Uniform(new THREE.Matrix4())],
         ["uCamPos", new THREE.Uniform(v3())],
@@ -268,12 +325,18 @@ export class LayerEffect extends Effect {
         ["uRewind", new THREE.Uniform(0)],
         ["uPaused", new THREE.Uniform(0)],
         ["uClock", new THREE.Uniform(0)],
+        ["uCar", new THREE.Uniform(new THREE.Vector4(0, -1e4, 0, 0))],
+        ["uDrawn", new THREE.Uniform(0)],
         ["uFilter", new THREE.Uniform(0)],
         ["uOverdrive", new THREE.Uniform(0)],
         ["uBassK", new THREE.Uniform(0)],
       ]),
     });
     this.camera = null;
+  }
+
+  setDepthTexture(texture) {
+    this.uniforms.get("uDepth").value = texture;
   }
 
   /** The camera's matrices as this frame has them: the city places its
@@ -295,7 +358,7 @@ const ONE_HOT = {
 };
 
 /** The effect and the handful of things the engine says to it a frame. */
-export function createLayers() {
+export function createLayers({ reduced = false } = {}) {
   const effect = new LayerEffect();
   const u = (name) => effect.uniforms.get(name);
   let layer = "visual";
@@ -323,6 +386,10 @@ export function createLayers() {
       u("uWaveOn").value = on;
       if (origin) u("uWave").value.set(origin.x, origin.y, origin.z, radius);
       u("uWaveColor").value.copy(color);
+    },
+    /** Where the S4 stands and which way it faces. */
+    setCar(at, heading) {
+      u("uCar").value.set(at.x, at.y, at.z, heading);
     },
     setHeat(list) {
       const pos = u("uHeat").value;
@@ -387,6 +454,8 @@ export function createLayers() {
       state.rewind += (rewind - state.rewind) * Math.min(1, dt * 8);
       state.paused += (paused - state.paused) * Math.min(1, dt * 6);
       u("uClock").value = state.clock;
+      // (Reduced motion: the rings and the heat are one drawing, held.)
+      u("uDrawn").value = reduced ? 0 : Math.floor(state.clock * 12) / 12;
       u("uRewind").value = state.rewind;
       u("uPaused").value = state.paused;
       if (switchR >= 0) {
