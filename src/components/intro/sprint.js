@@ -14,6 +14,7 @@ import {
   mix,
   out,
   poly,
+  put,
   ramp,
   ready,
   seed,
@@ -188,7 +189,8 @@ export function sprint({ g, w, h, images, cycle, expose }, s) {
   if (open < 1) focus(g, x, h * 0.5, w, h, t, 0.43, MINT, 1.9 * (1 - open));
 }
 
-export function extension({ g, w, h, images, expose }, s) {
+export function extension(film, s) {
+  const { g, w, h, images, expose } = film;
   const t = s - EXTEND;
   const hit = out(ramp(0, 0.14, t));
   const turn = smooth(ramp(0.14, 0.73, t));
@@ -232,7 +234,14 @@ export function extension({ g, w, h, images, expose }, s) {
       );
     }
     g.globalAlpha = 1;
-    g.drawImage(images.stride, -size / 2, -size / 4, size, size / 2);
+    put(g, film.cel("stride", {
+      move: [0.07 - 0.14 * turn, 0.02, 0.1 + 0.3 * turn + 0.6 * go],
+      still: 0.52,
+      centre: [0.905, 0.256],
+      room: 0.12,
+      lamp: { at: [1.15, 0.05, 0.9], ink: "#fff6b8", power: 0.8, step: 0.45 },
+      shade: { ink: "#7f74c8", power: 0.32 },
+    }), -size / 2, -size / 4, size, size / 2);
     const eye = size * 0.405,
       line = -size * 0.122;
     poly(g, "#92ff97", [

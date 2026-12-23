@@ -45,7 +45,10 @@ export function place(g, img, x, y, w, h, ax = 0.5, ay = 0.5, zoom = 1) {
 
 // A painting, or what relief.js made of one.
 export function put(g, img, left, top, width, height) {
-  if (img.canvas) g.drawImage(img.canvas, 0, 0, img.sw, img.sh, left, top, width, height);
+  if (img.canvas) {
+    const [x, y] = [width * img.room, height * img.room]; // (what is outside of its frame)
+    g.drawImage(img.canvas, 0, 0, img.sw, img.sh, left - x, top - y, width + 2 * x, height + 2 * y);
+  }
   else g.drawImage(img, left, top, width, height);
 }
 

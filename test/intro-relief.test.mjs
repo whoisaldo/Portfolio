@@ -39,8 +39,8 @@ test("every painting with a depth has it, small, three pictures to a strip", () 
     assert.equal(wide % 3, 0);
     assert.equal(Math.max(wide / 3, tall), 512);
   }
-  assert.equal(depths.length, 12);
-  assert.ok(bytes < 300_000);
+  assert.equal(depths.length, 19);
+  assert.ok(bytes < 500_000);
 });
 
 test("the title's lens never looks past the edge of its painting, and going in ends far nearer than it began", () => {

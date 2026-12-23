@@ -1,5 +1,5 @@
 import { LINK, REACH } from "../../lib/cues.js";
-import { BLACK, MINT, PINK, WHITE, flare, focus, glow, mix, out, poly, ramp, ready, smooth } from "./ink.js";
+import { BLACK, MINT, PINK, WHITE, flare, focus, glow, mix, out, poly, put, ramp, ready, smooth } from "./ink.js";
 import { flecks, gutter, rake, screen } from "./print.js";
 import { chip } from "./shard.js";
 
@@ -28,7 +28,15 @@ function strip(film, david, t, fold) {
   const dx = Math.max(w - 1774 * scale, Math.min(0, cx - eye * scale));
   const dy = cy - offset * scale;
   if (ready(images.margins)) {
-    g.drawImage(images.margins, 0, top ? 0 : 446, 1774, 440, dx, dy, 1774 * scale, 440 * scale);
+    // (Ink on paper: nothing lights it, but the lens goes in at the eye.)
+    const cel = film.cel("margins", {
+      cell: [0, top ? 0 : 446, 1774, 440],
+      move: [(top ? 0.05 : -0.05) * (1 - 2 * t), 0, 0.05 + 0.3 * t],
+      still: top ? 0.78 : 0.83,
+      centre: [eye / 1774, offset / 440],
+    });
+    if (cel.canvas) put(g, cel, dx, dy, 1774 * scale, 440 * scale);
+    else g.drawImage(images.margins, 0, top ? 0 : 446, 1774, 440, dx, dy, 1774 * scale, 440 * scale);
   }
   const c = top ? MINT : PINK;
   const power = Math.sin(Math.PI * ramp(top ? 0.15 : 0.31, 0.97, t));

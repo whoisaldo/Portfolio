@@ -9,7 +9,7 @@ import { CITY_IN, EYE_SLASH } from "../../lib/cues.js";
 import { CUT } from "../../lib/intro-cut.js";
 import { POSES, TILE, drawCapri } from "../../braindance/roam/capri-art.js";
 import { openStreet } from "./eyeline.js";
-import { BLACK, WHITE, flare, focus, glow, out, poly, ramp, ready, seed } from "./ink.js";
+import { BLACK, WHITE, flare, focus, glow, out, poly, put, ramp, ready, seed } from "./ink.js";
 import { callsign } from "./lettering.js";
 import { flecks, rake, screen } from "./print.js";
 
@@ -18,17 +18,19 @@ const HALF = 627; // a quarter of a sheet
 // Whose, from which sheet and corner; the ground, what is cut across it, its
 // edge; the side they stand on (-1 left); how much nearer than whole they are,
 // where in the painting the eyes are, and how
-// far off the middle that is put, if not where everybody's is.
+// far off the middle that is put, if not where everybody's is. How near the
+// eyes are in its depth, which is what holds still; and the light on them:
+// where, its colour, how squarely a face must meet it.
 const CARDS = [
-  { word: "MAINE", from: AT.maine, sheet: "crew", cell: [0, 0], ground: "#ffb81c", slab: BLACK, edge: "#ff2f43", side: -1, near: 1.02, eyes: [292, 228], glint: "#ff3a4a" },
-  { word: "DORIO", from: AT.dorio, sheet: "crew", cell: [1, 0], ground: "#ff5fa2", slab: "#3a0f2c", edge: WHITE, side: 1, near: 0.98, eyes: [332, 190], glint: WHITE },
-  { word: "REBECCA", from: AT.rebecca, sheet: "crew", cell: [0, 1], ground: "#c6f52b", slab: BLACK, edge: "#ff4fae", side: -1, near: 0.94, eyes: [330, 218], glint: "#ff5a3c" },
-  { word: "KIWI", from: AT.kiwi, sheet: "crew", cell: [1, 1], ground: "#e8391f", slab: "#1a0820", edge: "#7df0ff", side: 1, near: 1.0, eyes: [318, 226], glint: "#7df0ff" },
-  { word: "PILAR", from: AT.pilar, sheet: "crewTwo", cell: [0, 0], ground: "#ff8a1e", slab: "#23160f", edge: "#ffe23a", side: -1, near: 0.91, eyes: [285, 188], glint: "#ffcf3a" },
-  { word: "FARADAY", from: AT.faraday, sheet: "crewTwo", cell: [1, 0], ground: "#8a2be2", slab: "#1c0630", edge: "#ffd93a", side: 1, near: 1.62, eyes: [325, 222], glint: "#ffd93a" },
-  { word: "SMASHER", from: AT.smasher, sheet: "crewTwo", cell: [0, 1], ground: "#8f0f1c", slab: BLACK, edge: "#ff2a2a", side: -1, near: 1.95, at: -0.045, eyes: [283, 280], glint: "#ff2a2a" },
-  { word: "TALIA", from: AT.talia, sheet: "crewTwo", cell: [1, 1], ground: "#12a99c", slab: "#0c0a18", edge: "#ff9ec0", side: 1, near: 1.5, eyes: [322, 272], glint: "#ffd23a" },
-  { word: "D", from: AT.d, sheet: "crewD", cell: null, ground: "#ff2f8e", slab: "#12060f", edge: "#05f562", side: -1, near: 1.42, at: -0.15, eyes: [476, 431], glint: "#63e23c" },
+  { word: "MAINE", from: AT.maine, sheet: "crew", cell: [0, 0], ground: "#ffb81c", slab: BLACK, edge: "#ff2f43", side: -1, near: 1.02, eyes: [292, 228], glint: "#ff3a4a", deep: 0.5, light: [[1.25, 0.1, 0.95], "#ffe9c4", 0.42] },
+  { word: "DORIO", from: AT.dorio, sheet: "crew", cell: [1, 0], ground: "#ff5fa2", slab: "#3a0f2c", edge: WHITE, side: 1, near: 0.98, eyes: [332, 190], glint: WHITE, deep: 0.33, light: [[-0.3, 0.05, 1.0], "#fff2f6", 0.5] },
+  { word: "REBECCA", from: AT.rebecca, sheet: "crew", cell: [0, 1], ground: "#c6f52b", slab: BLACK, edge: "#ff4fae", side: -1, near: 0.94, eyes: [330, 218], glint: "#ff5a3c", deep: 0.44, light: [[0.2, 0.3, 0.8], "#fff1ec", 0.4] },
+  { word: "KIWI", from: AT.kiwi, sheet: "crew", cell: [1, 1], ground: "#e8391f", slab: "#1a0820", edge: "#7df0ff", side: 1, near: 1.0, eyes: [318, 226], glint: "#7df0ff", deep: 0.53, light: [[-0.25, 0.3, 0.95], "#fff4dc", 0.46] },
+  { word: "PILAR", from: AT.pilar, sheet: "crewTwo", cell: [0, 0], ground: "#ff8a1e", slab: "#23160f", edge: "#ffe23a", side: -1, near: 0.91, eyes: [285, 188], glint: "#ffcf3a", deep: 0.52, light: [[1.15, 0.1, 0.9], "#ffeab0", 0.44] },
+  { word: "FARADAY", from: AT.faraday, sheet: "crewTwo", cell: [1, 0], ground: "#8a2be2", slab: "#1c0630", edge: "#ffd93a", side: 1, near: 1.62, eyes: [325, 222], glint: "#ffd93a", deep: 0.53, light: [[-0.2, 0.05, 0.95], "#ffeecb", 0.5] },
+  { word: "SMASHER", from: AT.smasher, sheet: "crewTwo", cell: [0, 1], ground: "#8f0f1c", slab: BLACK, edge: "#ff2a2a", side: -1, near: 1.95, at: -0.045, eyes: [283, 280], glint: "#ff2a2a", deep: 0.75, light: [[0.45, 0.42, 0.95], "#ff6a5e", 0.34] },
+  { word: "TALIA", from: AT.talia, sheet: "crewTwo", cell: [1, 1], ground: "#12a99c", slab: "#0c0a18", edge: "#ff9ec0", side: 1, near: 1.5, eyes: [322, 272], glint: "#ffd23a", deep: 0.7, light: [[-0.2, 0.25, 0.95], "#f2fff9", 0.46] },
+  { word: "D", from: AT.d, sheet: "crewD", cell: null, ground: "#ff2f8e", slab: "#12060f", edge: "#05f562", side: -1, near: 1.42, at: -0.15, eyes: [476, 431], glint: "#63e23c", deep: 0.71, light: [[1.1, 0.3, 0.95], "#e6ffd9", 0.42] },
 ];
 export const cardAt = (s) => CARDS.findLastIndex((c) => s >= c.from);
 
@@ -139,7 +141,25 @@ export function crew(film, s) {
   g.globalAlpha = 1;
   draw(person.dark, side * h * 0.02, h * 0.012);
   draw(person.smear, -side * h * (0.007 + 0.03 * late));
-  draw(person.body, 0);
+  // Themselves: the lens comes round to them as they land, their fists still on
+  // their way to it; one hard light goes over them, and then theirs stays.
+  const whole = person.size;
+  const [col, row] = card.cell ?? [0, 0];
+  const [at, ink, step] = card.light;
+  const over = ramp(0.03, 0.26, t);
+  const cel = film.cel(card.sheet, {
+    cell: [col * whole, row * whole, whole, whole],
+    move: [side * (0.13 * (1 - land) + 0.07 * (1 - 2 * k)), 0.02 * (1 - land), 0.75 * (1 - land) + 0.12 + 0.12 * k],
+    still: card.deep,
+    centre: [card.eyes[0] / whole, card.eyes[1] / whole],
+    room: 0.1,
+    lamp: over < 1
+      ? { at: [...at.slice(0, 2), 1.3], ink: WHITE, power: 0.9, step: 0.3, band: [side * (0.75 - 1.5 * over) * -1, 0.16, 0.5] }
+      : { at, ink, power: 0.85, step },
+    shade: { ink: "#8a78c8", power: 0.3 },
+  });
+  if (cel.canvas) put(g, cel, x, y, whole * u, whole * u);
+  else draw(person.body, 0);
 
   // What catches the light, once.
   const lit = Math.sin(Math.PI * ramp(0.06, 0.34, t));
