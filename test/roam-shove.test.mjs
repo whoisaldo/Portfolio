@@ -18,7 +18,7 @@ const NOSE = 2.36; // of the S4, ahead of its middle
  *  second. `moving` cars [{ x, z, v }] on their lines, `parked` ones
  *  [{ x, z, yaw }]; `walls`: [x0, x1, z0, z1] each; `kerbs` the same, which
  *  only a car's wheels mind. */
-function street({ moving = [], parked = [], walls = [], kerbs = [], fps = 60 } = {}) {
+function street({ moving = [], parked = [], walls = [], kerbs = [], fps = 60, nearest } = {}) {
   let clock = 0;
   const box = new THREE.Box3(new THREE.Vector3(-HW, 0, -HL), new THREE.Vector3(HW, 1.5, HL));
   const slots = [
@@ -40,7 +40,7 @@ function street({ moving = [], parked = [], walls = [], kerbs = [], fps = 60 } =
     }
     return hit;
   };
-  const nav = { ground: () => 0, floor: () => 0, fits };
+  const nav = { ground: () => 0, floor: () => 0, fits, nearest };
   const yielding = createYield({ cars: () => ({ slots, net: { cycle: 40 }, onPath: (P, d, out) => (P.z === null ? out.set(P.x, 0, d - 2000) : out.set(d - 2000, 0, P.z)), time: () => clock }) }, nav);
   const vehicle = createVehicle({ ...nav, resolve: (p, r, y) => Math.max(wall(p, r), yielding.push(p, r, y, true) ? 1 : 0), strike: yielding.strike, shoving: yielding.shoving, around: yielding.around });
   const { car } = vehicle;
@@ -412,4 +412,27 @@ test("thrown across the street against a row of cars, W brings its nose round to
     assert.ok(s.car.z > 3 && s.car.v > 6, `from ${heading}: ${s.car.z} m on at ${s.car.v} m/s`);
     assert.ok(Math.abs(Math.sin(s.car.heading)) < 0.5);
   }
+});
+
+test("in a gap of the map it cannot turn in, W or S for two seconds has it let out to where there is room", () => {
+  // A pocket as wide as the S4, shut ahead of it and behind.
+  const walls = [[1, 3, -8, 8], [-3, -1, -8, 8], [-3, 3, 2.5, 4], [-3, 3, -4, -2.5]];
+  const room = { x: 7, y: 0, z: 1 };
+  for (const input of [HELD, { brake: 1 }]) {
+    const s = street({ walls, nearest: () => room });
+    let most = 0;
+    let [x, z] = [s.car.x, s.car.z];
+    s.run(1.8, input);
+    assert.ok(Math.hypot(s.car.x, s.car.z) < 0.5, "not before it has been tried");
+    s.run(2.1, input, () => {
+      if (Math.abs(s.car.x - x) > 0.01 && s.car.x < 6.9) most = Math.max(most, Math.hypot(s.car.x - x, s.car.z - z));
+      [x, z] = [s.car.x, s.car.z];
+    });
+    assert.ok(s.car.x > 4.5, `${s.car.x}`);
+    assert.ok(most < 0.4, `it goes there and does not jump: ${most} m in a frame`);
+  }
+  // Nor is it let out of one it is only standing in.
+  const still = street({ walls, nearest: () => room });
+  still.run(5);
+  assert.ok(Math.hypot(still.car.x, still.car.z) < 0.2);
 });
