@@ -9,6 +9,8 @@
 // `solids`: what is stood on and walked round (roam/plan.js). `uses`: what there
 // is to take hold of: where, from how near, what E does, and what is said.
 // `shots`: how whoever talks in there is seen, `who` null for all of it.
+import { BENCHES, DANCERS } from "./totentanz-places.js";
+
 const box = (x0, x1, z0, z1, tall, low = 0) => ({ min: [Math.min(x0, x1), low, Math.min(z0, z1)], max: [Math.max(x0, x1), tall, Math.max(z0, z1)] });
 /** Four walls round (x0..x1, z0..z1), half a metre thick. */
 const walls = (x0, x1, z0, z1, tall = 3) => [box(x0 - 0.5, x0, z0 - 0.5, z1 + 0.5, tall), box(x1, x1 + 0.5, z0 - 0.5, z1 + 0.5, tall), box(x0 - 0.5, x1 + 0.5, z0 - 0.5, z0, tall), box(x0 - 0.5, x1 + 0.5, z1, z1 + 0.5, tall)];
@@ -47,6 +49,51 @@ export const FLAT = {
   ],
 };
 
-export const PLANS = { flat: FLAT };
+/** The Totentanz, Maelstrom's club, in what was a hotel: a hall with a floor lit
+ *  from under, the decks on a stage between two walls of loudspeakers, the bar
+ *  where the front desk was, and benches where they take out what is left of
+ *  somebody. The middle of the floor is empty: they fight there. */
+export const TOTENTANZ = {
+  id: "totentanz", title: "Totentanz", at: [1800, 0, 0],
+  door: { stop: "turf", at: [-80, -70], reach: [26, 12], what: "Go into the Totentanz", out: [-80, -62.5, 0] },
+  spawn: { at: [0, 0, 4.5], yaw: Math.PI },
+  exit: { at: [0, 6], r: 1.5, what: "Go out" },
+  floors: [{ x0: -7.5, x1: 7.5, z0: -6, z1: 6, y: 0 }],
+  solids: [
+    ...walls(-7.5, 7.5, -6, 6, 6.4),
+    box(-2.7, 2.7, -6, -3.75, 4), // the stage
+    box(-7.5, -2.7, -6, -4.35, 4.6), // the loudspeakers, either side of it
+    box(2.7, 7.5, -6, -4.35, 4.6),
+    box(-7.5, -5.75, BENCHES[0] - 1.05, BENCHES[2] + 1.05, 3), // the benches, and who is at them
+    box(5.5, 7.5, -3.3, 2.75, 2.6), // the bar
+    ...DANCERS.map(([x, z]) => box(x - 0.17, x + 0.17, z - 0.17, z + 0.17, 1.8)),
+    ...[-2.3, -1.3, 0.55, 1.5, 2.3].map((z) => box(4.94, 5.3, z - 0.18, z + 0.18, 1.2)), // the stools
+    ...[-1.9, 1.9, 5.6].map((x) => box(x - 0.1, x + 0.1, 4.45, 4.65, 3.1)), // what the gallery stands on
+    box(-5.75, -5.5, -4.1, -3.85, 3.1),
+    box(-5.75, -5.5, 4.45, 4.7, 3.1),
+    box(-2.62, -1.98, 5.0, 5.64, 0.9), // the fire
+    box(-5.0, -3.4, 4.95, 5.75, 1.9), // the trolley
+    box(-7.5, -5.7, 4.9, 6, 2.2), // the cold box
+    box(6.2, 7.5, 4.6, 6, 1.6), // crates
+  ],
+  uses: [
+    { id: "decks", at: [0, 1.95, -4.1], r: 1.6, what: "Reach for the decks", says: [["maelstrom", "Touch a fader and you lose the hand. Then we sell you a better one."]] },
+    { id: "speaker", at: [4.3, 1.3, -4.6], r: 1.5, what: "Put a hand on it", says: [["david", "It goes right down my back. The implant is keeping time with it."]] },
+    { id: "bottle", at: [5.75, 1.3, -0.4], r: 1.35, what: "Try the red bottle", says: [["david", "What's in it?"], ["maelstrom", "Coolant. Cherry. You'll want the cherry."]] },
+    { id: "bell", at: [5.75, 1.2, 2.55], r: 1.3, what: "Ring the bell", says: [["maelstrom", "Front desk's shut. Nobody ever checked out."]] },
+    { id: "names", at: [3.75, 1.5, 5.9], r: 1.6, what: "Read the names", says: [["david", "Every one of them crossed out. They left room at the bottom."]] },
+    { id: "bench", at: [-6.0, 1.1, -0.5], r: 1.5, what: "Look who is on the bench", says: [["maelstrom", "He came in for one finger. Then he saw the wall."]] },
+    { id: "limbs", at: [-6.0, 1.6, 1.8], r: 1.5, what: "Look at the wall", says: [["david", "Arms. Legs. That one still has a ring on it."]] },
+    { id: "trolley", at: [-4.2, 1.0, 5.2], r: 1.4, what: "Look on the trolley", says: [["david", "Somebody's luggage. Somebody, anyway."]] },
+    { id: "fire", at: [-2.3, 1.0, 5.3], r: 1.3, what: "Warm your hands", says: [["david", "First thing in here that's warm."]] },
+  ],
+  shots: [
+    { who: "maelstrom", at: [0.7, 2.15, -3.2], to: [-0.02, 2.4, -4.95], fov: 58 },
+    { who: "david", at: [-1.45, 1.35, -1.35], to: [0.5, 1.3, 1.0], fov: 54 },
+    { who: null, at: [4.75, 2.5, 4.1], to: [-1.9, 1.45, -2.9], fov: 72 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ };
 /** A place in a room, in the city's metres. */
 export const inRoom = (id, [x, y, z]) => PLANS[id].at.map((v, i) => v + [x, y, z][i]);
