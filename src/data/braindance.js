@@ -117,8 +117,7 @@ export const CONTROLS = [
   { keys: ["Drag"], what: "Look around (orbit in the editor)" },
   { keys: ["J"], what: "Journal" },
   { keys: ["P"], what: "Photo mode" },
-  { keys: ["R"], what: "Radio: the song on or off" },
-  { keys: ["M"], what: "Mute" },
+  { keys: ["M", "R"], what: "Music on or off. The city keeps its sound" },
   { keys: ["H"], what: "Hide the interface" },
   { keys: ["?"], what: "This list" },
 ];

@@ -163,13 +163,10 @@ export function useControls(engineRef, on) {
           break;
         case "r":
         case "R":
-          handled();
-          e.setRadio(!bd.radio);
-          break;
         case "m":
         case "M":
           handled();
-          e.setMuted(!bd.muted);
+          e.toggleMusic();
           break;
         case "h":
         case "H":

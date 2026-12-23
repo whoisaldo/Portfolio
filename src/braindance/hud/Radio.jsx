@@ -28,11 +28,11 @@ export default function Radio({ engineRef }) {
   return (
     <button
       type="button"
-      className={`bd-radio ${state.radio ? "" : "is-off"}`}
+      className={`bd-radio ${state.radio && !state.muted ? "" : "is-off"}`}
       data-bd-ui=""
-      aria-pressed={state.radio}
-      aria-label={state.radio ? "Radio on: turn the song off" : "Radio off: turn the song on"}
-      onClick={() => engineRef.current?.setRadio(!state.radio)}
+      aria-pressed={state.radio && !state.muted}
+      aria-label={state.muted ? "All sound is off: turn it on" : state.radio ? "Music on: turn it off" : "Music off: turn it on"}
+      onClick={() => engineRef.current?.toggleMusic()}
     >
       <div className="bd-radio-bars" ref={ref} aria-hidden="true">
         {Array.from({ length: BARS }, (_, i) => (
@@ -40,7 +40,7 @@ export default function Radio({ engineRef }) {
         ))}
       </div>
       <div className="bd-radio-text">
-        <span className="bd-radio-kicker">{state.muted ? "Radio · muted (M)" : state.roam !== "off" ? (state.radio ? "Radio" : "Radio off") : state.radio ? "Radio · R" : "Radio off · R"}</span>
+        <span className="bd-radio-kicker">{state.muted ? "Sound off · M" : state.radio ? "Radio · M" : "Music off · M"}</span>
         <span className="bd-radio-title">I Really Want to Stay at Your House</span>
         <span className="bd-dim">Rosa Walton &amp; Hallie Coggins</span>
       </div>

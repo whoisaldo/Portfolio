@@ -96,7 +96,7 @@ export const ROAM_CONTROLS = [
   { keys: ["1", "2", "3"], what: "Visual, audio, thermal layer" },
   { keys: ["J"], what: "Journal" },
   { keys: ["P"], what: "Photo mode" },
-  { keys: ["M"], what: "Mute" },
+  { keys: ["M"], what: "Music on or off. The car and the city keep their sound" },
   { keys: ["H"], what: "Hide the interface" },
   { keys: ["G"], what: "Back to the recording" },
 ];

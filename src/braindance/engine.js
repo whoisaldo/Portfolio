@@ -1019,6 +1019,13 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
       audio?.setRadio(on);
       set({ radio: on });
     },
+    /** The music alone, on or off: the car and the city keep their sound.
+     *  (Whoever came with all sound off gets all of it at the first press.) */
+    toggleMusic() {
+      const silent = bd.muted;
+      if (silent) this.setMuted(false);
+      this.setRadio(silent || !bd.radio);
+    },
     setMuted(m) {
       audio?.setMuted(m);
       set({ muted: m });
