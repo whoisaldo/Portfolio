@@ -426,6 +426,14 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // spillWall, glsl.js.)
           bool upright = abs(n.y) < 0.3 && vWorld.y < 7.0 && vProp < 0.5;
           vec3 spill = (uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 ? spillGround(vWorld) : (upright ? spillWall(vWorld) : spillAt(vWorld));
+          // (A shed's lamp is under its eave: its light stops there.)
+          if (upright && uCel > 0.0) {
+            float shed = celSodium(vWorld.xz);
+            if (shed > 0.0) {
+              float hung = texture2D(uSpill, (vWorld.xz - uSpillBounds.xy) * uSpillBounds.zw).a * 15.94;
+              spill *= 1.0 - 0.85 * shed * step(hung + 1.15, vWorld.y);
+            }
+          }
           float laneDim = 1.0;
           if (uWall > 0.5 || uShutter > 0.5 || uLane > 0.5) {
             // A lane off the street is dark, and lit where its tubes and its
@@ -502,6 +510,18 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           bool floored = (uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0;
           vec3 col = celLit(albedo, floored ? celFloorLight(light, vWorld) : light, vWorld);
           if (floored) col *= celFloorHold(col);
+          // A street post (its alpha is 0: props.js) has a thin rim in its
+          // district's colour down each side: as dark as a sign's board, it
+          // read as a stroke missing from the name behind it.
+          if (uCel > 0.0 && uTinted > 0.5 && vColor.a < 0.5 && abs(n.y) < 0.5) {
+            vec2 to = uCam.xz - vWorld.xz;
+            float far = length(to);
+            float edge = abs(n.x * to.y - n.z * to.x) / max(far, 1e-3);
+            vec3 key;
+            vec3 dim;
+            celPlace(vWorld.xz, 0.0, key, dim);
+            col = mix(col, key * 0.55, step(1.0 - clamp(far * 0.024, 0.16, 0.4), edge) * (1.0 - smoothstep(45.0, 80.0, far)) * (1.0 - sunOut(vWorld)) * uCel);
+          }
           col += (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
           // (A manhole's lid, drawn, is one tone up from the tar round it: lit
           // as steel is it was a black hole in the road.)

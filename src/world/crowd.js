@@ -56,7 +56,7 @@
 //
 // Where the city is drawn as cel animation (uCel, glsl.js) they are flat
 // shapes with a line round them, in clothes of their own: crowd-cel.js.
-import { RULES, deal } from "./prop-deal.js";
+import { RULES, deal, settle } from "./prop-deal.js";
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { preloadProps } from "./props.js";
@@ -1055,6 +1055,7 @@ export function footprints(buffer) {
   const hl = view.getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, hl)));
   const data = new Int16Array(buffer, 4 + hl, header.count * 8);
+  settle(header, data);
   const out = [];
   const benches = [];
   const rails = [];

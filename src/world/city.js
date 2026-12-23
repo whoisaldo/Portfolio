@@ -91,9 +91,11 @@ const GARAGE_WALLS = { garage_wall_back: NEON.amber, garage_wall_magenta: NEON.p
 // linear colour.
 const LIGHT_HUES = ["pink", "magenta", "cyan", "teal", "blue", "amber", "red", "green", "white", "purple", "yellow"]
   .map((k) => new THREE.Color(NEON[k]));
-function lampPoints(flat = []) {
+// (dark: the lamps that are out, props.js: theirs is the light at their foot.)
+function lampPoints(flat = [], dark = []) {
   const out = [];
   for (let i = 0; i + 4 < flat.length; i += 5) {
+    if (flat[i + 1] === 16 && dark.some(([x, z]) => Math.hypot(flat[i] / 10 - x, flat[i + 2] / 10 - z) < 1.5)) continue;
     const c = LIGHT_HUES[flat[i + 3]] ?? LIGHT_HUES[8];
     out.push(flat[i] / 10, flat[i + 1] / 10, flat[i + 2] / 10, c.r, c.g, c.b, flat[i + 4] / 10);
   }
@@ -495,7 +497,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
   // it for the districts. The same maps to the bit; spill.js.)
   const bake = createBake();
   const points = [];
-  for (const [n, a] of anchors) if (n.startsWith("anchor_lights_")) points.push(lampPoints(a.extras?.lights));
+  for (const [n, a] of anchors) if (n.startsWith("anchor_lights_")) points.push(lampPoints(a.extras?.lights, props.dark));
   const light = bake.finishElsewhere(sources, points);
   props.disposeBake();
   shared.uSpill.value = light.spill;
@@ -816,7 +818,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
       if (heldSigns) more.push(...heldSigns.sources);
       await run(bake.addSteps(more));
       pack.traverse((o) => {
-        if (o.name.startsWith("anchor_lights_")) bake.addPoints(lampPoints(o.userData.lights));
+        if (o.name.startsWith("anchor_lights_")) bake.addPoints(lampPoints(o.userData.lights, props.dark));
       });
       await between();
       let next = null;
