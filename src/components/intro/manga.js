@@ -115,12 +115,12 @@ const panels = {
   },
 };
 
-export function createManga(canvas, { mode, illustrated, cels }) {
+export function createManga(canvas, { mode, illustrated, cels, mark }) {
   const g = canvas.getContext("2d");
   if (!g) return null;
   const preload = cels ?? loadCels();
   preload.prepare(mode, illustrated);
-  const film = { g, images: preload.images, illustrated, condensed: illustrated && mode === "short" };
+  const film = { g, mark, images: preload.images, illustrated, condensed: illustrated && mode === "short" };
   let full = mode === "full" || illustrated;
   const pixels = illustrated ? 960000 : 2100000;
   let visible = full ? "roof" : "world";
@@ -136,6 +136,7 @@ export function createManga(canvas, { mode, illustrated, cels }) {
     film.h = canvas.height = Math.round(height * scale);
     film.portrait = width < height * 0.88;
     film.bleed = canvas.offsetTop * scale;
+    film.scale = scale;
     if (mode === "short") preload.fit(tallRush(width, height));
     last = null;
   };

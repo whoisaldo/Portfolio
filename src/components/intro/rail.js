@@ -211,11 +211,43 @@ export function skyline(g, img, w, h, t, x, y, zoom) {
   }
 }
 
+// The name off the title screen, as it was there, comes at the lens and goes to
+// pieces: bars of it that slide apart, its three colours after them.
+function burst({ g, mark, scale, bleed }, s) {
+  const t = ramp(CUT.open, CUT.open + 0.34, s);
+  if (!mark || t >= 1 || !ready(mark.image)) return;
+  const w = mark.w * scale;
+  const h = mark.h * scale;
+  if (!mark.drawn) {
+    // (A drawing of lines, made a picture once and not for every bar of it.)
+    mark.drawn = document.createElement("canvas");
+    mark.drawn.width = Math.round(w * 1.4);
+    mark.drawn.height = Math.round(h * 1.4);
+    mark.drawn.getContext("2d").drawImage(mark.image, 0, 0, mark.drawn.width, mark.drawn.height);
+  }
+  const image = mark.drawn;
+  const bars = 14;
+  g.save();
+  g.translate(mark.x * scale + w / 2, mark.y * scale - bleed + h / 2);
+  g.rotate(-0.09 * t * t);
+  for (let ghost = 2; ghost >= 0; ghost--) {
+    const k = 1 + (1.5 + 0.55 * ghost) * t * t;
+    g.globalAlpha = (1 - smooth(ramp(0.45, 1, t))) * (ghost ? 0.34 * ramp(0, 0.2, t) : 1);
+    for (let i = 0; i < bars; i++) {
+      const apart = (seed(i * 7 + Math.floor(s * 24) * 3) - 0.5) * w * 0.5 * t * (1 + ghost);
+      g.drawImage(image, 0, (image.height * i) / bars, image.width, image.height / bars, (-w / 2) * k + apart, (-h / 2 + (h * i) / bars) * k, w * k, (h / bars) * k + 0.6);
+    }
+  }
+  g.restore();
+}
+
 // A diagonal rip pulls the cover off the first panel. Keep the paper
 // fibres fixed in space as the leading edge passes through the rain.
 export function roof(film, s) {
   const { g, w, h, images } = film;
   rain(g, w, h, s, 0.45);
+  focus(g, w * 0.62, h * 0.5, w, h, s, 0.5, WHITE, 1.5 * ramp(CUT.open + 0.05, RAIL - 0.2, s), 70);
+  burst(film, s);
   if (s < RAIL - 0.38 || !ready(images.rails) || !ready(images.ncart)) return;
   const t = smooth(ramp(RAIL - 0.38, RAIL, s));
   const y = (1.85 * t - 0.72) * h;

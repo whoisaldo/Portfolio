@@ -1,4 +1,4 @@
-"""The film's paintings in relief: bake.py <Intro dir>. For each, depth/<name>.webp: three grey pictures side by side, how near (white is near), and which way it faces, across and up (grey is straight at the lens)."""
+"""The film's paintings in relief: bake-relief.py <Intro dir> [names]. For each, depth/<name>.webp: three grey pictures side by side, how near (white is near), and which way it faces, across and up (grey is straight at the lens)."""
 import sys, os, numpy as np, torch
 from pathlib import Path
 from PIL import Image
@@ -12,7 +12,7 @@ SHEETS = {  # several drawings to a sheet, each with its own depth
     "hands": [(0, 0, 1254, 640), (0, 660, 1254, 594)],
 }
 LONG = 512
-for name in "chrome plant lucy lucy-portrait david david-portrait promise leap turn window hands".split():
+for name in sys.argv[2:] or "chrome plant lucy lucy-portrait david david-portrait promise leap turn window hands night-wide".split():
     im = Image.open(src / f"{name}.webp"); im = im.convert("RGBA") if "A" in im.getbands() else im.convert("RGB")
     W, H = im.size; k = LONG / max(W, H); w2, h2 = round(W * k), round(H * k); sheet = np.zeros((3, h2, w2), np.float32); sheet[1:] = 0.5
     for x, y, w, h in SHEETS.get(name, [(0, 0, W, H)]):
@@ -31,4 +31,3 @@ for name in "chrome plant lucy lucy-portrait david david-portrait promise leap t
         sheet[0, y0:y1, x0:x1] = d; sheet[1, y0:y1, x0:x1] = 0.5 + 0.5 * n[0]; sheet[2, y0:y1, x0:x1] = 0.5 + 0.5 * n[1]
     strip = np.concatenate(list(sheet), axis=1); f = out / f"{name}.webp"
     Image.fromarray((strip * 255).round().astype("uint8")).convert("RGB").save(f, "WEBP", quality=90, method=6); print(name, strip.shape, os.path.getsize(f))
-(out / "vertigo.webp").unlink(missing_ok=True); (out / "stride.webp").unlink(missing_ok=True)

@@ -7,8 +7,8 @@
 //
 // One small WebGL canvas for all of them, drawn into the film's own. Without
 // it (no WebGL2, or a picture still on its way) a shot gets its flat painting.
-const WIDE = 1774;
-const TALL = 1254;
+// (On the title screen it has one to itself, on the page: poster.js.)
+const SIZE = [1774, 1254];
 
 const VERTEX = `#version 300 es
 in vec2 at;
@@ -24,13 +24,16 @@ uniform sampler2D uNear;
 uniform vec4 uCell;    // the drawing's part of its sheet: corner, size
 uniform float uAspect; // that part's width over its height
 uniform vec4 uMove;    // to the side, up, nearer; and the depth that holds still
-uniform vec2 uCentre;  // what the lens goes towards
+uniform vec3 uCentre;  // what the lens goes towards; and how much nearer all of it is
 uniform vec4 uLamp;    // a light: where on the drawing, how near, how strong
 uniform vec3 uLampInk;
 uniform float uStep;   // how squarely a face must meet it to be lit
 uniform vec4 uBand;    // a bar of that light crossing: its place, width, lean; 0 wide for none
 uniform vec4 uShade;   // what the rest is multiplied by, and how far
+uniform vec4 uFar;     // a second light, on whatever faces it: as uLamp
+uniform vec4 uFarInk;  // its colour, and its step
 uniform vec4 uFall;    // down a shaft: how far, how blurred; 1 for a shaft
+uniform float uAlive;  // the title's street: its seconds; under 0 for none
 
 // (Three grey pictures side by side: near, across, up.)
 float third(vec2 p, float n) {
@@ -41,7 +44,7 @@ float near(vec2 p) { return third(p, 0.0); }
 vec4 art(vec2 p) { return texture(uArt, uCell.xy + clamp(p, 0.001, 0.999) * uCell.zw); }
 vec2 from(vec2 p, float z) {
   float d = z - uMove.w;
-  return (p - uCentre) / (1.0 + uMove.z * d) + uCentre - uMove.xy * d;
+  return (p - uCentre.xy) / (uCentre.z * (1.0 + uMove.z * d)) + uCentre.xy - uMove.xy * d;
 }
 
 vec4 shaft(vec2 p) {
@@ -52,10 +55,36 @@ vec4 shaft(vec2 p) {
   vec4 sum = vec4(0.0);
   for (int i = 0; i < 9; i++) {
     float blur = 1.0 - uFall.y * float(i) / 9.0;
-    vec2 q = (p - uCentre) * blur;
-    sum += mix(art(uCentre + q / b), art(uCentre + q / a), smoothstep(0.0, 1.0, k));
+    vec2 q = (p - uCentre.xy) * blur;
+    sum += mix(art(uCentre.xy + q / b), art(uCentre.xy + q / a), smoothstep(0.0, 1.0, k));
   }
   return sum / 9.0;
+}
+
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+/** The street under the title: the wet road runs, their hair and the hem of a
+ *  jacket lift, a board's picture slips; and where the drawing is read. */
+vec2 street(vec2 q, float up) {
+  float t = uAlive;
+  float wet = smoothstep(0.835, 0.87, q.y) * smoothstep(-0.55, -0.75, up);
+  q.x += wet * (sin(q.y * 310.0 - t * 2.6) * 0.0011 + sin(q.y * 127.0 + t * 1.7) * 0.0009);
+  for (int i = 0; i < 2; i++) {
+    vec2 head = i == 0 ? vec2(0.713, 0.338) : vec2(0.785, 0.372);
+    vec2 away = (q - head) * vec2(uAspect, 1.0) / vec2(0.05, 0.062);
+    float hair = smoothstep(1.0, 0.35, length(away)) * smoothstep(0.35, -0.6, i == 0 ? away.y : -abs(away.x) + 0.45);
+    q.x += hair * (sin(t * 3.1 + q.y * 90.0) * 0.0009 + sin(t * 1.3 + 2.0) * 0.0011);
+  }
+  for (int i = 0; i < 2; i++) {
+    vec4 board = i == 0 ? vec4(0.532, 0.277, 0.565, 0.49) : vec4(0.918, 0.268, 0.957, 0.462);
+    if (q.x < board.x || q.x > board.z || q.y < board.y || q.y > board.w) continue;
+    float slip = step(fract(t / 6.7 + float(i) * 0.43), 0.045);
+    q.x = clamp(q.x + slip * (hash(vec2(floor(q.y * 150.0), floor(t * 14.0))) - 0.5) * 0.02, board.x, board.z);
+  }
+  return q;
 }
 
 void main() {
@@ -73,9 +102,19 @@ void main() {
   }
   z = mix(last, z, clamp(was / min(was - over, -1e-4), 0.0, 1.0));
   q = from(vAt, max(z, 0.0));
-  vec4 c = art(q);
+  vec2 side = vec2(third(q, 1.0), third(q, 2.0)) * 2.0 - 1.0;
+  vec4 c = art(uAlive < 0.0 ? q : street(q, side.y));
+  float solid = 1.0;
+  if (uAlive >= 0.0) {
+    // Only what is near is lit, and none of the night round its outline (what
+    // is near is a little fat in uNear, for its ink).
+    const float e = 0.0075;
+    solid = smoothstep(0.17, 0.21, min(min(near(q + vec2(e, 0.0)), near(q - vec2(e, 0.0))), min(near(q + vec2(0.0, e * uAspect)), near(q - vec2(0.0, e * uAspect)))));
+    // Somebody goes home, somebody comes in.
+    vec2 room = floor(q * vec2(150.0, 105.0));
+    if (z < 0.2 && hash(room + floor(uAlive * 0.16 + hash(room + 7.0) * 9.0)) < 0.13) c.rgb *= mix(1.0, 0.2, smoothstep(0.08, 0.25, min(c.r, c.g) - c.b));
+  }
   if (uLamp.w > 0.0 || uShade.w > 0.0) {
-    vec2 side = vec2(third(q, 1.0), third(q, 2.0)) * 2.0 - 1.0;
     vec3 n = vec3(side, sqrt(max(1.0 - dot(side, side), 0.0)));
     vec3 to = vec3((uLamp.xy - q) * vec2(uAspect, 1.0), uLamp.z - z * 0.5);
     float far = length(to);
@@ -84,9 +123,18 @@ void main() {
       float along = (q.x - 0.5) * uAspect + (q.y - 0.5) * uBand.z + (z - 0.5) * 0.35;
       lit *= 1.0 - smoothstep(uBand.y - 0.012, uBand.y + 0.012, abs(along - uBand.x));
     } else lit *= 1.0 - smoothstep(uBand.w - 0.02, uBand.w + 0.02, far);
+    lit *= solid;
     c.rgb *= mix(vec3(1.0), uShade.rgb, uShade.w * (1.0 - lit));
     c.rgb = mix(c.rgb, c.rgb * (0.42 + 0.74 * uLampInk) + uLampInk * 0.09 * c.a, lit * min(uLamp.w, 1.0));
     c.rgb = min(c.rgb, c.a);
+  }
+  if (uFar.w > 0.0) {
+    vec3 n = vec3(side, sqrt(max(1.0 - dot(side, side), 0.0)));
+    vec3 to = vec3((uFar.xy - q) * vec2(uAspect, 1.0), uFar.z);
+    float lit = smoothstep(uFarInk.w - 0.04, uFarInk.w + 0.04, dot(n, normalize(to))) * solid;
+    // (Where they sit, the roof under them is nearer than they are.)
+    if (uAlive >= 0.0) lit *= 1.0 - smoothstep(0.012, 0.0, max(abs(q.x - 0.735) - 0.082, abs(q.y - 0.523) - 0.024));
+    c.rgb = min(c.rgb * (1.0 + 0.9 * uFarInk.rgb * uFar.w * lit) + uFarInk.rgb * 0.16 * uFar.w * lit * c.a, c.a);
   }
   paint = c;
 }`;
@@ -95,13 +143,13 @@ const colour = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) /
 
 /** Where a point of the drawing, `near` as it is, is seen in that view, and how
  *  much bigger: for what is drawn on top of it. Shares of the drawing. */
-export function seen({ move = [0, 0, 0], still = 0.5, centre = [0.5, 0.5] }, [x, y], near) {
+export function seen({ move = [0, 0, 0], still = 0.5, centre = [0.5, 0.5], zoom = 1 }, [x, y], near) {
   const d = near - still;
-  const scale = 1 + (move[2] ?? 0) * d;
+  const scale = zoom * (1 + (move[2] ?? 0) * d);
   return [(x - centre[0] + move[0] * d) * scale + centre[0], (y - centre[1] + move[1] * d) * scale + centre[1], scale];
 }
 
-export function createRelief() {
+export function createRelief([WIDE, TALL] = SIZE) {
   const canvas = document.createElement("canvas");
   canvas.width = WIDE;
   canvas.height = TALL;
@@ -122,7 +170,7 @@ export function createRelief() {
     if (set) return true;
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
     gl.useProgram(program);
-    for (const name of ["uArt", "uNear", "uCell", "uAspect", "uMove", "uCentre", "uLamp", "uLampInk", "uStep", "uBand", "uShade", "uFall"]) at[name] = gl.getUniformLocation(program, name);
+    for (const name of ["uArt", "uNear", "uCell", "uAspect", "uMove", "uCentre", "uLamp", "uLampInk", "uStep", "uBand", "uShade", "uFar", "uFarInk", "uFall", "uAlive"]) at[name] = gl.getUniformLocation(program, name);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 2, 0, 0, 2]), gl.STATIC_DRAW);
     const where = gl.getAttribLocation(program, "at");
@@ -148,6 +196,7 @@ export function createRelief() {
 
   return {
     canvas,
+    gone: () => lost,
     /** Takes in a painting and its depth, off the main thread; once a frame
      *  at most one of the two goes to the graphics card. */
     take(key, painting, depth) {
@@ -176,7 +225,7 @@ export function createRelief() {
     },
     /** `key`'s painting from where the view is, for ink.js place() and put();
      *  null when it cannot be had. */
-    draw(key, { cell, move = [0, 0, 0], still = 0.5, centre = [0.5, 0.5], lamp, shade, fall } = {}) {
+    draw(key, { cell, move = [0, 0, 0], still = 0.5, centre = [0.5, 0.5], zoom = 1, lamp, shade, far, fall, alive = -1 } = {}) {
       const plate = plates[key];
       if (lost || !set || !plate?.art) return null;
       const [x, y, w, h] = cell ?? [0, 0, plate.w, plate.h];
@@ -195,12 +244,15 @@ export function createRelief() {
       gl.uniform4f(at.uCell, x / plate.w, y / plate.h, w / plate.w, h / plate.h);
       gl.uniform1f(at.uAspect, w / h);
       gl.uniform4f(at.uMove, move[0], move[1], move[2] ?? 0, still);
-      gl.uniform2f(at.uCentre, ...centre);
+      gl.uniform3f(at.uCentre, ...centre, zoom);
       gl.uniform4f(at.uLamp, lamp?.at[0] ?? 0, lamp?.at[1] ?? 0, lamp?.at[2] ?? 1, lamp?.power ?? 0);
       gl.uniform3f(at.uLampInk, ...colour(lamp?.ink ?? "#ffffff"));
       gl.uniform1f(at.uStep, lamp?.step ?? 0.8);
       gl.uniform4f(at.uBand, lamp?.band?.[0] ?? 0, lamp?.band?.[1] ?? 0, lamp?.band?.[2] ?? 0, lamp?.reach ?? 9);
       gl.uniform4f(at.uShade, ...colour(shade?.ink ?? "#ffffff"), shade?.power ?? 0);
+      gl.uniform4f(at.uFar, far?.at[0] ?? 0, far?.at[1] ?? 0, far?.at[2] ?? 0, far?.power ?? 0);
+      gl.uniform4f(at.uFarInk, ...colour(far?.ink ?? "#ffffff"), far?.step ?? 0.5);
+      gl.uniform1f(at.uAlive, alive);
       gl.uniform4f(at.uFall, fall?.far ?? 0, fall?.blur ?? 0, fall ? 1 : 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       return { canvas, sw: wide, sh: tall, naturalWidth: w, naturalHeight: h };

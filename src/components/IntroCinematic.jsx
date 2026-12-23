@@ -298,7 +298,7 @@ function Film({ run, close }) {
         David’s eyes flash green. Ali’s Audi S4 drifts through Night City, trailing six silhouettes of light.
       </p>
       <div className="film-art" aria-hidden="true">
-        {(mode !== "short" || illustrated) && <NightPoster />}
+        {(mode !== "short" || illustrated) && <NightPoster entering rain={mode === "full" && !illustrated} />}
         <canvas ref={art} />
       </div>
       <div className="film-credits">

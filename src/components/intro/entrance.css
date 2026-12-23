@@ -40,11 +40,14 @@
 }
 /* A tiny copy sits under the full-size WebP so slow decoders never
    leave the lower half of the painting blank as the rows arrive. */
-.night-poster picture img {
+.night-poster picture img, .night-poster .night-relief {
   object-fit: cover;
   object-position: var(--focus);
   background: var(--cover) var(--focus) / cover no-repeat;
 }
+/* (The same painting in depth, over it, once it can be: poster.js.) */
+.night-poster .night-relief { background: none; visibility: hidden; }
+.night-poster .night-relief[data-on] { visibility: inherit; }
 .night-poster::after {
   content: "";
   background:
@@ -163,7 +166,7 @@
    vertically would lose either the moon or the Audi. */
 @media (min-aspect-ratio: 19/10) {
   .night-poster { background: #050915; }
-  .night-poster picture img {
+  .night-poster picture img, .night-poster .night-relief {
     inset: 0 0 0 auto;
     width: 182svh;
     --focus: 50% 30%;
