@@ -50,6 +50,7 @@ import { rollcallOf } from "./rollcall.js";
 import { stopOf } from "./people.js";
 import { createDirector } from "./director.js";
 import { createBrawl } from "./brawl.js";
+import { createTouch } from "./touch.js";
 import { createPasses } from "./passes.js";
 import { createOverhead } from "./overhead.js";
 import { createMarks } from "./marks.js";
@@ -210,6 +211,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const shouts = createShouts(picture);
   // Fists, on foot (B).
   const brawl = createBrawl({ nav: ground, feet: () => feet, picture, shouts, smoke, audio, reduced });
+  // Things in the street to put a hand to (E).
+  const hands = createTouch({ things: () => parts.crowd?.things, feet: () => feet, picture, audio, reduced });
   // Capri, who rides along (V).
   const capri = createCapri(picture, { nav, reduced });
   parts.renderer.initTexture(capri.sheet);
@@ -788,6 +791,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     leave() {
       on = false;
       brawl.stop();
+      hands.stop();
+      parts.crowd?.watch?.();
       roof.stop();
       parts.heroes?.away(false);
       parts.car?.riders?.(0, null);
@@ -826,6 +831,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const slow = still ? 0 : worldly;
       const afoot = mode === "walk" && !roof.on;
       if (!afoot && brawl.on) brawl.stop();
+      if (!afoot) hands.stop();
       const ahead = (held("KeyW", "ArrowUp") ? 1 : 0) - (held("KeyS", "ArrowDown") ? 1 : 0);
       const left = (held("KeyA", "ArrowLeft") ? 1 : 0) - (held("KeyD", "ArrowRight") ? 1 : 0);
       // The cars, for where the player was a frame ago: who brakes, and who
@@ -853,9 +859,12 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         stride.side = -larger(left, pushed.steer);
         stride.run = held("ShiftLeft", "ShiftRight");
         brawl.steer(stride);
+        hands.steer(stride);
         feet.step(step, stride);
         feet.pose(pose);
         brawl.frame(step, pose);
+        hands.frame(step, pose, { fight: brawl.where });
+        parts.crowd?.watch?.(...(brawl.where ?? [0, 0]), brawl.on ? 11 : 0);
       } else if (roof.on) {
         // The car stops where it is, and waits.
         vehicle.step(step, parked);
@@ -948,7 +957,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         red,
         at: car.hit,
         car,
-        drawn: brawl.shown || capri.shown || sparks.shown || shouts.shown || passes.shown || overhead.shown,
+        drawn: brawl.shown || hands.shown || capri.shown || sparks.shown || shouts.shown || passes.shown || overhead.shown,
         plain: bd.layer === "visual",
       });
       car.cut = false;
@@ -974,6 +983,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const { ahead: lead, side } = berth(car.v, !afoot && lens() === director ? director.settled : 0);
       // (And clear of a fight, all round it.)
       if (brawl.where) parts.crowd?.avoid?.(...brawl.where, 4.2, 4.2, 0, 1, 0);
+      else if (afoot && Math.hypot(player.x - car.x, player.z - car.z) > 7) parts.crowd?.avoid?.(player.x, player.z, 0.62, 0.5, 0, 1, 0);
       else parts.crowd?.avoid?.(car.x + fx * lead, car.z + fz * lead, side, side + Math.abs(car.v) * 0.3, fx, fz, car.v);
       spec.afoot = afoot;
       spec.carPosition.set(car.x, car.y, car.z);
@@ -1030,6 +1040,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         if (down && !repeat) capri.ask();
         return true;
       }
+      if (code === "KeyE" && bd.touch) {
+        if (down && !repeat) hands.yes();
+        return true;
+      }
       if (code === "KeyE" || code === "KeyX") {
         if (down && !repeat) code === "KeyE" ? gigs.take() : gigs.leave();
         return true;
@@ -1058,6 +1072,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     roof,
     capri,
     brawl,
+    hands,
     director,
     overhead,
     passes,
@@ -1180,6 +1195,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       shouts.dispose();
       capri.dispose();
       brawl.dispose();
+      hands.dispose();
       passes.dispose();
       overhead.dispose();
       crunch.dispose();

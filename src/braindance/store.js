@@ -136,6 +136,10 @@ export const bd = {
   lead: { left: 0, turn: null, behind: false, slow: false, x: 0.5, y: 0.5, off: false, angle: 0, shown: false },
   // The fist fight going on: { who, name, count, state }, or null; and its
   // figures, written every frame without a render (roam/brawl.js).
+  // What E does to the thing in front of somebody on foot, and what is said
+  // near them just now (roam/touch.js).
+  touch: null,
+  heard: null,
   brawl: null,
   brawlNow: { hp: 100, slow: 1, foes: [] },
   // Whether a controller was the last thing used, for the bar's key hints.
@@ -223,6 +227,8 @@ export function resetBd() {
     cast: null,
     gig: null,
     brawl: null,
+    touch: null,
+    heard: null,
     pad: false,
     task: null,
     said: null,

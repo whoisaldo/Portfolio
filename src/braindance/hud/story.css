@@ -67,3 +67,6 @@
 .bd-finale button { margin-top: 1.6rem; padding: 0.7rem 1.3rem; font: 700 1.1rem/1.2 "Chakra Petch", sans-serif; color: var(--ink); background: var(--bd-volt); border: 0; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) { .bd-act-n, .bd-act-name, .bd-act-sub, .bd-said, .bd-use, .bd-finale { animation: none; } }
+
+/* ---- something said near by (Touch.jsx) ----------------------------------------- */
+.bd-heard { position: absolute; left: 50%; top: 24vh; margin: 0; padding: 0.4rem 1rem; transform: translateX(-50%); font: 600 1.15rem/1.3 "Barlow", sans-serif; color: #fff; background: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%); }

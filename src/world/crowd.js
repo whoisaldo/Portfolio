@@ -56,6 +56,7 @@
 //
 // Where the city is drawn as cel animation (uCel, glsl.js) they are flat
 // shapes with a line round them, in clothes of their own: crowd-cel.js.
+import { RULES, deal } from "./prop-deal.js";
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { preloadProps } from "./props.js";
@@ -1037,6 +1038,8 @@ const BROLLY = 0.3;
  *  it faces; and the
  *  lamps (src/world/crowd-light.js says which things are one): x, y, z of
  *  its light and its colour, six floats each. */
+// What somebody on foot can put a hand to (roam/touch.js), by what it is.
+const THINGS = { vending: "can", vending_warm: "coffee", bench: "bench", food_cart: "skewer", jt_cart: "skewer", cy_stall: "bowl", jt_stall: "bowl", jt_stall_b: "bowl", jt_stall_c: "bowl", jt_stall_d: "bowl" };
 function footprints(buffer) {
   const view = new DataView(buffer);
   const hl = view.getUint32(0, true);
@@ -1046,6 +1049,7 @@ function footprints(buffer) {
   const benches = [];
   const rails = [];
   const lamps = [];
+  const things = [];
   for (let i = 0; i < header.count; i++) {
     const o = i * 8;
     const box = header.protos[data[o]]?.box;
@@ -1053,6 +1057,7 @@ function footprints(buffer) {
     if (box && (called === "railing" || called === "jt_rail")) rails.push({ x: data[o + 1] / 20, y: data[o + 2] / 50, z: data[o + 3] / 20, yaw: data[o + 4] / 10430.2, half: (box[0] * data[o + 6]) / 1000 });
     const lamp = PROP_LIGHTS[header.protos[data[o]]?.name];
     if (lamp) lamps.push(data[o + 1] / 20, data[o + 2] / 50 + (lamp[4] * 2 * (box?.[1] ?? 1) * data[o + 5]) / 100, data[o + 3] / 20, lamp[0] * lamp[3], lamp[1] * lamp[3], lamp[2] * lamp[3]);
+    if (THINGS[called]) things.push({ i, what: THINGS[called], x: data[o + 1] / 20, y: data[o + 2] / 50, z: data[o + 3] / 20, yaw: data[o + 4] / 10430.2, deep: ((box?.[2] ?? 0.4) * data[o + 6]) / 1000 });
     if (header.protos[data[o]]?.name === "bench") benches.push({ x: data[o + 1] / 20, y: data[o + 2] / 50, z: data[o + 3] / 20, yaw: data[o + 4] / 10430.2 });
     // On a pavement, and more than a kerb high. Wider than a metre is
     // leaves overhead, not the tub they grow from.
@@ -1061,7 +1066,14 @@ function footprints(buffer) {
     const yaw = data[o + 4] / 10430.2;
     out.push({ x: data[o + 1] / 20, z: data[o + 3] / 20, cos: Math.cos(yaw), sin: Math.sin(yaw), hx: Math.min(box[0] * k, 1), hz: Math.min(box[2] * k, 0.55) });
   }
-  return { solid: out, benches, rails, lamps: new Float32Array(lamps) };
+  // (A machine sells what its front shows: one in four is capsules. Dealt
+  // here as the city deals them, props.js.)
+  const rule = RULES.find((r) => r.protos.includes("vending"));
+  const machines = Array.from({ length: header.count }, (_, i) => i).filter((i) => rule.protos.includes(header.protos[data[i * 8]]?.name));
+  const { deal: fronts } = deal(data, machines, rule);
+  const capsules = new Set(machines.filter((_, j) => Math.floor(fronts[j]) === 2));
+  for (const t of things) if (capsules.has(t.i)) t.what = "capsule";
+  return { solid: out, benches, rails, things, lamps: new Float32Array(lamps) };
 }
 
 /** The files of one pavement at one point along it: as near where each
@@ -1217,6 +1229,8 @@ const HEAD = /* glsl */ `
   uniform vec4 uAvoid;
   // Which way that car goes, and 1 while it does (0 stood still).
   uniform vec3 uAvoidTo;
+  // Something worth looking at: where, and from how far off (0: nothing).
+  uniform vec3 uWatch;
   // How far someone at p gets out of the way of a car that is moving: to the
   // side of it they are on. (Moved along its way instead, whoever crossed
   // before it was drawn at its nose and, once it had gone by, at its boot, as
@@ -1423,6 +1437,11 @@ const HEAD = /* glsl */ `
       float shop = dot(signsAt(at + face * 1.5), vec3(0.3, 0.5, 0.2));
       float street = dot(signsAt(at - face * 1.5), vec3(0.3, 0.5, 0.2));
       if (wall && !back && (abs(aBody.z - 2.0) < 0.5 || shop < street * 1.3 + 0.002)) face = -face;
+    }
+    // And whoever is free to stand as they like turns to what is going on.
+    if (!walking && uWatch.z > 0.0 && (aBody.z < 1.5 || (aBody.z > 6.5 && aBody.z < 7.5))) {
+      vec2 to = uWatch.xy - at;
+      if (dot(to, to) < uWatch.z * uWatch.z) face = normalize(to);
     }
     root = vec3(at.x, ground, at.y);
     eye = distance(uCam, vec3(root.x, clamp(uCam.y, root.y, root.y + 1.8 * aBody.x + brolly), root.z));
@@ -2499,6 +2518,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     uClose: { value: new THREE.Vector2(TRADES[2], TRADES[2] * BAND) },
     uAvoid: { value: new THREE.Vector4() },
     uAvoidTo: { value: new THREE.Vector3(0, 1, 0) },
+    uWatch: { value: new THREE.Vector3() },
   };
   if (cel) {
     const { lit, shade } = pots();
@@ -2755,6 +2775,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // of this is made).
   let furniture = [];
   let benches = [];
+  let things = [];
   let rails = [];
   let over = false;
   const lay = () => {
@@ -2793,7 +2814,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   preloadProps(phone ? "phone" : "high", undefined, { priority: "low" })
     .then(async (buffer) => {
       let lamps;
-      ({ solid: furniture, benches, rails, lamps } = footprints(buffer));
+      ({ solid: furniture, benches, rails, things, lamps } = footprints(buffer));
       light.setLamps(lamps);
       await nextFrame();
     })
@@ -2855,6 +2876,14 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     avoid(x = 0, z = 0, side = 0, along = 0, tx = 0, tz = 1, v = 0) {
       base.uAvoid.value.set(x, z, side, along);
       base.uAvoidTo.value.set(tx, tz, THREE.MathUtils.smoothstep(Math.abs(v), 1.5, 3));
+    },
+    /** What those standing within `r` of (x, z) look at; nothing given, none. */
+    watch(x = 0, z = 0, r = 0) {
+      base.uWatch.value.set(x, z, r);
+    },
+    /** The machines, benches and food stalls: [{ what, x, y, z, yaw, deep }]. */
+    get things() {
+      return things;
     },
     /** People in the city, and how many each draw held last frame. */
     stats() {

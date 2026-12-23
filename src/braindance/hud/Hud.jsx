@@ -17,6 +17,7 @@ import CityMap from "./CityMap";
 import Cast from "./Cast";
 import Gig from "./Gig";
 import Brawl from "./Brawl";
+import Touch from "./Touch";
 import Shop from "./Shop";
 import Street from "./Street";
 import Story from "./Story";
@@ -115,6 +116,7 @@ export default function Hud({ engineRef }) {
         {roaming && <Street />}
         {roaming && <Story />}
         {roaming && <Brawl />}
+        {roaming && <Touch />}
         {roaming && !state.locked && !state.pad && !state.atlas && FINE && <span className="bd-take">{ROAM.take}</span>}
         {!roaming && <Tutorial />}
         <Call />

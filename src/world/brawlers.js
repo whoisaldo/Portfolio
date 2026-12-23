@@ -222,7 +222,7 @@ const FRAG = /* glsl */ `
     gl_FragColor = vec4(col, 1.0);
   }`;
 
-function painted(geometry, colours, picture, { near = false, order = 3, ink = 2.4 } = {}) {
+export function painted(geometry, colours, picture, { near = false, order = 3, ink = 2.4 } = {}) {
   const parts = NAMES.map(() => new THREE.Matrix4());
   const both = {
     uSize: picture.shared.uSize, uDepth: picture.shared.uDepth, uUnproject: picture.shared.uUnproject, uToCar: picture.shared.uToCar,
@@ -338,22 +338,25 @@ export function createTroupe(picture, crew, model, { reduced = false } = {}) {
 // Each lies along +y from the elbow, the knuckles at its end and the back of
 // the hand toward +z. The sleeve goes on well past the elbow, out of the
 // picture, so nobody looks into the end of it.
+/** One hand and its sleeve onto a sheet: `s` 1 the left, -1 the right. */
+export function handOn(m, s, part) {
+  m.piece([[0, -0.85, -0.02, 0.1, 0.095], [0, -0.3, 0, 0.066, 0.06], [0, -0.1, 0, 0.049, 0.043]], K.COAT, part, 8);
+  m.piece([[0, -0.13, 0, 0.056, 0.05], [0, -0.095, 0, 0.056, 0.05]], K.TRIM, part, 8);
+  m.piece([[0, -0.1, 0, 0.034, 0.028], [0, -0.04, 0.002, 0.045, 0.032], [0, 0.03, 0.004, 0.054, 0.034]], K.GLOVE, part, 8);
+  // Four fingers, folded, each a little lower than the one before.
+  for (let f = 0; f < 4; f++) {
+    const x = s * (0.037 - f * 0.0245);
+    m.piece([[x, 0.012, 0.003 - f * 0.002, 0.0155, 0.037], [x, 0.058 - f * 0.004, 0.001 - f * 0.002, 0.0165, 0.036], [x, 0.074 - f * 0.005, -0.004 - f * 0.002, 0.012, 0.025]], K.GLOVE, part, 6);
+  }
+  m.piece([[s * 0.052, -0.03, -0.012, 0.018, 0.018], [s * 0.034, 0.036, -0.04, 0.017, 0.016], [s * 0.012, 0.05, -0.044, 0.012, 0.012]], K.GLOVE, part, 6);
+}
 function fistModel() {
   const m = sheet();
-  for (const [s, part] of [[1, PART.foreL], [-1, PART.foreR]]) {
-    m.piece([[0, -0.85, -0.02, 0.1, 0.095], [0, -0.3, 0, 0.066, 0.06], [0, -0.1, 0, 0.049, 0.043]], K.COAT, part, 8);
-    m.piece([[0, -0.13, 0, 0.056, 0.05], [0, -0.095, 0, 0.056, 0.05]], K.TRIM, part, 8);
-    m.piece([[0, -0.1, 0, 0.034, 0.028], [0, -0.04, 0.002, 0.045, 0.032], [0, 0.03, 0.004, 0.054, 0.034]], K.GLOVE, part, 8);
-    // Four fingers, folded, each a little lower than the one before.
-    for (let f = 0; f < 4; f++) {
-      const x = s * (0.037 - f * 0.0245);
-      m.piece([[x, 0.012, 0.003 - f * 0.002, 0.0155, 0.037], [x, 0.058 - f * 0.004, 0.001 - f * 0.002, 0.0165, 0.036], [x, 0.074 - f * 0.005, -0.004 - f * 0.002, 0.012, 0.025]], K.GLOVE, part, 6);
-    }
-    m.piece([[s * 0.052, -0.03, -0.012, 0.018, 0.018], [s * 0.034, 0.036, -0.04, 0.017, 0.016], [s * 0.012, 0.05, -0.044, 0.012, 0.012]], K.GLOVE, part, 6);
-  }
+  handOn(m, 1, PART.foreL);
+  handOn(m, -1, PART.foreR);
   return m.done();
 }
-const HANDS = { COAT: ["#e9e4f4", "#8d88b8"], TRIM: ["#ff4d5e", "#8c2440"], GLOVE: ["#d29a7c", "#7a4a58"] };
+export const HANDS = { COAT: ["#e9e4f4", "#8d88b8"], TRIM: ["#ff4d5e", "#8c2440"], GLOVE: ["#d29a7c", "#7a4a58"] };
 // Each hand as the eye has it: the knuckles, and the elbow they come from; to
 // the left, up and ahead, metres.
 const HOLDS = {
