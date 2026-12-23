@@ -8,8 +8,11 @@
 // one stands when out again. `spawn`, `exit`: the same inside. `floors` and
 // `solids`: what is stood on and walked round (roam/plan.js). `uses`: what there
 // is to take hold of: where, from how near, what E does, and what is said.
-// `shots`: how whoever talks in there is seen, `who` null for all of it.
+// `shots`: how whoever talks in there is seen, `who` null for all of it. A room
+// with no `door` of its own is gone into `from` another, by one of its uses.
 import { BAR, BOOTHS, EMMERICK_AT, FOLK, ROGUE_AT, ROOM, STEP, STOOLS, STOOL_Z, TANK } from "./afterlife-places.js";
+import { BED, CHAIR, DESK, KITCHEN, LEDGE, LUCY_THERE, ROOM as LOFT, TABLE } from "./lucy-flat-places.js";
+import { BOULDERS, FLAG, LANDER, PARKED, PLAIN, PULL, RIM, SIT, WAITS, WALK_ } from "./moon-places.js";
 import { RIDERS } from "./ncart-places.js";
 import { BENCHES, DANCERS } from "./totentanz-places.js";
 
@@ -174,6 +177,72 @@ export const AFTERLIFE = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE };
+/** Lucy's flat, under the roof she sits on: the window, the Moon over the bed, a
+ *  runner's chair, and the wreath on the low table that has the Moon in it. */
+export const LUCY = {
+  id: "lucy", title: "Lucy's flat", at: [1800, 0, 400],
+  door: { stop: "roof", at: [-12.6, -63], reach: [14, 7], what: "Go up to Lucy's", out: [-10.6, -63, 1.57] },
+  spawn: { at: [2.75, 0, 2.3], yaw: Math.PI + 0.62 },
+  exit: { at: [2.9, 2.9], r: 1.1, what: "Go down" },
+  floors: [{ x0: -LOFT.x, x1: LOFT.x, z0: -LOFT.z, z1: LOFT.z, y: 0 }],
+  solids: [
+    ...walls(-LOFT.x, LOFT.x, -LOFT.z, LOFT.z, LOFT.tall),
+    box(LEDGE.x0, LEDGE.x1, -LOFT.z, -LOFT.z + LEDGE.deep, 1.2),
+    box(BED.x, BED.x + BED.wide, BED.z0, BED.z1, 1),
+    box(CHAIR[0] - 0.36, CHAIR[0] + 0.36, CHAIR[1] - 1.0, CHAIR[1] + 0.55, 1.2),
+    box(DESK.x0, DESK.x1, DESK.z - 0.22, LOFT.z, 1),
+    box(TABLE[0] - 0.42, TABLE[0] + 0.42, TABLE[1] - 0.3, TABLE[1] + 0.3, 0.6),
+    box(KITCHEN.x - 0.02, LOFT.x, KITCHEN.z0, 0.06, 1.6),
+    box(3.34, 3.9, 0.6, 1.7, 1.7), // the rail
+    box(1.35, 1.95, 2.6, LOFT.z, 1.3), // the loudspeakers
+    box(LUCY_THERE.at[0] - 0.28, LUCY_THERE.at[0] + 0.28, LUCY_THERE.at[2] - 0.28, LUCY_THERE.at[2] + 0.28, 1.7),
+  ],
+  uses: [
+    { id: "wreath", at: [TABLE[0], 0.6, TABLE[1]], r: 1.4, what: "Put the wreath on", enter: "moon" },
+    { id: "lucy", at: [LUCY_THERE.at[0], 1.4, LUCY_THERE.at[2]], r: 1.6, what: "Talk to her", says: [["lucy", "Take your shoes off. Or do not. I have never cleaned that floor."]] },
+    { id: "moon", at: [-4.0, 1.7, -0.6], r: 2.5, what: "Look at the Moon", says: [["david", "It is over your bed."], ["lucy", "It is the first thing I look at. It has never asked me for anything."]] },
+    { id: "chair", at: [CHAIR[0], 0.8, CHAIR[1] - 0.5], r: 1.5, what: "Look at the chair", says: [["david", "You run the net from this?"], ["lucy", "Do not sit in it. It remembers me."]] },
+    { id: "screens", at: [-1.2, 1.3, 2.6], r: 1.6, what: "Look at the screens", says: [["david", "That is the street outside. That is my car."]] },
+    { id: "fridge", at: [3.6, 1.1, -0.35], r: 1.4, what: "Open the fridge", says: [["david", "Batteries. And one NiCola."]] },
+    { id: "window", at: [1.2, 1.4, -2.7], r: 1.5, what: "Look out", says: [["lucy", "From up here you cannot smell it."]] },
+  ],
+  shots: [
+    { who: "lucy", at: [0.05, 1.45, -0.75], to: [LUCY_THERE.at[0], 1.42, LUCY_THERE.at[2]], fov: 36 },
+    { who: "david", at: [1.5, 1.5, 1.35], to: [-0.95, 1.2, -2.3], fov: 48 },
+    { who: null, at: [3.0, 1.9, 2.3], to: [-1.6, 1.0, -1.2], fov: 64 },
+  ],
+};
+
+/** The Moon: Lucy's braindance of it, put on in her flat; one jumps three metres
+ *  high there. In the last chapter it is the Moon. */
+export const MOON = {
+  id: "moon", title: "The Moon", at: [2300, 0, 0], from: "lucy", pull: PULL,
+  door: null,
+  spawn: { at: [1.5, 0, 13], yaw: Math.PI },
+  exit: { at: [1.5, 15.6], r: 1.7, what: "Take the wreath off" },
+  floors: [{ x0: -WALK_.x, x1: WALK_.x, z0: WALK_.z0, z1: WALK_.z1, y: 0 }],
+  solids: [
+    ...walls(-WALK_.x, WALK_.x, WALK_.z0, WALK_.z1, 40),
+    ...BOULDERS.map(([x, z, r]) => box(x - r * 0.8, x + r * 0.8, z - r * 0.8, z + r * 0.8, r)),
+    box(PARKED.at[0] - 1.9, PARKED.at[0] + 2.0, PARKED.at[2] - 1.45, PARKED.at[2] + 1.45, 2.5),
+    box(LANDER.at[0] - LANDER.r, LANDER.at[0] + LANDER.r, LANDER.at[2] - LANDER.r, LANDER.at[2] + LANDER.r, 2.4),
+    box(-0.6, 0.6, RIM, RIM + 0.45, 1), // the two of them, or where they were
+  ],
+  uses: [
+    { id: "buggy", at: [PARKED.at[0], 1.2, PARKED.at[2]], r: 3.0, what: "Get in the buggy", says: [["david", "Who leaves a car on the Moon?"], ["lucy", "Whoever has another one."]] },
+    { id: "him", at: [SIT.at[0], 0.9, RIM + 0.4], r: 1.7, what: "Sit down", says: [["david", "It is so quiet."], ["lucy", "That is what I like about it."]] },
+    { id: "flag", at: [FLAG[0] + 0.5, 1.4, FLAG[1]], r: 1.8, what: "Look at the flag", says: [["david", "It is white. All of it."], ["lucy", "The sun did that. It does it to everything up here."]] },
+    { id: "lander", at: [LANDER.at[0] + 2.2, 1.4, LANDER.at[2] + 1], r: 2.4, what: "Look at what they left", says: [["david", "They came all this way and left the stairs."]] },
+    { id: "earth", at: [6.5, 1.2, RIM + 0.3], r: 1.6, what: "Look at the Earth", says: [["david", "Which one of those lights is us?"], ["lucy", "None of them. That is the good part."]] },
+  ],
+  shots: [
+    { who: "lucy", at: [4.75, 1.32, 4.35], to: [WAITS.at[0] - 0.12, 1.52, WAITS.at[2]], fov: 38 },
+    { who: "sit", at: [0.35, 0.95, -4.3], to: [0, 1.35, RIM - 6], fov: 58, go: [-0.3, 0.04, 0.2] },
+    { who: "ride", at: [PLAIN.at[0] + 6.8, 1.0, PLAIN.at[2] + 0.5], to: [PLAIN.at[0], 1.35, PLAIN.at[2]], fov: 40, go: [0.8, 0.1, -0.5] },
+    { who: null, at: [9.5, 2.2, 14.5], to: [-1, 2.6, -8], fov: 60 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON };
 /** A place in a room, in the city's metres. */
 export const inRoom = (id, [x, y, z]) => PLANS[id].at.map((v, i) => v + [x, y, z][i]);

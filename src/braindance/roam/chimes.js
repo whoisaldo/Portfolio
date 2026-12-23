@@ -79,6 +79,7 @@ export function createChimes(audio) {
       tone(0.3, "sine", 96, 50, 0.16, 0.34);
       air(0.3, 2600, 500, 0.07, 0.2);
     },
+    leap: () => air(0, 320, 1500, 0.5, 0.1),
     touch: () => {
       air(0, 2400, 900, 0.06, 0.18);
       tone(0.01, "triangle", 520, 480, 0.06, 0.08);

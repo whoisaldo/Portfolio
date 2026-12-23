@@ -28,6 +28,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
   let near = null; // what E would do
   let saying = null; // what was just looked at says: { lines, n, t }
   let clear = false;
+  let reached = null; // what was come to without a key
 
   const local = (room, [x, y, z]) => [room.at[0] + x, room.at[1] + y, room.at[2] + z];
   const moved = (room, b) => ({ min: local(room, b.min), max: local(room, b.max) });
@@ -72,10 +73,11 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
     get going() {
       return going;
     },
-    /** Where a room's door is, in the city. */
-    doorOf: (id) => ROOMS[id]?.door ?? null,
+    /** Where a room's door is, in the city: its own, or that of the room it is
+     *  gone into from. */
+    doorOf: (id) => ROOMS[id]?.door ?? ROOMS[ROOMS[id]?.from]?.door ?? null,
     /** In at the door. */
-    enter(id) {
+    enter(id, back = null) {
       const room = ROOMS[id];
       if (!room || going || now?.id === id) return false;
       through(async () => {
@@ -87,9 +89,12 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
         world.inside(piece.meshes);
         sounds.enter(id);
         piece.enter?.();
-        const [x, y, z] = local(room, room.spawn.at);
-        act.stand(x, z, room.spawn.yaw, y);
-        set({ room: { id, title: room.title, plays: room.plays ?? null } });
+        reached = null;
+        // (Come back to from further in, one is by whatever led there.)
+        const by = back && room.uses.find((u) => u.enter === back);
+        const [x, y, z] = local(room, by ? [by.at[0] + 0.75, 0, by.at[2] + 0.75] : room.spawn.at);
+        act.stand(x, z, by ? -2.36 : room.spawn.yaw, y);
+        set({ room: { id, title: room.title, plays: room.plays ?? null, light: Boolean(room.pull) } });
         emit("room", { id, state: "in" });
       });
       return true;
@@ -98,6 +103,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
      *  meanwhile, and the car there too (`exit.out`, `exit.car`). */
     leave() {
       if (!now || going) return false;
+      if (!now.door) return this.enter(now.from, now.id);
       through(async () => {
         const room = now;
         this.away();
@@ -148,6 +154,11 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
      */
     frame(dt, who, wants = null) {
       if (now) made.get(now.id).update(true, { wants: wants?.room === now.id ? wants.use : null, story: bd.story, slow: who.slow && dt > 0 });
+      const come = now && made.get(now.id).reached;
+      if (come && come !== reached) {
+        reached = come;
+        emit("touch", { room: now.id, id: come });
+      }
       if (now) sounds.frame(dt, { slowed: made.get(now.id).slowed ?? 0, clock: parts.shared.uTime.value % 3600 });
       if (saying && dt > 0) {
         const row = saying.lines[saying.n];
@@ -187,6 +198,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
           // The nearest door; the story's before any other.
           let best = Infinity;
           for (const room of Object.values(ROOMS)) {
+            if (!room.door) continue;
             const d = Math.hypot(room.door.at[0] - who.x, room.door.at[1] - who.z);
             if (d > room.door.reach[who.afoot ? 1 : 0] || (!who.afoot && who.pace >= 3)) continue;
             const far = wants?.room === room.id ? d - 1000 : d;
