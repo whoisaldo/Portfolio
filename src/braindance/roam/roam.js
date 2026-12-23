@@ -881,7 +881,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
       if (call && called > call.ends) toggleRoof();
       const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, find: !gigs.busy, lead: gigs.led, cuts: !reduced && !bikers.on, still });
-      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, x: player.x, z: player.z, free: !roof.on && !spec.garage.active, open: !roof.on });
+      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active, open: !roof.on });
       if (come) find(come, !bikers.on && (come.id === bd.goal || !sandevistan.charge.on));
       if (!still) named(dt);
       sandevistan.frame(still ? 0 : dt, slow);

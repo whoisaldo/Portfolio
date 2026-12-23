@@ -111,6 +111,10 @@ export const bd = {
   owned: [],
   fitted: {},
   job: { clock: 3, left: 0, points: 0, chain: 1, alive: 0, gate: 0, gates: 0, lives: 0, wave: 0, far: 0, smashed: 0, nodes: [] },
+  // What driving well has in the pot (roam/street.js): "", "on", "paid" or
+  // "lost"; and its figures, written every frame without a render.
+  street: "",
+  pot: { pot: 0, chain: 0, alive: 0, what: "" },
   // Whose name is across the picture just now: { name, line }, or null.
   cast: null,
   // The guide's own figures, written every frame without a render: how far is
@@ -197,6 +201,7 @@ export function resetBd() {
     locked: false,
     goal: null,
     atlas: false,
+    street: "",
     cast: null,
     gig: null,
     pad: false,

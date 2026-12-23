@@ -134,6 +134,24 @@
 .bd-lead-map .bd-lead-pay { grid-column: 1 / -1; color: #7dff2e; }
 @media (prefers-reduced-motion: reduce) { .bd-offer, .bd-count, .bd-result-word { animation: none; } }
 
+/* ---- what the streets pay (Street.jsx) ---------------------------------------- */
+.bd-pot { position: absolute; left: 50%; top: 7.6rem; display: flex; align-items: center; height: 2.7rem; color: #fff; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink), 5px 6px 0 4px #7dff2e; transform: translateX(-50%); animation: bd-paint 0.25s steps(3, start); }
+/* (The rear-view screen has the top of the picture in a chase.) */
+.bd-pot.is-low { top: auto; bottom: 7.2rem; }
+.bd-pot-times { position: relative; display: grid; place-items: center; align-self: stretch; min-width: 4rem; color: #7dff2e; background: var(--ink); }
+.bd-pot-times b { font: 700 1.7rem/1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; }
+.bd-pot-times.is-new b { animation: bd-pot 0.25s steps(3, start); }
+.bd-pot-times::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 5px; background: #7dff2e; transform: scaleX(var(--alive, 0)); transform-origin: left; }
+@keyframes bd-pot { from { transform: scale(1.6) rotate(-6deg); } }
+.bd-pot-sum { padding: 0 0.7rem 0 0.9rem; font: 700 1.5rem/1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-pot-what { min-width: 6.2rem; padding-right: 0.9rem; font: 700 0.875rem/1 "JetBrains Mono Variable", ui-monospace, monospace; white-space: nowrap; }
+.bd-pot:not(.is-on) .bd-pot-what { min-width: 0; }
+.bd-pot.is-paid { color: var(--ink); background: #7dff2e; box-shadow: 0 0 0 4px var(--ink); }
+.bd-pot.is-lost { background: #e0162f; box-shadow: 0 0 0 4px var(--ink); }
+.bd-pot.is-lost .bd-pot-sum { text-decoration: line-through; text-decoration-thickness: 4px; }
+.bd-hud:is(.is-panel, .is-photo, .is-above) .bd-pot { display: none; }
+@media (prefers-reduced-motion: reduce) { .bd-pot, .bd-pot-times.is-new b { animation: none; } }
+
 /* ---- the workshop's counter (Shop.jsx) --------------------------------------- */
 .bd-shop { position: fixed; z-index: 40; right: 2rem; top: 50%; width: min(29rem, 42vw); max-height: calc(100vh - 4rem); overflow: auto; padding: 1.3rem 1.4rem 1.1rem; color: #fff; background: var(--sheet); box-shadow: 0 0 0 5px var(--ink), -8px 9px 0 5px var(--bd-volt); transform: translateY(-50%); pointer-events: auto; animation: bd-paint 0.25s steps(3, start); }
 .bd-shop header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
@@ -159,6 +177,6 @@
 
 /* Beside a long district's name, not over its end. */
 @media (max-width: 1599px) {
-  .bd-lead, .bd-job:not(.is-chase) { left: 54%; }
+  .bd-lead, .bd-job:not(.is-chase), .bd-pot:not(.is-low) { left: 54%; }
   .bd-root .bd-hud:has(.bd-lead, .bd-job) .bd-chapter-title { font-size: clamp(2.1rem, 2.9vw, 3rem); }
 }

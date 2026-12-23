@@ -2,11 +2,12 @@
 // found, counted in, seen, heard and paid for. The rules are jobs.js's, what is
 // drawn in the city gig-marks.js's, and on the picture hud/Gig.jsx's.
 import { bd, set } from "../store";
-import { bank } from "../journal";
+import { bank, keep } from "../journal";
 import { COUNT, GIGS, createJob, gigOf } from "./jobs";
 import { createGigMarks } from "./gig-marks";
 import { createChimes } from "./chimes";
 import { stopOf } from "./people";
+import { createStreet } from "./street";
 import { warm } from "./warm";
 
 const HARD = 8; // m/s two things meet at to count as hit
@@ -29,6 +30,32 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
   // (The workshop's counter, once it has been found.)
   const counter = (x, z) => bd.met.includes("workshop") && Math.hypot(stopOf("workshop").at[0] - x, stopOf("workshop").at[1] - z) < 26;
   let struck = 9; // seconds since the last hard hit
+  // What the streets pay with no gig on (street.js).
+  const street = createStreet();
+  let shaves = null;
+  const settle = () => {
+    const due = street.settle();
+    if (!due) return;
+    chimes.play("gate");
+    keep({ eddies: bd.eddies + due });
+  };
+  const paves = (dt, { car, velocity, shaved, drives, slowed }) => {
+    const fresh = shaves === null ? 0 : Math.max(0, shaved - shaves);
+    shaves = shaved;
+    struck += dt;
+    if (!drives) settle();
+    // (While the city stands still nothing is won, and nothing runs out.)
+    else if (!slowed) {
+      const hit = car.knock > 2.5 && car.hit.closing > HARD && struck > 0.6;
+      if (hit) struck = 0;
+      for (const what of street.frame(dt, { pace: Math.hypot(velocity.x, velocity.z), slip: car.slip, shaved: fresh, fired: car.fired, lifted: stance.left, hit })) {
+        chimes.play({ paid: "gate", lost: "dropped", close: "close" }[what] ?? "slide");
+        if (what === "paid") keep({ eddies: bd.eddies + street.s.pot });
+      }
+    }
+    Object.assign(bd.pot, street.s);
+    set({ street: street.s.state });
+  };
   /** Kiwi's taps: led to the nearest that is left. */
   const nearest = (s, x, z) => {
     const n = s.nodes.filter((q) => !q.done).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
@@ -59,7 +86,9 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
     chased = false;
     led = null;
     bikers.hide();
-    set({ gig: { id: gig.id, state: "count" } });
+    settle();
+    shaves = null;
+    set({ street: "", gig: { id: gig.id, state: "count" } });
     chimes.play("tick");
     return true;
   };
@@ -130,9 +159,12 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
      * One frame of the player's `dt`: the `car` going (vx, vz), what the
      * passes have counted so far, where the
      * player is, whether they can be offered anything (`free`), and whether
-     * the workshop's counter is (`open`).
+     * the workshop's counter is (`open`). And for the streets' own pay: how
+     * many cars it has all but touched so far (`shaved`), whether the player
+     * is at the wheel of it (`drives`), and the city slowed (`slowed`).
      */
-    frame(dt, { car, velocity, count, x, z, free, open = free }) {
+    frame(dt, { car, velocity, count, shaved = 0, drives = false, slowed = false, x, z, free, open = free }) {
+      if (!job) paves(dt, { car, velocity, shaved, drives, slowed });
       gone = gone.filter((g) => (g.age += dt) < 0.45);
       if (!job) {
         marks.frame(null, { gone });
@@ -231,7 +263,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
       marks.dispose();
       chimes.dispose();
       job = null;
-      set({ gig: null });
+      set({ gig: null, street: "" });
     },
   };
 }
