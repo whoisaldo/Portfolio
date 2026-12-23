@@ -134,6 +134,10 @@ export const bd = {
   // The guide's own figures, written every frame without a render: how far is
   // left, the next turn, and where on the screen its mark hangs.
   lead: { left: 0, turn: null, behind: false, slow: false, x: 0.5, y: 0.5, off: false, angle: 0, shown: false },
+  // The fist fight going on: { who, name, count, state }, or null; and its
+  // figures, written every frame without a render (roam/brawl.js).
+  brawl: null,
+  brawlNow: { hp: 100, slow: 1, foes: [] },
   // Whether a controller was the last thing used, for the bar's key hints.
   pad: false,
 };
@@ -218,6 +222,7 @@ export function resetBd() {
     street: "",
     cast: null,
     gig: null,
+    brawl: null,
     pad: false,
     task: null,
     said: null,

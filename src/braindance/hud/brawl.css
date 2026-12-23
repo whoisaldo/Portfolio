@@ -1,0 +1,19 @@
+/* src/braindance/hud/brawl.css: a fist fight's bars (Brawl.jsx), by the hand of
+   hand.css: flat ink, one colour, hard edges, and nothing that glows. */
+.bd-brawl { position: absolute; left: 50%; bottom: 7.4rem; display: grid; grid-template-columns: 21rem; justify-items: center; gap: 5px; width: 21rem; transform: translateX(-50%); pointer-events: none; }
+.bd-brawl-who { padding: 0.15rem 0.6rem; font: 700 0.8125rem/1.3 "Chakra Petch", sans-serif; color: var(--ink); background: #ff7a2c; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.bd-brawl-foes { display: flex; gap: 5px; }
+.bd-brawl-foe, .bd-brawl-you, .bd-brawl-slow { position: relative; display: block; overflow: hidden; background: var(--ink); border: 3px solid var(--ink); }
+.bd-brawl-foe { width: 3.6rem; height: 0.8rem; transform: skewX(-14deg); }
+.bd-brawl-foe::before, .bd-brawl-you > i, .bd-brawl-slow > i { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--hp)); background: #ff7a2c; }
+.bd-brawl-foe.is-next { border-color: #fff; }
+.bd-brawl-foe.is-stunned::before { background: #fcee0a; }
+.bd-brawl-foe.is-down { opacity: 0.55; }
+.bd-brawl-foe.is-down::after { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1.5px); height: 3px; background: #fff; }
+.bd-brawl-you { width: 100%; height: 1.15rem; margin-top: 4px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%); }
+.bd-brawl-you > i { background: #f4f6ff; }
+.bd-brawl.is-low .bd-brawl-you > i { background: #ff2e4a; }
+.bd-brawl-slow { width: 62%; height: 0.55rem; border-width: 2px; }
+.bd-brawl-slow > i { transform: scaleX(var(--slow)); background: #39ff9c; }
+.bd-brawl-keys { display: flex; gap: 0.9rem; margin-bottom: 7px; padding: 0.35rem 0.7rem; font: 600 0.8125rem/1.3 "Barlow", sans-serif; white-space: nowrap; color: #fff; background: var(--ink); }
+.bd-brawl-keys kbd { margin-right: 0.4rem; padding: 0.05rem 0.4rem; font: 700 0.75rem/1.4 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #fff; }

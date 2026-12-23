@@ -18,6 +18,8 @@ import { CUTS } from "./rooftop.js";
 const CARD = 4.2; // seconds a chapter's name is up
 const DARK = 0.9; // seconds of black before anything is said in it
 const WON = 4.6; // seconds a won gig's result is left up
+// (The step of the second chapter after which it is in him.)
+const BUILT = CHAPTERS[1].steps.findIndex((s) => s.do === "boost");
 const NAMES = { ...VOICES, ...Object.fromEntries(CAST.map((c) => [c.id, c.name])), smasher: "Adam Smasher" };
 export const nameOf = (who) => NAMES[who] ?? who;
 
@@ -185,13 +187,16 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     fight: (dt, who) => {
       if (!brawl) return true;
       for (const [kind, e] of heard) if (kind === "brawl" && e.who === step.who && e.state !== "begin") {
-        if (e.state === "won" || step.lose) held = 1;
+        if (e.state === "won" || step.lose) {
+          held = 1;
+          brawl.stop();
+        }
       }
       heard.length = 0;
-      if (held) return true;
+      if (held > 0) return true;
       if (brawl.on || who.busy) return false;
       const p = placeOf(step);
-      if (Math.hypot(p.at[0] - who.x, p.at[1] - who.z) > 26) {
+      if (Math.hypot(p.at[0] - who.x, p.at[1] - who.z) > 40) {
         offer(false);
         return false;
       }
@@ -199,7 +204,15 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       if (!who.afoot) offer(who.pace < 3, ["out"]);
       else {
         offer(false);
-        brawl.start({ who: step.who, count: step.count, at: p.at });
+        // (Before them, wherever they stand; or round the corner of where they
+        // look, if there is no floor there. Twice a second till there is.)
+        held -= dt;
+        if (held > -0.5) return false;
+        held = 0;
+        for (const turn of [0, 0.7, -0.7, 1.5, -1.5, 3.1]) {
+          const at = [who.x + Math.sin(who.yaw + turn) * 3.2, who.z + Math.cos(who.yaw + turn) * 3.2];
+          if (brawl.start({ who: step.who, count: step.count, at, y: who.y, implant: bd.story.chapter > 1 || (bd.story.chapter === 1 && bd.story.step > BUILT) })) break;
+        }
       }
       return false;
     },
@@ -352,7 +365,8 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       return true;
     },
     /**
-     * One frame of `dt`. `who`: where the player is (x, z), whether on foot,
+     * One frame of `dt`. `who`: where the player is (x, y, z) and the way they
+     * look (yaw), whether on foot,
      * their pace, whether the Sandevistan is on (`fast`), whether they are up
      * on the roof (`up`), whether the picture is somebody else's (`busy`) and
      * whether it is this story's (`cut`).
