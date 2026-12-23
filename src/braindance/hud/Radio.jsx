@@ -25,6 +25,8 @@ export default function Radio({ engineRef }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [engineRef]);
+  // (There is a place where nobody is listening to it.)
+  if (state.room?.quiet) return null;
   return (
     <button
       type="button"

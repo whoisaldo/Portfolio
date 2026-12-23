@@ -18,7 +18,8 @@
 //   boost  the Sandevistan, on for so many seconds
 //   shop   the workshop's counter, opened
 //   light  night, day or dusk
-//   black  a black picture and what is said over it; `to`: where one is after
+//   black  a black picture and what is said over it; `to`: where one is after,
+//          `sound`: what is heard as it goes black (chimes.js)
 //   pay    the ticket, bought
 //
 // What they say is ours, in their voices, and never a line of the show's.
@@ -45,7 +46,7 @@ export const GONE = [["pilar", 3], ["maine", 5], ["dorio", 5], ["kiwi", 8, true]
 
 /** Which writing of it this is. One more whenever steps move: whoever was in
  *  the middle of a chapter then begins that chapter again (story.js). */
-export const SCRIPT = 3;
+export const SCRIPT = 4;
 
 export const CHAPTERS = [
   {
@@ -85,7 +86,16 @@ export const CHAPTERS = [
         ["david", "You already work nights."],
         ["gloria", "Then I will work them faster."],
         ["gloria", "David. What is that behind us?"])),
-      { ...black(["trauma", "Trauma Team. Neither of these two has a policy. Leave them for the city."], ["david", "Mom?"]), to: "h4" },
+      { ...black(["gloria", "David!"]), sound: "crash" },
+      { ...enter("wreck", "Get up"), auto: true },
+      touch("wreck", "gloria", "Get to her"),
+      { ...within("wreck",
+        ["trauma", "Trauma Team. Two on the ground. Reading them now."],
+        ["david", "She's hurt. Please. She's right here."],
+        ["trauma", "No policy. And no policy. Neither of these is a client."],
+        ["david", "She drives an ambulance! She's one of you!"],
+        ["trauma", "Leave them for the city. We are done here."]), use: "trauma" },
+      { ...black(["david", "Mom?"], ["david", "The clinic called at four in the morning. It was a recording."]), to: "h4" },
       light("night"),
       enter("flat", "Go home"),
       touch("flat", "sofa", "Sit down"),

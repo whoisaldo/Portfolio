@@ -38,12 +38,13 @@ for (const [id, room] of Object.entries(PLANS)) {
     assert.ok(at.size < 60_000, "and walls round it");
     const near = (x, z, r, y = null) => [...at].some(([k, h]) => { const [i, j] = k.split(",").map(Number); return Math.hypot(sx + i * 0.15 - x, sz + j * 0.15 - z) < r && (y === null || Math.abs(y - h - 1) < 1.6); });
     for (const u of room.uses) assert.ok(near(u.at[0], u.at[2], (u.r ?? 1.7) - 0.05, u.at[1]), `${u.id} can be reached`);
-    assert.ok(near(room.exit.at[0], room.exit.at[1], (room.exit.r ?? 1.5) - 0.05), "the way out can be reached");
+    if (room.exit) assert.ok(near(room.exit.at[0], room.exit.at[1], (room.exit.r ?? 1.5) - 0.05), "the way out can be reached");
+    else assert.ok(CHAPTERS.some((c) => c.steps.some((s, i) => s.room === id && s.do === "enter" && s.auto && c.steps.slice(i).some((q) => q.do === "black" && q.to))), "the story puts one there, and takes one away");
   });
 
   test(`${id}: its door, what it says and how it is seen`, () => {
     if (room.from) assert.ok(PLANS[room.from].uses.some((u) => u.enter === id), "it is gone into from another room");
-    else {
+    else if (room.door) {
       assert.ok(stopOf(room.door.stop), "its door is at a stop");
       const { at } = stopOf(room.door.stop);
       assert.ok(Math.hypot(room.door.at[0] - at[0], room.door.at[1] - at[1]) < 60 && room.door.out.length === 3);

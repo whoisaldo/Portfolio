@@ -17,6 +17,7 @@ import { BED, CHAIR, DESK, KITCHEN, LEDGE, LUCY_THERE, ROOM as LOFT, TABLE } fro
 import { BOULDERS, FLAG, LANDER, PARKED, PLAIN, PULL, RIM, SIT, WAITS, WALK_ } from "./moon-places.js";
 import { DAVIDS, HALL, KATSUOS, SEATS } from "./class-places.js";
 import { RIDERS } from "./ncart-places.js";
+import { GALENA, GLORIA_LIES, OTHER } from "./wreck-places.js";
 import { BENCHES, DANCERS } from "./totentanz-places.js";
 
 const box = (x0, x1, z0, z1, tall, low = 0) => ({ min: [Math.min(x0, x1), low, Math.min(z0, z1)], max: [Math.max(x0, x1), tall, Math.max(z0, z1)] });
@@ -279,7 +280,35 @@ export const CLASS = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS };
+/** The road the evening Gloria drove him home. There is no door to it: the story
+ *  has one wake up there, and take one away. */
+export const WRECK = {
+  id: "wreck", title: "The way home", quiet: true, at: [1400, 0, 1400], door: null, from: null,
+  spawn: { at: [2.7, 0, 3.0], yaw: -Math.PI / 2 - 0.35 },
+  exit: null,
+  floors: [{ x0: -10.5, x1: 9.5, z0: -5.4, z1: 5.6, y: 0 }],
+  solids: [
+    ...walls(-10.5, 9.5, -5.4, 5.6, 3),
+    box(GALENA.at[0] - 2.1, GALENA.at[0] + 2.1, GALENA.at[2] - 1.3, GALENA.at[2] + 1.3, 1.6),
+    box(OTHER.at[0] - 2.0, OTHER.at[0] + 2.0, OTHER.at[2] - 1.7, OTHER.at[2] + 1.8, 1.6),
+    box(GLORIA_LIES.at[0] - 1.3, GLORIA_LIES.at[0] + 0.3, GLORIA_LIES.at[2] - 0.5, GLORIA_LIES.at[2] + 0.55, 0.7),
+    box(2.7, 4.1, -2.2, -0.8, 1), box(-4.1, -1.8, -4.6, -3.0, 1), // what burns on the road
+  ],
+  uses: [
+    { id: "gloria", at: [GLORIA_LIES.at[0] - 0.5, 0.5, GLORIA_LIES.at[2]], r: 1.9, what: "Hold her hand", says: [["david", "Mom. Mom, I'm here. I'm right here."]] },
+    { id: "car", at: [GALENA.at[0] - 1.2, 1.0, GALENA.at[2] + 1.0], r: 1.6, what: "Look back at the car", says: [["david", "The radio is still on."]] },
+    { id: "bag", at: [-1.9, 0.3, -1.1], r: 1.4, what: "Your school bag", says: [["david", "It has the Academy's mark on it. It is the only thing not broken."]] },
+    { id: "rail", at: [-9.2, 1.0, -4.9], r: 1.9, what: "Call to the cars going by", says: [["david", "Hey! Somebody! Hey!"]] },
+    { id: "other", at: [5.0, 1.0, -1.6], r: 1.9, what: "Look in the other car", says: [["david", "There is nobody in it. There is nobody anywhere."]] },
+  ],
+  shots: [
+    { who: "trauma", at: [-3.4, 0.5, 0.95], to: [-7.0, 1.02, -2.9], fov: 54, go: [-0.12, 0.02, -0.05] },
+    { who: "david", at: [-7.5, 0.5, 0.55], to: [-4.9, 0.32, -1.7], fov: 46, go: [0.12, 0.0, -0.04] },
+    { who: null, at: [-3.0, 0.42, 1.9], to: [-7.6, 2.1, -4.6], fov: 60, go: [-0.2, 0.05, 0] },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK };
 /** Whether `who` is in a room now: always, with the story put down. */
 export const isThere = (id, who, { on = false, chapter = 0 } = {}) => !on || (PLANS[id].when?.[who]?.includes(chapter) ?? true);
 /** A place in a room, in the city's metres. */
