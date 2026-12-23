@@ -6,7 +6,8 @@
 //
 //   say    lines over the drive, nobody stops (`call`: over the holo)
 //   talk   lines with the picture cut to whoever says them, at a stop
-//   go     to a stop (people.js) or a place `at`, however the player likes
+//   go     to a stop (people.js) or a place `at`, however the player likes;
+//          `over`: what is said on the way (`call`: over the holo)
 //   gig    one of the gigs (jobs.js), won
 //   fight  on foot, `count` of `who`, at a stop, near `at` or in a `room`
 //          (brawl.js)
@@ -16,7 +17,7 @@
 //   boost  the Sandevistan, on for so many seconds
 //   shop   the workshop's counter, opened
 //   light  night, day or dusk
-//   black  a black picture and what is said over it
+//   black  a black picture and what is said over it; `to`: where one is after
 //   pay    the ticket, bought
 //
 // What they say is ours, in their voices, and never a line of the show's.
@@ -33,6 +34,9 @@ const touch = (room, use, goal) => ({ do: "touch", room, use, goal });
 const within = (room, ...lines) => ({ do: "talk", room, lines });
 const light = (to) => ({ do: "light", to });
 const black = (...lines) => ({ do: "black", lines });
+/** What is said on the way somewhere. */
+const over = (...lines) => ({ over: lines });
+const holo = (...lines) => ({ over: lines, call: true });
 
 export const CHAPTERS = [
   {
@@ -49,7 +53,10 @@ export const CHAPTERS = [
       touch("flat", "jacket", "Take your jacket"),
       light("day"),
       leave("flat", "Go to school"),
-      go("academy", "Get to Arasaka Academy"),
+      go("academy", "Get to Arasaka Academy", holo(
+        ["gloria", "You have your badge? Your lunch? Your brain?"],
+        ["david", "Two out of three."],
+        ["gloria", "I work double shifts for the third one, David."])),
       talk("academy",
         ["katsuo", "Martinez. Did your mother wash that jacket, or find it?"],
         ["david", "Move, Katsuo."],
@@ -58,7 +65,11 @@ export const CHAPTERS = [
       black(["academy", "Unlicensed software. The class is down. The damage is on your account."]),
       call(["gloria", "I've talked to the school. I'll find the money. Wait there, I'm coming to get you."], ["david", "Mom, I can quit. It's fine."], ["gloria", "It's not fine. You're not quitting."]),
       light("dusk"),
-      go({ at: [1.85, -250], high: 3, near: 16 }, "Ride home with Gloria"),
+      go({ at: [1.85, -250], high: 3, near: 16 }, "Ride home with Gloria", over(
+        ["gloria", "I can take more nights on the ambulance."],
+        ["david", "You already work nights."],
+        ["gloria", "Then I will work them faster."],
+        ["gloria", "David. What is that behind us?"])),
       black(["trauma", "Trauma Team. Neither of these two has a policy. Leave them for the city."], ["david", "Mom?"]),
       light("night"),
       go("h4", "Go home"),
@@ -72,21 +83,21 @@ export const CHAPTERS = [
     steps: [
       enter("flat", "Go up to the flat"),
       touch("flat", "bag", "Go through Gloria's things"),
-      say(["david", "A spine. Military. Where did you get this, Mom?"], ["david", "Doc will know what it's worth."]),
-      go("doc", "Show it to Doc"),
-      talk("doc",
-        ["doc", "Well, look at that. A Sandevistan. Kids don't own these. Dead soldiers do."],
-        ["david", "What will you give me for it?"],
-        ["doc", "Rent. One month. Because I like you."],
-        ["david", "Forget it."]),
+      say(["david", "A spine. Military. Where did you get this, Mom?"], ["david", "Doc will know what it's worth. After school."]),
       light("day"),
-      go("academy", "Get your things from the Academy"),
+      go("academy", "Get your things from the Academy", over(
+        ["david", "The rent. The school. The hospital that did not save her."],
+        ["david", "Everybody sent a bill. Nobody came."])),
       say(["katsuo", "I heard about your mother. Arasaka sends its regrets."]),
       { do: "fight", who: "katsuo", count: 1, stop: "academy", goal: "Shut Katsuo up", lose: true },
       light("night"),
-      go("doc", "Go back to Doc"),
+      go("doc", "Take what Gloria hid to Doc", over(
+        ["david", "He hit me and I never even saw it."],
+        ["david", "With that thing I would have seen it."])),
       talk("doc",
-        ["david", "Don't buy it. Put it in me."],
+        ["doc", "Well, look at that. A Sandevistan. Kids don't own these. Dead soldiers do."],
+        ["doc", "I'll give you the rent for it. One month. Because I like you."],
+        ["david", "I'm not selling. Put it in me."],
         ["doc", "It eats people. When it's done with you, I take it back out. Deal?"],
         ["david", "Deal."],
         ["doc", "Lie down. This is going to hurt one of us."]),
@@ -94,6 +105,7 @@ export const CHAPTERS = [
       black(["doc", "Bite on this."], ["doc", "Look at you. Still breathing."]),
       { do: "boost", for: 3, goal: "Hold Shift at the wheel" },
       say(["david", "Everything stopped. Everything but me."]),
+      { ...black(["david", "School starts at eight. I have not slept. I have never been so awake."]), to: "academy" },
       light("day"),
       { do: "fight", who: "katsuo", count: 1, stop: "academy", goal: "Katsuo again. Shift this time" },
       say(["katsuo", "What... what did you do to yourself?"], ["david", "Nothing you could afford."]),
@@ -133,7 +145,10 @@ export const CHAPTERS = [
     id: "lucky", title: "Lucky You", line: "Maine wants his spine back",
     steps: [
       say(["lucy", "The people I work for want to meet you. Smile, and don't run."]),
-      go("crew", "Meet Lucy's crew at Jacked and Coke"),
+      go("crew", "Meet Lucy's crew at Jacked and Coke", over(
+        ["lucy", "Maine is the loud one. Dorio is the one who decides."],
+        ["lucy", "If Rebecca shoots near you, she likes you."],
+        ["david", "Near me?"])),
       talk("crew",
         ["maine", "That Sandevistan was mine. Bought and paid for. Your mother was bringing it."],
         ["david", "It's in me now. I can't give it back."],
@@ -141,8 +156,19 @@ export const CHAPTERS = [
         ["rebecca", "He's so small! Can we keep him?"],
         ["maine", "You owe me a spine, kid. So you work. Can you drive?"]),
       gig("maine", "Get Maine's package to Afterlife"),
-      go("afterlife", "Have a drink at Afterlife"),
-      say(["maine", "You were fast. Here is your cut."], ["lucy", "Put it away. Every bit of it. You remember what for."]),
+      enter("afterlife", "Go down into Afterlife"),
+      within("afterlife",
+        ["emmerick", "Stop. How old is the small one?"],
+        ["rebecca", "Old enough to shoot you in the knee! Pick a knee!"],
+        ["rogue", "Let them in, Emmerick. The loud ones tip."]),
+      touch("afterlife", "claire", "Order something from Claire"),
+      within("afterlife",
+        ["maine", "You were fast. Faster than the last one. Here is your cut."],
+        ["dorio", "Drink that slowly. What are you, seventeen?"],
+        ["david", "Is that a problem?"],
+        ["maine", "Not down here. You run with us now, kid. Do not make me regret it."]),
+      leave("afterlife", "Go back up to the street"),
+      say(["lucy", "Put it away. Every bit of it. You remember what for."]),
     ],
   },
   {
@@ -154,9 +180,14 @@ export const CHAPTERS = [
         ["pilar", "And after that something fun! You have never had that car on two wheels, have you?"]),
       gig("kiwi", "Pull the taps for Kiwi"),
       gig("pilar", "Put the S4 on two wheels for Pilar"),
-      go("kabuki", "Eat at KNJ's with everybody"),
+      go("kabuki", "Eat at KNJ's with everybody", holo(
+        ["rebecca", "Last one to KNJ's pays!"],
+        ["david", "I have a Sandevistan, Rebecca."],
+        ["rebecca", "Then you can carry the bowls!"])),
       say(["rebecca", "Pilar ate four. Four! He said the sauce was talking to him."], ["pilar", "It has a lot to say."]),
-      go("turf", "Maelstrom took something of Maine's. The Totentanz"),
+      go("turf", "Maelstrom took something of Maine's. The Totentanz", holo(
+        ["kiwi", "Maelstrom. Touch nothing. Let nothing touch you."],
+        ["kiwi", "And do not let Pilar talk to them."])),
       enter("totentanz", "Go in after it"),
       { do: "fight", who: "maelstrom", count: 4, room: "totentanz", goal: "Get it back from Maelstrom" },
       say(["pilar", "Hey, big man. Nice arms. Who did them?"]),
@@ -175,7 +206,9 @@ export const CHAPTERS = [
         ["dorio", "Clear me a road, David. I have to get him out of the city."]),
       gig("dorio", "Clear the road for Dorio"),
       say(["dorio", "He doesn't know who I am."], ["david", "I'm coming. Hold on to him."]),
-      go({ at: [300, 1], high: 4, near: 18 }, "Find them in Santo Domingo"),
+      go({ at: [300, 1], high: 4, near: 18 }, "Find them in Santo Domingo", holo(
+        ["dorio", "He is talking to people who are not here."],
+        ["dorio", "He keeps running, David. He says he can see the end of the road."])),
       black(["maine", "Kid. You see that road? You run. Don't look at me. Run."], ["maine", "This is as far as I go."]),
       light("night"),
       say(["rebecca", "So. What now?"], ["david", "Now we work."]),
@@ -192,7 +225,10 @@ export const CHAPTERS = [
         ["david", "That's the whole plan?"],
         ["rebecca", "It's a very good plan."]),
       gig("rebecca", "Make some noise for Rebecca"),
-      go("doc", "Get more chrome from Doc"),
+      go("doc", "Get more chrome from Doc", over(
+        ["lucy", "Your hand was shaking last night."],
+        ["david", "It was cold."],
+        ["lucy", "It is never cold here."])),
       talk("doc",
         ["doc", "Again? You're more metal than boy."],
         ["david", "I can take it. I'm not like the rest of them."],
@@ -208,7 +244,10 @@ export const CHAPTERS = [
         ["lucy", "You could stop. We have most of it already."],
         ["david", "One more job. The big one."],
         ["lucy", "Maine said that."]),
-      go("faraday", "The big one. Faraday, on the plaza"),
+      go("faraday", "The big one. Faraday, on the plaza", over(
+        ["lucy", "Faraday. Out of everybody in this city."],
+        ["david", "He pays what we are missing."],
+        ["lucy", "Ask yourself what he is missing."])),
       talk("faraday",
         ["faraday", "Mister Martinez. I pay people to be fast. You, I would pay to be punctual."],
         ["david", "What's in the boot?"],
@@ -221,10 +260,15 @@ export const CHAPTERS = [
     id: "humanity", title: "Humanity", line: "Arasaka has her",
     steps: [
       call(["faraday", "She is with Arasaka. Try on what I left for you at the tower at the end of the row. Then come and get her."]),
-      go("kangtao", "Pick up what Faraday left at Kang Tao"),
+      go("kangtao", "Pick up what Faraday left at Kang Tao", holo(
+        ["rebecca", "I'm coming with you. Don't say no."],
+        ["david", "No."],
+        ["rebecca", "I said don't!"])),
       black(["david", "It's heavy. It's so heavy, and I can hear everything."]),
       say(["rebecca", "You don't look good. Say my name."], ["david", "Rebecca."], ["rebecca", "Again."]),
-      go({ at: [1.85, -430], high: 5, near: 18 }, "Arasaka's court"),
+      go({ at: [1.85, -430], high: 5, near: 18 }, "Arasaka's court", over(
+        ["david", "I can hear all of them. Every window."],
+        ["rebecca", "Then listen to me. Only me. Left. Right. Breathe."])),
       { do: "fight", who: "arasaka", count: 4, at: [6, -455], goal: "Get through Arasaka's guards" },
       say(["rebecca", "That's the front door. Go. I'll hold it."]),
     ],
@@ -250,7 +294,14 @@ export const CHAPTERS = [
 /** Who speaks that is not somewhere to be found (people.js has the rest). */
 export const VOICES = {
   gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team", suit: "Somebody in a suit",
+  falco: "Falco", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
 };
+/** Whoever comes to buy the ticket `short` of what it costs is not sent away. */
+export const lent = (short) => [
+  ["falco", `You are ${short.toLocaleString("en-US")} short. I know. I have it here.`],
+  ["david", "Falco. I can't take that."],
+  ["falco", "Maine would have. Go on. She is waiting."],
+];
 /** What each chapter pays when it is over. */
 export const CUT = 2500;
 

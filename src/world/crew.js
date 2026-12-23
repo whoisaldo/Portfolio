@@ -80,6 +80,7 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uSign;
   uniform float uShut[${ALL.length}];
   uniform vec3 uNeon;
+  uniform vec4 uRoom; // the light of a room they are in, and how much of it
   varying float vKind;
   varying vec3 vHead;
   varying vec3 vBody;
@@ -212,7 +213,7 @@ const FRAGMENT = /* glsl */ `
     int k = int(floor(vKind + 0.5));
     int who = vPart / 5;
     vec3 n = normalize(vN);
-    float sun = sunOut(vWorld);
+    float sun = uRoom.w > 0.0 ? 0.0 : sunOut(vWorld);
     float lit = in_(0.06 - dot(n, sun > 0.5 ? uSunTo : uKey));
     // The jaw's shade on the neck.
     if ((k == ${K.SKIN_M} || k == ${K.SKIN_O} || k == ${K.SKIN_P} || k == ${K.SKIN_R}) && vPart % 5 == 1) lit *= 1.0 - in_(-0.035 + 0.4 * vHead.x - vHead.y) ;
@@ -380,6 +381,7 @@ const FRAGMENT = /* glsl */ `
       col = mix(near_ * 0.5, near_, step(d, 0.66));
       glow = 0.7;
     }
+    if (glow < 0.65) col = mix(col, mix(col * 0.9, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.6) * uRoom.rgb, uRoom.w);
     if (sun < 0.5 && glow < 0.65) {
       vec3 v = normalize(uCam - vWorld);
       float d = 0.56 + dot(n, v) - max(dot(n, normalize(uSign - vWorld)), 0.0) * 1.05;
@@ -501,7 +503,7 @@ export function policeAt(clock, looks = {}) {
   return { turns, shut: ALL.map((n) => (POLICE.includes(n) ? spell(t, shut[POLICE.indexOf(n)], shut[POLICE.indexOf(n)] + 0.2, 0.08) : 0)) };
 }
 
-function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key, sign, neon, reduced }) {
+function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key, sign, neon, room = [1, 1, 1, 0], reduced }) {
   const parts = PARTS.map(() => new THREE.Matrix4());
   const uniforms = {
     ...shared,
@@ -511,6 +513,7 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
     uKey: { value: new THREE.Vector3(...key).normalize() },
     uSign: { value: new THREE.Vector3(...sign) },
     uNeon: { value: new THREE.Vector3(...pot(neon)) },
+    uRoom: { value: new THREE.Vector4(...room) },
     uScreen: { value: new THREE.Vector2(1440, 900) },
   };
   const drawn = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
@@ -577,6 +580,11 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
 export const createCrew = (scene, shared, { reduced = false } = {}) => figures(scene, shared, {
   name: "crew", who: WHO, geometry: crewModel(), spot: CORNER, stands: STANDS, poseOf: crewAt, reduced,
   key: [0.36, 0.46, 0.8], sign: [-13.6, 4.2, -191], neon: "#ff5f86",
+});
+
+/** Some of the crew, somewhere else: `who`, at a `spot`, by its own light. */
+export const createSome = (scene, shared, { name, who, spot, stands, key, sign, neon, room, reduced = false }) => figures(scene, shared, {
+  name, who, geometry: crewModel(who), spot, stands, poseOf: crewAt, key, sign, neon, room, reduced,
 });
 
 /** Faraday, at the plaza's edge by his car, lit pink on one side by the ringed

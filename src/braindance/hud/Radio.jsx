@@ -41,8 +41,9 @@ export default function Radio({ engineRef }) {
       </div>
       <div className="bd-radio-text">
         <span className="bd-radio-kicker">{state.muted ? "Sound off · M" : state.radio ? "Radio · M" : "Music off · M"}</span>
-        <span className="bd-radio-title">I Really Want to Stay at Your House</span>
-        <span className="bd-dim">Rosa Walton &amp; Hallie Coggins</span>
+        {/* (Some rooms have music of their own: roam/room-sounds.js.) */}
+        <span className="bd-radio-title">{state.room?.plays?.[0] ?? "I Really Want to Stay at Your House"}</span>
+        <span className="bd-dim">{state.room?.plays?.[1] ?? "Rosa Walton & Hallie Coggins"}</span>
       </div>
     </button>
   );

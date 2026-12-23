@@ -9,7 +9,7 @@
 // take it up again from the map.
 import { bd, emit, on, set } from "../store.js";
 import { keep } from "../journal.js";
-import { CHAPTERS, CUT, VOICES, reads } from "./story-script.js";
+import { CHAPTERS, CUT, VOICES, lent, reads } from "./story-script.js";
 import { TICKET } from "./ticket.js";
 import { CAST, comesTo, stopOf } from "./people.js";
 import { gigOf } from "./jobs.js";
@@ -53,6 +53,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
   let held = 0; // whatever else it counts
   let fell = false; // a gig was lost, a fight was
   let falls = 0; // and how often
+  let owed = 0; // what there was too little of for the ticket
   let shut = false; // `use` has been done, the shop opened
   let fresh = false; // whoever it goes to had not been met when it began
   let detour = null; // a stop the player asked to be led to meanwhile
@@ -95,7 +96,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     step = chapter()?.steps[bd.story.step] ?? null;
     t = clock = held = line = 0;
     fell = shut = false;
-    falls = 0;
+    falls = owed = 0;
     fresh = typeof step?.to === "string" && !bd.met.includes(step.to);
     heard.length = 0;
     said(null);
@@ -117,6 +118,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
   };
   const next = () => {
     const c = chapter();
+    if (step?.to && step.do === "black") act.put(step.to);
     if (step?.do === "black") act.black(false);
     said(null);
     if (bd.story.step + 1 < c.steps.length) {
@@ -165,6 +167,9 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     black: (dt) => t > DARK && speak(dt, step.lines),
     go: (dt, who) => {
       if ((who.busy && !step.up) || gigs.busy) return false;
+      // (What is said on the way, once under way.)
+      if (step.over && line < step.over.length && t > 5) speak(dt, step.over, step.call);
+      else if (step.over && line >= step.over.length && bd.said) said(null);
       const p = placeOf(step);
       const far = Math.hypot(p.at[0] - who.x, p.at[1] - who.z);
       // (The two of them are named first, the first time up there.)
@@ -266,6 +271,16 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       return shut && !bd.atlas;
     },
     pay: (dt, who) => {
+      if (shut) return true;
+      if (who.busy) return false;
+      if (bd.eddies < TICKET) {
+        owed ||= TICKET - bd.eddies;
+        if (speak(dt, lent(owed), true)) {
+          said(null);
+          keep({ eddies: TICKET });
+        }
+        return false;
+      }
       offer(!who.busy, ["ticket"]);
       return shut;
     },
@@ -296,13 +311,13 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     get only() {
       if (!bd.story.on) return null;
       if (detour) return detour;
-      const to = step?.do === "go" ? step.to : null;
+      const to = step?.do === "go" ? step.to : step?.do === "enter" ? PLANS[step.room].door.stop : null;
       return typeof to === "string" ? to : "";
     },
     /** Whether anybody offers a job of their own meanwhile: not while the
-     *  player is still finding out what this is. */
+     *  player is still finding out what this is, nor once Lucy is taken. */
     get offers() {
-      return !bd.story.on || (bd.story.chapter > 3 && step?.do === "go");
+      return !bd.story.on || (bd.story.chapter > 3 && bd.story.chapter < 8 && step?.do === "go");
     },
     /** The room the step is in, and what of it it asks for ({ room, use }),
      *  or null. */
@@ -313,7 +328,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
      *  is Arasaka's. */
     get alone() {
       const { on: is, chapter: c, step: n } = bd.story;
-      return is && (c < 2 || (c === 2 && n <= KNOWN) || c === 8 || (c === 9 && n < 3));
+      return is && (c < 2 || (c === 2 && n <= KNOWN) || c === 8 || (c === 9 && n < 2));
     },
     /** Whether Adam Smasher may come. */
     get smasher() {

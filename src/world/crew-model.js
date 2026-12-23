@@ -235,13 +235,9 @@ function pilar(m) {
   for (const [z, y, dz, s] of [[0.03, 0.235, 0.2, 1], [-0.02, 0.24, -0.1, -1], [-0.06, 0.21, -0.5, 1], [-0.085, 0.15, -0.9, -1]]) spike(m, K.RUST, top, [s * 0.022, hy + y, hz + z], [s * 0.34, 1, dz], 0.17, 0.034, 0.1);
 }
 
-export function crewModel() {
+export function crewModel(who = WHO) {
   const m = sheet();
-  maine(m);
-  dorio(m);
-  rebecca(m);
-  kiwi(m);
-  pilar(m);
+  for (const [name, make] of Object.entries({ maine, dorio, rebecca, kiwi, pilar })) if (who.includes(name)) make(m);
   return m.done();
 }
 

@@ -512,6 +512,12 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         set({ dark: is });
       },
       out: () => mode === "drive" && toggleCar(),
+      put(id) {
+        // (Right before it, not down the street.)
+        const stop = stopOf(id);
+        const spot = laneBy({ ...stop, drop: stop.at });
+        if (spot) putAt(spot.x, spot.z, spot.heading);
+      },
     },
   });
   rooms = createRooms({
@@ -618,6 +624,13 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     drive();
     jolt = reduced ? 0 : 0.7;
   };
+  /** The lane to be put down on for a stop: near there, facing whoever it is. */
+  const laneBy = (stop) => stop && lanes.reduce((best, lane) => {
+    const [dx, dz] = stop.drop;
+    const ahead = Math.sin(lane.heading) * (stop.at[0] - lane.x) + Math.cos(lane.heading) * (stop.at[1] - lane.z);
+    const d = Math.hypot(lane.x - dx, lane.z - dz) + (ahead < 0 ? 60 : 0) + Math.abs(lane.y) * 4;
+    return d < (best?.d ?? 90) && stands(lane) ? { d, lane } : best;
+  }, null)?.lane;
   /** The car at (x, z) facing `heading`, or as near along it as is clear. */
   const putAt = (x, z, heading) => {
     const [fx, fz] = [Math.sin(heading), Math.cos(heading)];
@@ -1205,15 +1218,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       leads.choose(id);
     },
     dropAt(id) {
-      const stop = stopOf(id);
-      if (!stop) return false;
-      const [dx, dz] = stop.drop;
-      const spot = lanes.reduce((best, lane) => {
-        // Near there, and facing whoever it is.
-        const ahead = Math.sin(lane.heading) * (stop.at[0] - lane.x) + Math.cos(lane.heading) * (stop.at[1] - lane.z);
-        const d = Math.hypot(lane.x - dx, lane.z - dz) + (ahead < 0 ? 60 : 0) + Math.abs(lane.y) * 4;
-        return d < (best?.d ?? 90) && stands(lane) ? { d, lane } : best;
-      }, null)?.lane;
+      const spot = laneBy(stopOf(id));
       if (!spot) return false;
       rooms.away();
       if (roof.on) toggleRoof();

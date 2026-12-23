@@ -2,9 +2,10 @@
 // make(scene, shared, { at, reduced }) gives { meshes, make() (a step of making
 // it, true when it is made), update(here, { wants, story }), touch(id), dispose() }.
 import { PLANS } from "./plans.js";
+import { createAfterlife } from "./afterlife.js";
 import { createFlat } from "./flat.js";
 import { createNcart } from "./ncart.js";
 import { createTotentanz } from "./totentanz.js";
 
-const MAKERS = { flat: createFlat, totentanz: createTotentanz, ncart: createNcart };
+const MAKERS = { flat: createFlat, totentanz: createTotentanz, ncart: createNcart, afterlife: createAfterlife };
 export const ROOMS = Object.fromEntries(Object.entries(PLANS).map(([id, plan]) => [id, { ...plan, make: MAKERS[id] }]));

@@ -5,7 +5,7 @@ import React from "react";
 import sheet from "./faces.webp";
 import { stopOf } from "../roam/people";
 
-const ORDER = ["maine", "dorio", "rebecca", "kiwi", "pilar", "faraday", "smasher", "ncpd", "david", "lucy", "d", "capri", "talia", "maelstrom", "gloria", "doc", "katsuo"];
+const ORDER = ["maine", "dorio", "rebecca", "kiwi", "pilar", "faraday", "smasher", "ncpd", "david", "lucy", "d", "capri", "talia", "maelstrom", "gloria", "doc", "katsuo", "claire", "rogue", "emmerick"];
 /** A place's sign: its letters or arrow, and its colours. */
 const SIGNS = { h4: ["H4", "#ff9b2e", "#2a1208"], afterlife: ["↓", "#7dff2e", "#0c2a12"], workshop: ["AY", "#fcee0a", "#1a1503"] };
 

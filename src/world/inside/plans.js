@@ -9,6 +9,7 @@
 // `solids`: what is stood on and walked round (roam/plan.js). `uses`: what there
 // is to take hold of: where, from how near, what E does, and what is said.
 // `shots`: how whoever talks in there is seen, `who` null for all of it.
+import { BAR, BOOTHS, EMMERICK_AT, FOLK, ROGUE_AT, ROOM, STEP, STOOLS, STOOL_Z, TANK } from "./afterlife-places.js";
 import { RIDERS } from "./ncart-places.js";
 import { BENCHES, DANCERS } from "./totentanz-places.js";
 
@@ -55,7 +56,7 @@ export const FLAT = {
  *  where the front desk was, and benches where they take out what is left of
  *  somebody. The middle of the floor is empty: they fight there. */
 export const TOTENTANZ = {
-  id: "totentanz", title: "Totentanz", at: [1800, 0, 0],
+  id: "totentanz", title: "Totentanz", plays: ["Whatever is loudest", "Totentanz"], at: [1800, 0, 0],
   door: { stop: "turf", at: [-80, -70], reach: [26, 12], what: "Go into the Totentanz", out: [-80, -62.5, 0] },
   spawn: { at: [0, 0, 4.5], yaw: Math.PI },
   exit: { at: [0, 6], r: 1.5, what: "Go out" },
@@ -125,6 +126,54 @@ export const NCART = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART };
+/** Afterlife, the mercs' bar, a morgue once: down the stairs in the garage
+ *  street. Rogue Amendiares owns it, Claire Russell pours, Emmerick Bronson says
+ *  who comes in; Maine and his crew are up before the middle booth. */
+export const AFTERLIFE = {
+  id: "afterlife", title: "Afterlife", plays: ["What Claire puts on", "Afterlife"], at: [1400, 0, 400],
+  door: { stop: "afterlife", at: [433, -279], reach: [16, 8], what: "Go down into Afterlife", out: [431.5, -276.5, 1.1] },
+  spawn: { at: [7.55, 0, 1.25], yaw: -Math.PI / 2 - 0.16 },
+  exit: { at: [8.75, 1.3], r: 1.2, what: "Go out" },
+  floors: [
+    { x0: -ROOM.x, x1: ROOM.x, z0: ROOM.back, z1: STEP.z, y: 0 },
+    { x0: -ROOM.x, x1: ROOM.x, z0: STEP.z, z1: ROOM.front, y: STEP.high },
+  ],
+  solids: [
+    ...walls(-ROOM.x, ROOM.x, ROOM.back, ROOM.front, 4.6),
+    box(-ROOM.x, BAR.x + 0.13, ROOM.back, BAR.z + 0.13, 2.6), // the bar, and all behind it
+    ...STOOLS.map((x) => box(x - 0.2, x + 0.2, STOOL_Z - 0.2, STOOL_Z + 0.24, 1.05)),
+    ...FOLK.filter((f) => f.how !== "sits").map(({ at: [x, , z] }) => box(x - 0.26, x + 0.26, z - 0.3, z + 0.26, 1.7)),
+    box(ROGUE_AT.at[0] - 0.3, ROGUE_AT.at[0] + 0.55, STOOL_Z - 0.3, STOOL_Z + 0.55, 1.7),
+    box(TANK.at[0] - 0.85, TANK.at[0] + 0.85, TANK.at[1] - 0.85, TANK.at[1] + 0.85, 4.6),
+    box(5.3, 6.6, -5, -4.45, 2.3), // the racks
+    box(EMMERICK_AT.at[0] - 0.36, EMMERICK_AT.at[0] + 0.36, EMMERICK_AT.at[2] - 0.36, EMMERICK_AT.at[2] + 0.36, 2),
+    ...BOOTHS.flatMap((x) => [box(x - 1.95, x - 1.33, 4.1, 6, 1.4), box(x + 1.33, x + 1.95, 4.1, 6, 1.4), box(x - 1.95, x + 1.95, 5.1, 6, 1.4), box(x - 0.5, x + 0.5, 4.22, 5.2, 1.1)]),
+    ...[-8.45, -3.5, 1.7, 6.7].map((x) => box(x - 0.08, x + 0.08, 3.84, 6, 2.6)), // the panes
+    box(-2.75, 1.0, 3.35, 4.2, 2.2), // Maine and his crew
+  ],
+  uses: [
+    { id: "claire", at: [1.75, 1.4, -1.7], r: 1.5, what: "Order from Claire", says: [["claire", "First one is on Maine. After that, I know your name and your tab."], ["david", "Whatever Johnny Silverhand had."], ["claire", "Everybody says that once."]] },
+    { id: "rogue", at: [3.6, 1.3, -0.9], r: 1.6, what: "Talk to Rogue", says: [["rogue", "Maine's new boy. They all come down here to be a legend."], ["david", "I came for fifty thousand."], ["rogue", "Good. The ones who want less than that end up on the menu."]] },
+    { id: "emmerick", at: [7.95, 1.6, 2.55], r: 1.5, what: "Talk to Emmerick", says: [["emmerick", "Behave. That is all of the rules."]] },
+    { id: "crew", at: [-0.9, 1.8, 3.6], r: 2.0, what: "Drink with the crew", says: [["dorio", "Sit down before you fall down. You did well."], ["pilar", "He did fine! I would have done it with one hand. This one."], ["rebecca", "To David! And to whoever he hit on the way here!"]] },
+    { id: "drinks", at: [2.2, 2.4, -1.6], r: 1.9, what: "Read what there is", says: [["david", "You get your name up there by dying well. I'll have water."]] },
+    { id: "sleeper", at: [0.1, 1.2, -1.02], r: 1.2, what: "See if they are alive", says: [["david", "Still breathing. I think that is the drink breathing."]] },
+    { id: "big", at: [-2.1, 1.4, -1.02], r: 1.3, what: "Say hello", says: [["merc", "I am drinking. You are standing in the drinking."]] },
+    { id: "doors", at: [-3.2, 1.7, -1.6], r: 1.35, what: "Look at the wall", says: [["david", "It was a morgue. They kept the drawers. Two of them are still taped."]] },
+    { id: "tank", at: [7.5, 1.4, -3.3], r: 1.8, what: "Look in the tank", says: [["david", "Nobody will tell me what lived in it."]] },
+    { id: "legends", at: [-6.1, 2.2, 5.0], r: 2.2, what: "Look who is on the wall", says: [["david", "Silverhand. Blackhand. You need a hand to get on this wall."]] },
+  ],
+  shots: [
+    { who: "emmerick", at: [6.1, 1.42, 1.75], to: [7.95, 1.8, 2.6], fov: 36 },
+    { who: "rogue", at: [4.55, 1.4, 0.75], to: [3.62, 1.3, -1.05], fov: 34 },
+    { who: "claire", at: [2.0, 1.62, -0.75], to: [1.36, 1.38, -3.0], fov: 34 },
+    { who: "maine", at: [-1.3, 1.72, 1.55], to: [-1.25, 2.0, 3.8], fov: 38 },
+    { who: "rebecca", at: [0.2, 1.75, 1.9], to: [0.55, 1.75, 3.6], fov: 34 },
+    { who: "dorio", at: [-0.9, 1.75, 1.6], to: [-1.75, 1.95, 3.75], fov: 34 },
+    { who: null, at: [5.9, 1.72, 2.3], to: [-3.4, 1.35, -0.6], fov: 66 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE };
 /** A place in a room, in the city's metres. */
 export const inRoom = (id, [x, y, z]) => PLANS[id].at.map((v, i) => v + [x, y, z][i]);

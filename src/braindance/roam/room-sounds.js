@@ -7,6 +7,8 @@
 //   totentanz   four bars of our own at 125 beats a minute, on the clock its
 //               lights keep (world/inside/totentanz-places.js), instead of
 //               the radio. M has it, like all music
+//   afterlife   eight slow bars of our own out of the ring over the bar, people
+//               talking under it, and a glass put down
 //
 // No recordings. The club's bars are rendered once, off the page's thread.
 import { BEATS } from "../../world/inside/totentanz-places.js";
@@ -16,7 +18,7 @@ const BEAT = 60 / BEATS;
 const LOOP = BAR * BEAT;
 const JOINTS = 0.62; // a second: the pillars going by (inside/ncart.js)
 // How much of the radio is left in each.
-const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0 };
+const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0 };
 
 function hiss(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, Math.round(ac.sampleRate * seconds), ac.sampleRate);
@@ -38,16 +40,17 @@ function drive(ac, amount) {
   return shaper;
 }
 
-/** The club's four bars, twice over (the second time with the first's tail). */
-async function club(rate) {
-  const ac = new OfflineAudioContext(2, Math.ceil(LOOP * 2 * rate), rate);
+/** A room to play in, off the page's thread: `seconds` of it, everything into
+ *  one compressor, a hall of concrete `back` loud behind it. */
+function studio(rate, seconds, back) {
+  const ac = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
   const noise = hiss(ac);
   const all = ac.createDynamicsCompressor();
   all.threshold.value = -14;
   all.ratio.value = 6;
   all.release.value = 0.12;
   all.connect(ac.destination);
-  // A hall of concrete: what is sent to it comes back for a second.
+  // What is sent to the hall comes back for a second.
   const hall = ac.createConvolver();
   const room = ac.createBuffer(2, rate, rate);
   for (const c of [0, 1]) {
@@ -55,9 +58,9 @@ async function club(rate) {
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp((-i / rate) * 5.2);
   }
   hall.buffer = room;
-  const back = ac.createGain();
-  back.gain.value = 0.16;
-  hall.connect(through(ac, "lowpass", 3400)).connect(back).connect(all);
+  const behind = ac.createGain();
+  behind.gain.value = back;
+  hall.connect(through(ac, "lowpass", 3400)).connect(behind).connect(all);
   const played = (node, at, attack, dur, gain, to) => {
     const g = ac.createGain();
     g.gain.setValueAtTime(0.0001, at);
@@ -66,25 +69,35 @@ async function club(rate) {
     node.connect(g);
     for (const t of to) g.connect(t);
   };
-  const note = (type, from, to, at, dur, gain, out, { attack = 0.003, bend = dur } = {}) => {
-    const o = ac.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime(from, at);
-    o.frequency.exponentialRampToValueAtTime(to, at + bend);
-    played(o, at, attack, dur, gain, out);
-    o.start(at);
-    o.stop(at + dur + 0.02);
+  return {
+    ac,
+    all,
+    hall,
+    note(type, from, to, at, dur, gain, out, { attack = 0.003, bend = dur } = {}) {
+      const o = ac.createOscillator();
+      o.type = type;
+      o.frequency.setValueAtTime(from, at);
+      o.frequency.exponentialRampToValueAtTime(to, at + bend);
+      played(o, at, attack, dur, gain, out);
+      o.start(at);
+      o.stop(at + dur + 0.02);
+    },
+    air(type, f, q, at, dur, gain, out, attack = 0.001) {
+      const s = ac.createBufferSource();
+      s.buffer = noise;
+      s.loop = true;
+      const tone = through(ac, type, f, q);
+      s.connect(tone);
+      played(tone, at, attack, dur, gain, out);
+      s.start(at, (at * 7.3) % 1.7);
+      s.stop(at + dur + 0.02);
+    },
   };
-  const air = (type, f, q, at, dur, gain, out, attack = 0.001) => {
-    const s = ac.createBufferSource();
-    s.buffer = noise;
-    s.loop = true;
-    const tone = through(ac, type, f, q);
-    s.connect(tone);
-    played(tone, at, attack, dur, gain, out);
-    s.start(at, (at * 7.3) % 1.7);
-    s.stop(at + dur + 0.02);
-  };
+}
+
+/** The club's four bars, twice over (the second time with the first's tail). */
+async function club(rate) {
+  const { ac, all, hall, note, air } = studio(rate, LOOP * 2, 0.16);
   const kick = drive(ac, 2.6);
   const kicks = ac.createGain();
   kicks.gain.value = 0.62;
@@ -134,11 +147,57 @@ async function club(rate) {
   return ac.startRendering();
 }
 
+
+const SLOW = 60 / 86; // a beat in Afterlife
+const NIGHT = SLOW * 32;
+/** Afterlife's eight bars, twice over: a slow one, for people who are working. */
+async function lounge(rate) {
+  const { ac, all, hall, note, air } = studio(rate, NIGHT * 2, 0.3);
+  const pad = through(ac, "lowpass", 520, 1.2);
+  const padG = ac.createGain();
+  padG.gain.value = 0.16;
+  pad.connect(padG);
+  padG.connect(all);
+  padG.connect(hall);
+  const low = through(ac, "lowpass", 260, 2);
+  const lowG = ac.createGain();
+  lowG.gain.value = 0.5;
+  low.connect(lowG).connect(all);
+  const bell = ac.createGain();
+  bell.gain.value = 0.1;
+  bell.connect(all);
+  bell.connect(hall);
+  const D = 36.71;
+  const up = (n) => D * 2 ** (n / 12);
+  // Four chords, two bars each: what is under them, and what is in them.
+  const CHORDS = [[0, [24, 27, 31, 34]], [-4, [20, 24, 27, 31]], [3, [22, 27, 31, 34]], [-2, [22, 26, 29, 33]]];
+  const RUN = [0, 2, 1, 3, 2, 1, 3, 2];
+  for (let beat = 0; beat < 64; beat++) {
+    const at = beat * SLOW;
+    const [root, chord] = CHORDS[Math.floor((beat % 32) / 8)];
+    if (beat % 8 === 0) for (const n of chord) for (const off of [0.996, 1.004]) note("sawtooth", up(n) * off, up(n) * off, at, SLOW * 8.4, 0.24, [pad], { attack: SLOW * 1.6 });
+    // Under it: held, and let go before the third beat; then twice, short.
+    if (beat % 4 === 0) note("sawtooth", up(root), up(root), at, SLOW * 1.7, 0.6, [low], { attack: 0.01 });
+    if (beat % 4 === 2) for (const s of [0.5, 1.25]) note("sawtooth", up(root + (s > 1 ? 7 : 0)), up(root + (s > 1 ? 7 : 0)), at + s * SLOW, SLOW * 0.5, 0.5, [low], { attack: 0.01 });
+    if (beat % 4 === 0 || beat % 8 === 6) note("sine", 128, 44, at + (beat % 8 === 6 ? SLOW / 2 : 0), 0.32, 0.6, [all], { bend: 0.08 });
+    if (beat % 4 === 2) {
+      air("bandpass", 1900, 0.8, at, 0.2, 0.3, [all, hall]);
+      note("triangle", 330, 210, at, 0.09, 0.2, [all, hall]);
+    }
+    for (const s of [0, 0.5]) air("highpass", 8800, 0.7, at + s * SLOW, 0.035, s ? 0.1 : 0.05, [all]);
+    if (beat % 16 > 3) for (const s of [0, 0.5]) {
+      const f = up(chord[RUN[(beat * 2 + s * 2) % 8]] + 12);
+      note("triangle", f, f, at + s * SLOW, 0.7, s ? 0.5 : 0.8, [bell], { attack: 0.006 });
+    }
+  }
+  return ac.startRendering();
+}
+
 export function createRoomSounds(audio) {
   if (!audio) return { enter() {}, frame() {}, leave() {}, dispose() {} };
   const ac = audio.context;
   let noise = null;
-  let bars = null; // the club's, once asked for
+  const tapes = new Map(); // what has been rendered: a room, its bars
   let now = null; // { id, out, stops, frame }
 
   const hum = (type, f, gain, out) => {
@@ -162,6 +221,40 @@ export function createRoomSounds(audio) {
     s.connect(tone).connect(g).connect(out);
     s.start(0, Math.random() * 2);
     return { stop: () => s.stop(), g: g.gain, s: s.playbackRate, f: tone.frequency };
+  };
+
+  /** A room's own music, from its tape: `loop` seconds of it, the second time
+   *  round, `gain` loud. Handed the city's clock it keeps to it. */
+  const tape = (id, make, loop, gain, music) => {
+    let source = null;
+    let buffer = null;
+    let began = 0;
+    if (!tapes.has(id)) tapes.set(id, make(ac.sampleRate).catch(() => null));
+    tapes.get(id).then((b) => { buffer = b; });
+    const loud = ac.createGain();
+    loud.gain.value = gain;
+    loud.connect(music);
+    const stop = () => {
+      source?.stop();
+      source = null;
+    };
+    return { stop, keep(clock) {
+      if (!buffer) return;
+      // (On the beat the room is on; started over if they come apart.)
+      const want = clock % loop;
+      const is = (ac.currentTime - began) % loop;
+      const off = Math.abs(((want - is + loop * 1.5) % loop) - loop / 2);
+      if (source && off < 0.07) return;
+      stop();
+      source = ac.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.loopStart = loop;
+      source.loopEnd = loop * 2;
+      source.connect(loud);
+      source.start(0, loop + want);
+      began = ac.currentTime - want;
+    } };
   };
 
   const ROOMS = {
@@ -216,35 +309,39 @@ export function createRoomSounds(audio) {
       } };
     },
     totentanz(out, music) {
-      let source = null;
-      let buffer = null;
-      let began = 0;
-      bars ??= club(ac.sampleRate).catch(() => null);
-      bars.then((b) => { buffer = b; });
-      const loud = ac.createGain();
-      loud.gain.value = 0.72;
-      loud.connect(music);
-      const people = wash("bandpass", 640, 0.6, 0.03, out);
-      const cut = () => {
-        source?.stop();
-        source = null;
-      };
-      return { stops: [people, { stop: cut }], frame(dt, { clock }) {
-        if (!buffer || dt <= 0) return;
-        // (On the beat the floor is on; started over if they come apart.)
-        const want = clock % LOOP;
-        const is = (ac.currentTime - began) % LOOP;
-        const off = Math.abs(((want - is + LOOP * 1.5) % LOOP) - LOOP / 2);
-        if (source && off < 0.07) return;
-        cut();
-        source = ac.createBufferSource();
-        source.buffer = buffer;
-        source.loop = true;
-        source.loopStart = LOOP;
-        source.loopEnd = LOOP * 2;
-        source.connect(loud);
-        source.start(0, LOOP + want);
-        began = ac.currentTime - want;
+      const bars = tape("totentanz", club, LOOP, 0.72, music);
+      return { stops: [wash("bandpass", 640, 0.6, 0.03, out), bars], frame(dt, { clock }) {
+        if (dt > 0) bars.keep(clock);
+      } };
+    },
+    afterlife(out, music) {
+      const bars = tape("afterlife", lounge, NIGHT, 0.8, music);
+      // Talk, in two rooms' worth of voices that swell and drop; a hum of tubes.
+      const [men, women] = [wash("bandpass", 330, 1.6, 0.1, out), wash("bandpass", 760, 1.8, 0.05, out)];
+      const [a, b] = [hum("sine", 120, 0.012, out), hum("triangle", 241, 0.003, out)];
+      let t = 0;
+      let next = 2;
+      return { stops: [bars, men, women, a, b], frame(dt, { clock }) {
+        if (dt <= 0) return;
+        bars.keep(clock);
+        t += dt;
+        const now_ = ac.currentTime;
+        const talk = (k, off) => 0.5 + 0.5 * Math.sin(t * k + off) * Math.sin(t * k * 2.7 + off * 2);
+        men.g.setTargetAtTime(0.05 + 0.1 * talk(3.1, 0) * talk(0.7, 1), now_, 0.06);
+        women.g.setTargetAtTime(0.02 + 0.06 * talk(3.9, 2) * talk(0.9, 4), now_, 0.06);
+        if ((next -= dt) > 0) return;
+        next = 2.5 + Math.random() * 5;
+        const f = 2300 + Math.random() * 1400;
+        for (const [k, dur, gain] of [[1, 0.22, 0.03], [2.76, 0.12, 0.018]]) {
+          const o = ac.createOscillator();
+          o.frequency.value = f * k;
+          const g = ac.createGain();
+          g.gain.setValueAtTime(gain, now_);
+          g.gain.exponentialRampToValueAtTime(0.0001, now_ + dur);
+          o.connect(g).connect(out);
+          o.start(now_);
+          o.stop(now_ + dur + 0.02);
+        }
       } };
     },
   };

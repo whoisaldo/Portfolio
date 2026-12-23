@@ -89,7 +89,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
         piece.enter?.();
         const [x, y, z] = local(room, room.spawn.at);
         act.stand(x, z, room.spawn.yaw, y);
-        set({ room: { id, title: room.title } });
+        set({ room: { id, title: room.title, plays: room.plays ?? null } });
         emit("room", { id, state: "in" });
       });
       return true;
@@ -131,7 +131,8 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
         say(miss.says);
         return true;
       }
-      if (it.says) say(it.says);
+      const says = made.get(now.id).says?.(it.id) ?? it.says;
+      if (says) say(says);
       emit("touch", { room: now.id, id: it.id });
       return true;
     },
@@ -175,7 +176,8 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
             const [x, y, z] = local(now, u.at);
             const d = Math.hypot(x - who.x, z - who.z);
             if (d > (u.r ?? 1.7) || Math.abs(y - who.y - 1) > 1.6) continue;
-            const off = d < 0.5 ? 0 : Math.abs(wrap(Math.atan2(x - who.x, z - who.z) - who.yaw));
+            // (What the story is after comes before what is beside it.)
+            const off = (d < 0.5 ? 0 : Math.abs(wrap(Math.atan2(x - who.x, z - who.z) - who.yaw))) - (wants?.room === now.id && wants.use === u.id ? 0.5 : 0);
             if (off < best) {
               best = off;
               near = u;
