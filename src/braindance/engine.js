@@ -25,7 +25,7 @@ import { createRecording, DURATION, CHAPTERS, HOLO_AT, HOLO_RING } from "./recor
 import { createLayers, createTape, LAYER_COLORS } from "./layers.js";
 import { UP, createRise, createShutter, drawMarks, counter, pictureRect, seesAt, stampLine } from "./camcorder.js";
 import { createAudio } from "./audio.js";
-import { bakeHeights, blankMap, drawMap, fillMap } from "./minimap.js";
+import { MAP_BOUNDS, blankMap, fillMap, mapReady } from "./minimap.js";
 import { createScanner } from "./scanner.js";
 import { loadJournal, unlock } from "./journal.js";
 import { bd, on, set, toast } from "./store.js";
@@ -237,14 +237,16 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   let lastShot = -1;
   loadJournal();
   const seenLayers = new Set(["visual"]);
-  // The minimap's ground, drawn from the city once.
-  const heightMap = bakeHeights(parts);
-  const map = { ...heightMap, canvas: drawMap(heightMap) };
+  let disposed = false;
+  // The minimap's ground, drawn from the city once its programs are made.
+  const map = blankMap(MAP_BOUNDS);
+  const mapped = mapReady(parts, () => disposed);
+  void mapped.then(() => fillMap(parts, map, () => disposed)).catch(() => {});
   // And the whole city's, for free roam (made the first time it is asked
   // for: the recording's map stops where the recording does), drawn again
   // once the last district is in.
   let wide = null;
-  const drawWide = () => fillMap(parts, wide, () => disposed).catch(() => {});
+  const drawWide = () => mapped.then(() => fillMap(parts, wide, () => disposed)).catch(() => {});
 
   // ---- the clock ------------------------------------------------------------
   const clock = { t: 0, est: 0, live: false };
@@ -428,7 +430,6 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   // ---- the loop -------------------------------------------------------------
   let raf = 0;
   let last = 0;
-  let disposed = false;
   let waveT = 0;
   let flowT = 0;
   let lastT = 0;
