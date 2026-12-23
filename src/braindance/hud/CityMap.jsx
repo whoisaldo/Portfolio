@@ -8,7 +8,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { bd, set, useBd } from "../store";
 import { CAST, STOPS } from "../roam/people";
-import { ROAM, SHOP } from "../roam/words";
+import { ROAM, SHOP, STREET } from "../roam/words";
 import { GIGS } from "../roam/jobs";
 import Face from "./Face";
 
@@ -169,6 +169,11 @@ export default function CityMap({ engineRef }) {
             <input type="checkbox" checked={state.guided} onChange={(event) => set({ guided: event.target.checked })} />
             {ROAM.paint}
           </label>
+          {state.record > 0 && (
+            <p>
+              {STREET.record} <b>€$ {state.record.toLocaleString("en-US")}</b>
+            </p>
+          )}
           <span>
             <kbd>{state.pad ? "View" : "Tab"}</kbd> {ROAM.close}
           </span>

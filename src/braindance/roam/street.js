@@ -4,7 +4,8 @@
 // wheels off the road, the shove out of a slide: each is a link. The second in
 // a row makes it a chain, and there is a pot; every link is worth its own times
 // how many there are. Leave it be for a few seconds and the pot is paid. Hit
-// something hard and it is gone.
+// something hard and it cracks: half of it is gone, and half the chain. Hit
+// something again before it is paid and so is the rest.
 //
 // The rules only, as in jobs.js: nothing drawn, no sound (gigs.js).
 import { MOST } from "./jobs.js";
@@ -14,15 +15,16 @@ export const ALIVE = 4; // seconds a chain waits for its next link
 const SLIDE = 0.4; // seconds sideways that are the first link of a slide
 const HELD = 1.1; // and every next one
 const SHOWN = 1.5; // seconds what became of it is up
+const CRACKED = 2; // seconds a cracked one is left at least, to be saved or read
 
 export function createStreet() {
   // `state`: "" (nothing, or one link that nobody is told of), "on", "paid" or "lost".
-  const s = { state: "", pot: 0, chain: 0, alive: 0, what: "" };
+  const s = { state: "", pot: 0, chain: 0, alive: 0, what: "", cracked: false };
   let slid = 0;
   let next = SLIDE;
   let up = 0;
   const clear = () => {
-    Object.assign(s, { state: "", pot: 0, chain: 0, alive: 0, what: "" });
+    Object.assign(s, { state: "", pot: 0, chain: 0, alive: 0, what: "", cracked: false });
     slid = 0;
     next = SLIDE;
   };
@@ -47,6 +49,16 @@ export function createStreet() {
       if (s.state === "paid" || s.state === "lost") {
         up -= dt;
         if (up <= 0) clear();
+      }
+      if (hit && s.state === "on" && !s.cracked) {
+        s.pot = Math.round(s.pot / 20) * 10;
+        s.chain = Math.floor(s.chain / 2);
+        s.alive = Math.max(s.alive, CRACKED);
+        s.what = "cracked";
+        s.cracked = true;
+        slid = 0;
+        next = SLIDE;
+        return ["cracked"];
       }
       if (hit) {
         const had = s.state === "on" ? s.pot : 0;

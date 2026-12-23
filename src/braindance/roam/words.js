@@ -68,7 +68,7 @@ export const ROAM = {
 export const GIG = { take: "Take it", later: "Not now", again: "Again", leave: "Leave it", best: "New best", gate: "Gate", eye: "Eyes", tap: "Tapped", screens: "Screens", cars: "Cars", up: "Up", knock: "knock", knocks: "knocks", toGo: "to go", shaken: "Shaken" };
 
 /** What the streets pay for (street.js, hud/Street.jsx). */
-export const STREET = { close: "Close", slide: "Sideways", shove: "Slung out", lift: "Two wheels", paid: "Paid", lost: "Lost it" };
+export const STREET = { close: "Close", slide: "Sideways", shove: "Slung out", lift: "Two wheels", cracked: "Cracked", past: "Your best", paid: "Paid", lost: "Lost it", record: "Best pot" };
 
 /** The workshop's counter (wares.js, hud/Shop.jsx). */
 export const SHOP = { title: "Ali's workshop", who: "Ali's workshop", offer: "Spend it", pitch: "Light, lines, and more Sandevistan.", open: "Open", fitted: "Fitted", owned: "Yours. Fit it", earn: "Gigs pay. So does driving close and sideways.", close: "back to the street", spend: "Spend" };

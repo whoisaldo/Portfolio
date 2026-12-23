@@ -11,28 +11,28 @@ const KEY = "aly.braindance.v1";
 function read() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
-    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [], met: Array.isArray(raw.met) ? raw.met : [], best: raw.best && typeof raw.best === "object" ? raw.best : {}, eddies: Number(raw.eddies) || 0, owned: Array.isArray(raw.owned) ? raw.owned : [], fitted: raw.fitted && typeof raw.fitted === "object" ? raw.fitted : {} };
+    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [], met: Array.isArray(raw.met) ? raw.met : [], best: raw.best && typeof raw.best === "object" ? raw.best : {}, eddies: Number(raw.eddies) || 0, record: Number(raw.record) || 0, owned: Array.isArray(raw.owned) ? raw.owned : [], fitted: raw.fitted && typeof raw.fitted === "object" ? raw.fitted : {} };
   } catch {
-    return { found: [], unlocked: [], met: [], best: {}, eddies: 0, owned: [], fitted: {} };
+    return { found: [], unlocked: [], met: [], best: {}, eddies: 0, record: 0, owned: [], fitted: {} };
   }
 }
 
 function write() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked, met: bd.met, best: bd.best, eddies: bd.eddies, owned: bd.owned, fitted: bd.fitted }));
+    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked, met: bd.met, best: bd.best, eddies: bd.eddies, record: bd.record, owned: bd.owned, fitted: bd.fitted }));
   } catch {
     // Private mode: the journal lasts the visit.
   }
 }
 
 export function loadJournal() {
-  const { found, unlocked, met, best, eddies, owned, fitted } = read();
+  const { found, unlocked, met, best, eddies, record, owned, fitted } = read();
   const known = new Set(CLUES.map((c) => c.id));
-  set({ found: found.filter((id) => known.has(id)), unlocked, met, best, eddies, owned, fitted });
+  set({ found: found.filter((id) => known.has(id)), unlocked, met, best, eddies, record, owned, fitted });
 }
 
 export function forgetJournal() {
-  set({ found: [], unlocked: [], met: [], best: {}, eddies: 0, owned: [], fitted: {} });
+  set({ found: [], unlocked: [], met: [], best: {}, eddies: 0, record: 0, owned: [], fitted: {} });
   write();
 }
 

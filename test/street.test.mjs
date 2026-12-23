@@ -31,11 +31,36 @@ test("one alone is forgotten, and pays nothing", () => {
   assert.equal(street.s.chain, 0);
 });
 
-test("a hard hit loses the pot, once, and the next chain begins with nothing", () => {
+test("the first hard hit costs half the pot and half the chain, and what is left is still paid", () => {
+  const street = createStreet();
+  street.frame(DT, { pace: 20, shaved: 4 });
+  assert.equal(street.s.pot, LINKS.close * 10);
+  assert.deepEqual(street.frame(DT, { pace: 20, hit: true }), ["cracked"]);
+  assert.deepEqual([street.s.state, street.s.pot, street.s.chain], ["on", LINKS.close * 5, 2]);
+  assert.deepEqual(street.frame(DT, { pace: 20, shaved: 1 }), ["close"]);
+  assert.equal(street.s.pot, LINKS.close * 8);
+  assert.deepEqual(go(street, ALIVE + 0.1), ["paid"]);
+  assert.equal(street.s.pot, LINKS.close * 8);
+  street.frame(DT, { pace: 20, shaved: 2 });
+  assert.equal(street.s.cracked, false, "the next one is whole");
+});
+
+test("the smallest pot, cracked at its last moment, is up long enough to be read, and pays", () => {
+  const street = createStreet();
+  street.frame(DT, { pace: 20, shaved: 2 });
+  go(street, ALIVE - 0.1);
+  street.frame(DT, { pace: 20, hit: true });
+  assert.deepEqual(go(street, 1.5), []);
+  assert.deepEqual(go(street, 1), ["paid"]);
+  assert.ok(street.s.pot > 0 && street.s.pot % 10 === 0);
+});
+
+test("a second hard hit loses the pot, once, and the next chain begins with nothing", () => {
   const street = createStreet();
   street.frame(DT, { pace: 20, shaved: 3 });
+  street.frame(DT, { pace: 20, hit: true });
   assert.deepEqual(street.frame(DT, { pace: 20, hit: true }), ["lost"]);
-  assert.equal(street.s.pot, LINKS.close * 6, "what was lost is still to be read");
+  assert.equal(street.s.pot, LINKS.close * 3, "what was lost is still to be read");
   assert.deepEqual(street.frame(DT, { pace: 20, hit: true }), []);
   assert.deepEqual(street.frame(DT, { pace: 20, shaved: 2 }), ["close"]);
   assert.equal(street.s.pot, LINKS.close * 3);
@@ -53,6 +78,7 @@ test("whatever ends the driving pays what was in the pot, and only once", () => 
   assert.equal(street.s.state, "paid");
   assert.equal(street.settle(), 0, "it has been paid");
   street.frame(DT, { pace: 20, shaved: 2 });
+  street.frame(DT, { pace: 20, hit: true });
   street.frame(DT, { pace: 20, hit: true });
   assert.equal(street.settle(), 0, "it was lost");
 });
