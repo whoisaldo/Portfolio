@@ -94,6 +94,32 @@ export function createChimes(audio) {
       air(0.02, 5200, 300, 0.7, 0.7);
       tone(0, "sine", 74, 19, 2.6, 1.2);
     },
+    // Fifty thousand volts, and the floor.
+    shock: () => {
+      for (let i = 0; i < 14; i++) { air(i * 0.034, 5200 - i * 160, 2400, 0.026, 0.5); tone(i * 0.034, "square", i % 2 ? 118 : 74, 60, 0.03, 0.3); }
+      air(0.62, 300, 60, 0.3, 1.1, "lowpass");
+      tone(0.62, "sine", 90, 30, 0.35, 0.8);
+    },
+    // The wreath, on: a reel runs up, and goes through the top of one's head.
+    needles: () => {
+      for (const [f, to, g] of [[60, 1900, 0.2], [61, 2300, 0.12], [90, 3400, 0.07]]) tone(0, "sawtooth", f, to, 1.5, g);
+      for (let i = 0; i < 18; i++) air(1.5 * (1 - 0.86 ** i) * 1.09, 3000, 2600, 0.02, 0.3);
+      tone(1.5, "sine", 120, 24, 1.4, 1.0);
+      air(1.5, 7000, 90, 1.1, 0.8, "lowpass");
+    },
+    // Off, all at once.
+    torn: () => {
+      air(0, 1800, 7000, 0.16, 0.9);
+      tone(0.02, "sawtooth", 2600, 70, 0.4, 0.3);
+      tone(0.42, "sine", 70, 40, 0.5, 0.5);
+    },
+    // A breaker, and everything that hung on it running down.
+    power: () => {
+      air(0, 2400, 200, 0.12, 1.0, "lowpass");
+      tone(0, "square", 160, 40, 0.14, 0.7);
+      for (const [f, g] of [[100, 0.24], [201, 0.12], [420, 0.05]]) tone(0.08, "sawtooth", f, 14, 1.7, g);
+      for (const at of [0.62, 0.8]) { air(at, 1400, 130, 0.35, 0.9, "lowpass"); for (const f of [523, 811, 1290]) tone(at + 0.02, "square", f, f * 0.9, 0.16, 0.07); }
+    },
     // One, and then nothing at all.
     shot: () => {
       air(0, 5200, 60, 1.3, 1.3, "lowpass");

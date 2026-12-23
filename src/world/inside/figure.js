@@ -13,6 +13,7 @@
 //             free to change col and glow
 //   key       which way the light comes from; `edge` 0 to 1, how much is dark
 //   rim       { at, hex }: the neon that catches their edge, where it hangs
+//   uniforms  its own, to be declared in helpers
 //   pose(clock, { look, near })   an angle [x, y, z] for each limb, and `shut`
 // They look round at whoever comes within `sees` metres; `near` goes to 1 while
 // somebody is within `close`.
@@ -32,7 +33,7 @@ export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, redu
   const K = Object.fromEntries(kinds.map((k, i) => [k, i]));
   const P = Object.fromEntries(limbs.map((l, i) => [l, i]));
   const parts = limbs.map(() => new THREE.Matrix4());
-  const uniforms = { ...shared, uParts: { value: parts }, uShut: { value: 0 }, uNear: { value: 0 }, uScreen: { value: new THREE.Vector2(1440, 900) } };
+  const uniforms = { ...shared, ...who.uniforms, uParts: { value: parts }, uShut: { value: 0 }, uNear: { value: 0 }, uScreen: { value: new THREE.Vector2(1440, 900) } };
   const drawn = new THREE.Mesh(standIn(BODIES), new THREE.ShaderMaterial({
     name: who.name,
     uniforms,
@@ -133,7 +134,12 @@ export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, redu
     scene.add(mesh);
   }
   // (`roll`: laid over on their left side, so far.)
-  const spot = new THREE.Matrix4().makeRotationY(faces).multiply(new THREE.Matrix4().makeRotationZ(roll)).setPosition(...at);
+  const spot = new THREE.Matrix4();
+  const stand = (where, way) => {
+    [at, faces] = [where, way];
+    spot.makeRotationY(faces).multiply(new THREE.Matrix4().makeRotationZ(roll)).setPosition(...at);
+  };
+  stand(at, faces);
   const turn = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   let before = null;
@@ -178,6 +184,8 @@ export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, redu
       made = Boolean(step.done);
       return made;
     },
+    /** Somewhere else in the room. */
+    stand,
     update(seen = true, say = null) {
       if (say) told = say;
       drawn.visible = line.visible = made && seen;

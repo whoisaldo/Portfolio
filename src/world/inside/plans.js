@@ -19,6 +19,7 @@ import { DAVIDS, HALL, KATSUOS, SEATS } from "./class-places.js";
 import { CHAIR_, HALL_, MAINE_AT, PYRE, ROAD_Z, TUB, WAY } from "./end-places.js";
 import { RIDERS } from "./ncart-places.js";
 import { GALENA, GLORIA_LIES, OTHER } from "./wreck-places.js";
+import { BREAKER, CHAIR as CHAIR_JK, DESK as DESK_JK, END_, FRAMES, HALL as STUDIO_, JK_AT, LAST, LUCY_AT, REEL, STAIRS, TAPE } from "./studio-places.js";
 import { FELL, LUCY_WALKS, STEPS_, WALKERS, YARD } from "./yard-places.js";
 import { BENCHES, DANCERS } from "./totentanz-places.js";
 
@@ -382,7 +383,72 @@ export const END = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK, yard: YARD_, end: END };
+/** Jimmy Kurosaki's studio, in the docks of Watson. One wakes up in his chair
+ *  there; there is no way to it, and only the story's out. */
+export const STUDIO = {
+  id: "studio", title: "JK's studio", quiet: true, at: [1400, 0, 3400], door: null, from: null,
+  spawn: { at: [1.55, 0, -1.1], yaw: 0.49 },
+  exit: null,
+  floors: [{ x0: -STUDIO_.x, x1: STUDIO_.x, z0: STUDIO_.z0, z1: STUDIO_.z1, y: 0 }],
+  solids: [
+    ...walls(-STUDIO_.x, STUDIO_.x, STUDIO_.z0, STUDIO_.z1, STUDIO_.tall),
+    box(CHAIR_JK.x - 0.44, CHAIR_JK.x + 0.44, CHAIR_JK.z - 0.75, CHAIR_JK.z + 0.75, 1.7),
+    ...[-1, 1].map((s) => box(s * 0.6, s * 1.14, -0.24, 0.1, 1.6)), // the two panels
+    box(-STUDIO_.x, -STUDIO_.x + 0.66, -5.4, 4.2, 3.7), box(-6.5, 4.2, STUDIO_.z0, STUDIO_.z0 + 0.66, 3.7), // the shelves
+    box(TAPE[0], TAPE[0] + 0.3, TAPE[2] - 0.45, TAPE[2] + 0.45, 1.8),
+    box(DESK_JK.x0, DESK_JK.x1, DESK_JK.z, STUDIO_.z1, 1.6), box(-5.2, -4.8, 4.1, 4.5, 0.6),
+    box(STAIRS.x0 - 0.1, STUDIO_.x, STUDIO_.z0, STAIRS.z0, 4), // the stairs: the way out is not hers to give yet
+    box(3.1, 4.0, -5.4, -4.6, 1), box(5.8, STUDIO_.x, 2.4, 3.6, 1), // crates
+    box(BREAKER[0] - 0.4, BREAKER[0] + 0.4, 5.6, 6, 2.1),
+  ],
+  uses: [
+    { id: "breaker", at: [BREAKER[0], BREAKER[1], BREAKER[2] - 0.3], r: 1.5, what: "Pull the power" },
+    { id: "tape", at: TAPE, r: 1.6, what: "Read the box", says: [["david", "There's a box with my name on it. It's empty."]] },
+    { id: "chair", at: [CHAIR_JK.x, 1.0, CHAIR_JK.z], r: 1.5, what: "Look at the chair", says: [["david", "The straps are new. He bought them for me."]] },
+    { id: "desk", at: [-4.7, 1.2, DESK_JK.z], r: 1.6, what: "Look at what he is cutting", says: [["david", "That's my kitchen. That's Mom. Where did he get this?"]] },
+    { id: "shelf", at: [-2.6, 1.4, -5.5], r: 1.7, what: "Read the shelf", says: [["david", "Norris. Norris again. I own half of these. I paid for these."]] },
+    { id: "poster", at: [6.8, 1.8, 2.35], r: 1.7, what: "Look at the poster", says: [["david", "Edgerunners, thirty-two. I watched it before school."]] },
+    { id: "jimmy", at: [JK_AT.stairs.at[0], 1.6, JK_AT.stairs.at[2]], r: 1.7, what: "Jimmy Kurosaki", says: [["jimmy", "You blinked, you know. Once. I can cut round it."]] },
+    { id: "lucy", at: [LUCY_AT.stairs.at[0], 1.4, LUCY_AT.stairs.at[2]], r: 1.4, what: "Lucy", says: [["lucy", "I am fine. Stop looking at me like that. Your nose."]] },
+  ],
+  shots: [
+    { who: "chair", at: [0.02, 1.38, -1.12], to: [0, 1.52, 1.6], fov: 48, go: [0, 0.02, 0.12] },
+    { who: "chair", at: [0.9, 1.22, -0.62], to: [-0.3, 1.36, -1.62], fov: 40, go: [-0.08, 0.02, -0.04] },
+    { who: "chair", at: [-3.25, 1.5, -1.05], to: [-5.0, 1.62, -1.2], fov: 38, go: [-0.1, 0, 0] },
+    { who: "wakes", at: [1.35, 1.5, -1.3], to: [-0.5, 1.26, -0.82], fov: 52, go: [-0.08, 0.02, 0.02] },
+    { who: "wakes", at: [-0.02, 1.36, -1.1], to: [LUCY_AT.chair.at[0], 1.42, LUCY_AT.chair.at[2]], fov: 40, go: [-0.03, 0.01, 0.03] },
+    { who: "wakes", at: [2.6, 3.6, -4.9], to: [-1.1, 1.3, 1.6], fov: 58, go: [-0.2, 0.05, 0.1] },
+    { who: "talks", at: [5.3, 1.3, 2.0], to: [5.68, 1.78, -0.3], fov: 50, go: [0.03, 0.03, -0.12] },
+    { who: "talks", at: [6.35, 0.75, 1.4], to: [5.55, 2.3, -2.3], fov: 50, go: [-0.03, 0.04, -0.08] },
+    { who: null, at: [3.4, 3.3, 4.6], to: [-1.2, 0.9, -2.2], fov: 60 },
+  ],
+};
+
+/** What the wreath plays: a hall as long as David's life so far. */
+export const REEL_ = {
+  id: "reel", title: "EDIT 33", quiet: true, at: [1400, 0, 4200], door: null, from: null,
+  spawn: { at: [0, 0, 2.6], yaw: Math.PI },
+  exit: null,
+  floors: [{ x0: -REEL.x, x1: REEL.x, z0: REEL.z0, z1: REEL.z1, y: 0 }],
+  solids: [...walls(-REEL.x, REEL.x, REEL.z0, REEL.z1, REEL.tall), box(-0.35, 0.35, LAST.at[2] - 0.35, LAST.at[2] + 0.35, 1.9)],
+  uses: [
+    { id: "end", at: [0, 1.5, END_ - 1], r: 1.5, what: "Go to him" },
+    ...[
+      [0, "Look at her", "She's waiting up. That's how she sits when she's waiting up."],
+      [3, "Look at it", "Turn it off. Turn it off. Turn it off."],
+      [6, "Look at Lucy", "There was nobody on that train. Who filmed this?"],
+      [7, "Look at the two of you", "That one was ours. That was only ours."],
+      [9, "Look at Pilar", "He's still laughing. He's always still laughing."],
+    ].map(([i, what, text]) => ({ id: `frame${i}`, at: [FRAMES[i].side * 1.7, 1.6, FRAMES[i].z + 0.1], r: 2.0, what, says: [["david", text]] })),
+  ],
+  shots: [
+    { who: "self", at: [-0.3, 1.56, -30.9], to: [0.05, 1.6, LAST.at[2]], fov: 44, go: [0.05, 0, -0.15] },
+    { who: "self", at: [0.16, 1.5, LAST.at[2] - 0.95], to: [0, 1.6, LAST.at[2]], fov: 36, go: [-0.02, 0.01, 0.06] },
+    { who: null, at: [-0.4, 1.5, -29.5], to: [0, 1.5, REEL.z0], fov: 52 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK, yard: YARD_, end: END, studio: STUDIO, reel: REEL_ };
 /** Whether `who` is in a room now: always, with the story put down. */
 export const isThere = (id, who, { on = false, chapter = 0 } = {}) => !on || (PLANS[id].when?.[who]?.includes(chapter) ?? true);
 /** A place in a room, in the city's metres. */

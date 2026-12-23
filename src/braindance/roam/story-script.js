@@ -13,7 +13,7 @@
 //          (brawl.js)
 //   use    E, at a place: `what` it does
 //   enter  in at a room's door (`auto`: it is where one wakes up); `touch`
-//          something in it; `leave` it
+//          something in it (`over`: what is said meanwhile); `leave` it
 //   lift   `count` chips, off whoever sleeps in a `room`; it `pays`
 //   boost  the Sandevistan, on for so many seconds
 //   shop   the workshop's counter, opened
@@ -46,7 +46,7 @@ export const GONE = [["pilar", 3], ["maine", 5], ["dorio", 5], ["kiwi", 8, true]
 
 /** Which writing of it this is. One more whenever steps move: whoever was in
  *  the middle of a chapter then begins that chapter again (story.js). */
-export const SCRIPT = 6;
+export const SCRIPT = 7;
 
 export const CHAPTERS = [
   {
@@ -260,8 +260,35 @@ export const CHAPTERS = [
       go({ at: [120, -262], high: 4, near: 16 }, "JK wants to meet a fan", holo(
         ["jimmy", "You noticed the edit! Nobody notices the edit!"],
         ["jimmy", "Come alone. I want your face when you see the new one."])),
-      black(["jimmy", "Do not blink. This one is about you."], ["david", "I can't get it off. Lucy. I can't get it off!"], ["lucy", "David! It is not real. Look at me. Look at me."]),
-      say(["jimmy", "That spine is going to eat you, you know. They all think they are the special one."], ["jimmy", "I have them all on tape."]),
+      { ...black(["jimmy", "You came alone! Good. Sit. No, that one. It tilts."], ["david", "What's that in your ha..."]), sound: "shock" },
+      { ...enter("studio", "Wake up"), auto: true },
+      { ...within("studio",
+        ["jimmy", "There he is! Sit still. The straps are only so that you sit still."],
+        ["jimmy", "James Norris, the last minute. You have seen it a hundred times. I cut you into it."],
+        ["david", "Take it off me. I don't want it."],
+        ["jimmy", "Nobody notices the edit! You did. So this one I made for you. Do not blink."]), use: "chair" },
+      { ...enter("reel", "Get it off"), auto: true, sound: "needles" },
+      { ...touch("reel", "end", "Walk. It only plays forwards"), ...over(
+        ["jimmy", "Home. I always start them at home. It makes the rest worth more."],
+        ["jimmy", "The crash! I would not cut one frame of the crash."],
+        ["jimmy", "The girl on the train. The crew. The funny one. You see where this is going?"],
+        ["jimmy", "It goes where all of them go. Keep walking."]) },
+      { ...within("reel",
+        ["david", "That's me."],
+        ["jimmy", "That is the last shot. I do not have it yet. You will not make me wait long."]), use: "self" },
+      { ...enter("studio", "Get it off"), auto: true, sound: "torn" },
+      { ...within("studio",
+        ["david", "Get it off me! Get it off!"],
+        ["lucy", "It's off. David, it's off. It was never real. Look at me."],
+        ["lucy", "Two Militech drones, and they have seen me. Everything in here hangs on one box."]), use: "wakes" },
+      touch("studio", "breaker", "Pull the power before they fire"),
+      { ...within("studio",
+        ["jimmy", "Not the light! Fine, fine! Tanaka. You want Tanaka? He buys everything I make."],
+        ["dorio", "Then you call him. Now. Nicely."],
+        ["jimmy", "That spine is going to eat you, boy. They all think they are the special one."],
+        ["jimmy", "I have them all on tape."]), use: "talks", sound: "power" },
+      touch("studio", "tape", "Something on his shelf has your name on it"),
+      { ...black(["tanaka", "Kurosaki. You said that it was finished."], ["maine", "Now! NOW!"], ["david", "JK took one in the throat. It wasn't meant for him. I think he was smiling."]), to: "kabuki", sound: "shots" },
       call(["maine", "We have Tanaka. Get back here, both of you."]),
     ],
   },
@@ -384,7 +411,7 @@ export const CHAPTERS = [
 /** Who speaks that is not somewhere to be found (people.js has the rest). */
 export const VOICES = {
   gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team", psycho: "The man up there", suit: "Somebody in a suit",
-  teacher: "The teacher", falco: "Falco", jimmy: "Jimmy Kurosaki", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
+  teacher: "The teacher", falco: "Falco", jimmy: "Jimmy Kurosaki", tanaka: "Tanaka", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
 };
 /** Whoever comes to buy the ticket `short` of what it costs is not sent away. */
 export const lent = (short) => [

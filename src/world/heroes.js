@@ -374,9 +374,9 @@ export function poseAt(clock) {
 }
 
 /** Or somewhere else (`own`): { at, faces, moon: where the light comes from,
- *  edge: { at, hex }, has, not, turns: what of poseAt is held otherwise }. */
+ *  edge: { at, hex }, drinks: false if he has nothing in his hand, has, not, turns: what of poseAt is held otherwise }. */
 export function createHeroes(scene, shared, { reduced = false, page = false, own = null } = {}) {
-  const geometry = heroesModel();
+  const geometry = heroesModel(own ?? {});
   const parts = Array.from({ length: PART_COUNT }, () => new THREE.Matrix4());
   const uniforms = {
     ...shared,

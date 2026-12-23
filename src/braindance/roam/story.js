@@ -267,6 +267,12 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     touch: (dt, who) => {
       for (const [kind, e] of heard) if (kind === "touch" && e.room === step.room && e.id === step.use) shut = true;
       heard.length = 0;
+      if (shut && bd.said && step.over) said(null);
+      else if (!shut && step.over && line < step.over.length && t > 1.5) speak(dt, step.over);
+      else if (step.over && line === step.over.length) {
+        said(null);
+        line += 1;
+      }
       return shut && !who.busy;
     },
     lift: (dt, who) => {

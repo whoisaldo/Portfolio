@@ -314,7 +314,7 @@ export function davidHead(m, K, p, [x, hy, hz]) {
   }
 }
 
-function david(m) {
+function david(m, drinks = true) {
   const x = D;
   // Dark loose trousers, a grey-teal panel on each thigh, a pale band at the
   // shin; they bunch in the lap, behind the knee and over the shoe.
@@ -376,7 +376,7 @@ function david(m) {
   // behind.
   const can = [x - 0.083, 0.298];
   const round = (deg, y, off) => [can[0] + Math.cos((deg * Math.PI) / 180) * (0.031 + off), y, can[1] + Math.sin((deg * Math.PI) / 180) * (0.031 + off)];
-  limb(m, K.CAN, P.foreDR, [[can[0], 0.194, can[1], 0.027], [can[0], 0.204, can[1], 0.031], [can[0], 0.31, can[1], 0.031], [can[0], 0.32, can[1], 0.026]], 20);
+  if (drinks) limb(m, K.CAN, P.foreDR, [[can[0], 0.194, can[1], 0.027], [can[0], 0.204, can[1], 0.031], [can[0], 0.31, can[1], 0.031], [can[0], 0.32, can[1], 0.026]], 20);
   limb(m, K.SKIN_D, P.foreDR, [[x - 0.139, 0.249, 0.252, 0.026, 0.024], [x - 0.131, 0.253, 0.285, 0.018, 0.037], [...round(168, 0.253, 0.012), 0.014, 0.034]], 14, true);
   fingers(m, K.SKIN_D, P.foreDR, 0.0104, [0.283, 0.263, 0.243, 0.224].map((y, i) => [round(176, y, 0.012), round(140 - i * 2, y + 0.001, 0.013), round(92 - i * 3, y - 0.001, 0.012), round(48 + i * 4, y - 0.004, 0.009)]));
   fingers(m, K.SKIN_D, P.foreDR, 0.0118, [[[x - 0.138, 0.268, 0.262], round(238, 0.285, 0.013), round(284, 0.295, 0.01)]]);
@@ -536,9 +536,9 @@ function liftHouse(m) {
   limb(m, K.WIRE, p, [[-1.3, -0.4, back - 0.04, 0.014], [-1.22, -1.6, back - 0.05, 0.014], [-1.34, -LIFT, back - 0.04, 0.014]], 4, true);
 }
 
-export function heroesModel() {
+export function heroesModel({ drinks = true } = {}) {
   const m = sheet();
-  david(m);
+  david(m, drinks);
   lucy(m);
   roof(m);
   liftHouse(m);

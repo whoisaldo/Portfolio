@@ -10,6 +10,10 @@
 //   wreck       fire, a ringing that goes, and what comes down out of the smoke
 //   yard        a lamp that hums, wind in the wires; after it, one's own ears
 //   end         water, sirens over it; and in his head, wind and nothing else
+//   studio      a wall of light that hums, two drones; and with the power out,
+//               water somewhere, and one screen
+//   reel        film going through a gate, a heart, and the pitch of all of it
+//               going down the further in one is
 //   totentanz   four bars of our own at 125 beats a minute, on the clock its
 //               lights keep (world/inside/totentanz-places.js), instead of
 //               the radio. M has it, like all music
@@ -24,7 +28,7 @@ const BEAT = 60 / BEATS;
 const LOOP = BAR * BEAT;
 const JOINTS = 0.62; // a second: the pillars going by (inside/ncart.js)
 // How much of the radio is left in each.
-const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0, yard: 0, end: 0 };
+const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0, yard: 0, end: 0, studio: 0, reel: 0 };
 
 function hiss(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, Math.round(ac.sampleRate * seconds), ac.sampleRate);
@@ -229,6 +233,27 @@ export function createRoomSounds(audio) {
     return { stop: () => s.stop(), g: g.gain, s: s.playbackRate, f: tone.frequency };
   };
 
+  /** Whatever goes in, with its top off. */
+  const through_ = (out, f = 900) => {
+    const tone = through(ac, "lowpass", f);
+    tone.connect(out);
+    return tone;
+  };
+  /** One note, falling: a drop, a beat of a heart. */
+  const blip = (out, from, to, dur, gain) => {
+    const t = ac.currentTime;
+    const o = ac.createOscillator();
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + dur * 0.5);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  };
+
   /** A room's own music, from its tape: `loop` seconds of it, the second time
    *  round, `gain` loud. Handed the city's clock it keeps to it. */
   const tape = (id, make, loop, gain, music) => {
@@ -422,6 +447,55 @@ export function createRoomSounds(audio) {
         o.connect(g).connect(out);
         o.start(now_);
         o.stop(now_ + 0.14);
+      } };
+    },
+    studio(out) {
+      const [wall, high, tube] = [hum("sawtooth", 100, 0.02, out), hum("square", 200, 0.006, out), hum("sine", 4180, 0.003, out)];
+      const live = ac.createGain();
+      live.connect(out);
+      const fans = [hum("sawtooth", 184, 0.02, through_(live)), hum("sawtooth", 197, 0.017, through_(live))];
+      const air = wash("bandpass", 900, 0.8, 0.05, live);
+      const room = wash("lowpass", 150, 0.6, 0.16, out);
+      const gun = wash("lowpass", 1500, 0.7, 0, out);
+      let t = 0;
+      let next = 1.4;
+      return { stops: [wall, high, tube, ...fans, air, room, gun], frame(dt, { wrong = 0, slowed: fires = 0 }) {
+        t += dt;
+        const now_ = ac.currentTime;
+        gun.g.setTargetAtTime(fires && (t * 11) % 1 < 0.4 ? 1.5 : 0, now_, 0.006);
+        for (const [o, f] of [[wall, 100], [high, 200], [tube, 4180]]) o.frequency.setTargetAtTime(wrong ? 1 : f, now_, 0.3);
+        live.gain.setTargetAtTime(wrong ? 0 : 0.7 + 0.3 * Math.sin(t * 1.1), now_, wrong ? 0.25 : 0.1);
+        fans[0].frequency.setTargetAtTime(wrong ? 20 : 184 + 9 * Math.sin(t * 1.7), now_, 0.1);
+        fans[1].frequency.setTargetAtTime(wrong ? 20 : 197 + 8 * Math.sin(t * 1.3 + 2), now_, 0.1);
+        // (Then a drop, and a drop; and what is still recording.)
+        if (!wrong || (next -= dt) > 0) return;
+        next = 1.1 + Math.random() * 1.7;
+        blip(out, Math.random() < 0.3 ? 1760 : 900 + 500 * Math.random(), Math.random() < 0.3 ? 1760 : 480, 0.09, 0.045);
+      } };
+    },
+    reel(out) {
+      const gate = wash("bandpass", 2300, 0.9, 0, out);
+      const hall = wash("lowpass", 170, 0.8, 0.24, out);
+      const drones = [[55, 0.05], [55.6, 0.05], [82.6, 0.028], [110.8, 0.018]].map(([f, g]) => [hum("sawtooth", f, g, through_(out, 420)), f]);
+      const cry = wash("bandpass", 700, 5, 0, out);
+      let t = 0;
+      let beat = 0;
+      return { stops: [gate, hall, cry, ...drones.map(([o]) => o)], frame(dt, { wrong: deep = 0 }) {
+        if (dt <= 0) return;
+        t += dt;
+        const now_ = ac.currentTime;
+        // Sixteen pictures a second through a gate; slower, and heavier.
+        const u = (t * (16 - 7 * deep)) % 1;
+        gate.g.setTargetAtTime(u < 0.3 ? 0.12 : 0.012, now_, 0.004);
+        gate.f.setTargetAtTime(2300 - 1300 * deep, now_, 0.1);
+        for (const [o, f] of drones) o.frequency.setTargetAtTime(f * (1 - 0.32 * deep) * (1 + 0.012 * deep * Math.sin(t * 5 + f)), now_, 0.2);
+        // Somebody, a long way behind it, the wrong way round: it swells and is cut.
+        const v = (t % 3.7) / 3.7;
+        cry.g.setTargetAtTime(v < 0.72 ? 0.5 * deep * (v / 0.72) ** 3 : 0, now_, v < 0.72 ? 0.05 : 0.006);
+        cry.f.setTargetAtTime(460 + 500 * v + 90 * Math.sin(t * 31), now_, 0.02);
+        const was = beat;
+        beat += dt * (1.1 + 1.5 * deep);
+        for (const at of [0, 0.28]) if (Math.floor(was - at) !== Math.floor(beat - at)) blip(out, at ? 58 : 72, 34, 0.22, (at ? 0.34 : 0.5) * (0.5 + 0.7 * deep));
       } };
     },
     // Nothing: and so, one's own breath.
