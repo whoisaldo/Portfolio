@@ -117,6 +117,12 @@ const SEES = 40; // metres it minds the other cars within,
 const BERTH = 1.25; // and what it leaves them, from its middle
 const LETS = 0.75; // of what its tyres turn it by, let go of: it goes on the way it is going
 const KEPT = 0.65; // of the speed its tyres would scrub off, held on the throttle
+// With a car in every way round at the speed it has, and a clean one a little
+// slower, it is slid wider open and scrubs that much off.
+const SLOWER = [0.85, 0.7, 0.55]; // of its speed
+const SCRUBS = 36; // m/s2
+const SPARES = [11.5, 0.45]; // but never to under this (m/s), or this share of what it was thrown at: a slide that crawls is no fun
+const WELL = 3; // m nearer its own kerb than the other, for its tail to be over there too
 // And on its tyres with the wheel hard over, the engine is eased, so that W
 // held all the way round a corner does not carry the car out of it.
 const EASED = 0.9;
@@ -404,8 +410,8 @@ export function createVehicle(nav) {
     return along * along + across * across < berth * berth;
   });
   // Whether (x, z), going `way`, is on its own side of the street: nearer the
-  // kerb to its right than the one to its left.
-  const ownSide = (x, z, way) => {
+  // kerb to its right than the one to its left, by `by` metres.
+  const ownSide = (x, z, way, by = 0) => {
     const kerb = (side) => {
       for (let w = 1.5; w < 16; w += 1) {
         const under = nav.floor(x + Math.cos(way) * w * side, z - Math.sin(way) * w * side, car.y, CAR, 0.8);
@@ -413,13 +419,13 @@ export function createVehicle(nav) {
       }
       return 16;
     };
-    return kerb(-1) <= kerb(1);
+    return kerb(-1) + by <= kerb(1);
   };
-  // The share of its bend to `side` (1 left) the S4 can take from here.
-  const bendTo = (side, speed) => {
+  // The bend to `side` (1 left) the S4 can take from here at `speed`, and how
+  // good it is.
+  const bendAt = (side, speed) => {
     const from = Math.atan2(vx, vz);
     const most = Math.min(BEND, PULL / speed);
-    lookAbout();
     const left = Math.PI / 2 - wrap(from - thrownAt) * side; // of the corner
     // How good the way round at `k` of it is: off the kerb it must be; best
     // is clear of the cars too and out on its own side, then clear of them,
@@ -444,7 +450,7 @@ export function createVehicle(nav) {
         const under = nav.floor(x, z, car.y, CAR, 0.8);
         if (under !== under || inCar(x, z, t)) return t;
       }
-      return round && ownSide(...place(round + 8 / speed)) ? 100 : 50;
+      return round && ownSide(...place(round + 8 / speed), WELL) ? 100 : 50;
     };
     let best = BENDS.at(-1);
     let most0 = -1;
@@ -453,7 +459,14 @@ export function createVehicle(nav) {
       if (is > most0) [best, most0] = [k, is];
       if (is === 100) break;
     }
-    return best * most;
+    return [best * most, most0];
+  };
+  // The one it takes, and whether it is to slow down for a better.
+  const bendTo = (side, speed) => {
+    lookAbout();
+    const [to, is] = bendAt(side, speed);
+    scrubs = is < 100 && SLOWER.some((k) => speed * k > Math.max(SPARES[0], thrownFrom * SPARES[1]) && bendAt(side, speed * k)[1] === 100);
+    return to;
   };
   // The corner asked for with the wheel to `side` (1 left): how many metres
   // on it fits from, braking till then, or -1 for none.
@@ -540,7 +553,9 @@ export function createVehicle(nav) {
   let spun = 0; // seconds since one was done, while the wheel is still held
   let sliding = false; // a slide is being steered round,
   let thrownAt = 0; // and the way it was going as it began
+  let thrownFrom = 0; // m/s
   let bend = 0; // rad/s a held slide comes round by
+  let scrubs = false; // and whether it is losing speed for it
 
   /**
    * One frame. `input`: throttle, brake (0..1 each), steer (-1 right .. 1
@@ -561,13 +576,13 @@ export function createVehicle(nav) {
     let offX = 0; // and out of whatever it touches
     let offZ = 0;
     if (speed0 > 6 && car.slip > 8 * DEG && (drifting || input.hand)) {
-      if (!sliding) thrownAt = Math.atan2(vx, vz);
+      if (!sliding) [thrownAt, thrownFrom] = [Math.atan2(vx, vz), speed0];
       sliding = true;
       const to = bendTo(Math.sign(car.slide), speed0);
       bend += (to - bend) * (1 - Math.exp(-dt * (to < bend ? 40 : 14)));
     } else {
       bend = 0;
-      sliding = false;
+      sliding = scrubs = false;
     }
     const over = input.throttle > 0.5 && !(input.brake > 0) && Math.abs(input.steer) > ASKS;
     const holds = over && !input.hand && !drifting && !about && car.v > 0 && car.slip < 10 * DEG;
@@ -728,6 +743,11 @@ export function createVehicle(nav) {
       if (held && v > 0) {
         const has = Math.hypot(v, slide);
         const k = has > 0.1 && has < had ? 1 + (KEPT * held * (had - has)) / has : 1;
+        v *= k;
+        slide *= k;
+      }
+      if (scrubs && into > 0.5) {
+        const k = 1 - (SCRUBS * h) / Math.max(speed, SLOWEST);
         v *= k;
         slide *= k;
       }
