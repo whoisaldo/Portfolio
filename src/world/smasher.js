@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
+import { HEATED, coreOf, heatTable } from "./body-heat.js";
 import { STROKES } from "./heroes.js";
 import { FACE, JOINT, K, KINDS, P, PARTS, SKULL, smasherModel } from "./smasher-model.js";
 import { SMASHER, STEPS } from "./smasher-places.js";
@@ -169,6 +170,7 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vHead;
   varying vec3 vWorld;
   varying vec3 vN;
+  ${heatTable(KINDS, coreOf)}
   const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
   const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][1])).join(", ")});
   const vec3 DAY[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][2])).join(", ")});
@@ -255,7 +257,7 @@ const FRAGMENT = /* glsl */ `
       }
     }
     col = cityFog(col, vWorld, glow);
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, ${HEATED});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

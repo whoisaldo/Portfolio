@@ -11,13 +11,19 @@
 // From in front they have their faces. They sit at their own depth, so they slide behind the
 // pillars as the camera swings, and the body is untouched. No draws.
 import * as THREE from "three";
+import { heatOf } from "./body-heat.js";
 import { pot } from "./cel-paint.js";
 
 const ink = (hex) => `vec3(${pot(hex).map((v) => v.toFixed(5)).join(", ")})`;
 
+const warm = (kind) => heatOf(kind).toFixed(2);
+
 /** In the car's own metres: x to its left, z to its nose. */
 export const RIDERS = /* glsl */ `
   uniform vec4 uRiders; // there or not, his lean, her hair's swing, the wheel's turn
+  // How warm what is painted here is, for the thermal layer, as body-heat.js
+  // has it for everybody else.
+  float ridersWarm = 0.0;
   float ridersBall(vec3 o, vec3 d, vec3 c, vec3 r) {
     vec3 p = (o - c) / r;
     vec3 q = d / r;
@@ -52,6 +58,10 @@ export const RIDERS = /* glsl */ `
     col = mix(col, ${ink("#0a0814")}, ridersIn(at.x - line * 0.5));
     col = mix(col, cloth, ridersIn(at.x + line));
     col = mix(col, ${ink("#0a0814")}, ridersIn(at.z - line * 0.5));
+    ridersWarm *= 1.0 - ridersIn(all - line * 2.2);
+    ridersWarm = mix(ridersWarm, ${warm("SKIN_D")}, ridersIn(at.y + line));
+    ridersWarm = mix(ridersWarm * (1.0 - ridersIn(at.x - line * 0.5)), ${warm("YELLOW")}, ridersIn(at.x + line));
+    ridersWarm = mix(ridersWarm * (1.0 - ridersIn(at.z - line * 0.5)), ${warm("HAIR_D")}, ridersIn(at.z + line));
     return mix(col, hair, ridersIn(at.z + line));
   }
   // Where the eye's line meets a head, from the head's middle; none: z -9.
@@ -83,6 +93,9 @@ export const RIDERS = /* glsl */ `
     face = mix(face, mix(${ink("#7d78b4")}, ${ink("#0a0814")}, hard), ridersIn(ridersLine(m, vec2(0.015, mix(0.0175, 0.0066, hard)), vec2(0.05, mix(0.0185, 0.0108, hard)), mix(0.0014, 0.0026, hard))));
     face = mix(face, ${ink("#0a0814")}, ridersIn(ridersLine(m, vec2(0.018, 0.4 * tall), vec2(0.049, 0.55 * tall), 0.0018)));
     face = mix(face, ${ink("#0a0814")}, ridersIn(ridersLine(m, vec2(0.0, -0.0625), vec2(0.013, mix(-0.0588, -0.0622, hard)), 0.0016)));
+    // (What is drawn on it cooler, or it would be a blank.)
+    vec3 grey = vec3(0.3, 0.6, 0.1);
+    ridersWarm = mix(ridersWarm, mix(0.42, 1.0, smoothstep(0.2, 0.6, dot(face, grey) / dot(dark, grey))), ridersIn(-in_face));
     return mix(col, face, ridersIn(-in_face));
   }
   // His collar stands open in front: the neck in the jaw's shade, the shirt.
@@ -165,6 +178,7 @@ export const RIDERS = /* glsl */ `
       col = ridersOpen(col, eye, d, lean);
       col = ridersFace(col, mine, 0.05, ${ink("#c08d76")}, ${ink("#6b4350")}, ${ink("#0a0814")}, ${ink("#5a3520")}, 0.0085);
     }
+    ridersWarm *= uRiders.x;
     return mix(glass, col, uRiders.x);
   }
 `;

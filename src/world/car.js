@@ -303,8 +303,10 @@ const CEL_CAR = /* glsl */ `
     cel = mix(cel, vec3(0.0238, 0.0243, 0.0263), max(step(vCelAt.y, 0.42) * step(1.85, abs(vCelAt.z)), step(n.y, -0.7) * step(vCelAt.y, 0.45)));
     cel = mix(cel, vec3(0.0186, 0.0177, 0.0185), step(vCelAt.y, 0.27) * step(1.85, abs(vCelAt.z)));
     outgoingLight = mix(cel, outgoingLight, garageInside);
+    ridersWarm *= 1.0 - garageInside;
   }
-  #include <opaque_fragment>`;
+  #include <opaque_fragment>
+  gl_FragColor.a = 1.0 - 0.5 * ridersWarm;`;
 
 function celCar(car, toCar, riders) {
   const materials = new Set();

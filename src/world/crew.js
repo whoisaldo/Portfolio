@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
+import { HEATED, heatTable } from "./body-heat.js";
 import { STROKES } from "./heroes.js";
 import { CORNER, CROSSING, GANG, PLAZA, STANDS, TURF } from "./crew-places.js";
 import { OFFICERS } from "./ncpd-places.js";
@@ -86,6 +87,7 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vN;
   varying vec2 vFold;
   flat varying int vPart;
+  ${heatTable(KINDS)}
   const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
   const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][1])).join(", ")});
   ${STROKES}
@@ -384,7 +386,7 @@ const FRAGMENT = /* glsl */ `
       col = mix(col, uNeon, in_(d) * (1.0 - smoothstep(0.16, 0.3, fwidth(d))));
     }
     col = cityFog(col, vWorld, glow);
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, ${HEATED});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

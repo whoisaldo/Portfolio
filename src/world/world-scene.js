@@ -36,6 +36,7 @@ import { createPlazaKoi } from "./plaza-koi.js";
 import { createNcart } from "./ncart.js";
 import { createMegabuilding } from "./megabuilding.js";
 import { createTrauma } from "./trauma.js";
+import { gpuIdle } from "./gpu-idle.js";
 import { createRoofBulbs } from "./roof-bulbs.js";
 import { createHeroes } from "./heroes.js";
 import { createCrew, createFaraday } from "./crew.js";
@@ -1945,6 +1946,11 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     } finally {
       for (const o of culled) o.frustumCulled = true;
     }
+    if (disposed) return;
+    // (A drive: the screens and the districts begin the moment this is over,
+    // and would each stand behind that draw with the page held. The film has
+    // its title to wait behind, and its own way of doing it.)
+    if (alwaysDirected) await gpuIdle(renderer.getContext(), { stop: () => disposed });
     if (disposed) return;
     warmed = true;
     // Warm plaza billboards off-thread in the background without blocking ready.
