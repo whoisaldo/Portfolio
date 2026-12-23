@@ -928,7 +928,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         struck(step, pose, slow, false);
         stride.ahead = larger(ahead, pushed.throttle - pushed.brake);
         stride.side = -larger(left, pushed.steer);
-        stride.run = held("ShiftLeft", "ShiftRight");
+        stride.run = held("ShiftLeft", "ShiftRight") && !rooms.now?.stroll;
         brawl.steer(stride);
         hands.steer(stride);
         feet.step(step, stride);

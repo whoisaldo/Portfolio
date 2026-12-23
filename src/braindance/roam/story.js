@@ -267,11 +267,17 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     touch: (dt, who) => {
       for (const [kind, e] of heard) if (kind === "touch" && e.room === step.room && e.id === step.use) shut = true;
       heard.length = 0;
-      if (shut && bd.said && step.over) said(null);
-      else if (!shut && step.over && line < step.over.length && t > 1.5) speak(dt, step.over);
-      else if (step.over && line === step.over.length) {
-        said(null);
-        line += 1;
+      // (What is said on the way: each when one has come so far, `past`; and one
+      // that has been overtaken gives way to the next.)
+      if (step.over) {
+        const z = who.room === step.room ? who.z - PLANS[step.room].at[2] : Infinity;
+        const due = step.past ? step.past.filter((v) => z < v).length : t > 1.5 ? step.over.length : 0;
+        if (clock > 0 && due > line + 1) {
+          clock = 0;
+          line = due - 1;
+        }
+        if (!shut && line < due) speak(dt, step.over);
+        else if (clock === 0 && bd.said) said(null);
       }
       return shut && !who.busy;
     },

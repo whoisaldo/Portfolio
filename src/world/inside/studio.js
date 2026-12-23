@@ -24,7 +24,7 @@ import { BREAKER, CHAIR, DORIO_AT, DRONES, JK_AT, LIGHT, LUCY_AT, STAIRS } from 
 const PAINT = {
   WALL: ["#5fa8bc", "#0e2036"], FLOOR: ["#4e94aa", "#0a1a2c"], CEIL: ["#2f6a86", "#081424"], BEAM: ["#6fb4c4", "#0c1a2e"], LIGHT: ["#ffffff", "#ffffff"], PANEL: ["#ffffff", "#ffffff"], CHAIR: ["#c4dce2", "#1e3650"], PAD: ["#2f5a74", "#0b1628"], STRAP: ["#e8ecdc", "#4a5a70"],
   SHELF: ["#3f6e84", "#0a1424"], CASES: ["#ffffff", "#ffffff"], STRIP: ["#ff2c40", "#ff2c40"], STEP: ["#7a86a0", "#1c1a34"], LIME: ["#d8ff2a", "#d8ff2a"], DESK: ["#7aa4b0", "#12243a"], SCREEN: ["#ffffff", "#ffffff"], KEYS: ["#a8c8d0", "#1c324a"], POSTER: ["#ffffff", "#ffffff"], BOX: ["#e0b43a", "#4a3a2c"], LEVER: ["#ff3a48", "#6a1628"],
-  CABLE: ["#22405a", "#070f1c"], TAPE: ["#ffffff", "#ffffff"], DOOR: ["#ffffff", "#ffffff"], HULL: ["#8fa0a4", "#1c2836"], EYE: ["#ff2430", "#ff2430"], BEAMER: ["#ff3a48", "#ff3a48"], ROTOR: ["#0c1622", "#0c1622"], WREATH: ["#4a6e86", "#101e30"], LENS: ["#9ff4ff", "#9ff4ff"], CRATE: ["#7a6a5c", "#241e2c"], FACE: ["#ffffff", "#ffffff"], SHOT: ["#fff2b0", "#fff2b0"],
+  CABLE: ["#22405a", "#070f1c"], TAPE: ["#ffffff", "#ffffff"], DOOR: ["#ffffff", "#ffffff"], HULL: ["#8fa0a4", "#1c2836"], EYE: ["#ff2430", "#ff2430"], BEAMER: ["#ff3a48", "#ff3a48"], ROTOR: ["#0c1622", "#0c1622"], WREATH: ["#4a6e86", "#101e30"], LENS: ["#9ff4ff", "#9ff4ff"], CRATE: ["#7a6a5c", "#241e2c"], FACE: ["#ffffff", "#ffffff"], SHOT: ["#fff2b0", "#fff2b0"], HIT: ["#fff2b0", "#fff2b0"],
 };
 const CUTS = { runners: [0, 0, 180, 260], death: [180, 0, 180, 260], alive: [360, 0, 150, 226], tape: [0, 262, 180, 252] };
 const f = (v) => v.toFixed(4);
@@ -243,6 +243,24 @@ const GLSL = (at) => /* glsl */ `
     glow = 1.0;
     float n_ = floor(uClock * 24.0);
     if (uFire < 0.5 || mod(n_, 3.0) > 1.0 || (p.y > 0.0 && step(0.62, fract(p.y * 0.4 - hash12(vec2(n_, 2.0)))) < 0.5)) discard;
+  } else if (k == ${K.HIT}) {
+    // One or another of them, a drawing long; and the hole it leaves.
+    own = true;
+    glow = 1.0;
+    bool up_ = p.x > 150.0;
+    float i_ = floor((p.x - (up_ ? 200.0 : 0.0)) / 4.0 + 0.5);
+    vec2 q = vec2(p.x - (up_ ? 200.0 : 0.0) - i_ * 4.0, p.y);
+    float n_ = floor(uClock * 12.0);
+    bool now_ = uFire > 0.5 && hash12(vec2(n_, i_ + 3.0)) > 0.66;
+    float a_ = atan(q.y, q.x);
+    float ray = 0.34 + 0.62 * pow(abs(sin(a_ * 3.5 + i_ + n_)), 3.0) * hash12(vec2(floor(a_ * 2.3), n_));
+    float d_ = length(q) - ray;
+    if (now_ && d_ < 0.0) lit = mix(${ink("#ff8a2a")}, ${ink("#fffbe0")}, in_(d_ + 0.16));
+    else if (!up_ && uShots > 0.5 && hash12(vec2(i_, 9.0)) < uShots * 0.3) {
+      float r_ = length(q) + 0.08 * noise(q * 6.0 + i_);
+      if (r_ > 0.3) discard;
+      lit = mix(${ink("#3a5a70")}, ${ink("#04070e")}, in_(r_ - 0.17));
+    } else discard;
   } else if (k == ${K.ROTOR}) {
     own = true;
     float r = length(p);
@@ -300,14 +318,14 @@ const GLSL = (at) => /* glsl */ `
 
 export function createStudio(scene, shared, { at, reduced = false }) {
   const here = ([x, y, z]) => [at[0] + x, at[1] + y, at[2] + z];
-  const [uClock, uPower, uDark, uAim, uFire] = [{ value: 0 }, { value: 1 }, { value: 0 }, { value: 1 }, { value: 0 }];
+  const [uClock, uPower, uDark, uAim, uFire, uShots] = [{ value: 0 }, { value: 1 }, { value: 0 }, { value: 1 }, { value: 0 }, { value: 0 }];
   const uSheet = { value: new THREE.CanvasTexture(posters()) };
   uSheet.value.anisotropy = 4;
   const uReel = { value: null };
   const uJk = { value: new THREE.Vector2() };
-  const uniforms = { ...shared, uSheet, uReel, uClock, uPower, uAim, uFire, uJk };
+  const uniforms = { ...shared, uSheet, uReel, uClock, uPower, uAim, uFire, uShots, uJk };
   const reel = reelOf(uReel);
-  const material = roomPaint({ name: "studio", kinds: KINDS, paint: PAINT, uniforms, glsl: GLSL(at), head: `uniform float uPower; uniform float uAim; uniform float uFire; uniform vec2 uJk; ${reel.glsl}`, lamps: [] });
+  const material = roomPaint({ name: "studio", kinds: KINDS, paint: PAINT, uniforms, glsl: GLSL(at), head: `uniform float uPower; uniform float uAim; uniform float uFire; uniform float uShots; uniform vec2 uJk; ${reel.glsl}`, lamps: [] });
   material.fragmentShader = material.fragmentShader.replace("col = cityFog(col, vWorld, glow);", "");
   material.side = THREE.DoubleSide;
   const [room, wreath, one, two] = Array.from({ length: 4 }, () => new THREE.Mesh(standIn(FACES), material));
@@ -424,9 +442,10 @@ export function createStudio(scene, shared, { at, reduced = false }) {
       const dt = before === null || !is ? 0 : Math.min(Math.max(now - before, 0), 0.1);
       before = is ? now : null;
       out = pulled ? out + dt : 0;
-      // (Three seconds to see where it is; then half a second out of every two.)
+      // (Two seconds to see where it is; then half a second out of every two.)
       seen_ = wants === "breaker" && !pulled ? seen_ + dt : 0;
-      uFire.value = seen_ > 3 && seen_ % 2.1 < 0.55 ? 1 : 0;
+      uFire.value = seen_ > 2.1 && seen_ % 2.1 < 0.6 ? 1 : 0;
+      uShots.value = wants === "breaker" ? Math.floor(seen_ / 2.1) : pulled ? uShots.value : 0;
       const strapped = wants === "chair";
       const held = strapped || wants === "wakes";
       room.visible = one.visible = two.visible = seen;
@@ -463,7 +482,7 @@ export function createStudio(scene, shared, { at, reduced = false }) {
         david.update();
       }
       for (const [i, d] of drones.entries()) {
-        const [ux, uy, uz] = d.up;
+        const [ux, uy, uz] = (wants === "breaker" || pulled) && d.bars ? d.bars : d.up; // (one of them bars the way)
         const [dx, dy, dz] = d.down;
         if (!pulled) {
           d.y = uy;

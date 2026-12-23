@@ -10,7 +10,7 @@
 // is to take hold of: where, from how near, what E does, and what is said.
 // `shots`: how whoever talks in there is seen, `who` null for all of it. A room
 // with no `door` of its own is gone into `from` another, by one of its uses.
-// `when`: who is only there in some of the story's chapters, and which (from 0:
+// `stroll`: there is no running in there. `when`: who is only there in some of the story's chapters, and which (from 0:
 // test/rooms.test.mjs holds them to what the script has them say there).
 import { BAR, BOOTHS, EMMERICK_AT, FOLK, ROGUE_AT, ROOM, STEP, STOOLS, STOOL_Z, TANK } from "./afterlife-places.js";
 import { BED, CHAIR, DESK, KITCHEN, LEDGE, LUCY_THERE, ROOM as LOFT, TABLE } from "./lucy-flat-places.js";
@@ -426,7 +426,7 @@ export const STUDIO = {
 
 /** What the wreath plays: a hall as long as David's life so far. */
 export const REEL_ = {
-  id: "reel", title: "EDIT 33", quiet: true, at: [1400, 0, 4200], door: null, from: null,
+  id: "reel", title: "EDIT 33", quiet: true, stroll: true, at: [1400, 0, 4200], door: null, from: null,
   spawn: { at: [0, 0, 2.6], yaw: Math.PI },
   exit: null,
   floors: [{ x0: -REEL.x, x1: REEL.x, z0: REEL.z0, z1: REEL.z1, y: 0 }],

@@ -17,7 +17,10 @@ export const JK_AT = { before: { at: [0, 0, 0.72], faces: Math.PI }, beside: { a
 export const LUCY_AT = { chair: { at: [-0.62, 0, -0.42], faces: Math.PI - 0.55 }, after: { at: [-1.7, 0, -0.5], faces: 0.9 }, stairs: { at: [3.6, 0, 1.0], faces: 1.5 } };
 export const DORIO_AT = { at: [5.45, stairAt(-2.5), -2.5], faces: 0 };
 /** Two of Militech's, up; and where they come down. */
-export const DRONES = [{ up: [-2.7, 2.75, 1.5], down: [-2.5, 0.2, 2.3], roll: 0.5 }, { up: [2.75, 2.95, 0.7], down: [2.6, 0.2, 1.5], roll: -2.4 }];
+export const DRONES = [{ up: [-2.7, 2.75, 1.5], down: [-2.5, 0.2, 2.3], roll: 0.5 }, { up: [2.75, 2.95, 0.7], bars: [3.55, 2.2, 3.5], down: [2.6, 0.2, 1.5], roll: -2.4 }];
+/** Where their shots land, if one is slow: [x, y, z], on the floor (y 0) before
+ *  whoever goes for the breaker, and on the wall round it. */
+export const HITS_ = [[2.3, 0, 0.5], [2.75, 0, 1.0], [2.5, 0, 1.7], [3.15, 0, 1.9], [3.5, 0, 2.6], [4.0, 0, 3.0], [3.9, 0, 3.9], [4.6, 0, 4.2], [5.7, 1.05, 6], [5.95, 1.7, 6], [5.62, 2.25, 6], [6.2, 2.0, 6], [4.62, 2.5, 6], [6.35, 1.2, 6]];
 
 /** The reel: its frames, one after another down the hall, left and right of the
  *  way; `pic`, which of reel.webp's twelve (four across). */

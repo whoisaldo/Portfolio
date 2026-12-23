@@ -13,7 +13,8 @@
 //          (brawl.js)
 //   use    E, at a place: `what` it does
 //   enter  in at a room's door (`auto`: it is where one wakes up); `touch`
-//          something in it (`over`: what is said meanwhile); `leave` it
+//          something in it (`over`: what is said meanwhile, `past`: how far in,
+//          for each of it); `leave` it
 //   lift   `count` chips, off whoever sleeps in a `room`; it `pays`
 //   boost  the Sandevistan, on for so many seconds
 //   shop   the workshop's counter, opened
@@ -271,8 +272,8 @@ export const CHAPTERS = [
       { ...touch("reel", "end", "Walk. It only plays forwards"), ...over(
         ["jimmy", "Home. I always start them at home. It makes the rest worth more."],
         ["jimmy", "The crash! I would not cut one frame of the crash."],
-        ["jimmy", "The girl on the train. The crew. The funny one. You see where this is going?"],
-        ["jimmy", "It goes where all of them go. Keep walking."]) },
+        ["jimmy", "The girl. The crew. The funny one! You see where this goes?"],
+        ["jimmy", "It goes where all of them go."]), past: [2, -7.5, -16.5, -25] },
       { ...within("reel",
         ["david", "That's me."],
         ["jimmy", "That is the last shot. I do not have it yet. You will not make me wait long."]), use: "self" },

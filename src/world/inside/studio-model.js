@@ -2,9 +2,9 @@
 // drones that mind it: the chair with its straps, two arms with a panel of light
 // on each, the wall of light, the shelves, a desk of screens, the stairs.
 import { build } from "./kit.js";
-import { BREAKER, CHAIR, DESK, HALL, LIGHT, STAIRS, TAPE } from "./studio-places.js";
+import { BREAKER, CHAIR, DESK, HALL, HITS_, LIGHT, STAIRS, TAPE } from "./studio-places.js";
 
-export const KINDS = ["WALL", "FLOOR", "CEIL", "BEAM", "LIGHT", "PANEL", "CHAIR", "PAD", "STRAP", "SHELF", "CASES", "STRIP", "STEP", "LIME", "DESK", "SCREEN", "KEYS", "POSTER", "BOX", "LEVER", "CABLE", "TAPE", "DOOR", "HULL", "EYE", "BEAMER", "ROTOR", "WREATH", "LENS", "CRATE", "FACE", "SHOT"];
+export const KINDS = ["WALL", "FLOOR", "CEIL", "BEAM", "LIGHT", "PANEL", "CHAIR", "PAD", "STRAP", "SHELF", "CASES", "STRIP", "STEP", "LIME", "DESK", "SCREEN", "KEYS", "POSTER", "BOX", "LEVER", "CABLE", "TAPE", "DOOR", "HULL", "EYE", "BEAMER", "ROTOR", "WREATH", "LENS", "CRATE", "FACE", "SHOT", "HIT"];
 export const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 const roll = (i) => { const s = Math.sin(i * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
 
@@ -133,6 +133,16 @@ export function* studioModel(at, cutOf) {
   m.tube([[bx - 0.14, by + 0.055, bz - 0.38], [bx + 0.14, by + 0.055, bz - 0.38]], 0.036, K.LEVER, 10);
   for (let i = 0; i < 6; i++) m.tube([[bx - 0.25 + i * 0.1, by - 0.5, bz - 0.1], [bx - 0.25 + i * 0.1, 0.3, bz - 0.12], [bx - 0.4 + i * 0.06, 0.04, bz - 0.4 - i * 0.07], [2.6 - i * 0.1, 0.03, 3.4 - i * 0.05], [0.8 + i * 0.07, 0.03, 0.8 + 0.3 * Math.sin(i)], [0.35 - i * 0.09, 0.04, cz + 0.2]], 0.024 + 0.008 * (i % 3), K.CABLE, 6);
   for (let i = 0; i < 4; i++) m.tube([[bx - 0.2 + i * 0.13, by + 0.5, bz - 0.08], [bx - 0.2 + i * 0.13, H, bz - 0.08]], 0.03, K.CABLE, 6);
+  HITS_.forEach(([x, y, z], i) => {
+    const r = 0.34;
+    const t = [[i * 4 - 1, -1], [i * 4 + 1, -1], [i * 4 + 1, 1], [i * 4 - 1, 1]];
+    if (y) m.quad([[x + r, y - r, z - 0.015], [x - r, y - r, z - 0.015], [x - r, y + r, z - 0.015], [x + r, y + r, z - 0.015]], K.HIT, t);
+    else {
+      m.quad([[x - r * 0.6, 0.012, z + r * 0.6], [x + r * 0.6, 0.012, z + r * 0.6], [x + r * 0.6, 0.012, z - r * 0.6], [x - r * 0.6, 0.012, z - r * 0.6]], K.HIT, t);
+      // (On the floor it stands up as well: what comes off it.)
+      m.quad([[x - r, -0.12, z], [x + r, -0.12, z], [x + r, 0.9, z], [x - r, 0.9, z]], K.HIT, [[i * 4 + 200 - 1, -0.3], [i * 4 + 200 + 1, -0.3], [i * 4 + 200 + 1, 1.4], [i * 4 + 200 - 1, 1.4]]);
+    }
+  });
   for (const [name, [wall, u, y, w, h]] of Object.entries(POSTERS)) {
     const t = cutOf(name);
     if (wall === "e") m.face([[X - 0.02, y - h / 2, u - w / 2], [X - 0.02, y - h / 2, u + w / 2], [X - 0.02, y + h / 2, u + w / 2], [X - 0.02, y + h / 2, u - w / 2]], K.POSTER, t);
