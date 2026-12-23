@@ -321,6 +321,7 @@ export function createWorks(scene, shared, { reduced = false } = {}) {
   }
   return {
     meshes,
+    casts: [solid.geometry], // (in the sun: daylight.js)
     update(here = true) {
       const near = here && seenFrom(shared.uCam.value.x, shared.uCam.value.z);
       for (const mesh of meshes) mesh.visible = near;

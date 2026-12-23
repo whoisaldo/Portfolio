@@ -1,6 +1,6 @@
 // src/braindance/roam/people.js: everybody and everywhere there is to find in
 // free roam, in the order the guide takes a player round them: up the avenue
-// to Maine's crew, across to Faraday, up to Arasaka's court, on to David's
+// to Maine's crew, across to Faraday, through Kabuki Market to Arasaka's court, on to David's
 // block, down the boulevard to Arasaka Academy and Kang Tao, over to Afterlife and the workshop, back by D at the crossing,
 // across to Maelstrom under the end of the deck, and the roof.
 //
@@ -39,6 +39,15 @@ export const STOPS = [
     shots: [
       { who: null, at: [fx + 0.1, 1.5, fz + 8.4], to: [fx + 1.2, 2.0, fz - 1.1], fov: 48, for: 1.4 },
       { who: "faraday", at: [fx - 0.15, 1.72, fz + 1.35], to: [fx, 1.72, fz], fov: 28, for: 2.2 },
+    ],
+  },
+  {
+    id: "kabuki", title: "Kabuki Market", where: "Over the avenue, before Arasaka's court",
+    at: [0, -346], high: 25.5, drop: [1.85, -290], reach: [26, 15], place: true,
+    cast: [],
+    shots: [
+      { who: null, title: ["Kabuki Market", "Open twenty-four hours. Ask no questions"], at: [4.6, 1.5, -322.5], to: [-0.6, 9.6, -346], fov: 66, for: 2.6 },
+      { who: null, title: ["Kabuki Market", "Open twenty-four hours. Ask no questions"], at: [-9.7, 1.65, -342.6], to: [-13.4, 1.85, -338.6], fov: 58, for: 2.2 },
     ],
   },
   {

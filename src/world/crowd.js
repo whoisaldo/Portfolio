@@ -68,6 +68,7 @@ import { NCPD_SOLIDS } from "./ncpd-places.js";
 import { WORKS_SOLIDS } from "./works-places.js";
 import { ACADEMY_SOLIDS } from "./academy-places.js";
 import { KANG_TAO_SOLIDS } from "./kang-tao-places.js";
+import { KABUKI_SOLIDS, inMarket } from "./kabuki-places.js";
 
 const RIMS = ["#27dcf2", "#ff2e88", "#eceae4", "#fcee0a"];
 // The top of every pavement (the builder's PAVE_Y).
@@ -643,6 +644,7 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
   for (const list of [ahead, standers]) {
     for (let i = 0; i + 4 < list.length; i += 5) {
       if (phone && hashAt(list[i], list[i + 2], 3) & 1) continue;
+      if (cel && inMarket(list[i], list[i + 2])) continue; // (a stall is there)
       spots.push({ x: list[i], y: list[i + 1], z: list[i + 2], yaw: list[i + 3], pose: Math.min(POSES.length - 1, Math.max(0, Math.round(list[i + 4]))) });
     }
   }
@@ -2757,7 +2759,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     const { data, count, rows, paves } = people;
     const solid = [...furniture];
     // (Maine's crew and the police, who are drawn elsewhere: crew.js.)
-    if (cel) for (const { min, max } of [...CREW_SOLIDS, KEPT_CLEAR, ...NCPD_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS]) solid.push({ x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, cos: 1, sin: 0, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2 });
+    if (cel) for (const { min, max } of [...CREW_SOLIDS, KEPT_CLEAR, ...NCPD_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS, ...KABUKI_SOLIDS]) solid.push({ x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, cos: 1, sin: 0, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2 });
     for (let i = 0; i < Math.min(count, people.standing); i++) if (data[i * STRIDE + 10] > -0.5) solid.push({ x: data[i * STRIDE], z: data[i * STRIDE + 1], cos: 1, sin: 0, hx: 0.2, hz: 0.2 });
     base.uLanes.value?.dispose();
     const texels = layLanes(paves, rows + 1, solid);

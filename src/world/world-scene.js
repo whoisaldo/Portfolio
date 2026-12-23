@@ -45,6 +45,7 @@ import { createMaelstrom } from "./maelstrom.js";
 import { createWorks } from "./works.js";
 import { createAcademy } from "./academy.js";
 import { createKangTao } from "./kang-tao.js";
+import { createKabuki } from "./kabuki.js";
 import { createTakeover } from "./takeover.js";
 import { createBikers } from "./bikers.js";
 import { driveBikes, driveCar as filmCar, driveLens, driveShot, driveWorld, fallCast, fallLens, falling, roofLens } from "./intro-drive.js";
@@ -339,6 +340,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let works = null;
   let academy = null;
   let kangTao = null;
+  let kabuki = null;
   let takeover = null;
   let ncpd = null;
   let arasaka = null;
@@ -552,6 +554,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (tier === "high" && cel) academy = createAcademy(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // Kang Tao's tower, at the far end of it.
     if (tier === "high" && cel) kangTao = createKangTao(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // Kabuki Market, over the avenue between the crew's corner and the court.
+    if (tier === "high" && cel) kabuki = createKabuki(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // The NCPD, at the foot of Arasaka's court.
     if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And Arasaka's name over the court's doors, and the tower's face.
@@ -1150,7 +1154,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let litPacks = -1;
   let lightsOut = false;
   const lightUp = () => {
-    daylight.update(city.root, performance.now() / 1000, packsIn.length);
+    daylight.update(city.root, performance.now() / 1000, packsIn.length, () => [kabuki, works].flatMap((piece) => piece?.casts ?? []));
     const { x: day, y: dusk } = shared.uSun.value;
     post.bloom.intensity = 0.55 * (1 - 0.8 * day - 0.45 * dusk);
     post.bloom.luminanceMaterial.threshold = 0.9 + 0.3 * day + 0.2 * dusk;
@@ -1218,6 +1222,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // (Not in the recording: its cameras were set before the school was.)
     academy?.update(packsIn.includes("corpo") && directed?.free !== false);
     kangTao?.update(packsIn.includes("corpo") && packsIn.includes("afterlife") && directed?.free !== false);
+    // (Nor in the film, which goes up that street.)
+    kabuki?.update(packsIn.includes("canyon") && !filming && directed?.free !== false);
     // (Once the court they stand in is: before that it is a hole.)
     ncpd?.update(packsIn.includes("canyon"));
     arasaka?.update(packsIn.includes("canyon"));
@@ -3212,6 +3218,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     works?.dispose();
     academy?.dispose();
     kangTao?.dispose();
+    kabuki?.dispose();
     clearTimeout(sending);
     ncpd?.dispose();
     arasaka?.dispose();

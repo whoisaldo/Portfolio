@@ -62,7 +62,11 @@ export function createDaylight(renderer, shared, bounds, { reduced = false, size
     // (Half a metre nearer the sun than it is, or a road shades itself.)
     shared.uShadeFrom.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5 - 0.55 / (camera.far - camera.near), 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
   };
-  const bake = (root, sun) => {
+  // (What stands in the street and was built here, not in the kit: whole.)
+  const street = new THREE.Scene();
+  const whole = new THREE.ShaderMaterial({ colorWrite: false, side: THREE.DoubleSide, vertexShader: "void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }", fragmentShader: "void main() { gl_FragColor = vec4(0.0); }" });
+  street.overrideMaterial = whole;
+  const bake = (root, sun, others) => {
     if (!target) {
       const depth = new THREE.DepthTexture(size[0], size[1], THREE.UnsignedShortType);
       depth.minFilter = depth.magFilter = THREE.NearestFilter;
@@ -105,6 +109,18 @@ export function createDaylight(renderer, shared, bounds, { reduced = false, size
       renderer.setRenderTarget(target);
       renderer.clear(true, true, false);
       renderer.render(stage, camera);
+      if (others.length) {
+        const autoClear = renderer.autoClear;
+        renderer.autoClear = false;
+        for (const geometry of others) {
+          const mesh = new THREE.Mesh(geometry, whole);
+          mesh.frustumCulled = false;
+          street.add(mesh);
+        }
+        renderer.render(street, camera);
+        street.clear();
+        renderer.autoClear = autoClear;
+      }
     } finally {
       renderer.setRenderTarget(before);
       parent?.add(root);
@@ -131,11 +147,14 @@ export function createDaylight(renderer, shared, bounds, { reduced = false, size
       began = now;
     },
     /** Once a frame, before anything is drawn. `built` is how many districts
-     *  the city under `root` has: one more, and its shadows are drawn again. */
-    update(root, now, built) {
-      if (name !== "night" && baked !== name + built) {
-        bake(root, name);
-        baked = name + built;
+     *  the city under `root` has: one more, and its shadows are drawn again;
+     *  and as `others()` has what else stands in its streets by now. */
+    update(root, now, built, others = () => []) {
+      if (name !== "night") {
+        const cast = others();
+        const is = `${name}${built}/${cast.length}`;
+        if (baked !== is) bake(root, name, cast);
+        baked = is;
       }
       if (began < 0) return;
       const k = reduced ? 1 : changed(now - began);
@@ -146,6 +165,7 @@ export function createDaylight(renderer, shared, bounds, { reduced = false, size
       target?.dispose();
       target?.depthTexture?.dispose();
       stage?.overrideMaterial.dispose();
+      whole.dispose();
     },
   };
 }

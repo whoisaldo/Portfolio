@@ -11,6 +11,7 @@ const NAMES = {
   "src/world/crew-model.js": ["Maine, Dorio, Rebecca, Kiwi and Pilar", "function maine(m)", "function dorio(m)", "function rebecca(m)", "function kiwi(m)", "function pilar(m)", "function faraday(m)", "D: long and thin", "function dee(m)"],
   "src/world/maelstrom-model.js": ["Maelstrom, before the Totentanz: Talia Yang", "function talia(m)"],
   "src/world/maelstrom.js": ["Maelstrom's turf: the Totentanz", '"TOTENTANZ"', '"MAELSTROM"', "export function createMaelstrom"],
+  "src/world/kabuki.js": ["Kabuki Market, Watson: the street market", "EdgeNet, Gun-O-Rama, KNJ's", "export function createKabuki"],
   "src/world/kang-tao.js": ["Kang Tao's tower, at the end of the corporate", "This is Kang Tao. This is intelligence.", "export function createKangTao"],
   "src/world/kang-tao-paint.js": ["康陶 Kang Tao as its mark has it"],
   "src/world/academy.js": ["Arasaka Academy, the school David Martinez goes to", "export function createAcademy"],
@@ -34,7 +35,7 @@ const NAMES = {
   "src/data/braindance.js": ['what: "Up to David and Lucy"'],
   "src/braindance/roam/words.js": ['capri: "Capri"', 'implant: "Sandevistan"', '"Sandevistan, held at the wheel'],
   "src/braindance/roam/roam.js": ['"Megabuilding H4"', '"Adam Smasher", "Arasaka'],
-  "src/braindance/roam/people.js": ["Maine's crew", '"Maine", "Runs the crew"', '"Dorio"', '"Rebecca"', '"Kiwi", "Netrunner"', '"Pilar"', '"Faraday", "The fixer"', '"Adam Smasher"', '"NCPD", "Night City Police Department"', '"David Martinez"', '"Lucy"', '"Megabuilding H4"', '"Afterlife"', '"D and Capri"', '"Talia Yang", "Maelstrom"', '"Totentanz"', '"Arasaka Academy"', '"D", "Out of 2078"', '"Capri", "A projection. D\'s"'],
+  "src/braindance/roam/people.js": ["Maine's crew", '"Maine", "Runs the crew"', '"Dorio"', '"Rebecca"', '"Kiwi", "Netrunner"', '"Pilar"', '"Faraday", "The fixer"', '"Adam Smasher"', '"NCPD", "Night City Police Department"', '"David Martinez"', '"Lucy"', '"Megabuilding H4"', '"Afterlife"', '"D and Capri"', '"Talia Yang", "Maelstrom"', '"Totentanz"', '"Arasaka Academy"', '"Kabuki Market"', '"D", "Out of 2078"', '"Capri", "A projection. D\'s"'],
   "src/world/ads.js": ['"NICOLA"', '"kiroshi", "nicola"'],
   "src/world/ncpd.js": ["the NCPD, the Night City Police Department", '["NIGHT CITY"', '["POLICE"', '["DEPARTMENT"', "export function createNcpd"],
   "src/world/ncpd-letters.js": ["NCPD, as the show letters it"],
@@ -45,7 +46,7 @@ const NAMES = {
   "src/world/arasaka.js": ['letter(c, "ARASAKA"', "export function createArasaka"],
   "src/data/world.js": ['"KIROSHI"', '"NICOLA"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
 };
-const HOOKS = ["createKangTao(scene", "createSmasher(scene", "createNcpd(scene", "createArasaka(scene", "createCrew(scene", "createFaraday(scene", "createCrossing(scene", "createMaelstrom(scene", "createAcademy(scene", "createTakeover(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
+const HOOKS = ["createKabuki(scene", "createKangTao(scene", "createSmasher(scene", "createNcpd(scene", "createArasaka(scene", "createCrew(scene", "createFaraday(scene", "createCrossing(scene", "createMaelstrom(scene", "createAcademy(scene", "createTakeover(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
 
 for (const [file, names] of Object.entries(NAMES)) {
   test(`${file} keeps its names`, async () => {

@@ -67,7 +67,8 @@ test("it is counted down as it is driven, and lost when left", () => {
 test("the guide goes on to whoever is not found yet, and stops when all are", () => {
   assert.equal(nextStop([]).id, "crew");
   assert.equal(nextStop(["crew"], "crew").id, "faraday");
-  assert.equal(nextStop(["faraday"], "faraday").id, "court");
+  assert.equal(nextStop(["faraday"], "faraday").id, "kabuki");
+  assert.equal(nextStop(["kabuki"], "kabuki").id, "court");
   assert.equal(nextStop(STOPS.slice(1).map((s) => s.id), "roof").id, "crew");
   assert.equal(nextStop(STOPS.map((s) => s.id)), null);
 });
