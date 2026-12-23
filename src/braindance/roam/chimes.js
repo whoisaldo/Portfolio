@@ -120,6 +120,18 @@ export function createChimes(audio) {
       for (const [f, g] of [[100, 0.24], [201, 0.12], [420, 0.05]]) tone(0.08, "sawtooth", f, 14, 1.7, g);
       for (const at of [0.62, 0.8]) { air(at, 1400, 130, 0.35, 0.9, "lowpass"); for (const f of [523, 811, 1290]) tone(at + 0.02, "square", f, f * 0.9, 0.16, 0.07); }
     },
+    // A piece of the ground, all at once.
+    slam: () => {
+      air(0, 700, 40, 0.9, 1.5, "lowpass");
+      air(0.01, 3400, 300, 0.22, 0.5);
+      tone(0, "sine", 96, 24, 0.7, 1.1);
+      for (let i = 0; i < 7; i++) air(0.16 + i * 0.07, 1300 - i * 90, 500, 0.05, 0.22);
+    },
+    // Nobody at the controls.
+    slips: () => {
+      for (let i = 0; i < 9; i++) tone(i * 0.07, "square", 1900 / (i + 1), 90, 0.06, 0.16);
+      tone(0, "sine", 240, 40, 1.6, 0.6);
+    },
     // One, and then nothing at all.
     shot: () => {
       air(0, 5200, 60, 1.3, 1.3, "lowpass");

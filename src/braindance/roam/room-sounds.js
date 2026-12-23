@@ -14,6 +14,9 @@
 //               water somewhere, and one screen
 //   reel        film going through a gate, a heart, and the pitch of all of it
 //               going down the further in one is
+//   truck       what goes into it, along the walls and up; it knows one is near
+//   badlands    wind and fire, guns while there are any; under it the pull, and
+//               his own heart the worse he is
 //   totentanz   four bars of our own at 125 beats a minute, on the clock its
 //               lights keep (world/inside/totentanz-places.js), instead of
 //               the radio. M has it, like all music
@@ -28,7 +31,7 @@ const BEAT = 60 / BEATS;
 const LOOP = BAR * BEAT;
 const JOINTS = 0.62; // a second: the pillars going by (inside/ncart.js)
 // How much of the radio is left in each.
-const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0, yard: 0, end: 0, studio: 0, reel: 0 };
+const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0, yard: 0, end: 0, studio: 0, reel: 0, truck: 0, badlands: 0 };
 
 function hiss(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, Math.round(ac.sampleRate * seconds), ac.sampleRate);
@@ -496,6 +499,47 @@ export function createRoomSounds(audio) {
         const was = beat;
         beat += dt * (1.1 + 1.5 * deep);
         for (const at of [0, 0.28]) if (Math.floor(was - at) !== Math.floor(beat - at)) blip(out, at ? 58 : 72, 34, 0.22, (at ? 0.34 : 0.5) * (0.5 + 0.7 * deep));
+      } };
+    },
+    truck(out) {
+      const low = [hum("sawtooth", 50, 0.05, through_(out, 240)), hum("sawtooth", 50.4, 0.04, through_(out, 240))];
+      const high = hum("triangle", 1244, 0.004, out);
+      const room = wash("lowpass", 160, 0.7, 0.2, out);
+      const arc = wash("highpass", 2600, 0.7, 0, out);
+      let t = 0;
+      return { stops: [...low, high, room, arc], frame(dt, { slowed: near = 0 }) {
+        t += dt;
+        const now_ = ac.currentTime;
+        for (const [i, o] of low.entries()) o.frequency.setTargetAtTime(50 + i * 0.4 + 14 * near, now_, 0.2);
+        high.frequency.setTargetAtTime(1244 + 620 * near + 8 * Math.sin(t * 9), now_, 0.1);
+        // (It spits: a few at a time, and then none.)
+        arc.g.setTargetAtTime(Math.sin(t * 1.9) > 0.55 && (t * 23) % 1 < 0.35 ? 0.03 + 0.09 * near : 0, now_, 0.004);
+      } };
+    },
+    badlands(out) {
+      const wind = wash("bandpass", 380, 0.6, 0.12, out);
+      const fire = wash("bandpass", 900, 0.7, 0.03, out);
+      const guns = wash("lowpass", 1700, 0.8, 0, out);
+      const pull = ac.createGain();
+      pull.gain.value = 0;
+      pull.connect(out);
+      const lift = [hum("sine", 44, 0.7, pull), hum("sawtooth", 66, 0.16, through_(pull, 420))];
+      let t = 0;
+      let beat = 0;
+      return { stops: [wind, fire, guns, ...lift], frame(dt, { slowed: charge = 0, wrong: gone = 0, many = 0 }) {
+        if (dt <= 0) return;
+        t += dt;
+        const now_ = ac.currentTime;
+        wind.g.setTargetAtTime(0.09 + 0.06 * Math.sin(t * 0.5) * Math.sin(t * 0.21), now_, 0.3);
+        fire.g.setTargetAtTime(0.02 + 0.03 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 3.1)), now_, 0.05);
+        pull.gain.setTargetAtTime(charge > 0 ? 0.12 + 0.5 * charge : 0, now_, charge > 0 ? 0.05 : 0.02);
+        lift[0].frequency.setTargetAtTime(44 + 70 * charge, now_, 0.04);
+        lift[1].frequency.setTargetAtTime(66 + 130 * charge, now_, 0.04);
+        // (As many of them as are shooting: no two rounds together.)
+        guns.g.setTargetAtTime(many > 0 && Math.sin(t * 61) + Math.sin(t * 47.3) > 1.1 - 0.22 * Math.min(many, 6) ? 0.16 + 0.07 * Math.min(many, 6) : 0, now_, 0.005);
+        const was = beat;
+        beat += dt * (1.2 + 1.3 * gone);
+        if (gone > 0.15) for (const at of [0, 0.28]) if (Math.floor(was - at) !== Math.floor(beat - at)) blip(out, at ? 58 : 72, 34, 0.22, 0.6 * gone);
       } };
     },
     // Nothing: and so, one's own breath.

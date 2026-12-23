@@ -65,7 +65,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
   let busy = false; // a gig was on a frame ago
   let room = null; // the one the player was in a frame ago
   const heard = [];
-  const off = [on("gig", (e) => heard.push(["gig", e])), on("touch", (e) => heard.push(["touch", e])), on("brawl", (e) => heard.push(["brawl", e]))];
+  const off = [on("gig", (e) => heard.push(["gig", e])), on("touch", (e) => heard.push(["touch", e])), on("brawl", (e) => heard.push(["brawl", e])), on("crush", (e) => heard.push(["crush", e]))];
 
   const save = (patch) => keep({ story: { ...bd.story, ...patch } });
   const chapter = () => CHAPTERS[bd.story.chapter] ?? null;
@@ -83,7 +83,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
         return { stop: null, at: [x, z], high: y + 0.4, own: true };
       }
       if (s.do === "enter") return { stop: stopOf(door.stop), at: door.at, high: 3.4, own: true };
-      if (s.do === "fight" || s.do === "lift") return { stop: null, at: [PLANS[s.room].at[0], PLANS[s.room].at[2]], high: floor + 1.7, own: true };
+      if (["fight", "lift", "crush"].includes(s.do)) return { stop: null, at: [PLANS[s.room].at[0], PLANS[s.room].at[2]], high: floor + 1.7, own: true };
       const at = inRoom(s.room, s.do === "touch" ? uses.find((u) => u.id === s.use).at : [exit.at[0], 1.7, exit.at[1]]);
       return { stop: null, at: [at[0], at[2]], high: at[1] + (s.do === "touch" ? 0.3 : 0.2) + floor, own: true };
     }
@@ -94,12 +94,12 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
   const task = (s) => {
     if (!s?.goal) return set({ task: null });
     const p = s.do === "gig" ? { stop: stopOf(gigOf(s.id).stop) } : placeOf(s);
-    set({ task: { goal: s.do === "lift" ? `${s.goal}: ${held} of ${s.count}` : s.goal, stop: p.stop?.id ?? null, face: s.face ?? null, key: `${bd.story.chapter}-${bd.story.step}`, hint: s.do === "lift" ? PLANS[s.room].hint : null } });
+    set({ task: { goal: s.count && s.do !== "fight" ? `${s.goal}: ${held} of ${s.count}` : s.goal, stop: p.stop?.id ?? null, face: s.face ?? null, key: `${bd.story.chapter}-${bd.story.step}`, hint: ["lift", "crush"].includes(s.do) ? PLANS[s.room].hint : null } });
   };
   const lead = () => {
     if (!step || detour) return;
     // (Out of the room first, if it is not in here.)
-    const p = !step.goal && step.do !== "gig" ? null : room && step.room !== room && PLANS[step.room]?.from !== room ? placeOf({ do: "leave", room }) : step.do === "gig" ? placeOf({ to: gigOf(step.id).stop }) : step.goal && step.do !== "lift" ? placeOf(step) : null;
+    const p = !step.goal && step.do !== "gig" ? null : room && step.room !== room && PLANS[step.room]?.from !== room ? placeOf({ do: "leave", room }) : step.do === "gig" ? placeOf({ to: gigOf(step.id).stop }) : step.goal && !["lift", "crush"].includes(step.do) ? placeOf(step) : null;
     if (!p?.at) return leads.none();
     if (p.stop && !step.at && !p.own) leads.choose(p.stop.id);
     else leads.mark(p.at, p.high);
@@ -293,6 +293,27 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       chimes.play("won");
       return true;
     },
+    // (The Cyberskeleton: all of them, down.)
+    crush: (dt, who) => {
+      if (who.busy || who.room !== step.room) return false;
+      if (!shut && !lost) act.heavy();
+      for (const [kind, e] of heard) if (kind === "crush") {
+        held = e.down;
+        shut ||= e.done;
+        if (!shut) task(step);
+      }
+      heard.length = 0;
+      const due = step.past.filter((n) => held >= n).length;
+      if (clock > 0 && due > line + 1) {
+        clock = 0;
+        line = due - 1;
+      }
+      if (line < due) speak(dt, step.over);
+      else if (clock === 0 && bd.said) said(null);
+      // (The last of the dust.)
+      if (shut) lost += dt;
+      return lost > 2.4;
+    },
     boost: (dt, who) => {
       if (who.fast) held += dt;
       return held >= step.for;
@@ -358,7 +379,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       // (Up on the roof: her door is under it, and leads there meanwhile.)
       if (bd.story.on && !detour && step?.up) return { up: true };
       if (bd.story.on && step?.do === "enter" && PLANS[step.room].from) return { room: PLANS[step.room].from, use: PLANS[PLANS[step.room].from].uses.find((u) => u.enter === step.room).id };
-      return bd.story.on && step?.room ? { room: step.room, use: step.do === "lift" ? "chips" : step.use ?? null } : null;
+      return bd.story.on && step?.room ? { room: step.room, use: step.do === "lift" ? "chips" : step.do === "crush" ? "crush" : step.use ?? null } : null;
     },
     /** Whether David drives by himself: before he knows Lucy, and while she
      *  is Arasaka's; and when she is up on her roof already. */

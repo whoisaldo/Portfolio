@@ -35,7 +35,7 @@ for (const [id, room] of Object.entries(PLANS)) {
       }
     }
     assert.ok(at.size > 150, `room to walk about in: ${(at.size * 0.0225).toFixed(1)} square metres`);
-    assert.ok(at.size < 60_000, "and walls round it");
+    assert.ok(at.size < (room.heavy ? 400_000 : 60_000), "and walls round it");
     const near = (x, z, r, y = null) => [...at].some(([k, h]) => { const [i, j] = k.split(",").map(Number); return Math.hypot(sx + i * 0.15 - x, sz + j * 0.15 - z) < r && (y === null || Math.abs(y - h - 1) < 1.6); });
     for (const u of room.uses) assert.ok(near(u.at[0], u.at[2], (u.r ?? 1.7) - 0.05, u.at[1]), `${u.id} can be reached`);
     if (room.exit) assert.ok(near(room.exit.at[0], room.exit.at[1], (room.exit.r ?? 1.5) - 0.05), "the way out can be reached");
@@ -50,7 +50,8 @@ for (const [id, room] of Object.entries(PLANS)) {
       assert.ok(Math.hypot(room.door.at[0] - at[0], room.door.at[1] - at[1]) < 60 && room.door.out.length === 3);
     }
     assert.equal(new Set(room.uses.map((u) => u.id)).size, room.uses.length);
-    assert.ok(room.uses.length >= 5, "there is something in it");
+    // (Or something in front of it: what is worn there has its own hands.)
+    assert.ok(room.uses.length >= 5 || room.heavy, "there is something in it");
     for (const u of room.uses) for (const [who, text] of u.says ?? []) assert.ok(known(who) && text.length <= 110, `${id} ${u.id}: ${text}`);
     assert.ok(room.shots.some((s) => s.who === null) && room.shots.every((s) => [...s.at, ...s.to, s.fov].every(Number.isFinite)));
     // Far off from the city, and from each other.

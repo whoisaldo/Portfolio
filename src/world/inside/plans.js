@@ -20,6 +20,7 @@ import { CHAIR_, HALL_, MAINE_AT, PYRE, ROAD_Z, TUB, WAY } from "./end-places.js
 import { RIDERS } from "./ncart-places.js";
 import { GALENA, GLORIA_LIES, OTHER } from "./wreck-places.js";
 import { BREAKER, CHAIR as CHAIR_JK, DESK as DESK_JK, END_, FRAMES, HALL as STUDIO_, JK_AT, LAST, LUCY_AT, REEL, STAIRS, TAPE } from "./studio-places.js";
+import { CELL, CRADLE, CREW_IN, DAVID_IN, FIELD, HAULER, NEAR_, STILL, TUBE } from "./skeleton-places.js";
 import { FELL, LUCY_WALKS, STEPS_, WALKERS, YARD } from "./yard-places.js";
 import { BENCHES, DANCERS } from "./totentanz-places.js";
 
@@ -448,7 +449,64 @@ export const REEL_ = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK, yard: YARD_, end: END, studio: STUDIO, reel: REEL_ };
+/** The inside of Arasaka's truck, in the Badlands; one walks up it. */
+export const TRUCK = {
+  id: "truck", title: "Arasaka's truck", quiet: true, at: [1400, 0, 4800], door: null, from: null,
+  spawn: { at: [0, 0, 1.3], yaw: Math.PI },
+  exit: null,
+  floors: [{ x0: -CELL.r, x1: CELL.r, z0: CELL.z - CELL.r, z1: TUBE.z1, y: 0 }],
+  solids: [
+    box(-2.6, 2.6, TUBE.z1 - 0.3, TUBE.z1 + 0.5, 4), ...[-1, 1].map((s) => box(s * 1.95, s * 5, TUBE.z0 - 0.3, TUBE.z1 + 0.5, 4)),
+    ...Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2).filter((a) => Math.cos(a) < 0.8).map((a) => box(Math.sin(a) * CELL.r - 0.85, Math.sin(a) * CELL.r + 0.85, CELL.z + Math.cos(a) * CELL.r - 0.85, CELL.z + Math.cos(a) * CELL.r + 0.85, 5)),
+    box(-2.9, 2.9, CELL.z - CELL.r, CRADLE.at[2] + 1.0, 4), // it, and what holds it
+    ...Object.values(CREW_IN).map(({ at: [x, , z] }) => box(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 1.8)),
+    box(-1.8, -0.9, -2.2, -1.0, 0.6), box(1.0, 1.8, -8.7, -7.7, 0.5), box(-1.75, -0.85, -12.05, -11.15, 0.6),
+  ],
+  uses: [
+    { id: "skeleton", at: [0, 1.7, CRADLE.at[2] + 1.2], r: 2.2, what: "Go up to it", says: [["david", "It's got no seat. It's got needles. It wants a spine."]] },
+    { id: "wear", at: [0, 1.7, CRADLE.at[2] + 1.2], r: 2.4, what: "Put it on" },
+    { id: "screen", at: [-2.3, 1.7, -8.4], r: 1.6, what: "Read the screen", says: [["david", "That's my height. My blood. That's the number on my spine."]] },
+    { id: "brain", at: [2.3, 1.7, -4.8], r: 1.5, what: "Look at the green one", says: [["david", "It says how much of whoever wears it is left after. It's not a lot."]] },
+    { id: "rebecca", at: [CREW_IN.rebecca.at[0], 1.4, CREW_IN.rebecca.at[2]], r: 1.4, what: "Rebecca", says: [["rebecca", "It's huge! Can I shoot it? Just once?"]] },
+    { id: "kiwi", at: [CREW_IN.kiwi.at[0], 1.4, CREW_IN.kiwi.at[2]], r: 1.4, what: "Kiwi", says: [["kiwi", "Don't look at me. Look at the machine."]] },
+    { id: "falco", at: [CREW_IN.falco.at[0], 1.5, CREW_IN.falco.at[2]], r: 1.4, what: "Falco", says: [["falco", "Thirty years I've been driving. Nobody ever left me the keys."]] },
+  ],
+  shots: [
+    { who: "found", at: [0.5, 3.7, 1.2], to: [0, 1.5, -12], fov: 56, go: [0, -0.05, -0.3] },
+    { who: "found", at: [0.35, 1.5, -5.6], to: [CREW_IN.falco.at[0], 1.56, CREW_IN.falco.at[2]], fov: 34 },
+    { who: "found", at: [0.2, 1.05, -12.7], to: [CREW_IN.rebecca.at[0], 1.42, CREW_IN.rebecca.at[2]], fov: 38 },
+    { who: "call", at: [0.2, 1.62, -5.2], to: [CREW_IN.falco.at[0] - 0.4, 1.6, CREW_IN.falco.at[2] + 1.5], fov: 50 },
+    { who: "call", at: [1.3, 2.1, -11.4], to: [-0.1, 1.8, CRADLE.at[2]], fov: 46, go: [-0.1, -0.02, -0.15] },
+    { who: "call", at: [0.35, 1.42, -15.1], to: [DAVID_IN.at[0], 1.6, DAVID_IN.at[2]], fov: 38, go: [0.03, 0.01, 0.08] },
+    { who: "call", at: [-0.6, 0.55, -15.4], to: [0.1, 2.5, CRADLE.at[2]], fov: 56, go: [0.05, 0.04, -0.1] },
+    { who: null, at: [0.5, 3.7, 1.2], to: [0, 1.5, -12], fov: 56 },
+  ],
+};
+
+/** The Badlands, once the Cyberskeleton is on (`heavy`: roam/heavy.js has the
+ *  picture over its shoulder, and what a click does). */
+export const BADLANDS = {
+  id: "badlands", title: "The Badlands", quiet: true, heavy: true, at: [1400, 0, 5400], door: null, from: null,
+  hint: [["Click", "Look at them, hold, let go"], ["Shift", "Faster"]],
+  spawn: { at: [0, 0, 0], yaw: Math.PI },
+  exit: null,
+  floors: [{ x0: -FIELD.x, x1: FIELD.x, z0: FIELD.z0, z1: FIELD.z1, y: 0 }],
+  solids: [...walls(-FIELD.x, FIELD.x, FIELD.z0, FIELD.z1, 9), box(HAULER.at[0] - 8, HAULER.at[0] + 10, HAULER.at[2] - 5, HAULER.at[2] + 6, 9)],
+  uses: [],
+  shots: [
+    { who: "on", at: [0.7, 1.35, -10.4], to: [0.1, 2.15, -2], fov: 46, go: [-0.12, 0.02, 0.12] },
+    { who: "on", at: [-0.95, 0.75, -3.1], to: [0.12, 2.35, 0], fov: 50, go: [0.05, 0.04, 0.05] },
+    // (Over their shoulders; him, not there; the two of them; him, there; her.)
+    { who: "after", at: [6.3, 1.95, 6.3], to: [2.5, 2.2, -7], fov: 42, go: [-0.08, 0.02, -0.12] },
+    { who: "after", at: [STILL.at[0] + 0.85, 2.5, STILL.at[2] + 1.5], to: [STILL.at[0] + 0.02, 2.6, STILL.at[2]], fov: 40, go: [-0.02, 0, -0.05] },
+    { who: "after", at: [STILL.at[0] + 0.1, 2.0, STILL.at[2] + 0.5], to: [NEAR_.rebecca.at[0] + 0.62, 2.06, NEAR_.rebecca.at[2] + 0.3], fov: 54, go: [-0.02, 0.01, -0.06] },
+    { who: "after", at: [STILL.at[0] + 0.32, 2.62, STILL.at[2] + 1.35], to: [STILL.at[0] + 0.02, 2.62, STILL.at[2]], fov: 30, go: [-0.01, 0, -0.04] },
+    { who: "after", at: [STILL.at[0] + 0.5, 2.2, STILL.at[2] + 0.6], to: [NEAR_.rebecca.at[0], 2.28, NEAR_.rebecca.at[2]], fov: 40, go: [0, 0.01, 0.04] },
+    { who: null, at: [6.3, 1.95, 6.3], to: [2.5, 2.2, -7], fov: 46 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK, yard: YARD_, end: END, studio: STUDIO, reel: REEL_, truck: TRUCK, badlands: BADLANDS };
 /** Whether `who` is in a room now: always, with the story put down. */
 export const isThere = (id, who, { on = false, chapter = 0 } = {}) => !on || (PLANS[id].when?.[who]?.includes(chapter) ?? true);
 /** A place in a room, in the city's metres. */

@@ -154,16 +154,17 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
      * One frame of `dt`. `who`: where the player is and looks (x, y, z, yaw,
      * pitch), whether on foot, their pace, whether they are free to
      * (`free`), whether the implant is held (`slow`); `wants` what the story
-     * asks for ({ room, use }, or { up } for the roof), told apart.
+     * asks for ({ room, use }, or { up } for the roof), told apart; `hands` what
+     * is worn in there, if anything is (heavy.js).
      */
-    frame(dt, who, wants = null) {
-      if (now) made.get(now.id).update(true, { wants: wants?.room === now.id ? wants.use : null, story: bd.story, slow: who.slow && dt > 0 });
+    frame(dt, who, wants = null, hands = null) {
+      if (now) made.get(now.id).update(true, { wants: wants?.room === now.id ? wants.use : null, story: bd.story, slow: who.slow && dt > 0, hands });
       const come = now && made.get(now.id).reached;
       if (come && come !== reached) {
         reached = come;
         emit("touch", { room: now.id, id: come });
       }
-      if (now) sounds.frame(dt, { slowed: made.get(now.id).slowed ?? 0, wrong: made.get(now.id).wrong ?? 0, clock: parts.shared.uTime.value % 3600 });
+      if (now) sounds.frame(dt, { slowed: made.get(now.id).slowed ?? 0, wrong: made.get(now.id).wrong ?? 0, many: hands?.foes?.reduce((n, f) => n + (f.fires ? 1 : 0), 0) ?? 0, clock: parts.shared.uTime.value % 3600 });
       if (saying && dt > 0) {
         const row = saying.lines[saying.n];
         if (saying.t === 0) {

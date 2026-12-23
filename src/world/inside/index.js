@@ -3,6 +3,7 @@
 // it, true when it is made), update(here, { wants, story }), touch(id), dispose() }.
 import { PLANS } from "./plans.js";
 import { createAfterlife } from "./afterlife.js";
+import { createBadlands } from "./badlands.js";
 import { createClass } from "./class.js";
 import { createEnd } from "./end.js";
 import { createFlat } from "./flat.js";
@@ -12,8 +13,9 @@ import { createNcart } from "./ncart.js";
 import { createReel } from "./reel.js";
 import { createStudio } from "./studio.js";
 import { createTotentanz } from "./totentanz.js";
+import { createTruck } from "./truck.js";
 import { createWreck } from "./wreck.js";
 import { createYard } from "./yard.js";
 
-const MAKERS = { flat: createFlat, totentanz: createTotentanz, ncart: createNcart, afterlife: createAfterlife, lucy: createLucyFlat, moon: createMoon, class: createClass, wreck: createWreck, yard: createYard, end: createEnd, studio: createStudio, reel: createReel };
+const MAKERS = { flat: createFlat, totentanz: createTotentanz, ncart: createNcart, afterlife: createAfterlife, lucy: createLucyFlat, moon: createMoon, class: createClass, wreck: createWreck, yard: createYard, end: createEnd, studio: createStudio, reel: createReel, truck: createTruck, badlands: createBadlands };
 export const ROOMS = Object.fromEntries(Object.entries(PLANS).map(([id, plan]) => [id, { ...plan, make: MAKERS[id] }]));

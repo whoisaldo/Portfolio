@@ -16,6 +16,8 @@
 //          something in it (`over`: what is said meanwhile, `past`: how far in,
 //          for each of it); `leave` it
 //   lift   `count` chips, off whoever sleeps in a `room`; it `pays`
+//   crush  the Cyberskeleton, worn, in a `room`: `count` of them, all down
+//          (heavy.js); `over`, and after how many of them each is said (`past`)
 //   boost  the Sandevistan, on for so many seconds
 //   shop   the workshop's counter, opened
 //   light  night, day or dusk
@@ -24,6 +26,8 @@
 //   pay    the ticket, bought
 //
 // What they say is ours, in their voices, and never a line of the show's.
+import { MANY } from "../../world/inside/skeleton-places.js";
+
 const say = (...lines) => ({ do: "say", lines });
 const call = (...lines) => ({ do: "say", call: true, lines });
 const talk = (stop, ...lines) => ({ do: "talk", stop, lines });
@@ -47,7 +51,7 @@ export const GONE = [["pilar", 3], ["maine", 5], ["dorio", 5], ["kiwi", 8, true]
 
 /** Which writing of it this is. One more whenever steps move: whoever was in
  *  the middle of a chapter then begins that chapter again (story.js). */
-export const SCRIPT = 7;
+export const SCRIPT = 8;
 
 export const CHAPTERS = [
   {
@@ -367,19 +371,52 @@ export const CHAPTERS = [
         ["david", "What's in the boot?"],
         ["faraday", "Something two men on motorcycles want very much."]),
       gig("faraday", "Lose the riders"),
-      call(["kiwi", "David. Don't come home by the avenue."], ["david", "Kiwi? What did you do?"], ["kiwi", "He pays on time. That's all it ever was. I'm sorry about Lucy."]),
+      call(["kiwi", "David. Faraday has one more for us. A convoy, out in the Badlands."], ["david", "Is Lucy with you?"], ["kiwi", "...She said that she wanted to walk. Go to the crew. We leave tonight."]),
     ],
   },
   {
-    id: "humanity", title: "Humanity", line: "Arasaka has her",
+    id: "humanity", title: "Humanity", line: "One more job",
     steps: [
-      call(["faraday", "Lucy is with Arasaka. A convoy of theirs has stopped at the end of the corporate row."], ["faraday", "Put on what it carries. Then come and get her."]),
-      go("kangtao", "Take what is in the convoy by Kang Tao", holo(
-        ["rebecca", "I'm coming with you. Don't say no."],
-        ["david", "No."],
-        ["rebecca", "I said don't!"])),
-      black(["david", "It's heavy. It's so heavy, and I can hear everything."]),
-      say(["rebecca", "You don't look good. Say my name."], ["david", "Rebecca."], ["rebecca", "Again."]),
+      light("dusk"),
+      go("crew", "Rebecca is waiting where the crew always waited", over(
+        ["david", "Lucy isn't picking up."],
+        ["david", "One job. Then the ticket. Then she can shout at me all she likes."])),
+      talk("crew",
+        ["rebecca", "You took six of those. I can count, David."],
+        ["david", "Don't tell Lucy."],
+        ["rebecca", "I won't. If you tell me when it gets bad. Not after. When."],
+        ["david", "It's only one more job, Rebecca."]),
+      { ...black(["falco", "One truck. Six escorts. Nobody rides like that for scrap."], ["rebecca", "Then let's see what's in it!"]), sound: "shots" },
+      { ...enter("truck", "See what they were guarding"), auto: true },
+      { ...within("truck",
+        ["kiwi", "No lock. No driver. It was open before I touched it."],
+        ["falco", "I don't care for a door that opens by itself."],
+        ["rebecca", "Uh, guys? I think that it's looking at us."]), use: "found" },
+      touch("truck", "skeleton", "Go up to what is at the end of it"),
+      { ...within("truck",
+        ["falco", "Militech! All of it! Tanks, birds, from both sides!"],
+        ["lucy", "David, it's me. Put it on. It's the only way that any of you get out."],
+        ["david", "Lucy? Where are you? How do you know what's in here?"],
+        ["lucy", "Trust me. Put it on, David."]), use: "call", sound: "ring" },
+      touch("truck", "wear", "Put the Cyberskeleton on"),
+      { ...black(["david", "It's cold. It's so heavy."], ["david", "And I can hear everything."]), sound: "needles" },
+      { ...enter("badlands", "Get up"), auto: true },
+      { ...within("badlands",
+        ["militech", "Hold it there! What is that? What IS that?"],
+        ["david", "Heavy."]), use: "on" },
+      { do: "crush", room: "badlands", count: MANY, goal: "Crush Militech", past: [1, 7, 12, 17], ...over(
+        ["rebecca", "Did you SEE that? Falco! He only looked at them!"],
+        ["falco", "Tanks. A whole pull for those, son. Don't let go early."],
+        ["rebecca", "David? You're laughing. Why are you laughing?"],
+        ["falco", "Becca. I don't believe that he can hear you."]) },
+      { ...within("badlands",
+        ["rebecca", "Stop! They're all dead! There's nobody left, David, STOP!"],
+        ["rebecca", "Look at me. Hold still. Say my name."],
+        ["falco", "Give him the other one, too. Quick."],
+        ["david", "Re... Rebecca."],
+        ["rebecca", "Again."]), use: "after" },
+      call(["faraday", "Splendid numbers, Mister Martinez. Miss Kushinada did not call you. I did, with her voice."], ["faraday", "She is on her way up Arasaka Tower. Kiwi sends her regrets."], ["david", "I'm coming for her."]),
+      { ...black(["falco", "It folds. Some. I'll have it in the back, right behind you."], ["rebecca", "And I'm coming. Don't say no."], ["david", "No."], ["rebecca", "I said don't!"]), to: "kangtao" },
       go({ at: [1.85, -430], high: 5, near: 18 }, "Arasaka's court", over(
         ["david", "I can hear all of them. Every window."],
         ["rebecca", "Then listen to me. Only me. Left. Right. Breathe."])),
@@ -412,7 +449,7 @@ export const CHAPTERS = [
 /** Who speaks that is not somewhere to be found (people.js has the rest). */
 export const VOICES = {
   gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team", psycho: "The man up there", suit: "Somebody in a suit",
-  teacher: "The teacher", falco: "Falco", jimmy: "Jimmy Kurosaki", tanaka: "Tanaka", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
+  teacher: "The teacher", falco: "Falco", jimmy: "Jimmy Kurosaki", tanaka: "Tanaka", militech: "Militech", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
 };
 /** Whoever comes to buy the ticket `short` of what it costs is not sent away. */
 export const lent = (short) => [

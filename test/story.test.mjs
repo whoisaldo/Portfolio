@@ -55,10 +55,11 @@ test("played by somebody who goes where they are told, it ends", () => {
   let led = null;
   let playing = null;
   let won = null;
+  let downs = 0;
   const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
   const leads = { choose(id) { led = id; who.x = stopOf(id).at[0]; who.z = stopOf(id).at[1]; set({ met: [...new Set([...bd.met, id])] }); }, mark(at) { led = at; [who.x, who.z] = at; }, none() { led = null; }, next() {} };
   const did = [];
-  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light: (l) => did.push(l), cut: () => { who.cut = true; }, uncut: () => { who.cut = false; }, black: (is) => did.push(is), put: (id) => did.push(id), into() {}, out() {} } });
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { heavy: () => did.push("heavy"), light: (l) => did.push(l), cut: () => { who.cut = true; }, uncut: () => { who.cut = false; }, black: (is) => did.push(is), put: (id) => did.push(id), into() {}, out() {} } });
   story.start();
   let n = 0;
   for (; n < 60_000 && bd.story.on; n++) {
@@ -80,6 +81,10 @@ test("played by somebody who goes where they are told, it ends", () => {
     if (s?.do === "lift") {
       assert.deepEqual(story.wants, { room: s.room, use: "chips" });
       emit("touch", { room: s.room, id: "chip1" });
+    }
+    if (s?.do === "crush" && who.room === s.room) {
+      assert.ok(did.includes("heavy") || bd.task.goal.endsWith(`0 of ${s.count}`));
+      if (did.includes("heavy")) emit("crush", { down: (downs = Math.min(downs + 1, s.count)), of: s.count, done: downs === s.count });
     }
     story.frame(0.1, who);
   }

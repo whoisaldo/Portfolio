@@ -3,10 +3,11 @@
 // The first time the player comes to each of the guide's stops the picture
 // cuts to whoever is there, each with their name across it (hud/Cast.jsx), as
 // the show brings on somebody new; then it is the player's again. Any key
-// skips it. rooftop.js holds the camera; this says what it is given.
-export const rollcallOf = (stop) => {
+// skips it. rooftop.js holds the camera; this says what it is given. `gone`: who
+// of them is not there any more (the story's), and so is nobody's to meet.
+export const rollcallOf = (stop, gone = []) => {
   let t = 0;
-  const cuts = stop.shots.map((s, i) => {
+  const cuts = stop.shots.filter((s) => !gone.includes(s.who)).map((s, i) => {
     const from = t;
     t += s.for;
     const [ax, ay, az] = s.at;
