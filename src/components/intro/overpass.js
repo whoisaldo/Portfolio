@@ -91,8 +91,8 @@ export function ncartAt(time) {
   if (t < 0 || t > LINE.seconds) return null;
   const nose = mix(LINE.from, LINE.to, t / LINE.seconds);
   const [x, y, size] = onLine(Math.max(nose, -28), 1.1);
-  // (Its windows go on lighting them after the lamp has gone by.)
-  return { nose, x, y, size: Math.min(size, 1.3), power: smooth(ramp(150, 90, nose)) * smooth(ramp(-95, -70, nose)) };
+  // (Under the road overhead it lights nothing any more.)
+  return { nose, x, y, size: Math.min(size, 1.3), power: smooth(ramp(150, 90, nose)) * smooth(ramp(-22, 4, nose)) };
 }
 
 // What stands before the viaduct: the road overhead, and David.
