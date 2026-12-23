@@ -9,7 +9,7 @@
 // take it up again from the map.
 import { bd, emit, on, set } from "../store.js";
 import { keep } from "../journal.js";
-import { CHAPTERS, CUT, VOICES, lent, reads } from "./story-script.js";
+import { CHAPTERS, CUT, SCRIPT, VOICES, lent, reads } from "./story-script.js";
 import { TICKET } from "./ticket.js";
 import { CAST, comesTo, stopOf } from "./people.js";
 import { gigOf } from "./jobs.js";
@@ -350,6 +350,8 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     start() {
       detour = null;
       if (!bd.story.on) return;
+      // (Kept from before the steps were moved: from the top of its chapter.)
+      if (bd.story.script !== SCRIPT) save({ script: SCRIPT, step: 0 });
       if (bd.story.step === 0) open();
       else begin();
     },

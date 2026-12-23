@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bd, emit, set } from "../src/braindance/store.js";
-import { CHAPTERS, CUT, VOICES, reads } from "../src/braindance/roam/story-script.js";
+import { CHAPTERS, CUT, SCRIPT, VOICES, reads } from "../src/braindance/roam/story-script.js";
 import { createStory, nameOf, setups } from "../src/braindance/roam/story.js";
 import { CAST, STOPS, stopOf } from "../src/braindance/roam/people.js";
 import { GIGS, PAY, gigOf } from "../src/braindance/roam/jobs.js";
@@ -50,7 +50,7 @@ test("what it pays and what the jobs in it pay come to the ticket, without going
 });
 
 test("played by somebody who goes where they are told, it ends", () => {
-  set({ story: { on: true, chapter: 0, step: 0, done: [] }, met: [], eddies: 0, roam: "drive" });
+  set({ story: { script: SCRIPT, on: true, chapter: 0, step: 0, done: [] }, met: [], eddies: 0, roam: "drive" });
   const who = { x: 0, z: 0, afoot: false, pace: 0, fast: true, up: false, cut: false, busy: false };
   let led = null;
   let playing = null;
@@ -96,7 +96,7 @@ test("played by somebody who goes where they are told, it ends", () => {
 test("nobody is sent away for want of money, and nobody is given more than the ticket", () => {
   const at = CHAPTERS[9].steps.findIndex((s) => s.do === "pay");
   for (const [had, lent, left] of [[TICKET + 1200, false, 1200], [31_400, true, 0]]) {
-    set({ story: { on: true, chapter: 9, step: at, done: [] }, met: [], use: null, eddies: had });
+    set({ story: { script: SCRIPT, on: true, chapter: 9, step: at, done: [] }, met: [], use: null, eddies: had });
     const gigs = { busy: false, play() { return true; }, leave() {} };
     const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
     const who = { x: 0, z: 0, afoot: false, pace: 0, fast: false, up: false, cut: false, busy: false, room: null };
@@ -117,7 +117,7 @@ test("nobody is sent away for want of money, and nobody is given more than the t
 test("what is said on the way stops nobody, and the goal stays up", () => {
   const n = CHAPTERS[0].steps.findIndex((s) => s.over);
   const step = CHAPTERS[0].steps[n];
-  set({ story: { on: true, chapter: 0, step: n, done: [] }, met: [step.to], use: null });
+  set({ story: { script: SCRIPT, on: true, chapter: 0, step: n, done: [] }, met: [step.to], use: null });
   const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
   const who = { x: 0, z: 0, afoot: false, pace: 20, fast: false, up: false, cut: false, busy: false, room: null };
   story.start();
@@ -136,12 +136,21 @@ test("what is said on the way stops nobody, and the goal stays up", () => {
   story.dispose();
 });
 
+test("a story kept from before its steps were moved goes on from the top of its chapter", () => {
+  set({ story: { on: true, chapter: 1, step: 400, done: ["down"] }, met: [], use: null, eddies: 4200 });
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  story.start();
+  assert.deepEqual([bd.story.chapter, bd.story.step, bd.story.done, bd.eddies], [1, 0, ["down"], 4200]);
+  assert.equal(bd.card.title, CHAPTERS[1].title);
+  story.dispose();
+});
+
 test("whatever is done in a room begins again at its door, if somebody walks out or comes back another day", () => {
   for (const c of CHAPTERS) c.steps.forEach((s, i) => {
     if (s.room && !["enter", "leave"].includes(s.do)) assert.ok(c.steps.slice(0, i).some((q) => q.do === "enter" && q.room === s.room), `${c.id} ${i}`);
   });
   const at = CHAPTERS[1].steps.findIndex((s) => s.do === "lift");
-  set({ story: { on: true, chapter: 1, step: at, done: [] }, met: [], use: null });
+  set({ story: { script: SCRIPT, on: true, chapter: 1, step: at, done: [] }, met: [], use: null });
   const gigs = { busy: false, play() { return true; }, leave() {} };
   const leads = { choose() {}, mark() {}, none() {}, next() {} };
   const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
@@ -153,7 +162,7 @@ test("whatever is done in a room begins again at its door, if somebody walks out
 });
 
 test("somebody who loses a job twice may go on without it", () => {
-  set({ story: { on: true, chapter: 2, step: CHAPTERS[2].steps.findIndex((s) => s.id === "maine"), done: [] }, met: ["crew"], use: null });
+  set({ story: { script: SCRIPT, on: true, chapter: 2, step: CHAPTERS[2].steps.findIndex((s) => s.id === "maine"), done: [] }, met: ["crew"], use: null });
   let playing = null;
   const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
   const leads = { choose() {}, mark() {}, none() {}, next() {} };
