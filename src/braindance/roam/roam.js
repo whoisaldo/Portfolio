@@ -42,6 +42,7 @@ import { createLeads } from "./leads.js";
 import { createGigs } from "./gigs.js";
 import { createStory } from "./story.js";
 import { createChimes } from "./chimes.js";
+import { createRooms } from "./rooms.js";
 import { createUnderglow } from "./underglow.js";
 import { trade, wearing } from "./wares.js";
 import { keep } from "../journal.js";
@@ -181,6 +182,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     },
   });
   const ground = withCars(false);
+  // What a pair of feet stands on: the city's map, or the room's they are in.
+  let rooms = null;
+  const underfoot = Object.fromEntries(["floor", "ground", "resolve", "fits", "nearest"].map((ask) => [ask, (...a) => (rooms?.plan ?? ground)[ask](...a)]));
 
   // ---- the player --------------------------------------------------------
   // The S4 (vehicle.js): where its wheels stand, which way it points (0
@@ -209,7 +213,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const sparks = createSparks(picture);
   const shouts = createShouts(picture);
   // Fists, on foot (B).
-  const brawl = createBrawl({ nav: ground, feet: () => feet, picture, shouts, smoke, audio, reduced });
+  const brawl = createBrawl({ nav: underfoot, feet: () => feet, picture, shouts, smoke, audio, reduced });
   // Capri, who rides along (V).
   const capri = createCapri(picture, { nav, reduced });
   parts.renderer.initTexture(capri.sheet);
@@ -373,7 +377,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       }
     }
   };
-  const feet = createWalker(ground, { reduced });
+  const feet = createWalker(underfoot, { reduced });
   const walker = feet.w;
   // Where the player is and how fast, for whoever has to get out of the
   // way: the S4 (`car`), whether the player is out of it (`afoot`, and
@@ -448,6 +452,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const sky = { heavy: 0, over: false, inside: false };
   const rainOn = (dt, who, afoot) => {
     const night = bd.light === "night";
+    if (rooms.now) {
+      world.rain?.(-1);
+      Object.assign(sky, { heavy: 0, dry: true, over: true });
+      return;
+    }
     if (!night) weather.clear();
     const k = night ? weather.step(dt) : 0;
     world.rain?.(k);
@@ -499,6 +508,23 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         set({ dark: is });
       },
       out: () => mode === "drive" && toggleCar(),
+    },
+  });
+  rooms = createRooms({
+    parts,
+    world,
+    chimes: says,
+    reduced,
+    act: {
+      black: (is) => set({ dark: is }),
+      stand(x, z, yaw, y) {
+        if (roof.on) toggleRoof();
+        if (brawl.on) brawl.stop();
+        keys.clear();
+        feet.place(x, z, yaw, y);
+        mode = "walk";
+        set({ roam: "walk" });
+      },
     },
   });
   /** Whoever is next: the story's, or the first not yet found. */
@@ -566,7 +592,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // R: the car on the nearest lane to wherever the player is, and the
   // player in it.
   const reset = () => {
-    const from = mode === "walk" ? walker : car;
+    const from = mode === "walk" && !rooms.now ? walker : car;
+    rooms.away();
     const lane = nearestLane(from.x, from.y, from.z);
     if (!lane) return;
     vehicle.place(lane.x, lane.z, lane.heading, lane.y);
@@ -582,6 +609,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     for (const d of [0, 5, -5, 10, -10, 16, -16, 24]) {
       const at = { x: x + fx * d, y: 0, z: z + fz * d, heading };
       if (!stands(at)) continue;
+      rooms.away();
       if (roof.on) toggleRoof();
       if (overhead.on) land();
       vehicle.place(at.x, at.z, heading, 0);
@@ -787,6 +815,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     /** The car goes back to the recording. */
     leave() {
       on = false;
+      rooms.away();
       brawl.stop();
       roof.stop();
       parts.heroes?.away(false);
@@ -868,7 +897,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         if (stopping && (input.throttle > 0.1 || input.brake > 0.1)) stopping = false;
         input.hand ||= stopping;
         // (Counted in, it waits at the line with its foot down.)
-        if (gigs.holds || story.dark) Object.assign(input, parked);
+        if (gigs.holds || bd.dark) Object.assign(input, parked);
         // (Nothing is shoved while it is seen from over the road.)
         input.above = overhead.on;
         vehicle.step(step, input);
@@ -919,12 +948,13 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const out = mode === "walk" || roof.on;
       parts.car?.riders?.(step, out ? null : car, story.alone);
       parts.heroes?.away(!out);
-      if (!still) smasherComes(player.x, player.z, mode === "walk", Math.hypot(car.v, car.slide));
+      if (!still && !rooms.now) smasherComes(player.x, player.z, mode === "walk", Math.hypot(car.v, car.slide));
       if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : story.talking ? 0 : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
       if (call && called > call.ends) toggleRoof();
-      const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, find: !gigs.busy, only: story.only, lead: gigs.led, cuts: !reduced && !bikers.on, still });
-      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active && !bd.use && !story.dark && story.offers, open: !roof.on && !bd.use });
-      story.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), fast: sandevistan.charge.on, up: roof.on && roof.theirs, cut: bd.roof === "talk", busy: (roof.on && bd.roof !== "talk") || overhead.on || Boolean(call) });
+      const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, inside: Boolean(rooms.now), find: !gigs.busy && !rooms.now, only: story.only, lead: gigs.led, cuts: !reduced && !bikers.on, still });
+      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active && !bd.use && !bd.near && !bd.dark && story.offers && !rooms.now, open: !roof.on && !bd.use && !bd.near && !rooms.now });
+      story.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), fast: sandevistan.charge.on, up: roof.on && roof.theirs, cut: bd.roof === "talk", busy: (roof.on && bd.roof !== "talk") || overhead.on || Boolean(call) || rooms.going || rooms.says, room: rooms.now?.id ?? null });
+      rooms.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !brawl.on && !gigs.busy && !bd.use && !bd.said && !still }, story.wants);
       if (come) find(come, !bikers.on && (come.id === bd.goal || !sandevistan.charge.on));
       if (!still) named(dt);
       sandevistan.frame(still ? 0 : dt, slow);
@@ -980,7 +1010,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       spec.carHeading = car.heading;
       spec.car.v = car.v;
       const who = afoot ? walker : car;
-      spec.mirror = 1 - clamp((pose.position.y - who.y - 6) / 22, 0, 1);
+      spec.mirror = rooms.now ? 0 : 1 - clamp((pose.position.y - who.y - 6) / 22, 0, 1);
       spec.glitch = jolt > 0.02 ? jolt : 0;
       jolt *= Math.exp(-dt * 7);
       cityFrame(slow, spec, who.x, who.z);
@@ -1020,6 +1050,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         if (down && !repeat) land();
         return true;
       }
+      if (code === "KeyT" && rooms.now && !roof.on) return true;
       if (code === "KeyT" || (roof.on && (code === "Escape" || code === "KeyF" || code === "KeyR" || code === "KeyC" || HELD.has(code)))) {
         // (Up there, whatever drives or walks takes the player back down; but
         // not the tap of the wheel they came to somebody with.)
@@ -1028,6 +1059,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       }
       if (code === "KeyV") {
         if (down && !repeat) capri.ask();
+        return true;
+      }
+      if (rooms.now && ["KeyT", "KeyB", "KeyC", "KeyV"].includes(code)) return true; // (not in here)
+      if (code === "KeyE" && bd.near) {
+        if (down && !repeat) rooms.yes();
         return true;
       }
       if (code === "KeyE" || code === "KeyX") {
@@ -1066,6 +1102,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
      *  stand clear there. */
     setDown(x, z, heading, y = 0) {
       if (!stands({ x, y, z, heading })) return false;
+      rooms.away();
       vehicle.place(x, z, heading, y);
       marks.lift();
       drive();
@@ -1134,6 +1171,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       set({ atlas: !bd.atlas });
     },
     story,
+    rooms,
     guideTo(id) {
       story.detour(id);
       leads.choose(id);
@@ -1149,6 +1187,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         return d < (best?.d ?? 90) && stands(lane) ? { d, lane } : best;
       }, null)?.lane;
       if (!spot) return false;
+      rooms.away();
       if (roof.on) toggleRoof();
       if (overhead.on) land();
       vehicle.place(spot.x, spot.z, spot.heading, spot.y);
@@ -1187,6 +1226,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       slam.dispose();
       gigs.dispose();
       underglow.dispose();
+      rooms.dispose();
       story.dispose();
       says.dispose();
       leads.dispose();

@@ -9,6 +9,7 @@ import { createStory, nameOf, setups } from "../src/braindance/roam/story.js";
 import { CAST, STOPS, stopOf } from "../src/braindance/roam/people.js";
 import { GIGS, PAY, gigOf } from "../src/braindance/roam/jobs.js";
 import { TICKET, saved } from "../src/braindance/roam/ticket.js";
+import { PLANS } from "../src/world/inside/plans.js";
 
 const steps = CHAPTERS.flatMap((c) => c.steps);
 
@@ -21,12 +22,14 @@ test("every step is somewhere there is, and whoever talks has a name", () => {
   for (const s of steps) {
     for (const where of s.do === "light" ? [] : [s.to, s.stop]) if (typeof where === "string") assert.ok(stopOf(where), where);
     if (s.do === "gig") assert.ok(gigOf(s.id), s.id);
+    if (s.room) assert.ok(PLANS[s.room], s.room);
+    if (s.do === "touch") assert.ok(PLANS[s.room].uses.some((u) => u.id === s.use), `${s.room} ${s.use}`);
     for (const [who, text] of s.lines ?? []) {
       assert.ok(who in VOICES || CAST.some((c) => c.id === who), who);
       assert.notEqual(nameOf(who), who);
       assert.ok(text.length <= 110 && reads(text) >= 2, text);
     }
-    if (s.do === "talk") for (const cut of setups(s.stop, s.lines)) assert.ok([...cut.at, ...cut.to, cut.fov, ...cut.go].every(Number.isFinite), s.stop);
+    if (s.do === "talk") for (const cut of setups(s.stop, s.lines, s.room)) assert.ok([...cut.at, ...cut.to, cut.fov, ...cut.go].every(Number.isFinite), s.stop);
   }
   // It goes to everybody and everywhere of the first season there is.
   const been = new Set(steps.flatMap((s) => [s.to, s.stop, s.do === "gig" ? gigOf(s.id).stop : null]));
@@ -61,6 +64,14 @@ test("played by somebody who goes where they are told, it ends", () => {
       set({ atlas: false });
     }
     if (bd.finale) set({ finale: false });
+    // (In at doors and out of them, and hold of what is asked for.)
+    const s = CHAPTERS[bd.story.chapter]?.steps[bd.story.step];
+    if (s?.do === "enter") who.room = s.room;
+    else if (s?.do !== "touch" && s?.do !== "talk") who.room = null;
+    if (s?.do === "touch") {
+      assert.equal(who.room, s.room, "it is in the room already");
+      emit("touch", { room: s.room, id: s.use });
+    }
     story.frame(0.1, who);
   }
   assert.ok(!bd.story.on, `stopped at ${bd.story.chapter}.${bd.story.step}`);

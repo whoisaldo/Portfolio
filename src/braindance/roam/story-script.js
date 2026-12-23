@@ -10,6 +10,7 @@
 //   gig    one of the gigs (jobs.js), won
 //   fight  on foot, `count` of `who`, near `at` (brawl.js)
 //   use    E, at a place: `what` it does
+//   enter  in at a room's door; `touch` something in it; `leave` it
 //   boost  the Sandevistan, on for so many seconds
 //   shop   the workshop's counter, opened
 //   light  night, day or dusk
@@ -23,6 +24,11 @@ const talk = (stop, ...lines) => ({ do: "talk", stop, lines });
 const go = (to, goal, more = {}) => ({ do: "go", to, goal, ...more });
 const gig = (id, goal) => ({ do: "gig", id, goal });
 const press = (stop, goal, what, more = {}) => ({ do: "use", stop, goal, what, ...more });
+const enter = (room, goal) => ({ do: "enter", room, goal });
+const leave = (room, goal) => ({ do: "leave", room, goal });
+const touch = (room, use, goal) => ({ do: "touch", room, use, goal });
+/** The same as talk, in a room of its own (world/inside/plans.js). */
+const within = (room, ...lines) => ({ do: "talk", room, lines });
 const light = (to) => ({ do: "light", to });
 const black = (...lines) => ({ do: "black", lines });
 
@@ -33,11 +39,14 @@ export const CHAPTERS = [
       light("night"),
       call(["gloria", "David. It's two in the morning. Are you coming home or not?"], ["david", "On my way, Mom."]),
       go("h4", "Go home to Megabuilding H4"),
-      talk("h4",
+      enter("flat", "Go up. Gloria is awake"),
+      within("flat",
         ["gloria", "There's food. Your jacket is dry. Don't lose this one."],
         ["gloria", "One day you will look down on all of it from the top of that tower. Promise me."],
         ["david", "I promise. Go to sleep, Mom."]),
+      touch("flat", "jacket", "Take your jacket"),
       light("day"),
+      leave("flat", "Go to school"),
       go("academy", "Get to Arasaka Academy"),
       talk("academy",
         ["katsuo", "Martinez. Did your mother wash that jacket, or find it?"],
@@ -51,13 +60,16 @@ export const CHAPTERS = [
       black(["trauma", "Trauma Team. Neither of these two has a policy. Leave them for the city."], ["david", "Mom?"]),
       light("night"),
       go("h4", "Go home"),
+      enter("flat", "Go home"),
+      touch("flat", "sofa", "Sit down"),
       say(["david", "It's so quiet in here."]),
     ],
   },
   {
     id: "boy", title: "Like a Boy", line: "What Gloria was hiding",
     steps: [
-      press("h4", "Go through Gloria's things", "Open her bag"),
+      enter("flat", "Go up to the flat"),
+      touch("flat", "bag", "Go through Gloria's things"),
       say(["david", "A spine. Military. Where did you get this, Mom?"], ["david", "Doc will know what it's worth."]),
       go("doc", "Show it to Doc"),
       talk("doc",

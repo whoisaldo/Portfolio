@@ -12,7 +12,7 @@
 .bd-hud:has(.bd-act) :is(.bd-tag, .bd-take, .bd-chapter-title) { visibility: hidden; }
 
 /* (The first note on the keys waits its turn.) */
-.bd-root:has(.bd-act, .bd-said, .bd-hud.is-roof) .drive-keys { visibility: hidden; }
+.bd-root:has(.bd-act, .bd-said, .bd-hud.is-roof, .bd-hud.is-inside) .drive-keys { visibility: hidden; }
 
 /* ---- what somebody says ------------------------------------------------------ */
 .bd-said { position: absolute; left: 50%; bottom: 7.4rem; display: flex; align-items: stretch; max-width: min(56rem, 78vw); color: #fff; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink), 6px 7px 0 4px #ff3d8b; transform: translateX(-50%); animation: bd-paint 0.1667s steps(2, start); }
@@ -31,6 +31,9 @@
 /* ---- what E does here -------------------------------------------------------- */
 .bd-use { position: absolute; left: 50%; bottom: 8rem; margin: 0; display: flex; align-items: center; gap: 0.8rem; padding: 0.6rem 1.3rem 0.6rem 0.8rem; font: 700 1.5rem/1.1 "Chakra Petch", sans-serif; color: var(--ink); background: var(--bd-volt); box-shadow: 0 0 0 4px var(--ink); transform: translateX(-50%); animation: bd-paint 0.25s steps(3, start); }
 .bd-root .bd-use kbd { font-size: 1.1rem; }
+
+/* (Indoors there are no streets to be shown.) */
+.bd-hud.is-inside .bd-minimap { visibility: hidden; }
 
 /* ---- the picture cut to them, and black --------------------------------------- */
 .bd-bars::before, .bd-bars::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #04050f; }

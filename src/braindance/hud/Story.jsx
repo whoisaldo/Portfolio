@@ -84,8 +84,10 @@ function Finale() {
 }
 
 export default function Story() {
-  const { card, said, use, dark, finale, roof, atlas, pad, gig } = useBd();
-  const what = use && (STORY.does[use.what] ?? use.what);
+  const { card, said, use: asked, near, dark, finale, roof, atlas, pad, gig, brawl } = useBd();
+  // (What the story asks for, or what there is to take hold of here.)
+  const use = asked ?? near;
+  const what = use && !brawl && (STORY.does[use.what] ?? use.what);
   return (
     <>
       {dark && <div className="bd-dark" aria-hidden="true" />}

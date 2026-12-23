@@ -1160,6 +1160,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   /** What stands in the streets that was built here, for the sun and the rain. */
   const standing = () => [kabuki, works, doc].flatMap((piece) => piece?.casts ?? []);
   let roofed = 0;
+  let indoors = null; // the meshes of the room somebody is in
   const lightUp = () => {
     daylight.update(city.root, performance.now() / 1000, packsIn.length, standing);
     const { x: day, y: dusk } = shared.uSun.value;
@@ -1296,10 +1297,14 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // not walk the whole scene again.
     scene.matrixWorldAutoUpdate = !mirrored;
     if (car) post.setInkCar(car.toCar, car.car.visible ? 1 - car.inside : 0);
+    // (In a room of its own there is nothing of the city: inside.)
+    const away = indoors ? scene.children.filter((o) => o.visible && !indoors.has(o)) : [];
+    for (const o of away) o.visible = false;
     try {
       post.render(reduced ? 0 : dt);
     } finally {
       scene.matrixWorldAutoUpdate = true;
+      for (const o of away) o.visible = true;
     }
     if (!firstFrame) {
       firstFrame = true;
@@ -3388,6 +3393,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     /** How hard it rains by night: -1 dry, 0 to 1 light to heavy (rain.js). */
     rain(k) {
       pour = k;
+    },
+    /** Only these are drawn, a room's own (roam/rooms.js); or all, with null. */
+    inside(meshes) {
+      indoors = meshes && new Set(meshes);
     },
     pause,
     resume,

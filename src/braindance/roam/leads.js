@@ -90,14 +90,15 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
      * (`lead`), whether the picture can be taken from them at speed (`cuts`),
      * and whether time runs. Returns the stop they have just come to, or null.
      */
-    frame(dt, who, { afoot, pace, free, find = true, only = null, lead: leads = true, cuts = false, still }) {
+    frame(dt, who, { afoot, pace, free, find = true, only = null, inside = false, lead: leads = true, cuts = false, still }) {
       last = { x: who.x, z: who.z, heading: who.heading };
       const led = free && leads && bd.guided && goal !== null && !still;
       if (goal && !still) {
         since += dt;
-        const now = way ? along(way, who.x, who.z, i) : null;
+        const now = way && !inside ? along(way, who.x, who.z, i) : null;
         if (now) i = now.i;
-        if (since >= AGAIN && !goal.fixed && (!way || now.off > OFF)) {
+        if (inside) way = null; // (no streets in here)
+        else if (since >= AGAIN && !goal.fixed && (!way || now.off > OFF)) {
           since = 0;
           i = 0;
           way = roads.way({ x: who.x, z: who.z, heading: who.heading }, goal.at);

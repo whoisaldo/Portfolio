@@ -47,11 +47,11 @@ function Header({ engineRef }) {
         {roaming ? (state.story.on ? STORY.header : ROAM.header) : state.playing ? (state.direction < 0 ? "Rewinding" : "Playing") : state.mode === "edit" ? "Editor" : "Paused"}
         <span className="bd-dim"> · ALI_YOUNES.bd</span>
       </p>
-      <p className="bd-chapter-title" key={roaming ? state.district : state.chapter}>
+      <p className="bd-chapter-title" key={roaming ? (state.room?.title ?? state.district) : state.chapter}>
         <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
           <path d={SLASH} fillRule="evenodd" />
         </svg>
-        <span>{roaming ? state.district : ch?.title}</span>
+        <span>{roaming ? (state.room?.title ?? state.district) : ch?.title}</span>
       </p>
       {!roaming && ch?.line && <p className="bd-chapter-line">{ch.line}</p>}
       {roaming ? (
@@ -99,7 +99,7 @@ export default function Hud({ engineRef }) {
   return (
     <>
       <div className={`bd-look ${state.mode === "edit" ? "is-edit" : ""} ${state.hover ? "is-scan" : ""} ${state.roam === "walk" ? "is-walk" : ""}`} {...handlers} aria-hidden="true" />
-      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""} ${state.roof ? "is-roof" : ""} ${state.help ? "is-help" : ""} ${state.help || state.journal ? "is-panel" : ""}`} style={{ "--place": place }}>
+      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""} ${state.roof ? "is-roof" : ""} ${state.room ? "is-inside" : ""} ${state.help ? "is-help" : ""} ${state.help || state.journal ? "is-panel" : ""}`} style={{ "--place": place }}>
         {state.locked && state.roam === "walk" && <span className="bd-cross" aria-hidden="true" />}
         {/* (Driving, the clues are for whoever looks for them: on the other layers.) */}
         {(!roaming || state.layer !== "visual") && <Markers engineRef={engineRef} />}
