@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { COUNT, FUSE, GIGS, MOST, PAY, createJob, gatesOf, gigOf, medalOf } from "../src/braindance/roam/jobs.js";
+import { COUNT, FUSE, GIGS, MOST, PAY, createJob, gatesOf, gigOf, mayOffer, medalOf } from "../src/braindance/roam/jobs.js";
 import { createRoads } from "../src/braindance/roam/guide.js";
 import { CAST, STOPS, stopOf } from "../src/braindance/roam/people.js";
 import { CAR, createNav } from "../src/braindance/roam/nav.js";
@@ -140,6 +140,15 @@ test("nor do they fall behind whoever goes straight on and faster all the way", 
     }
     assert.equal(job.s.result.why, "Flatlined", `seed ${seed}`);
   }
+});
+
+test("nobody offers a job who is not there any more", () => {
+  const met = ["crew", "turf"];
+  assert.ok(mayOffer(gigOf("maine"), met));
+  assert.ok(!mayOffer(gigOf("maine"), met, ["pilar", "maine", "dorio"]));
+  assert.ok(mayOffer(gigOf("rebecca"), met, ["pilar", "maine", "dorio"]));
+  assert.ok(!mayOffer(gigOf("faraday"), met), "nor who has not been found");
+  assert.ok(mayOffer(gigOf("delivery"), ["afterlife"], ["maine"]), "and what is nobody's stays");
 });
 
 test("it counts in before the clock runs", () => {

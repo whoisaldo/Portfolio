@@ -45,6 +45,10 @@ const FUSE = 1.5; // seconds from a rocket's mark to its landing
 const BLAST = 2.8; // metres
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/** Whether whoever's it is can offer it: found (`met`, the stops that are), and
+ *  still about (`without`, who is not). */
+export const mayOffer = (gig, met, without = []) => met.includes(gig.stop) && !without.includes(gig.by);
+
 /** What a gig's result is worth: by its time, or its points. */
 export function medalOf(gig, value) {
   const better = gig.kind === "noise" ? (a, b) => a >= b : (a, b) => a <= b;
