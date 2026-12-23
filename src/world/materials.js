@@ -116,14 +116,17 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
   // roller shutter; `paving` and `kerb` lay it as a
   // pavement and its kerb (src/world/ground.js). All of that is near work:
   // it fades by the metres a pixel covers and is skipped past that.
-  const surface = (key, { color = "#444444", map = null, ambient = 0.03, spill = 1, rough = 1, detail = null, tinted = false, sky = 1, wall = null, door = false, shutter = false, paving = false, lane = false, kerb = false } = {}) => {
+  const surface = (key, { color = "#444444", map = null, ambient = 0.03, spill = 1, rough = 1, detail = null, tinted = false, sky = 1, wall = null, door = false, shutter = false, paving = false, lane = false, kerb = false, both = false } = {}) => {
     if (made.has(key)) return made.get(key);
     const marks = wall !== null || shutter;
+    // (both: drawn from both sides. The builder's trim over the shops has no
+    // underside, and from the pavement was a slot through the building.)
     // (Each of those is a uniform, not a define: every surface is one
     // program, so a frame's surfaces are one render pipeline a vertex
     // layout and not one a material (ANGLE's Metal backend keeps 96 a frame
     // and makes every one again past that: see Baked in props.js).)
     const m = keep(new THREE.ShaderMaterial({
+      side: both ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: {
         ...shared,
         uColor: { value: new THREE.Color(color) },
@@ -206,7 +209,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             if (uCel > 0.0) grain = mix(textureLod(uMap, vUv, 9.0).rgb, grain, celFine());
             albedo *= grain * 2.0;
           }
-          vec3 n = normalize(vNormalW);
+          vec3 n = normalize(gl_FrontFacing ? vNormalW : -vNormalW);
           // Metres a pixel covers here.
           float px = max(fwidth(vWorld.x) + fwidth(vWorld.z), fwidth(vWorld.y));
           vec3 glowing = vec3(0.0);
@@ -499,9 +502,17 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // from each pool of light and the dark between them is dark.
           float santo = santoAt(vWorld.xz) * uHaze;
           light += SODIUM * santo * (0.5 + 0.5 * up) * exp(-max(vWorld.y, 0.0) * 0.02) * 1.6 * mix(0.3, 1.0, smoothstep(0.02, 0.3, dot(spill, vec3(0.5, 0.4, 0.1))));
+          if (uShutter > 0.5) light = celShut(light);
           bool floored = (uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0;
-          vec3 col = celLit(albedo, floored ? celFloorLight(light, vWorld) : light, vWorld);
-          if (floored) col *= celFloorHold(col);
+          if (floored) light = celFloorLight(light, vWorld);
+          vec3 col = celLit(albedo, light, vWorld);
+          if (uKind == ${KIND.tank} && vProp < 0.5 && vWorld.x > 300.0) {
+            float on;
+            vec3 round_ = farmTank(col, albedo, vWorld, n, on);
+            col = mix(col, round_, on);
+          }
+          if (uTinted > 0.5 && uCel > 0.0 && vProp < 0.5 && vWorld.y > 0.55 && vWorld.y < 2.7 && isHedge(vColor.rgb)) col = hedgePaint(col, vWorld, n);
+          if (floored) col *= celFloorHold(col, light);
           col += (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
           // (A manhole's lid, drawn, is one tone up from the tar round it: lit
           // as steel is it was a black hole in the road.)
@@ -678,7 +689,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             vec3 light = vec3(0.03) + spillAt(vWorld) * 2.2 + lamps;
             vec3 flats = celLit(tex, light, vWorld);
             // (A whole street wall in its signs' light stays under the signs.)
-            if (uTiled > 0.5) flats *= mix(1.0, mix(0.55, 1.0, min(uSun.x + uSun.y, 1.0)), smoothstep(CEL_LIT - 0.0125, CEL_LIT + 0.0125, dot(light, vec3(0.2126, 0.7152, 0.0722))));
+            if (uTiled > 0.5) flats *= mix(1.0, mix(0.55, 1.0, min(uSun.x + uSun.y, 1.0)), smoothstep(CEL_WALL - 0.0125, CEL_WALL + 0.0125, dot(light, vec3(0.2126, 0.7152, 0.0722))));
             // (And glass and the dark behind a rail hold little of it.)
             if (uTiled > 0.5) flats *= mix(0.45, 1.0, smoothstep(0.008, 0.03, dot(tex, vec3(0.2126, 0.7152, 0.0722))));
             col = mix(col, mix(flats, tex * uGain * lit * mix(2.2, 1.35, uTiled), room), uCel);
@@ -835,7 +846,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             float sid = wall * 7.0 + floor(dot(vWorld, n) * 0.37 + 0.123);
             float spray = tidy(vWorld.xz) > 0.5 ? -1.0 : 0.4;
             vec3 steel = shutterAt(vec3(0.1, 0.1, 0.115), sq, sid, px, spray, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), wallMarks(sq, sid + 50.0, px, spray), leak);
-            col = celLit(steel, vec3(0.14) + street * 1.15, vWorld) + L * leak * 0.9;
+            col = celLit(steel, celShut(vec3(0.14) + street * 1.15), vWorld) + L * leak * 0.9;
           } else if (px > 0.6) {
             // Too far to see into: the light in its window.
             col = away * power * 0.52;
@@ -891,7 +902,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float foot = GLASS * (0.45 + 0.3 * fract(drop * 31.0));
               if (drop < 0.14 && py > foot) {
                 vec3 slat = vec3(0.1, 0.1, 0.115) * (0.7 + 0.3 * smoothstep(0.0, 0.6, fract(py / 0.085))) * (1.0 + 0.5 * step(py, foot + 0.06));
-                col = mix(col, celLit(slat, vec3(0.14) + street * 1.15, vWorld), gl);
+                col = mix(col, celLit(slat, celShut(vec3(0.14) + street * 1.15), vWorld), gl);
               }
             }
             // Mullions down the glass and a transom rail across it.
@@ -2468,7 +2479,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
       // A building's ledges, slabs, pilasters, fascias and parapets, and the
       // props' painted parts: their colour on their vertices.
       case "billboard": return billboard();
-      case "trim": return surface("trim", { color: "#ffffff", ambient: 0.05, spill: 1.0, detail: "trim", tinted: true, wall: 0.12 });
+      case "trim": return surface("trim", { color: "#ffffff", ambient: 0.05, spill: 1.0, detail: "trim", tinted: true, wall: 0.12, both: true });
       // What a thing is made of, for whatever is built of it (src/world/
       // kinds.js). Each takes its paint from its vertices, as trim does.
       case "corrugated": return surface(n, { color: "#ffffff", ambient: 0.05, detail: "corrugated", tinted: true, wall: 0.3 });
