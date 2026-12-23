@@ -212,7 +212,19 @@ export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = nu
   // ---- 1. the train ----
   parts.push([cut.open, () => {
     air(cut.open, { source: white, type: "highpass", freq: [[0, 900], [0.3, 5200]], level: [[0, 0.09], [0.32, TINY]] });
-    thud(cut.open, 0.16, { body: 96, long: 0.2 });
+    thud(cut.open, 0.42, { body: 88, floor: 34, long: 0.34 });
+    // The name goes to pieces, bar by bar, as it comes at the lens.
+    for (let i = 0; i < 9; i++) {
+      const dt = i * 0.032;
+      air(cut.open + dt, { source: white, freq: [[0, 700 + ((i * 2357) % 5600)], [0.026, 700 + ((i * 1433) % 5600)]], q: 5, level: [[0, 0.2 * (1 - i / 12)], [0.026, TINY]], to: place(((i * 0.37) % 1.4) - 0.9, 0.15) });
+    }
+    // The lens goes in: air past it, cut dead by the train's picture; and that
+    // is torn across from the left.
+    const into = cut.rail - cut.open;
+    air(cut.open, { freq: [[0, 240], [into, 2100]], q: 0.7, level: [[0, 0.03], [into * 0.7, 0.2], [into, 0.3], [into + 0.03, TINY]] });
+    const tear = place([[cut.rail - 0.38, -0.8], [cut.rail, 0.8]], 0.2);
+    air(cut.rail - 0.38, { source: white, freq: [[0, 1500], [0.36, 4600]], q: 0.9, level: [[0, TINY], [0.03, 0.13], [0.3, 0.2], [0.38, TINY]], to: tear });
+    for (let i = 0; i < 16; i++) air(cut.rail - 0.37 + i * 0.0225, { source: white, type: "highpass", freq: [[0, 2600 + ((i * 1709) % 3000)], [0.012, 5200]], level: [[0, 0.1 + 0.09 * ((i * 0.618) % 1)], [0.013, TINY]], to: tear });
     {
       const lead = cut.pass - cut.rail;
       const into = place([[cut.rail, -0.35], [cut.pass - 0.2, -0.15], [cut.pass + 0.1, 0.55], [cut.david, 0.9]], 0.25);

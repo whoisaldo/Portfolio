@@ -133,7 +133,10 @@ function TitleScreen({ mode, onEnter }) {
       return;
     }
     setIntroDone(false);
-    startIntro({ mode, withSound: sound, audio: audio.current, cels: cels.current });
+    // The name goes at the lens as the lens goes in (intro/rail.js).
+    const name = panel.current?.querySelector(".entrance-title img");
+    const box = name?.getBoundingClientRect();
+    startIntro({ mode, withSound: sound, audio: audio.current, cels: cels.current, mark: box?.width ? { image: name, x: box.x, y: box.y, w: box.width, h: box.height } : null });
   }, [sound, mode, onEnter]);
 
   const enter = useCallback((skip) => {

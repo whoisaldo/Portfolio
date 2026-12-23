@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { ncartAt } from "../src/components/intro/overpass.js";
+import { posterView } from "../src/components/intro/poster-view.js";
 import { seen } from "../src/components/intro/relief.js";
 
 test("a point of a painting is found where the shader draws it", () => {
@@ -23,7 +25,7 @@ test("a point of a painting is found where the shader draws it", () => {
 
 test("every painting with a depth has it, small, three pictures to a strip", () => {
   const at = new URL("../src/assets/Intro/", import.meta.url);
-  const loader = readFileSync(new URL("../src/components/intro/cels.js", import.meta.url), "utf8");
+  const loader = ["cels.js", "poster.js"].map((name) => readFileSync(new URL(`../src/components/intro/${name}`, import.meta.url), "utf8")).join("");
   const depths = readdirSync(new URL("depth/", at));
   let bytes = 0;
   for (const name of depths) {
@@ -37,6 +39,33 @@ test("every painting with a depth has it, small, three pictures to a strip", () 
     assert.equal(wide % 3, 0);
     assert.equal(Math.max(wide / 3, tall), 512);
   }
-  assert.equal(depths.length, 11);
+  assert.equal(depths.length, 12);
   assert.ok(bytes < 300_000);
+});
+
+test("the title's lens never looks past the edge of its painting, and going in ends far nearer than it began", () => {
+  for (let time = 0; time < 60; time += 0.7) for (const x of [-1, 0, 1]) for (const y of [-1, 1]) {
+    const view = posterView(time, { gaze: [x, y] });
+    // The frame's edges, for what is furthest and what is nearest: the
+    // painting's own edge is outside of them.
+    for (const near of [0, 0.25, 0.75, 1]) {
+      const [left, top] = seen(view, [0, 0], near);
+      const [right, foot] = seen(view, [1, 1], near);
+      assert.ok(left <= 0.002 && top <= 0.002 && right >= 0.998 && foot >= 0.998, `${[left, top, right, foot]} at ${time}`);
+    }
+  }
+  const [before, after] = [0, 1].map((gone) => posterView(4, { gone }).zoom);
+  assert.ok(after > before * 1.3);
+});
+
+test("the NCART behind them comes, goes by and is gone, one at a time", () => {
+  let last = null;
+  let seenIt = 0;
+  for (let time = 0; time < 30; time += 1 / 30) {
+    const train = ncartAt(time);
+    if (train && last) assert.ok(train.nose < last.nose && train.x <= last.x && train.size >= last.size);
+    if (train) { seenIt++; assert.ok(train.power >= 0 && train.power <= 1 && Number.isFinite(train.y)); }
+    last = train;
+  }
+  assert.ok(seenIt > 150 && seenIt < 500);
 });
