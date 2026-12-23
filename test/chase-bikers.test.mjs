@@ -54,7 +54,7 @@ const avenue = Array.from({ length: 690 }, (_, i) => ({ x: 1.85, z: -6 - i, h: M
 
 /** The S4 driven down it, and the bikers after it. `speed(t)` on the
  *  straights, `each` is told every frame. */
-function drive({ map = nav, line = lap, seconds, speed = () => 27, seed = 7, call = false, allowed = () => true, reduced = false, each = () => {}, shove = null, look = 1, yielding = null }) {
+function drive({ map = nav, line = lap, seconds, speed = () => 27, seed = 7, call = false, allowed = () => true, bidden = false, reduced = false, each = () => {}, shove = null, look = 1, yielding = null }) {
   const pursuit = createPursuit({ nav: map, graph, yielding, reduced, random: dice(seed) });
   const car = { x: line[0].x, y: 0, z: line[0].z, heading: line[0].h, v: 0, across: 0 };
   const pose = { position: { x: 0, y: 1.9, z: 0 }, target: { x: 0, y: 1, z: 0 } };
@@ -81,7 +81,7 @@ function drive({ map = nav, line = lap, seconds, speed = () => 27, seed = 7, cal
     Object.assign(pose.position, { x: car.x - fx * 6.5, z: car.z - fz * 6.5 });
     Object.assign(pose.target, { x: car.x + fx * 4, z: car.z + fz * 4 });
     if (call && f === 60) pursuit.call();
-    pursuit.frame(DT, { car, vx: (car.x - was.x) / DT, vz: (car.z - was.z) / DT, pose, allowed: allowed(t) });
+    pursuit.frame(DT, { car, vx: (car.x - was.x) / DT, vz: (car.z - was.z) / DT, pose, allowed: allowed(t), bidden });
     for (const e of pursuit.events) seen[e.what].push({ ...e, t });
     each(t, pursuit, car, pose);
   }
@@ -109,6 +109,13 @@ test("they come by themselves after forty five seconds of fast driving, and not 
 test("slow driving never brings them, B does at once", () => {
   assert.equal(drive({ seconds: 120, speed: () => 15 }).seen.begin.length, 0);
   const { seen } = drive({ seconds: 8, call: true });
+  assert.ok(seen.begin[0].t < 3);
+});
+
+test("in the story they come only when they are called", () => {
+  assert.equal(drive({ seconds: 200, bidden: true }).seen.begin.length, 0);
+  const { seen } = drive({ seconds: 8, call: true, bidden: true });
+  assert.equal(seen.begin.length, 1);
   assert.ok(seen.begin[0].t < 3);
 });
 

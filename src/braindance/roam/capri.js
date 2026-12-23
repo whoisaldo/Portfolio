@@ -91,8 +91,9 @@ export function createMind({ reduced = false } = {}) {
       }
     },
     /** `speed` m/s; `hit` a crash this frame; `thrill` something worth
-     *  coming for is going on; `off` where they are not to be. */
-    step(dt, { speed = 0, hit = false, thrill = false, off = false }) {
+     *  coming for is going on; `off` where they are not to be; `alone` while
+     *  whoever drives is to be by himself: they go, and do not come. */
+    step(dt, { speed = 0, hit = false, thrill = false, off = false, alone = false }) {
       been += dt;
       held += dt;
       torn = Math.max(0, torn - dt);
@@ -100,6 +101,10 @@ export function createMind({ reduced = false } = {}) {
       blink -= dt;
       if (blink <= 0) blink = 2.4 + ((been * 7.31) % 3.1);
       if (speed > 12 * KMH) driven += dt;
+      if (alone) {
+        if (here) go();
+        return;
+      }
       if (!here) {
         if (off || wish < 0) return;
         const due = came ? been > ANYWAY || (been > AGAIN && (thrill || hit)) : driven > FIRST;

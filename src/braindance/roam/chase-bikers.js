@@ -573,9 +573,10 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
     },
     /**
      * One frame. `car` going (vx, vz), the camera's `pose`; `allowed` false
-     * on foot and in the garage.
+     * on foot and in the garage; `bidden` true where they only come when they
+     * are called, and never by themselves.
      */
-    frame(dt, { car, vx = 0, vz = 0, pose = null, allowed = true }) {
+    frame(dt, { car, vx = 0, vz = 0, pose = null, allowed = true, bidden = false }) {
       events.length = 0;
       if (dt <= 0) return;
       const v4 = Math.max(0, vx * Math.sin(car.heading) + vz * Math.cos(car.heading));
@@ -585,7 +586,7 @@ export function createPursuit({ nav, graph = null, yielding = null, reduced = fa
       }
       if (phase === "off") {
         asked = Math.max(0, asked - dt);
-        if (!allowed) return;
+        if (!allowed || (bidden && !asked)) return;
         if (v4 > FAST) fast += dt;
         wait -= dt;
         const due = wait === Infinity ? fast >= FIRST : wait <= 0 && v4 > FAST * 0.7;

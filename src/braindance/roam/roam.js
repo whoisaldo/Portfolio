@@ -964,7 +964,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       }
       overhead.draw(slow);
       vehicle.velocity(velocity);
-      bikers.frame(slow, still ? 0 : dt, { car, vx: velocity.x, vz: velocity.z, pose, allowed: !afoot && !roof.on && !spec.garage.active && Math.hypot(car.x - bay.x, car.z - bay.z) > 45 });
+      bikers.frame(slow, still ? 0 : dt, { car, vx: velocity.x, vz: velocity.z, pose, allowed: !afoot && !roof.on && !spec.garage.active && Math.hypot(car.x - bay.x, car.z - bay.z) > 45, bidden: story.on });
       fought(pose);
       // (Its tail is in the air: neither rubber nor smoke comes off it.)
       const tyres = overhead.on ? Object.assign(raised, car, { sliding: false }) : car;
@@ -1002,6 +1002,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         thrill: sandevistan.charge.on || pace * 3.6 > 150 || stance.s.up > 0.15,
         // (At the crossing they are out with D: world/crossing.js.)
         off: roof.on || overhead.on || spec.garage.active || bd.gig?.state === "over" || Boolean(parts.crossing?.here),
+        alone: story.alone,
         light: 1 - (parts.shared.uSun?.value.x ?? 0) * 0.6,
       });
       if (capri.here !== bd.capri) set({ capri: capri.here });
@@ -1094,7 +1095,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         return true;
       }
       if (code === "KeyV") {
-        if (down && !repeat) capri.ask();
+        if (down && !repeat && !story.alone) capri.ask();
         return true;
       }
       if (rooms.now && ["KeyT", "KeyB", "KeyC", "KeyV"].includes(code)) return true; // (not in here)
