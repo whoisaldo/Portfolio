@@ -146,6 +146,9 @@ export const SUNLIGHT = /* glsl */ `
     vec3 n = normalize(cross(dFdx(p), dFdy(p)) + 1e-9);
     return n * (dot(n, uCam - p) < 0.0 ? -1.0 : 1.0);
   }
+  // (The inside of a thin thing: the sun never gets there, and asked it is
+  // speckled with its own outside's shadow.)
+  bool sunInside = false;
   // x: lit, 1, or away from the sun, 0. y: with the sun on it, or beside
   // it, 1, or in the shade, 0.
   vec2 sunOn(vec3 p) {
@@ -154,7 +157,7 @@ export const SUNLIGHT = /* glsl */ `
     // (What looks away from the sun is in its own shade: whether the ground
     // before it is in the sun says if any is thrown back on it.)
     float open = sunAt(p + n * mix(7.0, 0.3, lit) + uSunTo * 0.15);
-    return vec2(lit, n.y < -0.5 ? 0.0 : open);
+    return vec2(lit, n.y < -0.5 || sunInside ? 0.0 : open);
   }
   vec3 sunBands(vec3 albedo, vec3 light, vec3 p) {
     vec3 paint = sunPaint(albedo);
@@ -283,6 +286,10 @@ export const COMMON = /* glsl */ `
   const float CEL_FLOOR = 0.02;
   const float CEL_BASE = 0.4;
   const float CEL_LIT = 0.8;
+  // What stands (a wall, a post, a soffit) is lit only where a sign or a
+  // lamp is on it; short of that it is dark with a little of the ink in it.
+  const float CEL_WALL = 3.1;
+  const float CEL_DEEP = 1.5;
   vec3 celHue(vec3 light) {
     vec3 hue = light / max(max(light.r, max(light.g, light.b)), 1e-4);
     hue = max(mix(vec3(dot(hue, vec3(0.2126, 0.7152, 0.0722))), hue, 2.0), 0.0);
@@ -304,6 +311,13 @@ export const COMMON = /* glsl */ `
     #endif
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
     float v = max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
+    float stands = 0.0;
+    #ifndef attribute
+    if (key == 2.0) {
+      vec3 face = normalize(cross(dFdx(world), dFdy(world)) + 1e-9);
+      stands = step(face.y * sign(dot(face, uCam - world)), 0.5);
+    }
+    #endif
     if (key == 2.0 && shopLine(albedo, world)) return mix(albedo * light, shopLinePaint(world), uCel);
     if (key == 2.0 && shopLoft(world)) return mix(albedo * light, shopLoftPaint(v, l, world), uCel);
     if (key == 2.0 && uSun.x + uSun.y <= 0.0 && shopFront(world)) return mix(albedo * light, shopFrontPaint(v, world), uCel);
@@ -317,10 +331,23 @@ export const COMMON = /* glsl */ `
     vec3 base = CEL_FLOOR + mix(vec3(0.0690, 0.0761, 0.1018), vec3(0.0900, 0.0520, 0.0260), brown) * paint;
     vec3 lit = celHue(light);
     if (key == 1.0) lit = celKey(lit, world);
+    if (key == 2.0) {
+      lit = celInk(lit, world.xz);
+      l *= 1.0 - 0.6 * celMedian(world);
+      paint = mix(vec3(max(paint.r, max(paint.g, paint.b))), paint, 0.4);
+      // (What is right beside the eye, a rail's top with it, is dark against
+      // what is not.)
+      lit *= mix(1.0, 0.62, stands) * mix(1.0, mix(0.65, 1.0, smoothstep(8.0, 14.0, distance(world, uCam))), max(stands, step(uCam.y - 1.2, world.y)));
+    }
     lit *= paint;
-    if (key == 2.0) lit = celKey(lit, world);
+    vec3 deep = CEL_FLOOR + lit * 0.17;
     lit = CEL_FLOOR + lit * 0.9;
-    vec3 inks = mix(mix(shade, base, smoothstep(CEL_BASE - 0.0125, CEL_BASE + 0.0125, l)), lit, smoothstep(CEL_LIT - 0.0125, CEL_LIT + 0.0125, l));
+    // (Santo Domingo has its few lamps and no signs: their light is a shape
+    // on a wall as it is.)
+    float wall = mix(CEL_LIT, mix(CEL_WALL, 0.95, brown), stands);
+    vec3 inks = mix(shade, base, smoothstep(CEL_BASE - 0.0125, CEL_BASE + 0.0125, l));
+    inks = mix(inks, mix(base, deep, 0.75), stands * smoothstep(CEL_DEEP - 0.0125, CEL_DEEP + 0.0125, l));
+    inks = mix(inks, lit, smoothstep(wall - 0.0125, wall + 0.0125, l));
     #ifndef attribute
     if (sun > 0.0) inks = mix(inks, key == 1.0 ? sunOwn(albedo, world) : sunBands(albedo, light, world), sun);
     #endif
@@ -329,6 +356,10 @@ export const COMMON = /* glsl */ `
   vec3 celLit(vec3 albedo, vec3 light) { return celBands(albedo, light, vec3(0.0), 0.0); }
   vec3 celLitOwn(vec3 albedo, vec3 light, vec3 world) { return celBands(albedo, light, world, 1.0); }
   vec3 celLit(vec3 albedo, vec3 light, vec3 world) { return celBands(albedo, light, world, 2.0); }
+  // A shut shop's steel is by night never lit: its graffiti is what is seen.
+  vec3 celShut(vec3 light) {
+    return light * mix(1.0, min(1.0, 0.7 / max(dot(light, vec3(0.2126, 0.7152, 0.0722)), 1e-4)), uCel * (1.0 - min(uSun.x + uSun.y, 1.0)));
+  }
   // What is left of a surface's fine wear (dirt, grime, grain, its tone from
   // stone to stone) in that hand: a quarter, or it is not a painted shape.
   float celFine() {

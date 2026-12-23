@@ -70,6 +70,7 @@ const STROKE = {
 };
 
 const f = (v) => v.toFixed(4);
+const full = (hex) => { const c = linear(hex); return c.map((v) => f(v / Math.max(...c))).join(", "); };
 const rect = ([, [x0, z0, x1, z1], main, accent, third]) => `
       w = left * clamp(min(min(p.x - (${f(x0)}), ${f(x1)} - p.x), min(p.y - (${f(z0)}), ${f(z1)} - p.y)) / ${f(BLEND)} + 0.5, 0.0, 1.0);
       if (w > 0.0) {
@@ -79,7 +80,30 @@ const rect = ([, [x0, z0, x1, z1], main, accent, third]) => `
         left -= w;
       }`;
 
+// A district's inks, as light has them: its main colour, and its accent.
+const inked = ([, [x0, z0, x1, z1], main, accent]) => `
+    if (p.x > ${f(x0)} && p.x < ${f(x1)} && p.y > ${f(z0)} && p.y < ${f(z1)}) return celNearer(h, ${f(hueOf(main))}, ${f(hueOf(accent))}) ? vec3(${full(main)}) : vec3(${full(accent)});`;
+
 export const CEL_KEY = /* glsl */ `
+  // Whether a light of hue h is a district's main colour's (a) or its
+  // accent's (b): the main one's, unless it is plainly the other's.
+  bool celNearer(float h, float a, float b) {
+    vec2 d = abs(fract(vec2(a, b) - h + 0.5) - 0.5);
+    return d.x * 0.45 <= d.y;
+  }
+  // The one ink a light is painted in at a point of the plan: two to a
+  // district and nothing between them, so a wall changes colour at an edge.
+  vec3 celInk(vec3 light, vec2 p) {
+    float most = max(light.r, max(light.g, light.b));
+    float span = max(most - min(light.r, min(light.g, light.b)), 1e-5);
+    float h = (most == light.r ? (light.g - light.b) / span : (most == light.g ? 2.0 + (light.b - light.r) / span : 4.0 + (light.r - light.g) / span)) / 6.0;
+    ${PLACES.map(inked).join("")}
+    return light / max(most, 1e-4);
+  }
+  // The planted strip down Corpo Row's boulevard, whose lamps are small.
+  float celMedian(vec3 p) {
+    return step(abs(p.z + 330.0), 1.0) * step(140.0, p.x) * step(p.x, 424.0) * step(p.y, 9.0);
+  }
   // From hue h to the nearest of a district's, in turns: its main hue a
   // little nearer than it is, its third counted only from close by.
   float celTurn(float h, float a, float b, float c) {
@@ -117,6 +141,9 @@ export const CEL_KEY = /* glsl */ `
     // at dusk half; and there no hue goes part of a long way, which would
     // leave an amber window in a cyan street green.)
     if (uSun.x + uSun.y > 0.0) turn *= (1.0 - 0.75 * uSun.x - 0.5 * uSun.y) * mix(1.0, step(abs(turn), 0.12), min(uSun.x + uSun.y, 1.0));
+    // (And by night one that goes a long way goes all of it: amber stopped
+    // short of cyan at mint.)
+    else turn *= mix(1.0, ${f(1 / PULL)}, smoothstep(0.15, 0.3, abs(turn)));
     h += turn;
     vec3 c = least + span * clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
     // (A red turned green is three times as bright to the eye: held to near
@@ -136,7 +163,7 @@ export const CEL_KEY = /* glsl */ `
   vec3 celGlow(vec3 colour, vec3 world, float keep) {
     if (uCel <= 0.0) return colour;
     vec3 flat_;
-    vec3 c = celKeyed(colour, world, flat_);
+    vec3 c = celKeyed(colour, world, flat_) * mix(1.0, 0.35, celMedian(world) * step(world.y, 1.4) * (1.0 - min(uSun.x + uSun.y, 1.0)));
     c = mix(c, flat_ * 0.2, 0.6 * (1.0 - keep) * smoothstep(120.0, 200.0, length(world - uCam)) * step(1e-3, dot(flat_, vec3(1.0))));
     return mix(colour, c, uCel);
   }
@@ -157,19 +184,26 @@ export const CEL_GROUND = /* glsl */ `
     float d = abs(fract(t) - 0.5) - 0.17 - 0.15 * hash12(vec2(floor(t), 3.0));
     return clamp(0.5 - d / max(fwidth(t), 1e-4), 0.0, 1.0);
   }
+  // (Between the buildings it is a dark tone of its colour, and the colour
+  // itself only at the foot of what throws it, a door or a window, in the
+  // shape its light has there.)
+  const float CEL_DOOR = 1.32;
   // (In two halves, round the one celLit a shader has: every call of it is
   // all of it written out again, a tenth of a second and more of what the
   // graphics card needs before it can draw the first of them.)
   vec3 celFloorLight(vec3 light, vec3 world) {
     if (uSun.x + uSun.y >= 1.0) return light;
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
-    return light * mix(min(1.0, 0.7 / max(l, 1e-4)), 1.0, celGap(world.xz));
+    return light * mix(min(1.0, 0.7 / max(l, 1e-4)), 1.0, max(celGap(world.xz), step(CEL_DOOR, l)));
   }
-  float celFloorHold(vec3 col) {
-    return mix(min(1.0, 0.3 / max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-4)), 1.0, min(uSun.x + uSun.y, 1.0));
+  float celFloorHold(vec3 col, vec3 light) {
+    float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
+    float hold = min(1.0, 0.3 / max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-4)) * mix(1.0, l > CEL_DOOR ? 0.5 : 0.2, step(CEL_LIT, l));
+    return mix(hold, 1.0, min(uSun.x + uSun.y, 1.0));
   }
   vec3 celFloor(vec3 albedo, vec3 light, vec3 world) {
-    vec3 col = celLit(albedo, celFloorLight(light, world), world);
-    return col * celFloorHold(col);
+    light = celFloorLight(light, world);
+    vec3 col = celLit(albedo, light, world);
+    return col * celFloorHold(col, light);
   }
 `;
