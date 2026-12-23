@@ -9,7 +9,7 @@
 //   heavy.start(waves), heavy.stop(), heavy.on
 //   emit("crush", { down, of, done })   each time any of them go down
 import { emit } from "../store.js";
-import { createPull, wide } from "./heavy-rules.js";
+import { createPull, falls, wide } from "./heavy-rules.js";
 import { ASIDE, BACK, OVER } from "../../world/inside/skeleton-places.js";
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -104,6 +104,8 @@ export function createHeavy({ feet, chimes, reduced = false }) {
         p.x += k * 0.6 * Math.sin(s * 47);
       }
       hands.slam = Math.max(0, hands.slam - dt * 2.6);
+      // (It is over with the last blow: those it was for have still to fall.)
+      if (!pull) for (const f of hands.foes ?? []) if (f.state === "down") falls(f, dt);
       if (!pull || slow) return;
       const ray = [t.x - p.x, t.y - p.y, t.z - p.z];
       const l = Math.hypot(...ray) || 1;

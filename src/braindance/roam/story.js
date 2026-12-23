@@ -296,13 +296,14 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     // (The Cyberskeleton: all of them, down.)
     crush: (dt, who) => {
       if (who.busy || who.room !== step.room) return false;
-      if (!shut && !lost) act.heavy();
       for (const [kind, e] of heard) if (kind === "crush") {
         held = e.down;
         shut ||= e.done;
         if (!shut) task(step);
       }
       heard.length = 0;
+      // (After what was heard: won, it does not begin again.)
+      if (!shut) act.heavy();
       const due = step.past.filter((n) => held >= n).length;
       if (clock > 0 && due > line + 1) {
         clock = 0;

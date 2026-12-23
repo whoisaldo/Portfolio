@@ -15,6 +15,11 @@ const TOUGH = { man: 1, tank: 2, bird: 2 };
 const HIGH = 9.5; // a Manticore's
 const FALLS = 0.13; // seconds, from up there to flat
 const LATE = 24; // seconds, and the next come, whoever is left
+/** Whoever is down, on their way there: to the ground, and flat. */
+export function falls(f, dt) {
+  f.flat = Math.min(1, f.flat + dt / FALLS);
+  f.y = Math.max(0, f.y - (dt / FALLS) * Math.max(f.y, 4));
+}
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createPull(waves) {
@@ -42,8 +47,7 @@ export function createPull(waves) {
       if (f.wave > you.wave) continue;
       f.t += dt;
       if (f.state === "down") {
-        f.flat = Math.min(1, f.flat + dt / FALLS);
-        f.y = Math.max(0, f.y - (dt / FALLS) * Math.max(f.y, 4));
+        falls(f, dt);
         continue;
       }
       if (f.state === "waits") {

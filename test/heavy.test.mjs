@@ -4,7 +4,7 @@
 // comes to an end.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FULL, createPull, wide } from "../src/braindance/roam/heavy-rules.js";
+import { FULL, createPull, falls, wide } from "../src/braindance/roam/heavy-rules.js";
 import { FIELD, MANY, WAVES } from "../src/world/inside/skeleton-places.js";
 
 const EYE = [3, 4.3, 6.6];
@@ -46,6 +46,10 @@ test("looked at, held and let go, all of Militech comes down", () => {
   assert.ok(t > 20 && t < 110, `${t.toFixed(0)} s`);
   assert.equal(all.filter((e) => e.what === "wave").length, WAVES.length);
   assert.equal(all.at(-1).what, "done");
+  // (Those of the last blow fall after it: heavy.js sees to that.)
+  assert.ok(pull.foes.some((f) => f.flat < 1));
+  for (let i = 0; i < 20; i++) for (const f of pull.foes) falls(f, 1 / 60);
+  assert.ok(pull.foes.every((f) => f.flat === 1 && f.y === 0));
   // (More than one to a blow, or it is a long evening.)
   assert.ok(all.filter((e) => e.what === "slam").length < MANY * 1.4);
 });
