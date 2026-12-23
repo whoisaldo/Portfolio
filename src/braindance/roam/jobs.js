@@ -32,7 +32,7 @@ export const GIGS = [
   { id: "talia", stop: "turf", kind: "run", by: "talia", name: "Talia Yang", title: "Do not blink", pitch: "Arasaka's eyes. Shift as you pass, or they see you.", to: "court", start: [-81.85, -44, 0], limit: 65, lives: 3, blink: true, lost: "Seen", medals: [32, 43] },
   { id: "delivery", stop: "afterlife", kind: "run", by: null, name: "Afterlife", title: "Do not shake it", pitch: "To Megabuilding H4. It goes off if you hit things.", to: "h4", start: [440, -250, 0], limit: 110, lives: 4, medals: [62, 82] },
   { id: "faraday", stop: "faraday", kind: "chase", by: "faraday", name: "Faraday", title: "Lose them", pitch: "Two riders want what is in your boot.", start: [100, -181, Math.PI / 2], limit: 120, lives: 6, waves: 3, medals: [55, 80] },
-  { id: "smasher", stop: "court", kind: "rockets", by: "smasher", name: "Adam Smasher", title: "Get out alive", pitch: "He has rockets. Do not drive straight.", start: [-1.85, -470, 0], away: 330, limit: 60, lives: 3, medals: [19, 27] },
+  { id: "smasher", stop: "court", kind: "rockets", by: "smasher", name: "Adam Smasher", title: "Get out alive", pitch: "He has rockets. Watch the road and steer off the red rings.", start: [-1.85, -470, 0], away: 330, limit: 60, lives: 3, medals: [19, 27] },
 ];
 export const gigOf = (id) => GIGS.find((g) => g.id === id) ?? null;
 export const PAY = { gold: 5000, silver: 3000, bronze: 1500 };
@@ -41,8 +41,8 @@ const GATE = 95; // metres between two gates
 export const WIDE = 11; // metres from a gate's middle that is through it
 const CHAIN = 2.6; // seconds a chain is kept alive with nothing new
 export const MOST = 8; // times over, the most a chain is worth
-const FUSE = 1.25; // seconds from a rocket's mark to its landing
-const BLAST = 3.7; // metres
+const FUSE = 1.5; // seconds from a rocket's mark to its landing
+const BLAST = 2.8; // metres
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** What a gig's result is worth: by its time, or its points. */
@@ -63,6 +63,8 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
   const gates = gig.kind === "run" || gig.kind === "cruise" ? gatesOf(way) : [];
   const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, nodes: (gig.nodes ?? []).map(([x, z]) => ({ x, z, done: false })), smashed: 0, lifts: 0, hasty: 0, near: false, wave: 0, back: 0, rockets: [], result: null };
   let next = 1.1;
+  let gain = 0; // m/s2 the car is gaining
+  let was = 0; // and its pace a frame ago
   const end = (won, why) => {
     const value = gig.kind === "noise" ? Math.round(s.points) : gig.kind === "cruise" ? gig.lives - s.lives : s.time;
     s.state = "over";
@@ -210,12 +212,17 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
         if (s.left <= 0) return end(false, "They got it");
       } else {
         // Rockets: each marked on the road where the car would be if it went
-        // on as it is, and there when it says.
+        // on as it is, gaining what it gains, and there when it says. (Told
+        // without the gain, they all fell behind whoever drove straight on.)
+        const pace = Math.hypot(vx, vz);
+        if (dt > 0) gain += (clamp((pace - was) / dt, 0, 8) - gain) * (1 - Math.exp(-dt * 4));
+        was = pace;
         next -= dt;
         if (next <= 0) {
-          const n = Math.min(3, 1 + Math.floor(s.time / 7));
+          const n = Math.min(2, 1 + Math.floor(s.time / 7));
           for (let i = 0; i < n; i++) {
-            const ahead = FUSE * (i ? 0.75 + random() * 0.8 : 1);
+            const late = FUSE * (i ? 0.75 + random() * 0.8 : 1);
+            const ahead = late + (pace > 1 ? (gain * late * late) / 2 / pace : 0);
             const off = i ? 5.5 : 1.8;
             s.rockets.push({ x: x + vx * ahead + (random() - 0.5) * 2 * off, z: z + vz * ahead + (random() - 0.5) * 2 * off, age: -0.12 * i, done: false });
           }

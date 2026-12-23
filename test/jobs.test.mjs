@@ -127,6 +127,21 @@ test("Smasher's rockets hit whoever drives straight and miss whoever does not", 
   assert.ok(go(true).result.won, go(true).result.why);
 });
 
+test("nor do they fall behind whoever goes straight on and faster all the way", () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    let n = seed * 7919;
+    const random = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+    const job = begin(createJob(gigOf("smasher"), { from: [22.6, -490], random }), { x: 2, z: -480 });
+    let [z, v] = [-480, 0];
+    while (job.s.state === "on") {
+      v = Math.min(50, v + 5 * DT);
+      z += v * DT;
+      job.frame(DT, { x: 2, z, vx: 0, vz: v });
+    }
+    assert.equal(job.s.result.why, "Flatlined", `seed ${seed}`);
+  }
+});
+
 test("it counts in before the clock runs", () => {
   const job = createJob(gigOf("rebecca"));
   const heard = [];
