@@ -95,7 +95,7 @@ export default function Minimap({ engineRef }) {
         ctx.restore();
       }
       // Clues in this stretch.
-      for (const c of e.scanner.activeNow()) {
+      for (const c of bd.roam !== "off" && bd.layer === "visual" ? [] : e.scanner.activeNow()) {
         const x = (c.at.x - map.bounds.x0) * map.ppm;
         const y = (c.at.z - map.bounds.z0) * map.ppm;
         ctx.save();
@@ -171,11 +171,11 @@ export default function Minimap({ engineRef }) {
   return (
     <div className="bd-minimap" data-bd-ui="">
       <canvas ref={ref} style={{ width: SIZE, height: SIZE }} aria-hidden="true" />
-      <button type="button" className="bd-gigs" onClick={() => set({ journal: !bd.journal, help: false })}>
+      {state.roam === "off" && <button type="button" className="bd-gigs" onClick={() => set({ journal: !bd.journal, help: false })}>
         <span className="bd-gigs-n">{n}</span>
         <span className="bd-dim">/ {total} clues</span>
         <span className="bd-gigs-key">J</span>
-      </button>
+      </button>}
     </div>
   );
 }

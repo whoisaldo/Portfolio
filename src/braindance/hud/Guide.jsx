@@ -8,11 +8,13 @@
 import React, { useEffect, useRef } from "react";
 import { Vector3 } from "three";
 import { bd, useBd } from "../store";
-import { STOPS, CAST, stopOf } from "../roam/people";
+import { stopOf } from "../roam/people";
 import { ROAM } from "../roam/words";
 import { gigOf } from "../roam/jobs";
 import { clearOf } from "../roam/tag";
+import { CHAPTERS } from "../roam/story-script";
 import Face from "./Face";
+import Moon from "./Moon";
 
 const v = new Vector3();
 const EDGE = 0.07;
@@ -25,8 +27,10 @@ export default function Guide({ engineRef }) {
   const arrow = useRef(null);
   const mark = useRef(null);
   const far = useRef(null);
-  const stop = stopOf(state.goal);
-  const up = Boolean(stop) && state.roam !== "off" && state.guided;
+  // (The story's card says what there is to do; without it, who to find.)
+  const task = state.story.on ? state.task : null;
+  const stop = stopOf(task ? task.stop : state.goal);
+  const up = Boolean(stop || task) && state.roam !== "off" && state.guided;
 
   useEffect(() => {
     if (!up) return undefined;
@@ -37,7 +41,8 @@ export default function Guide({ engineRef }) {
       const lead = bd.lead;
       const e = engineRef.current;
       const shown = lead.shown && lead.at && e;
-      strip.current?.classList.toggle("is-shown", Boolean(shown));
+      strip.current?.classList.toggle("is-shown", Boolean(shown || task));
+      way.current?.parentElement.classList.toggle("is-still", !shown);
       mark.current?.classList.toggle("is-shown", Boolean(shown));
       if (!shown) return;
       const camera = e.parts.camera;
@@ -58,8 +63,8 @@ export default function Guide({ engineRef }) {
         x /= k;
         y /= k;
       }
-      // (Under the clues' count, on the right.)
-      if (x > 0.62) y = Math.min(y, 0.24);
+      // (Under the map, on the right.)
+      if (x > 0.62) y = Math.min(y, 0.38);
       const el = mark.current;
       if (el) {
         // Over the S4's roof, not across its tail.
@@ -82,19 +87,18 @@ export default function Guide({ engineRef }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [engineRef, up, state.roam]);
+  }, [engineRef, up, state.roam, task]);
 
   if (!up) return null;
   const gig = gigOf(state.gig?.id);
   const grab = gig?.kind === "grab" && state.gig.state !== "offer";
-  const people = STOPS.filter((s) => state.met.includes(s.id)).reduce((n, s) => n + s.cast.length, 0);
   return (
     <>
-      <div className="bd-lead" hidden={state.chase} ref={strip} key={stop.id} role="status">
-        <Face stop={stop.id} size={56} />
+      <div className="bd-lead" hidden={state.chase || state.dark} ref={strip} key={task?.key ?? stop.id} role="status">
+        <Face id={task?.face ?? undefined} stop={stop?.id ?? null} size={56} />
         <span className="bd-lead-body">
-          <span className="bd-lead-kicker">{stop.place ? ROAM.goTo : ROAM.find}</span>
-          <span className="bd-lead-name">{stop.title}</span>
+          <span className="bd-lead-kicker">{task ? CHAPTERS[state.story.chapter].title : stop.place ? ROAM.goTo : ROAM.find}</span>
+          <span className={`bd-lead-name ${task ? "is-task" : ""}`}>{task ? task.goal : stop.title}</span>
           <span className="bd-lead-way">
             <svg ref={arrow} viewBox="0 0 20 20" aria-hidden="true">
               <path d="M10 1L18 11H13V19H7V11H2Z" />
@@ -103,15 +107,14 @@ export default function Guide({ engineRef }) {
           </span>
         </span>
         <span className="bd-lead-map">
-          <b>{people}</b> / {CAST.length}
+          <Moon eddies={state.eddies} />
           <kbd>{state.pad ? "View" : "Tab"}</kbd>
-          {state.eddies > 0 && <span className="bd-lead-pay">€$ {state.eddies.toLocaleString("en-US")}</span>}
         </span>
       </div>
       <div className="bd-tag" ref={mark} aria-hidden="true">
         <span className="bd-tag-body">
           {/* (In a grab the mark is over a tap, and whoever's it is.) */}
-          <Face id={grab ? gig.by : undefined} stop={stop.id} size={38} />
+          <Face id={grab ? gig.by : undefined} stop={stop?.id ?? null} size={38} />
           <span className="bd-tag-far" ref={far} />
         </span>
         <svg className="bd-tag-point" viewBox="0 0 20 20">

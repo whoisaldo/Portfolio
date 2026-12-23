@@ -12,6 +12,9 @@ const NAMES = {
   "src/world/maelstrom-model.js": ["Maelstrom, before the Totentanz: Talia Yang", "function talia(m)"],
   "src/world/maelstrom.js": ["Maelstrom's turf: the Totentanz", '"TOTENTANZ"', '"MAELSTROM"', "export function createMaelstrom"],
   "src/world/kabuki.js": ["Kabuki Market, Watson: the street market", "EdgeNet, Gun-O-Rama, KNJ's", "export function createKabuki"],
+  "src/world/inside/doc.js": ["Doc's clinic, in Arroyo, Santo Domingo", "David Martinez goes to", "export function createDoc"],
+  "src/world/inside/doc-figure.js": ["Doc: long and lean", "export function* docFigure"],
+  "src/braindance/roam/story-script.js": ['title: "Let You Down"', 'title: "Like a Boy"', 'title: "Smooth Criminal"', 'title: "Lucky You"', 'title: "All Eyez on Me"', 'title: "Girl on Fire"', 'title: "Stronger"', 'title: "Stay"', 'title: "Humanity"', 'title: "My Moon My Man"', 'gloria: "Gloria", katsuo: "Katsuo"'],
   "src/world/kang-tao.js": ["Kang Tao's tower, at the end of the corporate", "This is Kang Tao. This is intelligence.", "export function createKangTao"],
   "src/world/kang-tao-paint.js": ["康陶 Kang Tao as its mark has it"],
   "src/world/academy.js": ["Arasaka Academy, the school David Martinez goes to", "export function createAcademy"],
@@ -46,7 +49,7 @@ const NAMES = {
   "src/world/arasaka.js": ['letter(c, "ARASAKA"', "export function createArasaka"],
   "src/data/world.js": ['"KIROSHI"', '"NICOLA"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
 };
-const HOOKS = ["createKabuki(scene", "createKangTao(scene", "createSmasher(scene", "createNcpd(scene", "createArasaka(scene", "createCrew(scene", "createFaraday(scene", "createCrossing(scene", "createMaelstrom(scene", "createAcademy(scene", "createTakeover(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
+const HOOKS = ["createDoc(scene", "createKabuki(scene", "createKangTao(scene", "createSmasher(scene", "createNcpd(scene", "createArasaka(scene", "createCrew(scene", "createFaraday(scene", "createCrossing(scene", "createMaelstrom(scene", "createAcademy(scene", "createTakeover(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
 
 for (const [file, names] of Object.entries(NAMES)) {
   test(`${file} keeps its names`, async () => {

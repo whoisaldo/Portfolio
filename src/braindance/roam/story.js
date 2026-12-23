@@ -1,0 +1,377 @@
+// src/braindance/roam/story.js: the story, played: what the player is to do
+// now, who says what to them, and when it goes on (story-script.js is what
+// there is of it, hud/Story.jsx what is seen).
+//
+// One step at a time. Each says of itself when it is over; roam.js gives a
+// frame of what the player is doing and does what only it can (`act`: cut the
+// picture, put the car somewhere, change the light). Where the story is is
+// kept between visits, and the player can put it down and drive about, and
+// take it up again from the map.
+import { bd, emit, on, set } from "../store.js";
+import { keep } from "../journal.js";
+import { CHAPTERS, CUT, VOICES, reads } from "./story-script.js";
+import { TICKET } from "./ticket.js";
+import { CAST, comesTo, stopOf } from "./people.js";
+import { gigOf } from "./jobs.js";
+import { CUTS } from "./rooftop.js";
+
+const CARD = 4.2; // seconds a chapter's name is up
+const DARK = 0.9; // seconds of black before anything is said in it
+const WON = 4.6; // seconds a won gig's result is left up
+const NAMES = { ...VOICES, ...Object.fromEntries(CAST.map((c) => [c.id, c.name])), smasher: "Adam Smasher" };
+export const nameOf = (who) => NAMES[who] ?? who;
+
+/** The set-ups a talk at a stop is seen by, one for each line: whoever says
+ *  it, if there is a picture of them there; or everybody. */
+export function setups(stop, lines) {
+  const shots = stop === "roof"
+    ? CUTS.slice(0, 3).map((c, i) => ({ ...c, who: [null, "pair", "along"][i] }))
+    : stopOf(stop).shots;
+  const wide = shots.findLast((s) => s.who === null) ?? shots[0];
+  return lines.map(([who], i) => {
+    const s = stop === "roof" ? shots[i === 0 ? 0 : i === lines.length - 1 && i > 1 ? 2 : 1] : shots.find((q) => q.who === who) ?? wide;
+    const [ax, , az] = s.at;
+    const [bx, , bz] = s.to;
+    const far = Math.hypot(bx - ax, bz - az) || 1;
+    const by = Math.min(0.3, far * 0.07);
+    return { name: `${stop}-${i}`, at: s.at, to: s.to, fov: s.fov, over: 7, go: s.go ?? [((bx - ax) / far) * by, 0.01, ((bz - az) / far) * by] };
+  });
+}
+
+export function createStory({ leads, gigs, brawl = null, chimes, act }) {
+  let step = null; // the one now
+  let t = 0; // seconds into it
+  let line = 0;
+  let clock = 0; // seconds of this line
+  let held = 0; // whatever else it counts
+  let fell = false; // a gig was lost, a fight was
+  let falls = 0; // and how often
+  let shut = false; // `use` has been done, the shop opened
+  let fresh = false; // whoever it goes to had not been met when it began
+  let detour = null; // a stop the player asked to be led to meanwhile
+  let card = 0;
+  let busy = false; // a gig was on a frame ago
+  const heard = [];
+  const off = [on("gig", (e) => heard.push(["gig", e])), on("brawl", (e) => heard.push(["brawl", e]))];
+
+  const save = (patch) => keep({ story: { ...bd.story, ...patch } });
+  const chapter = () => CHAPTERS[bd.story.chapter] ?? null;
+  const said = (row, call) => set({ said: row && { who: row[0], name: nameOf(row[0]), text: row[1], call: Boolean(call), n: line } });
+  /** Where a step is: a stop, or a place of its own. */
+  const placeOf = (s) => {
+    const to = s.to ?? s.stop;
+    if (typeof to === "string") return { stop: stopOf(to), at: s.at ?? stopOf(to).at, high: stopOf(to).high };
+    return { stop: null, near: 14, high: 4, ...(to ?? { at: s.at }) };
+  };
+  const task = (s) => {
+    if (!s?.goal) return set({ task: null });
+    const p = s.do === "gig" ? { stop: stopOf(gigOf(s.id).stop) } : placeOf(s);
+    set({ task: { goal: s.goal, stop: p.stop?.id ?? null, face: s.face ?? null, key: `${bd.story.chapter}-${bd.story.step}` } });
+  };
+  const lead = () => {
+    if (!step || detour) return;
+    const p = step.do === "gig" ? placeOf({ to: gigOf(step.id).stop }) : step.goal ? placeOf(step) : null;
+    if (!p?.at) return leads.none();
+    if (p.stop && !step.at) leads.choose(p.stop.id);
+    else leads.mark(p.at, p.high);
+  };
+  const begin = () => {
+    step = chapter()?.steps[bd.story.step] ?? null;
+    t = clock = held = line = 0;
+    fell = shut = false;
+    falls = 0;
+    fresh = typeof step?.to === "string" && !bd.met.includes(step.to);
+    heard.length = 0;
+    said(null);
+    set({ use: null });
+    task(step);
+    lead();
+    if (step?.do === "light") act.light(step.to);
+    if (step?.do === "gig" && !gigs.play(step.id)) fell = true;
+    if (step?.do === "black") act.black(true);
+    if (step?.do === "ending") set({ finale: true });
+  };
+  const open = () => {
+    const c = chapter();
+    if (!c) return;
+    card = CARD;
+    set({ card: { n: bd.story.chapter + 1, title: c.title, line: c.line } });
+    chimes.play("chapter");
+    begin();
+  };
+  const next = () => {
+    const c = chapter();
+    if (step?.do === "black") act.black(false);
+    said(null);
+    if (bd.story.step + 1 < c.steps.length) {
+      save({ step: bd.story.step + 1 });
+      begin();
+      return;
+    }
+    // A chapter is over: what it pays, and the next one.
+    const done = bd.story.done.includes(c.id) ? bd.story.done : [...bd.story.done, c.id];
+    const last = bd.story.chapter + 1 >= CHAPTERS.length;
+    keep({ eddies: bd.eddies + (done === bd.story.done || last ? 0 : CUT), story: { ...bd.story, done, chapter: last ? bd.story.chapter : bd.story.chapter + 1, step: 0, on: !last } });
+    emit("chapter", c.id);
+    if (last) {
+      step = null;
+      set({ task: null });
+      leads.next();
+    } else open();
+  };
+
+  /** The lines of a step: true when they have all been said. */
+  const speak = (dt, lines, call) => {
+    if (clock === 0) {
+      said(lines[line], call);
+      chimes.play(call && line === 0 ? "ring" : "line");
+    }
+    clock += dt;
+    if (clock < reads(lines[line][1])) return false;
+    clock = 0;
+    line += 1;
+    return line >= lines.length;
+  };
+
+  const STEPS = {
+    light: () => true,
+    say: (dt) => speak(dt, step.lines, step.call),
+    talk: (dt, who) => {
+      if (!who.cut) {
+        // (Not while the picture is somebody else's.)
+        if (who.busy && !(step.stop === "roof" && who.up)) return false;
+        act.cut({ cuts: setups(step.stop, step.lines), least: 0, at() { return this.cuts[Math.min(line, this.cuts.length - 1)]; } }, step.stop);
+      }
+      const over = speak(dt, step.lines);
+      if (over) act.uncut();
+      return over;
+    },
+    black: (dt) => t > DARK && speak(dt, step.lines),
+    go: (dt, who) => {
+      if ((who.busy && !step.up) || gigs.busy) return false;
+      const p = placeOf(step);
+      const far = Math.hypot(p.at[0] - who.x, p.at[1] - who.z);
+      // (The two of them are named first, the first time up there.)
+      if (step.up) return who.up && bd.met.includes("roof");
+      if (!p.stop) return far < p.near;
+      // (Somebody not met before is met first: leads.js finds them.)
+      if (!bd.met.includes(p.stop.id)) return false;
+      if (fresh) return true;
+      if (p.stop.reach[0] === 0) return far < 40;
+      return comesTo(p.stop, far, { afoot: who.afoot, pace: who.pace, led: true });
+    },
+    gig: (dt, who) => {
+      for (const [kind, e] of heard) if (kind === "gig" && e.id === step.id) {
+        if (e.won) held = 0.001;
+        else {
+          fell = true;
+          falls += 1;
+        }
+      }
+      heard.length = 0;
+      if (held > 0) {
+        held += dt;
+        if (held > WON) gigs.leave();
+        return held > WON && !gigs.busy;
+      }
+      // Lost, or left: it starts again at whoever's it is.
+      if (fell && !gigs.busy && !who.busy) {
+        const p = placeOf({ to: gigOf(step.id).stop });
+        if (Math.hypot(p.at[0] - who.x, p.at[1] - who.z) < 30 && who.pace < 3) offer(true, ["again"]);
+        else offer(false);
+      } else if (!gigs.busy && !who.busy && t > 1) fell = true;
+      return false;
+    },
+    fight: (dt, who) => {
+      if (!brawl) return true;
+      for (const [kind, e] of heard) if (kind === "brawl" && e.who === step.who && e.state !== "begin") {
+        if (e.state === "won" || step.lose) held = 1;
+      }
+      heard.length = 0;
+      if (held) return true;
+      if (brawl.on || who.busy) return false;
+      const p = placeOf(step);
+      if (Math.hypot(p.at[0] - who.x, p.at[1] - who.z) > 26) {
+        offer(false);
+        return false;
+      }
+      // (Out of the car: nobody fights from a seat.)
+      if (!who.afoot) offer(who.pace < 3, ["out"]);
+      else {
+        offer(false);
+        brawl.start({ who: step.who, count: step.count, at: p.at });
+      }
+      return false;
+    },
+    use: (dt, who) => {
+      const p = placeOf(step);
+      const near = Math.hypot(p.at[0] - who.x, p.at[1] - who.z) < Math.max(12, (p.stop?.reach[0] ?? 0) + 4);
+      offer(near && !who.busy && who.pace < 6, [step.what]);
+      return shut;
+    },
+    boost: (dt, who) => {
+      if (who.fast) held += dt;
+      return held >= step.for;
+    },
+    shop: () => {
+      // (The city waits while it is open, and so does this.)
+      if (!shut) offer(!bd.atlas, ["shop"]);
+      return shut && !bd.atlas;
+    },
+    pay: (dt, who) => {
+      offer(!who.busy, ["ticket"]);
+      return shut;
+    },
+    ending: () => !bd.finale,
+  };
+  /** What E does here, said on the picture; or nothing. */
+  const offer = (is, [what] = []) => {
+    const want = is ? what : null;
+    if ((bd.use?.what ?? null) !== want) {
+      // (Whoever has lost it twice may go on without.)
+      set({ use: want && { what: want, past: want === "again" && falls > 1 } });
+      if (want) chimes.play("offer");
+    }
+  };
+
+  return {
+    get on() {
+      return bd.story.on;
+    },
+    /** The picture is the story's: somebody is talking. */
+    get talking() {
+      return bd.story.on && step?.do === "talk";
+    },
+    get dark() {
+      return bd.story.on && step?.do === "black";
+    },
+    /** The stop that may be found just now, null for any, or "" for none. */
+    get only() {
+      if (!bd.story.on) return null;
+      if (detour) return detour;
+      const to = step?.do === "go" ? step.to : null;
+      return typeof to === "string" ? to : "";
+    },
+    /** Whether anybody offers a job of their own meanwhile: not while the
+     *  player is still finding out what this is. */
+    get offers() {
+      return !bd.story.on || (bd.story.chapter > 3 && step?.do === "go");
+    },
+    /** Whether David drives by himself: before he knows Lucy, and while she
+     *  is Arasaka's. */
+    get alone() {
+      const { on: is, chapter: c, step: n } = bd.story;
+      return is && (c < 2 || (c === 2 && n < 4) || c === 8 || (c === 9 && n < 3));
+    },
+    /** Whether Adam Smasher may come. */
+    get smasher() {
+      return !bd.story.on || detour === "court" || (step?.do === "go" && step.to === "court");
+    },
+    /** Free roam begins: where it was left, or at the beginning. */
+    start() {
+      detour = null;
+      if (!bd.story.on) return;
+      if (bd.story.step === 0) open();
+      else begin();
+    },
+    /** Led where it leads: after a gig, or a look at the map. */
+    lead,
+    /** Put down, or taken up again. */
+    set(is) {
+      if (bd.story.on === is) return;
+      save({ on: is });
+      detour = null;
+      if (is) begin();
+      else {
+        if (step?.do === "talk") act.uncut();
+        if (step?.do === "black") act.black(false);
+        step = null;
+        said(null);
+        set({ task: null, use: null, card: null });
+        leads.next();
+      }
+    },
+    /** A chapter, from its beginning. */
+    play(n) {
+      if (step?.do === "talk") act.uncut();
+      if (step?.do === "black") act.black(false);
+      detour = null;
+      save({ on: true, chapter: n, step: 0 });
+      open();
+    },
+    /** The player would first go to `id`. */
+    detour(id) {
+      if (!bd.story.on) return;
+      detour = id;
+      set({ task: null });
+    },
+    /** Come to somebody that was: back to it. */
+    found(id) {
+      if (detour !== id) return;
+      detour = null;
+      task(step);
+      lead();
+    },
+    /** E, or whatever says yes. True if it was the story's to have. */
+    yes() {
+      if (!bd.story.on || detour) return false;
+      if (step?.do === "talk" || (step?.do === "black" && t > DARK)) {
+        clock = Infinity;
+        return true;
+      }
+      const what = bd.use?.what;
+      if (!what) return false;
+      set({ use: null });
+      if (what === "again") {
+        fell = false;
+        t = 0;
+        if (!gigs.play(step.id)) fell = true;
+      } else if (what === "out") act.out();
+      else if (what === "shop") {
+        shut = true;
+        set({ atlas: "shop" });
+      }
+      else {
+        if (what === "ticket") keep({ eddies: Math.max(0, bd.eddies - TICKET) });
+        chimes.play("won");
+        shut = true;
+      }
+      return true;
+    },
+    /** On without it: a job that will not be won. */
+    pass() {
+      if (!bd.story.on || !step) return;
+      if (gigs.busy) gigs.leave();
+      next();
+    },
+    /** All of what is being said, skipped. */
+    skip() {
+      if (!bd.story.on || !["talk", "black"].includes(step?.do)) return false;
+      line = step.lines.length - 1;
+      clock = Infinity;
+      return true;
+    },
+    /**
+     * One frame of `dt`. `who`: where the player is (x, z), whether on foot,
+     * their pace, whether the Sandevistan is on (`fast`), whether they are up
+     * on the roof (`up`), whether the picture is somebody else's (`busy`) and
+     * whether it is this story's (`cut`).
+     */
+    frame(dt, who) {
+      if (card > 0) {
+        card -= dt;
+        if (card <= 0) set({ card: null });
+      }
+      if (!bd.story.on || !step || detour || dt <= 0) return;
+      t += dt;
+      // (A gig leads its own way, and hands it back.)
+      if (busy && !gigs.busy) lead();
+      busy = gigs.busy;
+      if (STEPS[step.do](dt, who)) next();
+    },
+    dispose() {
+      for (const stop of off) stop();
+      set({ said: null, task: null, use: null, card: null });
+    },
+  };
+}

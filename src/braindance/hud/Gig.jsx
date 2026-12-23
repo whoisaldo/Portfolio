@@ -8,6 +8,7 @@ import { SLASH } from "../../lib/hand";
 import { gigOf } from "../roam/jobs";
 import { GIG, SHOP } from "../roam/words";
 import Face from "./Face";
+import Moon from "./Moon";
 
 const clock = (t) => `${Math.floor(t)}.${Math.floor((t % 1) * 10)}`;
 const money = (n) => `€$ ${n.toLocaleString("en-US")}`;
@@ -105,6 +106,7 @@ export default function Gig({ engineRef }) {
           {result.best && <em>{GIG.best}</em>}
         </p>
         {result.pay > 0 && <p className="bd-result-pay">+ {money(result.pay)}</p>}
+        {result.pay > 0 && <Moon eddies={state.eddies} long />}
         <p className="bd-result-keys">
           <button type="button" data-bd-ui="" onClick={again}>
             <kbd>{state.pad ? "X" : "E"}</kbd> {GIG.again}

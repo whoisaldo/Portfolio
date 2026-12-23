@@ -11,6 +11,7 @@ import { CAST, STOPS } from "../roam/people";
 import { ROAM, SHOP, STREET } from "../roam/words";
 import { GIGS } from "../roam/jobs";
 import Face from "./Face";
+import { Chapters } from "./Story";
 
 const VIEW = { x0: -118, x1: 492, z0: -768, z1: 62 }; // metres: all there is to find
 
@@ -133,6 +134,7 @@ export default function CityMap({ engineRef }) {
             <b>{met}</b> / {CAST.length} {ROAM.found}
           </p>
         </header>
+        <Chapters engineRef={engineRef} />
         <ul>
           {STOPS.map((s) => {
             const done = state.met.includes(s.id);

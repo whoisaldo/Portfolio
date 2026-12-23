@@ -171,30 +171,32 @@ export const RIDERS = /* glsl */ `
       col = ridersOpen(col, eye, d, lean);
       col = ridersFace(col, mine, 0.05, ${ink("#c08d76")}, ${ink("#6b4350")}, ${ink("#0a0814")}, ${ink("#5a3520")}, 0.0085);
     }
-    col = ridersPaint(col, b, ${ink("#c3c0e2")}, ${ink("#b4a9c6")}, silver, ${ink("#ff3fd8")});
-    col = ridersFace(col, hers, 0.032, ${ink("#d9d0e4")}, ${ink("#8f93cc")}, ${ink("#e0303f")}, ${ink("#6f8fb4")}, 0.0115);
+    // (Over one: he is by himself.)
+    if (uRiders.x < 1.5) col = ridersPaint(col, b, ${ink("#c3c0e2")}, ${ink("#b4a9c6")}, silver, ${ink("#ff3fd8")});
+    if (uRiders.x < 1.5) col = ridersFace(col, hers, 0.032, ${ink("#d9d0e4")}, ${ink("#8f93cc")}, ${ink("#e0303f")}, ${ink("#6f8fb4")}, 0.0115);
     if (his) {
       col = ridersPaint(col, a, yellow, ${ink("#8d6257")}, ${ink("#1d1420")}, ${ink("#52ff8e")});
       col = ridersOpen(col, eye, d, lean);
       col = ridersFace(col, mine, 0.05, ${ink("#c08d76")}, ${ink("#6b4350")}, ${ink("#0a0814")}, ${ink("#5a3520")}, 0.0085);
     }
-    ridersWarm *= uRiders.x;
-    return mix(glass, col, uRiders.x);
+    ridersWarm *= min(uRiders.x, 1.0);
+    return mix(glass, col, min(uRiders.x, 1.0));
   }
 `;
 
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
 const clamp = (v, a) => Math.min(a, Math.max(-a, v));
 
-/** What the shader is told of them. `frame(dt, car)` with the player's car
- *  (vehicle.js) while someone drives it, or null: then the seats are empty. */
+/** What the shader is told of them. `frame(dt, car, alone)` with the player's
+ *  car (vehicle.js) while someone drives it, or null: then the seats are empty;
+ *  `alone`, and only hers is. */
 export function createRiders() {
   const uniform = { value: new THREE.Vector4() };
   let heading = null;
   let speed = 0; // of her hair
   return {
     uniform,
-    frame(dt, car) {
+    frame(dt, car, alone = false) {
       const v = uniform.value;
       if (!car) {
         v.set(0, 0, 0, 0);
@@ -206,7 +208,7 @@ export function createRiders() {
       const turned = heading === null ? 0 : Math.atan2(Math.sin(car.heading - heading), Math.cos(car.heading - heading));
       const turn = step > 0 ? clamp(turned / step, 2.5) : 0;
       heading = car.heading;
-      v.x = 1;
+      v.x = alone ? 2 : 1;
       if (step === 0) return;
       // Thrown to the outside of the turn, by how hard the car is turning.
       const push = clamp(-turn * (car.v ?? 0) * 0.0035, 0.075);

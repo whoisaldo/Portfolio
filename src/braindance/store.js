@@ -117,6 +117,18 @@ export const bd = {
   street: "",
   pot: { pot: 0, chain: 0, alive: 0, what: "", cracked: false, beat: false },
   record: 0,
+  // The story (roam/story.js): whether it is being played, the chapter and the
+  // step it is at, and the chapters that are over; what the player is to do now
+  // ({ goal, stop, face, key }), what is being said ({ who, name, text, call }),
+  // what E does here ({ what }), a chapter's name while it is up ({ n, title,
+  // line }), whether the picture is black, and whether it has just ended.
+  story: { on: true, chapter: 0, step: 0, done: [] },
+  task: null,
+  said: null,
+  use: null,
+  card: null,
+  dark: false,
+  finale: false,
   // Whose name is across the picture just now: { name, line }, or null.
   cast: null,
   // The guide's own figures, written every frame without a render: how far is
@@ -207,6 +219,12 @@ export function resetBd() {
     cast: null,
     gig: null,
     pad: false,
+    task: null,
+    said: null,
+    use: null,
+    card: null,
+    dark: false,
+    finale: false,
   });
   notify();
 }

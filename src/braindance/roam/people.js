@@ -93,6 +93,15 @@ export const STOPS = [
     shots: [{ who: null, title: ["Ali's workshop", "What the gigs pay is spent here"], at: [445, 1.1, -208.8], to: [453.6, 2.5, -218], fov: 57, for: 3 }],
   },
   {
+    id: "doc", title: "Doc", where: "The ripperdoc's clinic, Santo Domingo",
+    at: [369, -13.4], high: 7, drop: [340, 2.85], reach: [26, 12],
+    cast: [["doc", "Doc", "Ripperdoc. No refunds"]],
+    shots: [
+      { who: null, title: ["Doc's clinic", "Open late. Ask for nothing"], at: [373, 1.5, -4.4], to: [368.6, 2.9, -13], fov: 68, for: 2.2 },
+      { who: "doc", at: [369.26, 1.84, -13.45], to: [369.63, 1.83, -14.9], fov: 34, for: 2.4 },
+    ],
+  },
+  {
     id: "crossing", title: "D and Capri", where: "At the crossing by the petrol station",
     at: [dx, dz], high: 3.4, drop: [104, 2.85], reach: [25, 11],
     cast: [["d", "D", "Out of 2078"], ["capri", "Capri", "A projection. D's"]],

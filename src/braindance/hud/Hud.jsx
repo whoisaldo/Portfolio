@@ -18,6 +18,7 @@ import Cast from "./Cast";
 import Gig from "./Gig";
 import Shop from "./Shop";
 import Street from "./Street";
+import Story from "./Story";
 import Journal from "./Journal";
 import Minimap from "./Minimap";
 import Radio from "./Radio";
@@ -29,7 +30,7 @@ import { EditHint, EndScreen, TitleCard, Tutorial } from "./Overlays";
 import { CHAPTERS, CONTROLS, LAYER_NAMES } from "../../data/braindance";
 import { SLASH } from "../../lib/hand";
 import { mainOf } from "../../world/cel-key";
-import { ROAM, ROAM_CONTROLS } from "../roam/words";
+import { ROAM, ROAM_CONTROLS, STORY } from "../roam/words";
 
 // Where each chapter is: its name is painted over that district's own colour.
 const CHAPTER_PLACE = { jackin: "avenue", avenue: "avenue", plaza: "plaza", corpo: "corpo", roof: "afterlife", garage: "afterlife", moon: "santo" };
@@ -42,7 +43,7 @@ function Header({ engineRef }) {
     <div className="bd-header" data-bd-ui="">
       <p className="bd-rec">
         <span className={`bd-rec-dot ${state.playing ? "is-live" : ""}`} aria-hidden="true" />
-        {roaming ? ROAM.header : state.playing ? (state.direction < 0 ? "Rewinding" : "Playing") : state.mode === "edit" ? "Editor" : "Paused"}
+        {roaming ? (state.story.on ? STORY.header : ROAM.header) : state.playing ? (state.direction < 0 ? "Rewinding" : "Playing") : state.mode === "edit" ? "Editor" : "Paused"}
         <span className="bd-dim"> · ALI_YOUNES.bd</span>
       </p>
       <p className="bd-chapter-title" key={roaming ? state.district : state.chapter}>
@@ -53,7 +54,7 @@ function Header({ engineRef }) {
       </p>
       {!roaming && ch?.line && <p className="bd-chapter-line">{ch.line}</p>}
       {roaming ? (
-        <Layers engineRef={engineRef} />
+        state.layer !== "visual" && <Layers engineRef={engineRef} />
       ) : (
         <p className={`bd-layer-name bd-layer-${state.layer}`}>
           {LAYER_NAMES[state.layer]} layer
@@ -99,7 +100,8 @@ export default function Hud({ engineRef }) {
       <div className={`bd-look ${state.mode === "edit" ? "is-edit" : ""} ${state.hover ? "is-scan" : ""} ${state.roam === "walk" ? "is-walk" : ""}`} {...handlers} aria-hidden="true" />
       <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""} ${state.roof ? "is-roof" : ""} ${state.help ? "is-help" : ""} ${state.help || state.journal ? "is-panel" : ""}`} style={{ "--place": place }}>
         {state.locked && state.roam === "walk" && <span className="bd-cross" aria-hidden="true" />}
-        <Markers engineRef={engineRef} />
+        {/* (Driving, the clues are for whoever looks for them: on the other layers.) */}
+        {(!roaming || state.layer !== "visual") && <Markers engineRef={engineRef} />}
         {!roaming && <TitleCard />}
         <Header engineRef={engineRef} />
         <Minimap engineRef={engineRef} />
@@ -110,6 +112,7 @@ export default function Hud({ engineRef }) {
         {roaming && <Cast />}
         {roaming && <Gig engineRef={engineRef} />}
         {roaming && <Street />}
+        {roaming && <Story />}
         {roaming && !state.locked && !state.pad && !state.atlas && FINE && <span className="bd-take">{ROAM.take}</span>}
         {!roaming && <Tutorial />}
         <Call />

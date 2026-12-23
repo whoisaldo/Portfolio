@@ -1,0 +1,230 @@
+// src/braindance/roam/story-script.js: the story, to be played as David: ten
+// chapters, one for each episode of the first season and called what it is
+// called. Data only; story.js plays it, hud/Story.jsx says it.
+//
+// A chapter is a list of steps, one after another:
+//
+//   say    lines over the drive, nobody stops (`call`: over the holo)
+//   talk   lines with the picture cut to whoever says them, at a stop
+//   go     to a stop (people.js) or a place `at`, however the player likes
+//   gig    one of the gigs (jobs.js), won
+//   fight  on foot, `count` of `who`, near `at` (brawl.js)
+//   use    E, at a place: `what` it does
+//   boost  the Sandevistan, on for so many seconds
+//   shop   the workshop's counter, opened
+//   light  night, day or dusk
+//   black  a black picture and what is said over it
+//   pay    the ticket, bought
+//
+// What they say is ours, in their voices, and never a line of the show's.
+const say = (...lines) => ({ do: "say", lines });
+const call = (...lines) => ({ do: "say", call: true, lines });
+const talk = (stop, ...lines) => ({ do: "talk", stop, lines });
+const go = (to, goal, more = {}) => ({ do: "go", to, goal, ...more });
+const gig = (id, goal) => ({ do: "gig", id, goal });
+const press = (stop, goal, what, more = {}) => ({ do: "use", stop, goal, what, ...more });
+const light = (to) => ({ do: "light", to });
+const black = (...lines) => ({ do: "black", lines });
+
+export const CHAPTERS = [
+  {
+    id: "down", title: "Let You Down", line: "Home, and late for school",
+    steps: [
+      light("night"),
+      call(["gloria", "David. It's two in the morning. Are you coming home or not?"], ["david", "On my way, Mom."]),
+      go("h4", "Go home to Megabuilding H4"),
+      talk("h4",
+        ["gloria", "There's food. Your jacket is dry. Don't lose this one."],
+        ["gloria", "One day you will look down on all of it from the top of that tower. Promise me."],
+        ["david", "I promise. Go to sleep, Mom."]),
+      light("day"),
+      go("academy", "Get to Arasaka Academy"),
+      talk("academy",
+        ["katsuo", "Martinez. Did your mother wash that jacket, or find it?"],
+        ["david", "Move, Katsuo."],
+        ["katsuo", "You people run stolen updates and wonder why things break."]),
+      press("academy", "Log in to class", "Log in"),
+      black(["academy", "Unlicensed software. The class is down. The damage is on your account."]),
+      call(["gloria", "I've talked to the school. I'll find the money. Wait there, I'm coming to get you."], ["david", "Mom, I can quit. It's fine."], ["gloria", "It's not fine. You're not quitting."]),
+      light("dusk"),
+      go({ at: [1.85, -250], high: 3, near: 16 }, "Ride home with Gloria"),
+      black(["trauma", "Trauma Team. Neither of these two has a policy. Leave them for the city."], ["david", "Mom?"]),
+      light("night"),
+      go("h4", "Go home"),
+      say(["david", "It's so quiet in here."]),
+    ],
+  },
+  {
+    id: "boy", title: "Like a Boy", line: "What Gloria was hiding",
+    steps: [
+      press("h4", "Go through Gloria's things", "Open her bag"),
+      say(["david", "A spine. Military. Where did you get this, Mom?"], ["david", "Doc will know what it's worth."]),
+      go("doc", "Show it to Doc"),
+      talk("doc",
+        ["doc", "Well, look at that. A Sandevistan. Kids don't own these. Dead soldiers do."],
+        ["david", "What will you give me for it?"],
+        ["doc", "Rent. One month. Because I like you."],
+        ["david", "Forget it."]),
+      light("day"),
+      go("academy", "Get your things from the Academy"),
+      say(["katsuo", "I heard about your mother. Arasaka sends its regrets."]),
+      { do: "fight", who: "katsuo", count: 1, stop: "academy", goal: "Shut Katsuo up", lose: true },
+      light("night"),
+      go("doc", "Go back to Doc"),
+      talk("doc",
+        ["david", "Don't buy it. Put it in me."],
+        ["doc", "It eats people. When it's done with you, I take it back out. Deal?"],
+        ["david", "Deal."],
+        ["doc", "Lie down. This is going to hurt one of us."]),
+      press("doc", "Lie down in the chair", "Lie down"),
+      black(["doc", "Bite on this."], ["doc", "Look at you. Still breathing."]),
+      { do: "boost", for: 3, goal: "Hold Shift at the wheel" },
+      say(["david", "Everything stopped. Everything but me."]),
+      light("day"),
+      { do: "fight", who: "katsuo", count: 1, stop: "academy", goal: "Katsuo again. Shift this time" },
+      say(["katsuo", "What... what did you do to yourself?"], ["david", "Nothing you could afford."]),
+    ],
+  },
+  {
+    id: "smooth", title: "Smooth Criminal", line: "The girl on the train",
+    steps: [
+      light("night"),
+      say(["david", "That girl on the train. She took his chip and he never felt it."]),
+      go("kabuki", "Follow her to Kabuki Market"),
+      say(["lucy", "You saw me. Nobody sees me."], ["lucy", "That thing in your back. How long does it last?"], ["david", "Long enough."], ["lucy", "Good. Five suits. Half is yours."]),
+      gig("chips", "Lift five chips with Lucy"),
+      say(["lucy", "Not bad for a schoolboy. Come up. I want to show you something."]),
+      go("roof", "Go up on the roof with Lucy", { up: true }),
+      talk("roof",
+        ["lucy", "There. That's where I'm going."],
+        ["david", "The Moon? Nobody just goes to the Moon."],
+        ["lucy", "Somebody with fifty thousand does. One way."],
+        ["david", "Then we need fifty thousand."]),
+    ],
+  },
+  {
+    id: "lucky", title: "Lucky You", line: "Maine wants his spine back",
+    steps: [
+      say(["lucy", "The people I work for want to meet you. Smile, and don't run."]),
+      go("crew", "Meet Lucy's crew at Jacked and Coke"),
+      talk("crew",
+        ["maine", "That Sandevistan was mine. Bought and paid for. Your mother was bringing it."],
+        ["david", "It's in me now. I can't give it back."],
+        ["dorio", "He's standing up, Maine. The last one couldn't do that."],
+        ["rebecca", "He's so small! Can we keep him?"],
+        ["maine", "You owe me a spine, kid. So you work. Can you drive?"]),
+      gig("maine", "Get Maine's package to Afterlife"),
+      go("afterlife", "Have a drink at Afterlife"),
+      say(["maine", "You were fast. Here is your cut."], ["lucy", "Put it away. Every bit of it. You remember what for."]),
+    ],
+  },
+  {
+    id: "eyez", title: "All Eyez on Me", line: "One of the crew",
+    steps: [
+      go("crew", "See what the crew needs"),
+      talk("crew",
+        ["kiwi", "Somebody's listening on our street. Five taps. Bring me what they heard."],
+        ["pilar", "And after that something fun! You have never had that car on two wheels, have you?"]),
+      gig("kiwi", "Pull the taps for Kiwi"),
+      gig("pilar", "Put the S4 on two wheels for Pilar"),
+      go("kabuki", "Eat at KNJ's with everybody"),
+      say(["rebecca", "Pilar ate four. Four! He said the sauce was talking to him."], ["pilar", "It has a lot to say."]),
+      go("turf", "Maelstrom took something of Maine's. The Totentanz"),
+      { do: "fight", who: "maelstrom", count: 3, stop: "turf", goal: "Get it back from Maelstrom" },
+      say(["pilar", "Hey, big man. Nice arms. Who did them?"]),
+      black(["rebecca", "He was only talking to him. He was only talking."], ["rebecca", "Get up, Pilar."]),
+      say(["maine", "We bury him, and we work. That's all there is."]),
+    ],
+  },
+  {
+    id: "fire", title: "Girl on Fire", line: "Maine is not well",
+    steps: [
+      light("dusk"),
+      go("crew", "Go and see Maine"),
+      talk("crew",
+        ["maine", "I'm fine. It's just loud in here."],
+        ["dorio", "He hasn't slept in four days. Don't tell him I told you."],
+        ["dorio", "Clear me a road, David. I have to get him out of the city."]),
+      gig("dorio", "Clear the road for Dorio"),
+      say(["dorio", "He doesn't know who I am."], ["david", "I'm coming. Hold on to him."]),
+      go({ at: [300, 1], high: 4, near: 18 }, "Find them in Santo Domingo"),
+      black(["maine", "Kid. You see that road? You run. Don't look at me. Run."], ["maine", "This is as far as I go."]),
+      light("night"),
+      say(["rebecca", "So. What now?"], ["david", "Now we work."]),
+    ],
+  },
+  {
+    id: "stronger", title: "Stronger", line: "David runs it now",
+    steps: [
+      go("workshop", "Get the car ready at the workshop"),
+      { do: "shop", stop: "workshop", goal: "See what your money buys" },
+      go("crew", "Rebecca has an idea"),
+      talk("crew",
+        ["rebecca", "Everybody thinks we're finished. Let's be so loud they hear it in the towers."],
+        ["david", "That's the whole plan?"],
+        ["rebecca", "It's a very good plan."]),
+      gig("rebecca", "Make some noise for Rebecca"),
+      go("doc", "Get more chrome from Doc"),
+      talk("doc",
+        ["doc", "Again? You're more metal than boy."],
+        ["david", "I can take it. I'm not like the rest of them."],
+        ["doc", "They all say that. I have a drawer full of them."],
+        ["doc", "Take these. Two a day. When two stops working, don't come here."]),
+    ],
+  },
+  {
+    id: "stay", title: "Stay", line: "What Lucy will not say",
+    steps: [
+      go("roof", "Lucy is on the roof", { up: true }),
+      talk("roof",
+        ["lucy", "You could stop. We have most of it already."],
+        ["david", "One more job. The big one."],
+        ["lucy", "Maine said that."]),
+      go("faraday", "The big one. Faraday, on the plaza"),
+      talk("faraday",
+        ["faraday", "Mister Martinez. I pay people to be fast. You, I would pay to be punctual."],
+        ["david", "What's in the boot?"],
+        ["faraday", "Something two men on motorcycles want very much."]),
+      gig("faraday", "Lose the riders"),
+      call(["kiwi", "David. Don't come home by the avenue."], ["david", "Kiwi? What did you do?"], ["kiwi", "He pays on time. That's all it ever was. I'm sorry about Lucy."]),
+    ],
+  },
+  {
+    id: "humanity", title: "Humanity", line: "Arasaka has her",
+    steps: [
+      call(["faraday", "She is with Arasaka. Try on what I left for you at the tower at the end of the row. Then come and get her."]),
+      go("kangtao", "Pick up what Faraday left at Kang Tao"),
+      black(["david", "It's heavy. It's so heavy, and I can hear everything."]),
+      say(["rebecca", "You don't look good. Say my name."], ["david", "Rebecca."], ["rebecca", "Again."]),
+      go({ at: [1.85, -430], high: 5, near: 18 }, "Arasaka's court"),
+      { do: "fight", who: "arasaka", count: 4, at: [6, -455], goal: "Get through Arasaka's guards" },
+      say(["rebecca", "That's the front door. Go. I'll hold it."]),
+    ],
+  },
+  {
+    id: "moon", title: "My Moon My Man", line: "Get her out",
+    steps: [
+      go("court", "The top of the steps"),
+      say(["smasher", "Another one. You are all so soft."], ["lucy", "David! Don't stand there. Drive!"]),
+      gig("smasher", "Get Lucy out alive"),
+      say(["lucy", "Slow down. Nobody's behind us. David. Slow down."], ["david", "I promised you something."]),
+      { do: "pay", stop: "roof", goal: "Buy Lucy's ticket" },
+      go("roof", "Take her up to the roof", { up: true }),
+      talk("roof",
+        ["lucy", "One ticket. You only bought one."],
+        ["david", "It was always one. Go and see it for me."],
+        ["lucy", "Sit with me. Just until it goes down."]),
+      { do: "ending" },
+    ],
+  },
+];
+
+/** Who speaks that is not somewhere to be found (people.js has the rest). */
+export const VOICES = {
+  gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team",
+};
+/** What each chapter pays when it is over. */
+export const CUT = 2500;
+
+/** How long a line is up, seconds. */
+export const reads = (text) => Math.min(6.5, Math.max(2.1, 1.1 + text.length * 0.058));

@@ -70,6 +70,14 @@ export function createChimes(audio) {
       tone(0, "sine", 130, 26, 1.2, 0.8);
       air(0, 6000, 120, 0.9, 0.8, "lowpass");
     },
+    // The story's: a line of it, a call coming in, a chapter's name.
+    line: () => tone(0, "triangle", 1180, 1240, 0.05, 0.07),
+    ring: () => [0, 0.16].forEach((at) => { tone(at, "triangle", 1320, 1320, 0.11, 0.16); tone(at, "square", 660, 660, 0.1, 0.03); }),
+    chapter: () => {
+      tone(0, "sine", 92, 34, 1.5, 0.7);
+      air(0, 5200, 160, 0.8, 0.35, "lowpass");
+      tone(0.02, "sawtooth", 196, 196, 0.5, 0.06);
+    },
     won: () => [523, 659, 784, 1047].forEach((f, i) => { tone(i * 0.085, "triangle", f, f, 0.7, 0.24); tone(i * 0.085, "square", f / 2, f / 2, 0.4, 0.05); }),
     failed: () => [392, 330, 262, 196].forEach((f, i) => tone(i * 0.13, "sawtooth", f, f * 0.97, 0.4, 0.12)),
   };

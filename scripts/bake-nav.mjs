@@ -33,6 +33,8 @@ import { WORKS_SOLIDS } from "../src/world/works-places.js";
 import { ACADEMY_SOLIDS } from "../src/world/academy-places.js";
 import { KANG_TAO_SOLIDS } from "../src/world/kang-tao-places.js";
 import { KABUKI_SOLIDS } from "../src/world/kabuki-places.js";
+import { DOC_SOLIDS } from "../src/world/inside/doc-places.js";
+import { open, opened } from "../src/world/inside/openings.js";
 
 const WORLD = "public/scenes/world";
 export const NAV_FILE = `${WORLD}/nav.bin.gz`;
@@ -83,6 +85,8 @@ async function readKit(io, name) {
       if (SHELL.test(id)) solids.push({ ...node.getExtras(), box: new THREE.Box3().setFromObject(mesh) });
       else if (!APART.test(id) && !CLOTH.test(prim.getMaterial()?.getName() ?? "") && !(name ? id === "garage_screen" : NAMED.test(id))) {
         const { attributes, index } = mergeMeshes([mesh], null, ["position"]);
+        const p = attributes.position.array;
+        open(name, p.length / 3, (i) => p.slice(i * 3, i * 3 + 3), (i, to) => p.set(to, i * 3));
         kit.push({ positions: attributes.position.array, index: index.array });
       }
     }
@@ -129,8 +133,8 @@ function solidBoxes(file, solids) {
     seen.add(String(box));
   }
   // And what the page builds itself: the screens under the deck, the corner bar.
-  boxes.push(...[...SCREEN_SOLIDS, ...JACKED_SOLIDS, ...CREW_SOLIDS, ...NCPD_SOLIDS, ...SMASHER_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS, ...KABUKI_SOLIDS].map(flat));
-  return { boxes: Float32Array.from([...boxes, S6].flat()), seals: Float32Array.from(file.boxes.filter((b) => b.kind === "building").flatMap(flat)) };
+  boxes.push(...[...SCREEN_SOLIDS, ...JACKED_SOLIDS, ...CREW_SOLIDS, ...NCPD_SOLIDS, ...SMASHER_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS, ...KABUKI_SOLIDS, ...DOC_SOLIDS].map(flat));
+  return { boxes: Float32Array.from([...boxes, S6].flat()), seals: Float32Array.from(opened(file.boxes.filter((b) => b.kind === "building")).flatMap(flat)) };
 }
 
 /**

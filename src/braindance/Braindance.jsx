@@ -31,6 +31,7 @@ import { BOOT } from "../data/braindance";
 import "./braindance.css";
 import "./hud/hand.css";
 import "./hud/guide.css";
+import "./hud/story.css";
 import CardArt from "./CardArt";
 import { SLASH } from "../lib/hand";
 

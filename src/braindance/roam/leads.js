@@ -44,6 +44,8 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
     },
     choose,
     next,
+    /** Lead nowhere. */
+    none: () => choose(null),
     /** Lead to a place that is nobody's (a gig's), until told of another. */
     mark(at, high) {
       goal = { id: null, at, high };
@@ -83,11 +85,12 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
     /**
      * One frame. `who` is where the player is (x, y, z) and the way they
      * face, `afoot`, their `pace`, whether the picture is theirs to be led in
-     * (`free`), whether anybody can be found just now (`find`) or be led to
+     * (`free`), whether anybody can be found just now (`find`, or `only` one:
+     * the story has them met in its own order) or be led to
      * (`lead`), whether the picture can be taken from them at speed (`cuts`),
      * and whether time runs. Returns the stop they have just come to, or null.
      */
-    frame(dt, who, { afoot, pace, free, find = true, lead: leads = true, cuts = false, still }) {
+    frame(dt, who, { afoot, pace, free, find = true, only = null, lead: leads = true, cuts = false, still }) {
       last = { x: who.x, z: who.z, heading: who.heading };
       const led = free && leads && bd.guided && goal !== null && !still;
       if (goal && !still) {
@@ -117,7 +120,7 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
       trail.frame(dt, way, i, goal && [goal.at[0], goal.id === "roof" ? goal.high - 3 : 0.1, goal.at[1]], led, height);
       if (!free || !find || still) return null;
       for (const stop of STOPS) {
-        if (bd.met.includes(stop.id)) continue;
+        if (bd.met.includes(stop.id) || (only !== null && stop.id !== only)) continue;
         if (comesTo(stop, Math.hypot(stop.at[0] - who.x, stop.at[1] - who.z), { afoot, pace, led: led && cuts && goal.id === stop.id })) return stop;
       }
       return null;

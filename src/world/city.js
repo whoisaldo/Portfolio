@@ -13,6 +13,7 @@
 // hands them back in dispose().
 import * as THREE from "three";
 import { loadModelWithDeadline } from "./load-deadline.js";
+import { open } from "./inside/openings.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { worldModelUrl, worldPackUrl, worldShopsUrl, worldExteriorPropsUrl } from "../data/world-assets.js";
@@ -784,6 +785,14 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
         else kitMeshes.push(o);
       });
       for (const node of hidden) node.removeFromParent();
+      // (The gaps in its walls that what is built here stands in.)
+      const corner = new THREE.Vector3();
+      for (const { geometry: { attributes: { position } }, matrixWorld } of kitMeshes) {
+        open(name, position.count, (i) => corner.fromBufferAttribute(position, i).applyMatrix4(matrixWorld).toArray(), (i, to) => {
+          corner.fromArray(to).applyMatrix4(matrixWorld.clone().invert());
+          position.setXYZ(i, corner.x, corner.y, corner.z);
+        });
+      }
       const more = [];
       for (const mesh of kitMeshes) {
         more.push(...dress([mesh]));

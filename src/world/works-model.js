@@ -521,14 +521,14 @@ function run(m) {
   m.at([0, 0, z]);
   for (const [y, r, ink, dz] of [[2.75, 0.24, I.RUST, 0], [3.3, 0.18, I.CREAM, 0.06], [3.74, 0.12, I.OCHRE, -0.02]]) {
     // (One of them steps up and over on its way.)
-    const up = y === 3.3 ? 0.95 : 0;
+    const up = y === 3.3 && b > 368 ? 0.95 : 0;
     m.sweep([[a, 0.2, dz, r], [a, y - r, dz, r], [a + r, y, dz, r], ...(up ? [[362, y, dz, r], [362.2, y + 0.2, dz, r], [362.2, y + up - 0.2, dz, r], [362.4, y + up, dz, r], [366.6, y + up, dz, r], [366.8, y + up - 0.2, dz, r], [366.8, y + 0.2, dz, r], [367, y, dz, r]] : []), [b - r, y, dz, r], [b, y - r, dz, r], [b, 0.2, dz, r]], ink, 8, K.worn);
   }
   for (let x = a + 3; x < b; x += 5.6) {
     m.box([x - 0.08, 0, -0.3], [x + 0.08, 3.95, -0.14], I.STEEL, K.worn);
     for (const y of [2.42, 3.06, 3.56]) m.box([x - 0.07, y, -0.3], [x + 0.07, y + 0.08, 0.32], I.STEEL);
   }
-  for (const x of [352.4, 371.2]) {
+  for (const x of [352.4, 371.2].filter((q) => q < b - 1)) {
     m.sweep([[x, 2.75, 0, 0.34], [x + 0.34, 2.75, 0, 0.34]], I.DARK, 10);
     m.beam([x + 0.17, 2.75, 0], [x + 0.17, 2.75, 0.62], 0.06, I.DARK);
     m.at([x + 0.17, 0, z + 0.62], Math.PI / 2);

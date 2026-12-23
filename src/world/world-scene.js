@@ -46,6 +46,7 @@ import { createWorks } from "./works.js";
 import { createAcademy } from "./academy.js";
 import { createKangTao } from "./kang-tao.js";
 import { createKabuki } from "./kabuki.js";
+import { createDoc } from "./inside/doc.js";
 import { createTakeover } from "./takeover.js";
 import { createBikers } from "./bikers.js";
 import { driveBikes, driveCar as filmCar, driveLens, driveShot, driveWorld, fallCast, fallLens, falling, roofLens } from "./intro-drive.js";
@@ -341,6 +342,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let academy = null;
   let kangTao = null;
   let kabuki = null;
+  let doc = null;
   let takeover = null;
   let ncpd = null;
   let arasaka = null;
@@ -556,6 +558,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (tier === "high" && cel) kangTao = createKangTao(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // Kabuki Market, over the avenue between the crew's corner and the court.
     if (tier === "high" && cel) kabuki = createKabuki(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // Doc's clinic, on the works street.
+    if (tier === "high" && cel) doc = createDoc(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // The NCPD, at the foot of Arasaka's court.
     if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And Arasaka's name over the court's doors, and the tower's face.
@@ -1153,8 +1157,11 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const shrubs = new Map();
   let litPacks = -1;
   let lightsOut = false;
+  /** What stands in the streets that was built here, for the sun and the rain. */
+  const standing = () => [kabuki, works, doc].flatMap((piece) => piece?.casts ?? []);
+  let roofed = 0;
   const lightUp = () => {
-    daylight.update(city.root, performance.now() / 1000, packsIn.length, () => [kabuki, works].flatMap((piece) => piece?.casts ?? []));
+    daylight.update(city.root, performance.now() / 1000, packsIn.length, standing);
     const { x: day, y: dusk } = shared.uSun.value;
     post.bloom.intensity = 0.55 * (1 - 0.8 * day - 0.45 * dusk);
     post.bloom.luminanceMaterial.threshold = 0.9 + 0.3 * day + 0.2 * dusk;
@@ -1219,6 +1226,13 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     crossing?.update(packsIn.includes("santo"));
     maelstrom?.update(packsIn.includes("japantown") && packsIn.includes("deck"));
     works?.update(packsIn.includes("santo"));
+    doc?.update(packsIn.includes("santo") && !filming && directed?.free !== false);
+    // (It stops raining under a roof when there is one.)
+    const roofs = standing();
+    if (roofs.length !== roofed) {
+      roofed = roofs.length;
+      cover?.render(city.root, roofs);
+    }
     // (Not in the recording: its cameras were set before the school was.)
     academy?.update(packsIn.includes("corpo") && directed?.free !== false);
     kangTao?.update(packsIn.includes("corpo") && packsIn.includes("afterlife") && directed?.free !== false);
@@ -1934,7 +1948,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           packsIn.push(primary);
           standOn();
           revealTowersIfReady();
-          cover?.render(city.root);
+          cover?.render(city.root, standing());
           early = null;
         }
       }
@@ -2266,7 +2280,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (name === "plaza") {
           await between();
           if (disposed) return;
-          cover?.render(city.root);
+          cover?.render(city.root, standing());
         }
         if (!packsIn.includes(name)) packsIn.push(name);
         standOn();
@@ -2293,7 +2307,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (disposed || !city) return;
         await between();
         if (disposed || !city) return;
-        cover?.render(city.root);
+        cover?.render(city.root, standing());
       });
     }
     if (disposed) return;
@@ -2646,7 +2660,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           if (disposed) return false;
           markers = (mod.createMarkers ?? mod.default)({ camera, anchors: garageCars.anchors(), occluders: () => [...garageCars.occluders(), ...garageCollision.solids.filter((s) => s.kind !== "floor")] });
         }
-        cover?.render(city.root);
+        cover?.render(city.root, standing());
         // The job has supplied every draw before it releases the shared
         // bake. Readiness never precedes maps, placements or car warm-up.
         // Streaming can finish during validation, before the ready-state
@@ -3219,6 +3233,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     academy?.dispose();
     kangTao?.dispose();
     kabuki?.dispose();
+    doc?.dispose();
     clearTimeout(sending);
     ncpd?.dispose();
     arasaka?.dispose();

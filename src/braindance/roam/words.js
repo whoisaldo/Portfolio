@@ -64,6 +64,17 @@ export const ROAM = {
   light: { night: "Night", day: "Day", dusk: "Dusk" },
 };
 
+/** The story (story.js, hud/Story.jsx). */
+export const STORY = {
+  header: "Edgerunners", title: "The story", on: "Go on with it", leave: "Just drive about", over: "From the beginning", later: "Not yet", past: "Go on without it", call: "holo",
+  end: "My Moon My Man", after: "She got there.", left: "left over", stay: "Stay in Night City",
+  // What E does, by what a step asks for.
+  does: { again: "Try again", out: "Get out of the car", shop: "Open the counter", ticket: "Buy one ticket to the Moon" },
+};
+
+/** The money, and what it is for (ticket.js, hud/Moon.jsx). */
+export const MOON = { of: "Moon ticket", long: "Lucy's ticket to the Moon is", full: "Enough for the Moon" };
+
 /** The gigs (jobs.js, hud/Gig.jsx). */
 export const GIG = { take: "Take it", later: "Not now", again: "Again", leave: "Leave it", best: "New best", gate: "Gate", eye: "Eyes", tap: "Tapped", screens: "Screens", cars: "Cars", up: "Up", knock: "knock", knocks: "knocks", toGo: "to go", shaken: "Shaken" };
 

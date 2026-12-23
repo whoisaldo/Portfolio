@@ -1,0 +1,98 @@
+// The story can be played from its beginning to its end: ten chapters called
+// what the season's episodes are, every step somewhere there is, everything said
+// short enough to be read, and nothing in it that cannot be got past.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { bd, emit, set } from "../src/braindance/store.js";
+import { CHAPTERS, CUT, VOICES, reads } from "../src/braindance/roam/story-script.js";
+import { createStory, nameOf, setups } from "../src/braindance/roam/story.js";
+import { CAST, STOPS, stopOf } from "../src/braindance/roam/people.js";
+import { GIGS, PAY, gigOf } from "../src/braindance/roam/jobs.js";
+import { TICKET, saved } from "../src/braindance/roam/ticket.js";
+
+const steps = CHAPTERS.flatMap((c) => c.steps);
+
+test("ten chapters, called what the episodes are, in their order", () => {
+  assert.deepEqual(CHAPTERS.map((c) => c.title), ["Let You Down", "Like a Boy", "Smooth Criminal", "Lucky You", "All Eyez on Me", "Girl on Fire", "Stronger", "Stay", "Humanity", "My Moon My Man"]);
+  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, 10);
+});
+
+test("every step is somewhere there is, and whoever talks has a name", () => {
+  for (const s of steps) {
+    for (const where of s.do === "light" ? [] : [s.to, s.stop]) if (typeof where === "string") assert.ok(stopOf(where), where);
+    if (s.do === "gig") assert.ok(gigOf(s.id), s.id);
+    for (const [who, text] of s.lines ?? []) {
+      assert.ok(who in VOICES || CAST.some((c) => c.id === who), who);
+      assert.notEqual(nameOf(who), who);
+      assert.ok(text.length <= 110 && reads(text) >= 2, text);
+    }
+    if (s.do === "talk") for (const cut of setups(s.stop, s.lines)) assert.ok([...cut.at, ...cut.to, cut.fov, ...cut.go].every(Number.isFinite), s.stop);
+  }
+  // It goes to everybody and everywhere of the first season there is.
+  const been = new Set(steps.flatMap((s) => [s.to, s.stop, s.do === "gig" ? gigOf(s.id).stop : null]));
+  for (const s of STOPS) if (!["crossing"].includes(s.id)) assert.ok(been.has(s.id), s.id);
+});
+
+test("what it pays and what the jobs in it pay come to the ticket, without going back", () => {
+  const jobs = steps.filter((s) => s.do === "gig");
+  assert.ok(jobs.length >= 8 && new Set(jobs.map((s) => s.id)).size === jobs.length);
+  assert.ok(9 * CUT + jobs.length * PAY.silver >= TICKET * 0.9);
+  assert.ok(saved(TICKET) === 1 && saved(0) === 0);
+  assert.ok(GIGS.length > jobs.length);
+});
+
+test("played by somebody who goes where they are told, it ends", () => {
+  set({ story: { on: true, chapter: 0, step: 0, done: [] }, met: [], eddies: 0, roam: "drive" });
+  const who = { x: 0, z: 0, afoot: false, pace: 0, fast: true, up: false, cut: false, busy: false };
+  let led = null;
+  let playing = null;
+  let won = null;
+  const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
+  const leads = { choose(id) { led = id; who.x = stopOf(id).at[0]; who.z = stopOf(id).at[1]; set({ met: [...new Set([...bd.met, id])] }); }, mark(at) { led = at; [who.x, who.z] = at; }, none() { led = null; }, next() {} };
+  const did = [];
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light: (l) => did.push(l), cut: () => { who.cut = true; }, uncut: () => { who.cut = false; }, black: (is) => did.push(is), out() {} } });
+  story.start();
+  let n = 0;
+  for (; n < 60_000 && bd.story.on; n++) {
+    who.up = steps.length > 0 && bd.task?.stop === "roof";
+    if (playing && playing !== won) emit("gig", { id: (won = playing), won: true });
+    if (bd.use) {
+      story.yes();
+      set({ atlas: false });
+    }
+    if (bd.finale) set({ finale: false });
+    story.frame(0.1, who);
+  }
+  assert.ok(!bd.story.on, `stopped at ${bd.story.chapter}.${bd.story.step}`);
+  assert.equal(bd.story.done.length, 10);
+  assert.ok(did.includes("day") && did.includes("dusk") && did.includes("night"));
+  assert.equal(did.filter((d) => d === true).length, did.filter((d) => d === false).length, "every black picture comes back");
+  assert.ok(bd.said === null && led !== undefined);
+  // About as long as it takes to say, for all of it.
+  assert.ok(n * 0.1 > 240 && n * 0.1 < 1500, `${(n * 0.1).toFixed(0)} s of talk`);
+  story.dispose();
+});
+
+test("somebody who loses a job twice may go on without it", () => {
+  set({ story: { on: true, chapter: 3, step: CHAPTERS[3].steps.findIndex((s) => s.do === "gig"), done: [] }, met: ["crew"], use: null });
+  let playing = null;
+  const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
+  const leads = { choose() {}, mark() {}, none() {}, next() {} };
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, out() {} } });
+  const [x, z] = stopOf("crew").at;
+  const who = { x, z, afoot: false, pace: 0, fast: false, up: false, cut: false, busy: false };
+  story.start();
+  const at = bd.story.step;
+  for (let i = 0; i < 2; i++) {
+    emit("gig", { id: "maine", won: false });
+    story.frame(0.1, who);
+    playing = null;
+    story.frame(0.1, who);
+    assert.equal(bd.use.what, "again");
+    assert.equal(bd.use.past, i > 0);
+    if (i === 0) story.yes();
+  }
+  story.pass();
+  assert.equal(bd.story.step, at + 1);
+  story.dispose();
+});

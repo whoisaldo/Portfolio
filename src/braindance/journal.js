@@ -3,36 +3,38 @@
 // The clues scanned and the achievements earned live in localStorage, so a
 // second visit picks up where the first left off and the journal shows it.
 // Nothing else is stored, and nothing leaves the browser.
-import { ACHIEVEMENTS, CLUES } from "../data/braindance";
-import { bd, emit, set, toast } from "./store";
+import { ACHIEVEMENTS, CLUES } from "../data/braindance.js";
+import { bd, emit, set, toast } from "./store.js";
 
 const KEY = "aly.braindance.v1";
+// The story, not begun.
+const STORY = { on: true, chapter: 0, step: 0, done: [] };
 
 function read() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
-    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [], met: Array.isArray(raw.met) ? raw.met : [], best: raw.best && typeof raw.best === "object" ? raw.best : {}, eddies: Number(raw.eddies) || 0, record: Number(raw.record) || 0, owned: Array.isArray(raw.owned) ? raw.owned : [], fitted: raw.fitted && typeof raw.fitted === "object" ? raw.fitted : {} };
+    return { found: Array.isArray(raw.found) ? raw.found : [], unlocked: Array.isArray(raw.unlocked) ? raw.unlocked : [], met: Array.isArray(raw.met) ? raw.met : [], best: raw.best && typeof raw.best === "object" ? raw.best : {}, eddies: Number(raw.eddies) || 0, record: Number(raw.record) || 0, owned: Array.isArray(raw.owned) ? raw.owned : [], fitted: raw.fitted && typeof raw.fitted === "object" ? raw.fitted : {}, story: raw.story && Array.isArray(raw.story.done) ? { ...STORY, ...raw.story } : STORY };
   } catch {
-    return { found: [], unlocked: [], met: [], best: {}, eddies: 0, record: 0, owned: [], fitted: {} };
+    return { found: [], unlocked: [], met: [], best: {}, eddies: 0, record: 0, owned: [], fitted: {}, story: STORY };
   }
 }
 
 function write() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked, met: bd.met, best: bd.best, eddies: bd.eddies, record: bd.record, owned: bd.owned, fitted: bd.fitted }));
+    localStorage.setItem(KEY, JSON.stringify({ found: bd.found, unlocked: bd.unlocked, met: bd.met, best: bd.best, eddies: bd.eddies, record: bd.record, owned: bd.owned, fitted: bd.fitted, story: bd.story }));
   } catch {
     // Private mode: the journal lasts the visit.
   }
 }
 
 export function loadJournal() {
-  const { found, unlocked, met, best, eddies, record, owned, fitted } = read();
+  const { found, unlocked, met, best, eddies, record, owned, fitted, story } = read();
   const known = new Set(CLUES.map((c) => c.id));
-  set({ found: found.filter((id) => known.has(id)), unlocked, met, best, eddies, record, owned, fitted });
+  set({ found: found.filter((id) => known.has(id)), unlocked, met, best, eddies, record, owned, fitted, story });
 }
 
 export function forgetJournal() {
-  set({ found: [], unlocked: [], met: [], best: {}, eddies: 0, record: 0, owned: [], fitted: {} });
+  set({ found: [], unlocked: [], met: [], best: {}, eddies: 0, record: 0, owned: [], fitted: {}, story: STORY });
   write();
 }
 

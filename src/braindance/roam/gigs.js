@@ -1,7 +1,7 @@
 // src/braindance/roam/gigs.js: the gigs, played: offered by whoever has been
 // found, counted in, seen, heard and paid for. The rules are jobs.js's, what is
 // drawn in the city gig-marks.js's, and on the picture hud/Gig.jsx's.
-import { bd, set } from "../store";
+import { bd, emit, set } from "../store";
 import { bank, keep } from "../journal";
 import { COUNT, GIGS, createJob, gigOf } from "./jobs";
 import { createGigMarks } from "./gig-marks";
@@ -233,6 +233,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
           const best = result.won ? bank(s.gig, result) : false;
           if (s.gig.kind === "chase" && !result.won) bikers.hide();
           set({ gig: { id: s.gig.id, state: "over", result: { ...result, best } } });
+          emit("gig", { id: s.gig.id, won: result.won });
         }
       }
       // (Asked until they come: they will not while the last two are still

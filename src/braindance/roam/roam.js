@@ -40,6 +40,8 @@ import { createRooftop } from "./rooftop.js";
 import { ENDS, LEAD, NEAR, SLOW, createSlam, theArrival } from "./smasher-cuts.js";
 import { createLeads } from "./leads.js";
 import { createGigs } from "./gigs.js";
+import { createStory } from "./story.js";
+import { createChimes } from "./chimes.js";
 import { createUnderglow } from "./underglow.js";
 import { trade, wearing } from "./wares.js";
 import { keep } from "../journal.js";
@@ -471,6 +473,32 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     sandevistan.charge.fit(charge ?? undefined);
   };
   wear();
+  // The story (story.js), and what only the frame can do for it.
+  const says = createChimes(audio);
+  const story = createStory({
+    leads,
+    gigs,
+    chimes: says,
+    act: {
+      light: (name) => lightUp(name),
+      cut(way, stop) {
+        // (The S4 is standing there when the picture is back.)
+        const at = stopOf(stop)?.at;
+        if (at && !roof.on && Math.hypot(at[0] - car.x, at[1] - car.z) < 60) halt(stop);
+        if (roof.on) roof.go(way);
+        else toggleRoof(way);
+        set({ roof: "talk" });
+      },
+      uncut: () => roof.on && toggleRoof(),
+      black(is) {
+        if (is) vehicle.place(car.x, car.z, car.heading, car.y);
+        set({ dark: is });
+      },
+      out: () => mode === "drive" && toggleCar(),
+    },
+  });
+  /** Whoever is next: the story's, or the first not yet found. */
+  const onward = () => (story.on ? story.lead() : leads.next());
   const HANDS = 1.2; // seconds of one that the driving keys do not skip
   let call = null;
   let called = 0;
@@ -486,6 +514,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const find = (stop, seen) => {
     if (!leads.found(stop.id)) return;
     emit("found", stop.id);
+    story.found(stop.id);
     if (seen && !reduced && stop.shots.length) {
       call = { ...rollcallOf(stop), stop };
       called = 0;
@@ -517,11 +546,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
           if (bd.goal === "roof") ledOn = 0.1;
         }
       }
-    } else if (roof.on && parts.smasher?.since > WAKES) cast = leads.card("smasher");
+    } else if (roof.on && bd.roof === "court" && parts.smasher?.since > WAKES) cast = leads.card("smasher");
     if (cast?.name !== bd.cast?.name) set({ cast });
     if (ledOn > 0) {
       ledOn -= dt;
-      if (ledOn <= 0) leads.next();
+      if (ledOn <= 0) onward();
     }
   };
   const drive = () => {
@@ -578,7 +607,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       stopping = false;
       roof.go(way?.cuts ? way : undefined);
       // (Nobody walks through the middle of being introduced.)
-      if (call && parts.crowd) parts.crowd.mesh.visible = false;
+      if ((call || story.talking) && parts.crowd) parts.crowd.mesh.visible = false;
     }
     lens().reset();
     keys.clear();
@@ -603,9 +632,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         toast("found", "Adam Smasher", "Arasaka's. Whatever is left of the man is behind that mask.", 6000);
         if (bd.goal === "court") ledOn = ENDS - WAKES + 0.4;
       }
-      if (roof.on && !roof.theirs && him.since > ENDS) toggleRoof();
+      if (bd.roof === "court" && him.since > ENDS) toggleRoof();
       return;
     }
+    if (!story.smasher) return;
     const led = bd.guided && bd.goal === "court" && !reduced && !bikers.on;
     if (gigs.busy || !him.ready || roof.on || overhead.on || (sandevistan.charge.on && !led) || Math.hypot(x - him.at[0], z - him.at[2]) > (afoot ? NEAR.foot : led ? NEAR.led : NEAR.car)) return;
     const cut = !reduced && !bikers.on && (afoot || led || pace < SLOW);
@@ -746,6 +776,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       if (asked in ROAM.light) lightUp(asked);
       weather.clear();
       weather.hold = query.get("rain");
+      // (?story=off is the city alone, for this visit.)
+      if (query.get("story") === "off") set({ story: { ...bd.story, on: false } });
+      story.start();
     },
     /** The car goes back to the recording. */
     leave() {
@@ -768,6 +801,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       call = null;
       bd.lead.shown = false;
       if (parts.crowd) parts.crowd.mesh.visible = true;
+      set({ said: null, task: null, use: null, card: null, dark: false });
       underglow.frame(car, false);
       parts.car?.paintLines?.(null);
       set({ roam: "off", roof: false, capri: false, atlas: false, cast: null, ...standing(), prompt: "", locked: false });
@@ -826,7 +860,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         if (stopping && (input.throttle > 0.1 || input.brake > 0.1)) stopping = false;
         input.hand ||= stopping;
         // (Counted in, it waits at the line with its foot down.)
-        if (gigs.holds) Object.assign(input, parked);
+        if (gigs.holds || story.dark) Object.assign(input, parked);
         // (Nothing is shoved while it is seen from over the road.)
         input.above = overhead.on;
         vehicle.step(step, input);
@@ -875,13 +909,14 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       for (const w of rears) w.rotation.x += (10 * car.spin * step) / 0.33;
       // (In the car with the player, or on their roof: never both.)
       const out = mode === "walk" || roof.on;
-      parts.car?.riders?.(step, out ? null : car);
+      parts.car?.riders?.(step, out ? null : car, story.alone);
       parts.heroes?.away(!out);
       if (!still) smasherComes(player.x, player.z, mode === "walk", Math.hypot(car.v, car.slide));
-      if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
+      if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : story.talking ? 0 : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
       if (call && called > call.ends) toggleRoof();
-      const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, find: !gigs.busy, lead: gigs.led, cuts: !reduced && !bikers.on, still });
-      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active, open: !roof.on });
+      const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, find: !gigs.busy, only: story.only, lead: gigs.led, cuts: !reduced && !bikers.on, still });
+      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active && !bd.use && !story.dark && story.offers, open: !roof.on && !bd.use });
+      story.frame(still ? 0 : dt, { x: player.x, z: player.z, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), fast: sandevistan.charge.on, up: roof.on && roof.theirs, cut: bd.roof === "talk", busy: (roof.on && bd.roof !== "talk") || overhead.on || Boolean(call) });
       if (come) find(come, !bikers.on && (come.id === bd.goal || !sandevistan.charge.on));
       if (!still) named(dt);
       sandevistan.frame(still ? 0 : dt, slow);
@@ -958,6 +993,18 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
      * and down).
      */
     key(code, down, repeat = false) {
+      // Somebody is talking: on to what is said next, or past all of it.
+      if ((story.talking && roof.on) || story.dark) {
+        if (down && !repeat) {
+          if (code === "KeyE" || code === "Space" || code === "Enter") story.yes();
+          else if (code === "KeyT" || code === "KeyX" || code === "Escape") story.skip();
+        }
+        if (HELD.has(code) || ["KeyE", "KeyX", "KeyT", "KeyF", "KeyR", "KeyC", "KeyB", "Enter", "Escape"].includes(code)) return true;
+      }
+      if ((code === "KeyE" && bd.use) || (code === "KeyX" && bd.use?.past)) {
+        if (down && !repeat) code === "KeyE" ? story.yes() : story.pass();
+        return true;
+      }
       // (Over the road, either only cuts back.)
       if (overhead.on && (code === "Escape" || code === "KeyC")) {
         if (down && !repeat) land();
@@ -1075,7 +1122,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       Object.assign(pushed, REST);
       set({ atlas: !bd.atlas });
     },
+    story,
     guideTo(id) {
+      story.detour(id);
       leads.choose(id);
     },
     dropAt(id) {
@@ -1096,6 +1145,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       smoke?.clear();
       quiet();
       drive();
+      story.detour(id);
       leads.choose(id);
       jolt = reduced ? 0 : 0.7;
       return true;
@@ -1125,6 +1175,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       slam.dispose();
       gigs.dispose();
       underglow.dispose();
+      story.dispose();
+      says.dispose();
       leads.dispose();
       tearing.dispose();
       ride.dispose();

@@ -23,7 +23,7 @@ export const STALL = { at: [234, 10.3], half: 2.3 };
 export const WRECK = { at: [238.9, -8.75] };
 export const SCRAP = { at: [246.4, 14] };
 /** The run of pipe along the north wall. */
-export const RUN = { x: [345.5, 383], z: -11.75 };
+export const RUN = { x: [345.5, 361.2], z: -11.75 }; // (to Doc's corner)
 /** The street's sodium lamps, one every thirty metres a side (they are the
  *  city's own; only their pools are drawn here). */
 export const LAMP_ROWS = [{ from: 185, z: -4.9 }, { from: 200, z: 6.9 }];

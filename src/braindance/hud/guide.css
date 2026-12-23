@@ -133,7 +133,18 @@
 .bd-atlas-gigs { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 0.8rem 0.6rem 1.1rem; }
 .bd-atlas-gigs button { padding: 0.3rem 0.6rem; font: 700 0.8125rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: var(--bd-volt); border: 0; cursor: pointer; }
 .bd-atlas-side li { flex-wrap: wrap; }
-.bd-lead-map .bd-lead-pay { grid-area: 2 / 1 / auto / span 3; color: #7dff2e; }
+/* The money: a moon that fills, and what it is for. */
+.bd-moon { display: flex; align-items: center; gap: 0.6rem; }
+.bd-moon-disc { flex: none; }
+.bd-moon-disc .is-dark { fill: #2b3058; }
+.bd-moon-disc .is-lit { fill: #f4f1dc; }
+.bd-moon-disc .is-mark { fill: #cfd2dc; }
+.bd-moon-disc .is-edge { fill: none; stroke: #f4f1dc; stroke-width: 2.5; }
+.bd-moon-text { display: grid; gap: 0.18rem; text-align: left; white-space: nowrap; font: 600 0.75rem/1.1 "JetBrains Mono Variable", ui-monospace, monospace; color: #dde0ec; }
+.bd-lead-map .bd-moon-text b, .bd-moon-text b { font: 700 1.1rem/1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; color: #7dff2e; }
+.bd-moon.is-long { margin-top: 0.8rem; padding: 0.5rem 1rem 0.5rem 0.7rem; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink); }
+.bd-moon.is-long .bd-moon-text { font-size: 0.9375rem; }
+.bd-moon.is-full .bd-moon-text span { color: #fcee0a; }
 @media (prefers-reduced-motion: reduce) { .bd-offer, .bd-count, .bd-result-word { animation: none; } }
 
 /* ---- what the streets pay (Street.jsx) ---------------------------------------- */

@@ -24,7 +24,8 @@ const begin = (job, at = { x: 0, z: 0 }) => {
 test("every gig is somebody's who can be found, and can be won, and paid for", () => {
   for (const g of GIGS) {
     assert.ok(stopOf(g.stop), g.id);
-    assert.ok(g.by === null || CAST.some((c) => c.id === g.by && c.stop === g.stop), g.id);
+    // (Lucy has one of hers at Kabuki Market, where she is not to be found.)
+    assert.ok(g.by === null || CAST.some((c) => c.id === g.by && (c.stop === g.stop || g.id === "chips")), g.id);
     assert.ok(roads.nearest(g.start[0], g.start[1]).d < 8, `${g.id} starts on a road`);
     assert.equal(medalOf(g, g.medals[0]), "gold");
     assert.equal(medalOf(g, g.medals[1]), "silver");
