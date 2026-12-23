@@ -851,6 +851,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       parts.crowd?.watch?.();
       roof.stop();
       parts.heroes?.away(false);
+      parts.crew?.without([]);
       parts.car?.riders?.(0, null);
       keys.clear();
       Object.assign(pushed, REST);
@@ -985,6 +986,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const out = mode === "walk" || roof.on;
       parts.car?.riders?.(step, out ? null : car, story.alone);
       parts.heroes?.away(!out);
+      parts.crew?.without(story.gone);
       if (!still && !rooms.now) smasherComes(player.x, player.z, mode === "walk", Math.hypot(car.v, car.slide));
       if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : story.talking ? 0 : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
       if (call && called > call.ends) toggleRoof();

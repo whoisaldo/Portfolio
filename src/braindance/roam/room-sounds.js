@@ -5,6 +5,8 @@
 //   ncart       the carriage: its weight on the line, a joint in it every
 //               pillar, the motor under the floor. Slowed, all of it sinks
 //   lucy, moon  the song, and next to nothing; on the Moon one's own breath
+//   class       one chord that breathes in and out as they are told to, and
+//               what is left of it when the class goes down
 //   totentanz   four bars of our own at 125 beats a minute, on the clock its
 //               lights keep (world/inside/totentanz-places.js), instead of
 //               the radio. M has it, like all music
@@ -19,7 +21,7 @@ const BEAT = 60 / BEATS;
 const LOOP = BAR * BEAT;
 const JOINTS = 0.62; // a second: the pillars going by (inside/ncart.js)
 // How much of the radio is left in each.
-const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1 };
+const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3 };
 
 function hiss(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, Math.round(ac.sampleRate * seconds), ac.sampleRate);
@@ -312,6 +314,27 @@ export function createRoomSounds(audio) {
     // (The song, mostly: it is hers. And the city a long way down.)
     lucy(out) {
       return { stops: [wash("lowpass", 190, 0.5, 0.09, out), hum("sine", 60, 0.02, out), hum("triangle", 121, 0.004, out)], frame() {} };
+    },
+    class(out) {
+      const pad = ac.createGain();
+      pad.gain.value = 0;
+      pad.connect(out);
+      const notes = [130.8, 196, 246.9, 293.7].map((f, i) => hum("sine", f, 0.05 - 0.008 * i, pad));
+      const hall = wash("lowpass", 160, 0.5, 0.08, out);
+      const torn = hum("sawtooth", 61, 0, out);
+      const teeth = ac.createGain();
+      teeth.gain.value = 0;
+      teeth.connect(out);
+      const buzz = hum("square", 733, 0.05, teeth);
+      return { stops: [...notes, hall, torn, buzz], frame(dt, { clock, wrong = 0 }) {
+        const t = ac.currentTime;
+        pad.gain.setTargetAtTime((0.55 + 0.45 * Math.sin(clock * 0.9)) * (1 - 0.6 * wrong), t, 0.2);
+        notes.forEach((o, i) => o.detune.setTargetAtTime(wrong * [-140, 90, -310, 260][i], t, 0.1));
+        // (In and out by the same twelfths its picture comes apart in.)
+        const on = wrong > 0.3 && Math.sin(Math.floor(clock * 14) * 7.7) > 0.1 ? wrong : 0;
+        teeth.gain.setTargetAtTime(on, t, 0.004);
+        buzz.frequency.setTargetAtTime(733 + 420 * Math.sin(Math.floor(clock * 14) * 3.1), t, 0.004);
+      } };
     },
     // Nothing: and so, one's own breath.
     moon(out) {

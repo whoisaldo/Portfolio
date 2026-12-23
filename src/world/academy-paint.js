@@ -2,7 +2,6 @@
 // and its street, on one sheet: the names, Arasaka's mark, a class at their
 // desks under braindance wreaths, and who is about in the hall. Red is the
 // shape, green what glows on it.
-import { drawBoard } from "./arasaka.js";
 import { letter } from "./letters.js";
 
 export const SHEET = 1024;
@@ -69,6 +68,30 @@ function figure(c, x, foot, tall, kind) {
   if (kind % 3 === 1) poly([10, 58], [19, 58], [19, 42], [10, 42]);
 }
 
+/** The Academy's own mark: a tree of three round crowns, in a ring. */
+export function drawTree(c, [x, y, w, h], hex) {
+  c.save();
+  c.translate(x + w / 2, y + h / 2);
+  c.scale(w, h);
+  c.strokeStyle = c.fillStyle = hex;
+  c.lineWidth = 0.058;
+  c.beginPath();
+  c.arc(0, 0, 0.455, 0, Math.PI * 2);
+  c.stroke();
+  c.lineWidth = 0.068;
+  for (const path of [[[0, 0.36], [0, -0.12]], [[0, 0.2], [0.17, 0.05]], [[0, 0.2], [-0.17, 0.05]]]) {
+    c.beginPath();
+    path.forEach(([u, v], i) => (i ? c.lineTo(u, v) : c.moveTo(u, v)));
+    c.stroke();
+  }
+  for (const [u, v, r] of [[0, -0.18, 0.128], [0.225, -0.01, 0.118], [-0.225, -0.01, 0.118]]) {
+    c.beginPath();
+    c.arc(u, v, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}
+
 export function drawAcademy(canvas = document.createElement("canvas")) {
   canvas.width = canvas.height = SHEET;
   const c = canvas.getContext("2d", { willReadFrequently: true });
@@ -80,9 +103,7 @@ export function drawAcademy(canvas = document.createElement("canvas")) {
     const big = h > 100;
     letter(c, name.toUpperCase(), x + w / 2, y + h / 2, w - (big ? 24 : 16), h - (big ? 22 : 16), big ? 1.35 : 1.25);
   }
-  // The mark as it is over the tower's doors.
-  const [mx, my, mw, mh] = CUTS.mark;
-  c.drawImage(drawBoard(), 520 - 276, 372 - 276, 552, 552, mx, my, mw, mh);
+  drawTree(c, CUTS.mark, SOLID);
   const [kx, ky, kw, kh] = CUTS.class;
   for (let i = 0; i < 9; i++) pupil(c, kx + (kw / 9) * (i + 0.5), ky + kh, 25 + (i * 7) % 5, i * 3 + (i >> 2));
   const [hx, hy, , hh] = CUTS.hall;

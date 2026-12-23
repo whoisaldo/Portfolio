@@ -546,9 +546,14 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
   const turn = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   const part = Object.fromEntries(PARTS.map((p, i) => [p, parts[i]]));
+  let gone = []; // who is not here now
   const pose = (clock) => {
     const { turns, shut } = poseOf(clock);
     for (const n of who) {
+      if (gone.includes(n)) {
+        for (const limb of ["still", "torso", "head", "right", "left"]) part[`${n}_${limb}`].makeScale(0, 0, 0);
+        continue;
+      }
       part[`${n}_still`].copy(places[n]);
       for (const limb of ["torso", "head", "right", "left"]) {
         const [x, y, z] = JOINTS[n][limb];
@@ -564,6 +569,12 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
   return {
     group,
     uniforms,
+    /** Without these of them (the story: some of them do not come back). */
+    without(names) {
+      if (names.join() === gone.join()) return;
+      gone = names;
+      if (reduced) pose(0);
+    },
     update(here = true) {
       group.visible = here && shared.uCam.value.distanceTo(group.position) < FAR;
       if (group.visible && !reduced) pose(shared.uTime.value);

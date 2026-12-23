@@ -136,6 +136,20 @@ test("what is said on the way stops nobody, and the goal stays up", () => {
   story.dispose();
 });
 
+test("whoever dies in it is not in the street after, and nobody gone has anything to say there", () => {
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  const goneAt = (chapter, step) => { set({ story: { script: SCRIPT, on: true, chapter, step, done: [] } }); return story.gone; };
+  CHAPTERS.forEach((c, i) => c.steps.forEach((s, n) => {
+    if (s.do === "talk" && s.stop === "crew") for (const [who] of s.lines) assert.ok(!goneAt(i, n).includes(who), `${who} talks in "${c.title}"`);
+  }));
+  assert.deepEqual(goneAt(0, 0), []);
+  assert.deepEqual(goneAt(4, 0), ["pilar"]);
+  assert.deepEqual(goneAt(6, 0), ["pilar", "maine", "dorio"]);
+  set({ story: { on: false, chapter: 9, step: 0, done: [] } });
+  assert.deepEqual(story.gone, [], "with the story put down they are all there");
+  story.dispose();
+});
+
 test("a story kept from before its steps were moved goes on from the top of its chapter", () => {
   set({ story: { on: true, chapter: 1, step: 400, done: ["down"] }, met: [], use: null, eddies: 4200 });
   const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
