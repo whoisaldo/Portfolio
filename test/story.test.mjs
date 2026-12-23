@@ -38,8 +38,10 @@ test("every step is somewhere there is, and whoever talks has a name", () => {
 
 test("what it pays and what the jobs in it pay come to the ticket, without going back", () => {
   const jobs = steps.filter((s) => s.do === "gig");
-  assert.ok(jobs.length >= 8 && new Set(jobs.map((s) => s.id)).size === jobs.length);
-  assert.ok(9 * CUT + jobs.length * PAY.silver >= TICKET * 0.9);
+  const lifts = steps.filter((s) => s.do === "lift");
+  assert.ok(jobs.length >= 7 && new Set(jobs.map((s) => s.id)).size === jobs.length);
+  assert.ok(lifts.every((s) => PLANS[s.room].uses.filter((u) => u.id.startsWith("chip")).length === s.count));
+  assert.ok(9 * CUT + jobs.length * PAY.silver + lifts.reduce((sum, s) => sum + s.pays, 0) >= TICKET * 0.9);
   assert.ok(saved(TICKET) === 1 && saved(0) === 0);
   assert.ok(GIGS.length > jobs.length);
 });
@@ -67,10 +69,14 @@ test("played by somebody who goes where they are told, it ends", () => {
     // (In at doors and out of them, and hold of what is asked for.)
     const s = CHAPTERS[bd.story.chapter]?.steps[bd.story.step];
     if (s?.do === "enter") who.room = s.room;
-    else if (s?.do !== "touch" && s?.do !== "talk") who.room = null;
+    else if ((!s?.room && s?.do !== "say") || s.do === "leave") who.room = null;
     if (s?.do === "touch") {
       assert.equal(who.room, s.room, "it is in the room already");
       emit("touch", { room: s.room, id: s.use });
+    }
+    if (s?.do === "lift") {
+      assert.deepEqual(story.wants, { room: s.room, use: "chips" });
+      emit("touch", { room: s.room, id: "chip1" });
     }
     story.frame(0.1, who);
   }
@@ -81,6 +87,22 @@ test("played by somebody who goes where they are told, it ends", () => {
   assert.ok(bd.said === null && led !== undefined);
   // About as long as it takes to say, for all of it.
   assert.ok(n * 0.1 > 240 && n * 0.1 < 1500, `${(n * 0.1).toFixed(0)} s of talk`);
+  story.dispose();
+});
+
+test("whatever is done in a room begins again at its door, if somebody walks out or comes back another day", () => {
+  for (const c of CHAPTERS) c.steps.forEach((s, i) => {
+    if (s.room && !["enter", "leave"].includes(s.do)) assert.ok(c.steps.slice(0, i).some((q) => q.do === "enter" && q.room === s.room), `${c.id} ${i}`);
+  });
+  const at = CHAPTERS[2].steps.findIndex((s) => s.do === "lift");
+  set({ story: { on: true, chapter: 2, step: at, done: [] }, met: [], use: null });
+  const gigs = { busy: false, play() { return true; }, leave() {} };
+  const leads = { choose() {}, mark() {}, none() {}, next() {} };
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, out() {} } });
+  const who = { x: 0, z: 0, afoot: true, pace: 0, fast: false, up: false, cut: false, busy: false, room: null };
+  story.start();
+  story.frame(0.1, who);
+  assert.equal(CHAPTERS[2].steps[bd.story.step].do, "enter");
   story.dispose();
 });
 

@@ -9,6 +9,7 @@
 // `solids`: what is stood on and walked round (roam/plan.js). `uses`: what there
 // is to take hold of: where, from how near, what E does, and what is said.
 // `shots`: how whoever talks in there is seen, `who` null for all of it.
+import { RIDERS } from "./ncart-places.js";
 import { BENCHES, DANCERS } from "./totentanz-places.js";
 
 const box = (x0, x1, z0, z1, tall, low = 0) => ({ min: [Math.min(x0, x1), low, Math.min(z0, z1)], max: [Math.max(x0, x1), tall, Math.max(z0, z1)] });
@@ -19,7 +20,7 @@ const walls = (x0, x1, z0, z1, tall = 3) => [box(x0 - 0.5, x0, z0 - 0.5, z1 + 0.
  *  side of it, his bed in a hole in the wall, the washing by the door. */
 export const FLAT = {
   id: "flat", title: "David's flat", at: [1400, 0, 0],
-  door: { stop: "h4", at: [0, -716], reach: [26, 12], what: "Go up to David's flat", out: [0, -706, 0] },
+  door: { stop: "h4", at: [0, -716], reach: [18, 12], what: "Go up to David's flat", out: [0, -706, 0] },
   spawn: { at: [1.0, 0, 2.45], yaw: Math.PI + 0.35 },
   exit: { at: [1.0, 3.2], r: 1.5, what: "Go out" },
   floors: [{ x0: -4, x1: 4, z0: -3.2, z1: 3.2, y: 0 }],
@@ -94,6 +95,36 @@ export const TOTENTANZ = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ };
+/** A carriage of the NCART, moving: in at the station by Megabuilding H4, off
+ *  again at Kabuki Market. Lucy works the far end of it (ncart-places.js). */
+export const NCART = {
+  id: "ncart", title: "NCART", at: [1400, 0, -400],
+  door: { stop: "h4", at: [24, -727], reach: [15, 8], what: "Get on the NCART", out: [20.5, -723.5, 0.9] },
+  spawn: { at: [0.75, 0, 4.2], yaw: Math.PI },
+  exit: { at: [1.5, 4.2], r: 1.0, what: "Get off at Kabuki Market", out: [10.3, -313.5, Math.PI], car: [1.85, -306, Math.PI] },
+  hint: [["E", "Take a chip while they are asleep"], ["Shift", "Slow them"]],
+  floors: [{ x0: -1.6, x1: 1.6, z0: -7.2, z1: 7.2, y: 0 }],
+  solids: [
+    ...walls(-1.6, 1.6, -7.2, 7.2),
+    ...[-1, 1].flatMap((s) => [[-6.95, -5.15], [-3.3, -0.85], [0.85, 3.3], [5.15, 6.95]].map(([a, b]) => box(s * 1.02, s * 1.6, a, b, 0.95))),
+    ...[-4.2, 0, 4.2].map((z) => box(-0.04, 0.04, z - 0.04, z + 0.04, 2.3)),
+    box(-1.0, -0.5, -0.35, 0.15, 1.8), // whoever stands
+    box(0.12, 0.78, -7.2, -6.45, 1.7), // Lucy
+  ],
+  uses: [
+    ...RIDERS.filter((r) => r.id).map((r) => ({ id: r.id, at: [r.at[0], 1.15, r.at[2]], r: 1.42, what: "Lift the chip" })),
+    { id: "lucy", at: [0.42, 1.4, -6.72], r: 1.5, what: "Talk to her", says: [["lucy", "Do not stare. You are terrible at this."], ["david", "At what?"], ["lucy", "At not staring."]] },
+    { id: "moon", at: [1.55, 1.7, -4.2], r: 1.5, what: "Look at the board", says: [["david", "The Moon. One way. Who has fifty thousand?"]] },
+    { id: "map", at: [-1.55, 1.7, 4.2], r: 1.5, what: "Read the map", says: [["david", "H4, Arroyo, Corpo Plaza, Kabuki. Every day. The Academy is two stops before I want to be there."]] },
+    { id: "window", at: [-1.55, 1.4, -4.2], r: 1.4, what: "Look out", says: [["david", "It looks clean from up here."]] },
+  ],
+  shots: [
+    { who: "lucy", at: [-0.12, 1.5, -5.35], to: [0.42, 1.5, -6.72], fov: 30 },
+    { who: "david", at: [-0.6, 1.62, -3.75], to: [0.3, 1.3, -6.72], fov: 38 }, // (over his shoulder)
+    { who: null, at: [0.0, 1.72, 3.6], to: [0.12, 1.25, -6.6], fov: 58 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART };
 /** A place in a room, in the city's metres. */
 export const inRoom = (id, [x, y, z]) => PLANS[id].at.map((v, i) => v + [x, y, z][i]);

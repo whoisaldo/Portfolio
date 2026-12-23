@@ -11,6 +11,7 @@
 import { bd, emit, set } from "../store.js";
 import { ROOMS } from "../../world/inside/index.js";
 import { createPlan } from "./plan.js";
+import { createRoomSounds } from "./room-sounds.js";
 import { reads } from "./story-script.js";
 import { nameOf } from "./story.js";
 import { warm } from "./warm.js";
@@ -18,7 +19,8 @@ import { warm } from "./warm.js";
 const SHUT = 0.45; // seconds of black at a door, at the least
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createRooms({ parts, world, chimes, act, reduced = false }) {
+export function createRooms({ parts, world, audio = null, chimes, act, reduced = false }) {
+  const sounds = createRoomSounds(audio);
   const made = new Map();
   let now = null; // the room somebody is in
   let plan = null;
@@ -83,6 +85,8 @@ export function createRooms({ parts, world, chimes, act, reduced = false }) {
         now = room;
         plan = createPlan({ floors: room.floors.map((f) => ({ ...f, x0: f.x0 + room.at[0], x1: f.x1 + room.at[0], z0: f.z0 + room.at[2], z1: f.z1 + room.at[2] })), solids: room.solids.map((b) => moved(room, b)) });
         world.inside(piece.meshes);
+        sounds.enter(id);
+        piece.enter?.();
         const [x, y, z] = local(room, room.spawn.at);
         act.stand(x, z, room.spawn.yaw, y);
         set({ room: { id, title: room.title } });
@@ -90,13 +94,16 @@ export function createRooms({ parts, world, chimes, act, reduced = false }) {
       });
       return true;
     },
-    /** And out, before the door in the street. */
+    /** And out, before the door in the street; or wherever it has gone to
+     *  meanwhile, and the car there too (`exit.out`, `exit.car`). */
     leave() {
       if (!now || going) return false;
       through(async () => {
         const room = now;
         this.away();
-        act.stand(room.door.out[0], room.door.out[1], room.door.out[2], 0.15);
+        const [x, z, yaw] = room.exit.out ?? room.door.out;
+        if (room.exit.car) act.car(...room.exit.car);
+        act.stand(x, z, yaw, 0.15);
         emit("room", { id: room.id, state: "out" });
       });
       return true;
@@ -106,6 +113,7 @@ export function createRooms({ parts, world, chimes, act, reduced = false }) {
       if (!now) return;
       now = plan = null;
       saying = null;
+      sounds.leave();
       world.inside(null);
       prompt(null);
       set({ room: null });
@@ -116,9 +124,14 @@ export function createRooms({ parts, world, chimes, act, reduced = false }) {
       const it = near;
       if (it.enter) return this.enter(it.enter);
       if (it.leave) return this.leave();
-      chimes.play("touch");
+      // (It may not be to be had just now: then that is what is said.)
+      const miss = made.get(now.id).touch?.(it.id);
+      chimes.play(miss ? "dropped" : "touch");
+      if (miss) {
+        say(miss.says);
+        return true;
+      }
       if (it.says) say(it.says);
-      made.get(now.id).touch?.(it.id);
       emit("touch", { room: now.id, id: it.id });
       return true;
     },
@@ -129,10 +142,12 @@ export function createRooms({ parts, world, chimes, act, reduced = false }) {
     /**
      * One frame of `dt`. `who`: where the player is and looks (x, y, z, yaw,
      * pitch), whether on foot, their pace, whether they are free to
-     * (`free`); `wants` what the story asks for ({ room, use }), told apart.
+     * (`free`), whether the implant is held (`slow`); `wants` what the story
+     * asks for ({ room, use }), told apart.
      */
     frame(dt, who, wants = null) {
-      if (now) made.get(now.id).update(true, { wants: wants?.room === now.id ? wants.use : null, story: bd.story });
+      if (now) made.get(now.id).update(true, { wants: wants?.room === now.id ? wants.use : null, story: bd.story, slow: who.slow && dt > 0 });
+      if (now) sounds.frame(dt, { slowed: made.get(now.id).slowed ?? 0, clock: parts.shared.uTime.value % 3600 });
       if (saying && dt > 0) {
         const row = saying.lines[saying.n];
         if (saying.t === 0) {
@@ -156,6 +171,7 @@ export function createRooms({ parts, world, chimes, act, reduced = false }) {
           // Whatever is within reach and most nearly looked at; the door last.
           let best = 0.95;
           for (const u of [...now.uses, { id: "door", at: [now.exit.at[0], 1.2, now.exit.at[1]], r: now.exit.r ?? 1.5, what: now.exit.what, leave: true }]) {
+            if (made.get(now.id).has?.(u.id) === false) continue;
             const [x, y, z] = local(now, u.at);
             const d = Math.hypot(x - who.x, z - who.z);
             if (d > (u.r ?? 1.7) || Math.abs(y - who.y - 1) > 1.6) continue;
@@ -166,9 +182,15 @@ export function createRooms({ parts, world, chimes, act, reduced = false }) {
             }
           }
         } else {
+          // The nearest door; the story's before any other.
+          let best = Infinity;
           for (const room of Object.values(ROOMS)) {
             const d = Math.hypot(room.door.at[0] - who.x, room.door.at[1] - who.z);
-            if (d < room.door.reach[who.afoot ? 1 : 0] && (who.afoot || who.pace < 3)) near = { enter: room.id, what: room.door.what };
+            if (d > room.door.reach[who.afoot ? 1 : 0] || (!who.afoot && who.pace >= 3)) continue;
+            const far = wants?.room === room.id ? d - 1000 : d;
+            if (far > best) continue;
+            best = far;
+            near = { enter: room.id, what: room.door.what };
           }
         }
       }
@@ -176,6 +198,7 @@ export function createRooms({ parts, world, chimes, act, reduced = false }) {
     },
     dispose() {
       this.away();
+      sounds.dispose();
       for (const p of made.values()) p.dispose();
       made.clear();
     },

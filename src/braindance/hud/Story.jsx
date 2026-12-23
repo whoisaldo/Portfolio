@@ -84,7 +84,7 @@ function Finale() {
 }
 
 export default function Story() {
-  const { card, said, use: asked, near, dark, finale, roof, atlas, pad, gig, brawl } = useBd();
+  const { card, said, use: asked, near, dark, finale, roof, atlas, pad, gig, brawl, task } = useBd();
   // (What the story asks for, or what there is to take hold of here.)
   const use = asked ?? near;
   const what = use && !brawl && (STORY.does[use.what] ?? use.what);
@@ -129,6 +129,15 @@ export default function Story() {
               <kbd>{pad ? "←" : "X"}</kbd> {STORY.past}
             </>
           )}
+        </p>
+      )}
+      {task?.hint && !what && !said && !atlas && !dark && (
+        <p className="bd-use is-hint">
+          {task.hint.map(([key, does]) => (
+            <span key={key}>
+              <kbd>{key}</kbd> {does}
+            </span>
+          ))}
         </p>
       )}
       {finale && <Finale />}

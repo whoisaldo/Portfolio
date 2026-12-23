@@ -8,9 +8,11 @@
 //   talk   lines with the picture cut to whoever says them, at a stop
 //   go     to a stop (people.js) or a place `at`, however the player likes
 //   gig    one of the gigs (jobs.js), won
-//   fight  on foot, `count` of `who`, near `at` (brawl.js)
+//   fight  on foot, `count` of `who`, at a stop, near `at` or in a `room`
+//          (brawl.js)
 //   use    E, at a place: `what` it does
 //   enter  in at a room's door; `touch` something in it; `leave` it
+//   lift   `count` chips, off whoever sleeps in a `room`; it `pays`
 //   boost  the Sandevistan, on for so many seconds
 //   shop   the workshop's counter, opened
 //   light  night, day or dusk
@@ -101,11 +103,24 @@ export const CHAPTERS = [
     id: "smooth", title: "Smooth Criminal", line: "The girl on the train",
     steps: [
       light("night"),
-      say(["david", "That girl on the train. She took his chip and he never felt it."]),
-      go("kabuki", "Follow her to Kabuki Market"),
-      say(["lucy", "You saw me. Nobody sees me."], ["lucy", "That thing in your back. How long does it last?"], ["david", "Long enough."], ["lucy", "Good. Five suits. Half is yours."]),
-      gig("chips", "Lift five chips with Lucy"),
-      say(["lucy", "Not bad for a schoolboy. Come up. I want to show you something."]),
+      say(["david", "I can't sleep up there. Trains run all night."]),
+      enter("ncart", "Get on the NCART by Megabuilding H4"),
+      say(["david", "That girl at the end. She took his chip and he never felt it."]),
+      touch("ncart", "lucy", "Go up to the girl at the end of the carriage"),
+      within("ncart",
+        ["lucy", "You saw that. Nobody sees that."],
+        ["david", "You were slow. To me."],
+        ["lucy", "So that is what you have in your back. How long does it last?"],
+        ["david", "Long enough."],
+        ["lucy", "Five suits, five chips. Only while they sleep. Half is yours."]),
+      { do: "lift", room: "ncart", count: 5, pays: 2500, goal: "Lift five chips while they sleep" },
+      within("ncart",
+        ["lucy", "Five. Not bad for a schoolboy."],
+        ["david", "They never even looked at us."],
+        ["lucy", "They never do. This is my stop. Come on, I want to show you something."]),
+      leave("ncart", "Get off at Kabuki Market with Lucy"),
+      go("kabuki", "Walk through Kabuki Market"),
+      say(["lucy", "Eat something. Then come up. It is better from the roof."]),
       go("roof", "Go up on the roof with Lucy", { up: true }),
       talk("roof",
         ["lucy", "There. That's where I'm going."],
@@ -142,7 +157,8 @@ export const CHAPTERS = [
       go("kabuki", "Eat at KNJ's with everybody"),
       say(["rebecca", "Pilar ate four. Four! He said the sauce was talking to him."], ["pilar", "It has a lot to say."]),
       go("turf", "Maelstrom took something of Maine's. The Totentanz"),
-      { do: "fight", who: "maelstrom", count: 3, stop: "turf", goal: "Get it back from Maelstrom" },
+      enter("totentanz", "Go in after it"),
+      { do: "fight", who: "maelstrom", count: 4, room: "totentanz", goal: "Get it back from Maelstrom" },
       say(["pilar", "Hey, big man. Nice arms. Who did them?"]),
       black(["rebecca", "He was only talking to him. He was only talking."], ["rebecca", "Get up, Pilar."]),
       say(["maine", "We bury him, and we work. That's all there is."]),
@@ -233,7 +249,7 @@ export const CHAPTERS = [
 
 /** Who speaks that is not somewhere to be found (people.js has the rest). */
 export const VOICES = {
-  gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team",
+  gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team", suit: "Somebody in a suit",
 };
 /** What each chapter pays when it is over. */
 export const CUT = 2500;
