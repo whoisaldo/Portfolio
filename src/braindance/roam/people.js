@@ -1,7 +1,7 @@
 // src/braindance/roam/people.js: everybody and everywhere there is to find in
 // free roam, in the order the guide takes a player round them: up the avenue
 // to Maine's crew, across to Faraday, up to Arasaka's court, on to David's
-// block, over to Afterlife and the workshop, back by D at the crossing,
+// block, down the boulevard to Arasaka Academy, over to Afterlife and the workshop, back by D at the crossing,
 // across to Maelstrom under the end of the deck, and the roof.
 //
 // Plain data. `at` is where each is (x, z), `high` how far up their mark
@@ -52,6 +52,15 @@ export const STOPS = [
     at: [0, -738], high: 9, drop: [1.85, -664], reach: [62, 34], place: true,
     cast: [],
     shots: [{ who: null, title: ["Megabuilding H4", "Where David lived"], at: [5.5, 1.7, -676], to: [0, 26, -728], fov: 62, for: 3 }],
+  },
+  {
+    id: "academy", title: "Arasaka Academy", where: "On the corporate boulevard. David's old school",
+    at: [229, -326], high: 14, drop: [172, -326], reach: [27, 15], place: true,
+    cast: [],
+    shots: [
+      { who: null, title: ["Arasaka Academy", "David Martinez was a student here"], at: [217.5, 1.5, -331.5], to: [231, 6.2, -317], fov: 66, for: 2.4 },
+      { who: null, title: ["Arasaka Academy", "David Martinez was a student here"], at: [219.6, 1.7, -321.4], to: [224.2, 1.55, -317.2], fov: 46, for: 2 },
+    ],
   },
   {
     id: "afterlife", title: "Afterlife", where: "The mercs' bar, on the garage street",

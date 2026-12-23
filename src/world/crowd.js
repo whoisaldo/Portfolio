@@ -66,6 +66,7 @@ import { figureGeometry, RIG, PART, TAG, STYLE, STYLE_COUNT, CARRIED, HOLD, POSE
 import { CREW_SOLIDS, KEPT_CLEAR } from "./crew-places.js";
 import { NCPD_SOLIDS } from "./ncpd-places.js";
 import { WORKS_SOLIDS } from "./works-places.js";
+import { ACADEMY_SOLIDS } from "./academy-places.js";
 
 const RIMS = ["#27dcf2", "#ff2e88", "#eceae4", "#fcee0a"];
 // The top of every pavement (the builder's PAVE_Y).
@@ -2755,7 +2756,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     const { data, count, rows, paves } = people;
     const solid = [...furniture];
     // (Maine's crew and the police, who are drawn elsewhere: crew.js.)
-    if (cel) for (const { min, max } of [...CREW_SOLIDS, KEPT_CLEAR, ...NCPD_SOLIDS, ...WORKS_SOLIDS.filter((s) => s.min[1] < 2)]) solid.push({ x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, cos: 1, sin: 0, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2 });
+    if (cel) for (const { min, max } of [...CREW_SOLIDS, KEPT_CLEAR, ...NCPD_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS]) solid.push({ x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, cos: 1, sin: 0, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2 });
     for (let i = 0; i < Math.min(count, people.standing); i++) if (data[i * STRIDE + 10] > -0.5) solid.push({ x: data[i * STRIDE], z: data[i * STRIDE + 1], cos: 1, sin: 0, hx: 0.2, hz: 0.2 });
     base.uLanes.value?.dispose();
     const texels = layLanes(paves, rows + 1, solid);
