@@ -159,7 +159,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
         reached = come;
         emit("touch", { room: now.id, id: come });
       }
-      if (now) sounds.frame(dt, { slowed: made.get(now.id).slowed ?? 0, clock: parts.shared.uTime.value % 3600 });
+      if (now) sounds.frame(dt, { slowed: made.get(now.id).slowed ?? 0, wrong: made.get(now.id).wrong ?? 0, clock: parts.shared.uTime.value % 3600 });
       if (saying && dt > 0) {
         const row = saying.lines[saying.n];
         if (saying.t === 0) {

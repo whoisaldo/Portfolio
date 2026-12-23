@@ -39,9 +39,13 @@ const black = (...lines) => ({ do: "black", lines });
 const over = (...lines) => ({ over: lines });
 const holo = (...lines) => ({ over: lines, call: true });
 
+/** Who is not in the street any more: after which chapter's step that says so
+ *  (the first black one of it), or from its beginning. */
+export const GONE = [["pilar", 3], ["maine", 5], ["dorio", 5], ["kiwi", 8, true], ["rebecca", 9, true]];
+
 /** Which writing of it this is. One more whenever steps move: whoever was in
  *  the middle of a chapter then begins that chapter again (story.js). */
-export const SCRIPT = 2;
+export const SCRIPT = 3;
 
 export const CHAPTERS = [
   {
@@ -62,13 +66,19 @@ export const CHAPTERS = [
         ["gloria", "You have your badge? Your lunch? Your brain?"],
         ["david", "Two out of three."],
         ["gloria", "I work double shifts for the third one, David."])),
-      talk("academy",
-        ["katsuo", "Martinez. Did your mother wash that jacket, or find it?"],
-        ["david", "Move, Katsuo."],
+      enter("class", "Go in. You are late"),
+      within("class",
+        ["teacher", "Mister Martinez. That is a jacket. It is not a uniform."],
+        ["katsuo", "Did your mother wash it, or find it?"],
+        ["david", "Morning, Katsuo."],
         ["katsuo", "You people run stolen updates and wonder why things break."]),
-      press("academy", "Log in to class", "Log in"),
-      black(["academy", "Unlicensed software. The class is down. The damage is on your account."]),
-      call(["gloria", "I've talked to the school. I'll find the money. Wait there, I'm coming to get you."], ["david", "Mom, I can quit. It's fine."], ["gloria", "It's not fine. You're not quitting."]),
+      touch("class", "seat", "Sit down and log in"),
+      { ...within("class",
+        ["teacher", "Close your eyes. Breathe in. And out. And out. And out. And out."],
+        ["katsuo", "What is that? Get it off me. Get it OFF!"],
+        ["teacher", "And out. And out. And out."]), use: "crash" },
+      { ...black(["academy", "Unlicensed software. A class is down. The damage is on his account, Mrs. Martinez."], ["gloria", "I will find the money. My son stays in this school."]), to: "academy" },
+      say(["david", "Mom, I can quit. It's fine."], ["gloria", "Get in the car, David."]),
       light("dusk"),
       go({ at: [1.85, -250], high: 3, near: 16 }, "Ride home with Gloria", over(
         ["gloria", "I can take more nights on the ambulance."],
@@ -108,9 +118,13 @@ export const CHAPTERS = [
       say(["david", "Everything stopped. Everything but me."]),
       { ...black(["david", "School starts at eight. I have not slept. I have never been so awake."]), to: "academy" },
       light("day"),
-      { do: "fight", who: "katsuo", count: 1, stop: "academy", goal: "Katsuo again. Shift this time" },
-      say(["katsuo", "What... what did you do to yourself?"], ["david", "Nothing you could afford."]),
-      call(["academy", "Martinez. You are expelled. Your things will be burned."], ["david", "Keep the badge."]),
+      enter("class", "Katsuo is in class. Go in"),
+      within("class",
+        ["teacher", "Mister Martinez. You are late, and you are not enrolled."],
+        ["katsuo", "Look who walked here. How is your mother? Oh."]),
+      { do: "fight", who: "katsuo", count: 1, room: "class", use: "fight", goal: "Katsuo again. Shift this time" },
+      say(["katsuo", "What... what did you do to yourself?"], ["david", "Nothing you could afford."], ["teacher", "Mister Martinez. You are expelled. Please breathe."]),
+      leave("class", "Walk out"),
       light("night"),
       say(["david", "I can't go up there tonight. Trains run till morning."]),
       enter("ncart", "Get on the NCART by Megabuilding H4"),
@@ -183,18 +197,14 @@ export const CHAPTERS = [
   {
     id: "lucky", title: "Lucky You", line: "One of the crew",
     steps: [
-      go("crew", "See what the crew needs", over(
-        ["lucy", "Maine is the loud one. Dorio is the one who decides."],
-        ["lucy", "If Rebecca shoots near you, she likes you."],
-        ["david", "Near me?"])),
+      say(["lucy", "Maine is the loud one. Dorio is the one who decides."], ["lucy", "If Rebecca shoots near you, she likes you."], ["david", "Near me?"]),
+      go("crew", "See what the crew needs"),
       talk("crew",
         ["maine", "Everybody gets an hour with the kid. Nobody breaks him."],
         ["pilar", "Me first! You have never had that car on two wheels, have you?"]),
       gig("pilar", "Put the S4 on two wheels for Pilar"),
-      go("kabuki", "Eat at KNJ's with everybody", holo(
-        ["rebecca", "Last one to KNJ's pays!"],
-        ["david", "I have a Sandevistan, Rebecca."],
-        ["rebecca", "Then you can carry the bowls!"])),
+      call(["rebecca", "Last one to KNJ's pays!"], ["david", "I have a Sandevistan, Rebecca."], ["rebecca", "Then you can carry the bowls!"]),
+      go("kabuki", "Eat at KNJ's with everybody"),
       say(["rebecca", "Pilar ate four. Four! He said the sauce was talking to him."], ["pilar", "It has a lot to say."]),
       go("turf", "Maelstrom took something of Maine's. The Totentanz", holo(
         ["kiwi", "Maelstrom. Touch nothing. Let nothing touch you."],
@@ -334,7 +344,7 @@ export const CHAPTERS = [
 /** Who speaks that is not somewhere to be found (people.js has the rest). */
 export const VOICES = {
   gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team", suit: "Somebody in a suit",
-  falco: "Falco", jimmy: "Jimmy Kurosaki", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
+  teacher: "The teacher", falco: "Falco", jimmy: "Jimmy Kurosaki", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
 };
 /** Whoever comes to buy the ticket `short` of what it costs is not sent away. */
 export const lent = (short) => [

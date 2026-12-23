@@ -9,7 +9,7 @@
 // take it up again from the map.
 import { bd, emit, on, set } from "../store.js";
 import { keep } from "../journal.js";
-import { CHAPTERS, CUT, SCRIPT, VOICES, lent, reads } from "./story-script.js";
+import { CHAPTERS, CUT, GONE, SCRIPT, VOICES, lent, reads } from "./story-script.js";
 import { TICKET } from "./ticket.js";
 import { CAST, comesTo, stopOf } from "./people.js";
 import { gigOf } from "./jobs.js";
@@ -176,7 +176,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     go: (dt, who) => {
       if ((who.busy && !step.up) || gigs.busy) return false;
       // (What is said on the way, once under way.)
-      if (step.over && line < step.over.length && t > 5) speak(dt, step.over, step.call);
+      if (step.over && line < step.over.length && t > 2.5) speak(dt, step.over, step.call);
       else if (step.over && line >= step.over.length && bd.said) said(null);
       const p = placeOf(step);
       const far = Math.hypot(p.at[0] - who.x, p.at[1] - who.z);
@@ -341,6 +341,11 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     get alone() {
       const { on: is, chapter: c, step: n } = bd.story;
       return is && (c < 1 || (c === 1 && n < KNOWN) || c === 8 || (c === 9 && n < 2));
+    },
+    /** Who of the crew is not in the street now. */
+    get gone() {
+      const { on: is, chapter: c, step: n } = bd.story;
+      return is ? GONE.filter(([, in_, whole]) => c > in_ || (c === in_ && (whole || n >= CHAPTERS[in_].steps.findIndex((s) => s.do === "black")))).map(([who]) => who) : [];
     },
     /** Whether Adam Smasher may come. */
     get smasher() {

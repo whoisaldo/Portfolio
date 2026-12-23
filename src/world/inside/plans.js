@@ -15,6 +15,7 @@
 import { BAR, BOOTHS, EMMERICK_AT, FOLK, ROGUE_AT, ROOM, STEP, STOOLS, STOOL_Z, TANK } from "./afterlife-places.js";
 import { BED, CHAIR, DESK, KITCHEN, LEDGE, LUCY_THERE, ROOM as LOFT, TABLE } from "./lucy-flat-places.js";
 import { BOULDERS, FLAG, LANDER, PARKED, PLAIN, PULL, RIM, SIT, WAITS, WALK_ } from "./moon-places.js";
+import { DAVIDS, HALL, KATSUOS, SEATS } from "./class-places.js";
 import { RIDERS } from "./ncart-places.js";
 import { BENCHES, DANCERS } from "./totentanz-places.js";
 
@@ -246,7 +247,39 @@ export const MOON = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON };
+/** A class at Arasaka Academy: the open floor behind the seats, where one fights
+ *  if one must; twenty seats, David's and Katsuo's in the last row. */
+export const CLASS = {
+  id: "class", title: "Arasaka Academy", at: [1400, 0, 800],
+  door: { stop: "academy", at: [229, -321], reach: [20, 10], what: "Go in to class", out: [229, -326, Math.PI] },
+  spawn: { at: [0, 0, 5.4], yaw: Math.PI },
+  exit: { at: [0, 6.7], r: 1.5, what: "Leave class" },
+  floors: [{ x0: -HALL.x, x1: HALL.x, z0: HALL.back, z1: HALL.front, y: 0 }],
+  solids: [
+    ...walls(-HALL.x, HALL.x, HALL.back, HALL.front, HALL.tall),
+    ...SEATS.map(([x, z]) => box(x - 0.42, x + 0.42, z - 0.75, z + 1.0, 1.4)),
+    box(-3.1, 3.1, HALL.back, -10.9, 9), // the teacher
+    ...[-1, 1].map((s) => box(s * (HALL.x - 0.55), s * HALL.x, HALL.back, HALL.front, 0.6)),
+    ...[-1, 1].map((s) => box(s * 4.1 - 0.45, s * 4.1 + 0.45, 5.05, 5.75, 1.4)),
+  ],
+  uses: [
+    { id: "seat", at: [DAVIDS[0], 0.8, DAVIDS[1]], r: 1.7, what: "Sit down and log in", says: [["teacher", "Welcome back, Mister Martinez. Your update is not one of ours."]] },
+    { id: "katsuo", at: [KATSUOS[0], 1.1, KATSUOS[1] + 0.4], r: 1.6, what: "Talk to Katsuo", says: [["katsuo", "Do not stand behind me. I can smell the bus."]] },
+    { id: "teacher", at: [0, 2.0, -10.7], r: 3.4, what: "Ask the teacher", says: [["teacher", "There are no questions in this lesson. Breathe."]] },
+    { id: "palms", at: [-10.2, 2.0, -3], r: 2.0, what: "Look out at the palms", says: [["david", "They are not real. I touched one once. It buzzed."]] },
+    { id: "desk", at: [4.1, 1.3, 5.3], r: 1.4, what: "Look at your record", says: [["david", "First in everything. And in red, at the bottom: fees."]] },
+    { id: "pupil", at: [-3.2, 1.1, -2.7], r: 1.6, what: "Look at who is next to you", says: [["david", "Three years in the next seat. We have never spoken."]] },
+  ],
+  shots: [
+    { who: "teacher", at: [1.9, 1.35, 2.6], to: [0, 5.3, -12.4], fov: 56, go: [-0.3, 0.1, -0.5] },
+    { who: "katsuo", at: [0.75, 1.12, -3.95], to: [KATSUOS[0], 1.22, -2.5], fov: 34, go: [-0.05, 0.02, 0.06] },
+    { who: "crash", at: [-4.6, 7.6, -14.3], to: [1.6, 0.4, -3.6], fov: 62, go: [0.6, -0.2, 0] },
+    { who: "crash", at: [1.5, 1.5, -5.6], to: [-0.6, 1.0, -2.6], fov: 56, go: [-0.3, 0, 0] },
+    { who: null, at: [-4.6, 7.6, -14.3], to: [1.6, 0.4, -3.6], fov: 62, go: [0.6, -0.2, 0] },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS };
 /** Whether `who` is in a room now: always, with the story put down. */
 export const isThere = (id, who, { on = false, chapter = 0 } = {}) => !on || (PLANS[id].when?.[who]?.includes(chapter) ?? true);
 /** A place in a room, in the city's metres. */
