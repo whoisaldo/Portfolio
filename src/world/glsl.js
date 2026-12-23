@@ -225,14 +225,11 @@ export const SUNLIGHT = /* glsl */ `
  *  comes from (x, z), how far it has got, and whether it is on. */
 export const GREEN = /* glsl */ `
   uniform vec4 uGreen;
+  // (Every surface in the city carries this: a choice of six and no blends, to
+  // be made quickly by whoever has to make a hundred programs of it.)
   vec3 greenOf(vec3 c) {
-    float l = pow(clamp(dot(min(c, 2.0), vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 0.4545);
-    vec3 g = ${pots("#010a02")};
-    g = mix(g, ${pots("#04330f")}, smoothstep(0.19, 0.21, l));
-    g = mix(g, ${pots("#0a6b32")}, smoothstep(0.35, 0.37, l));
-    g = mix(g, ${pots("#1fcf6a")}, smoothstep(0.51, 0.53, l));
-    g = mix(g, ${pots("#1ff3a8")}, smoothstep(0.69, 0.71, l));
-    return mix(g, ${pots("#7dffd8")}, smoothstep(0.89, 0.91, l)) * 0.86;
+    float l = dot(min(c, 2.0), vec3(0.2126, 0.7152, 0.0722));
+    return l < ${(0.2 ** 2.2).toFixed(4)} ? ${pots("#010a02")} * 0.86 : l < ${(0.36 ** 2.2).toFixed(4)} ? ${pots("#04330f")} * 0.86 : l < ${(0.52 ** 2.2).toFixed(4)} ? ${pots("#0a6b32")} * 0.86 : l < ${(0.7 ** 2.2).toFixed(4)} ? ${pots("#1fcf6a")} * 0.86 : l < ${(0.9 ** 2.2).toFixed(4)} ? ${pots("#1ff3a8")} * 0.86 : ${pots("#7dffd8")} * 0.86;
   }
   vec3 greened(vec3 c, vec3 p) {
     if (uGreen.w <= 0.0) return c;
