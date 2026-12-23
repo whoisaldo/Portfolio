@@ -104,7 +104,9 @@ export function createAudio() {
   let layerGain = 1;
   let behind = 1; // how much of the song is left where the player is
 
-  const level = () => (muted ? 0 : getVolume() * 1.6);
+  let hushed = false; // the play menu is up
+
+  const level = () => (muted ? 0 : getVolume() * 1.6 * (hushed ? 0.55 : 1));
 
   const stopSource = () => {
     if (!source) return;
@@ -211,6 +213,17 @@ export function createAudio() {
     setMuted(m) {
       muted = m;
       master.gain.setTargetAtTime(level(), ac.currentTime, 0.08);
+    },
+    /** The reader's volume has been moved. */
+    setVolume() {
+      master.gain.setTargetAtTime(level(), ac.currentTime, 0.05);
+    },
+    /** While the play menu is up the city is not heard, and the song is lower. */
+    setHush(on) {
+      hushed = on;
+      city.disconnect();
+      if (!on) city.connect(murmur);
+      master.gain.setTargetAtTime(level(), ac.currentTime, 0.12);
     },
     dispose() {
       stopSource();

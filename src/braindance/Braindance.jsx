@@ -13,7 +13,10 @@
 //
 // /braindance?drive is the hero's DRIVE THE S4: no title and no recording,
 // one card while it loads (DriveCard.jsx), then free roam at the wheel. Esc,
-// with nothing else open to close, goes back to the page where it was left.
+// with nothing else open to close, is the play menu (hud/Menu.jsx).
+//
+// /braindance?play is that menu first, with the city loading behind it: the
+// title's PLAY.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PLAYGROUND } from "../data/site";
@@ -22,12 +25,17 @@ import { soundEnabled, unlockAudio } from "../lib/audio";
 import { stopAmbient } from "../lib/ambient";
 import { loadWorld } from "../world/load";
 import { resetBd, set, useBd } from "./store";
+import { loadJournal } from "./journal";
+import { loadSettings } from "./settings";
 import { usePrefersReducedMotion } from "../hooks";
 import Hud from "./hud/Hud";
 import Loading from "./hud/Loading";
-import DriveCard, { DriveKeys } from "./DriveCard";
+import Menu from "./hud/Menu";
+import DriveCard from "./DriveCard";
+import { useDriveShare } from "./drive-share";
 import { useControls, useMouse } from "./controls";
 import { BOOT } from "../data/braindance";
+import { MENU } from "./roam/words";
 import "./braindance.css";
 import "./hud/hand.css";
 import "./hud/guide.css";
@@ -62,7 +70,13 @@ export default function Braindance() {
   // The door's menu sends readers here with its own click, which is the
   // gesture audio needs; anyone arriving by the address gets one button.
   const fromDoor = location.state?.jack === true;
-  const [drive] = useState(() => new URLSearchParams(location.search).has("drive"));
+  const [{ play, drive }] = useState(() => {
+    const query = new URLSearchParams(location.search);
+    return { play: query.has("play"), drive: query.has("play") || query.has("drive") };
+  });
+  // The play menu before the drive: up, on its way off, or not there.
+  const [front, setFront] = useState(play ? "up" : "");
+  const chosen = useRef(null);
   const [jacked, setJacked] = useState(false);
   const navigate = useNavigate();
   const canvasRef = useRef(null);
@@ -76,6 +90,12 @@ export default function Braindance() {
   useEffect(() => {
     resetBd();
     stopAmbient({ fade: 0.4 });
+    loadSettings();
+    // (What the menu says goes on, before there is an engine to read it.)
+    if (play) {
+      loadJournal();
+      set({ atlas: "menu" });
+    }
     const title = document.title;
     document.title = "Braindance · Ali Younes";
     // The site's scanlines and grain (index.css) are the page's, not the
@@ -87,7 +107,7 @@ export default function Braindance() {
       document.title = title;
       delete document.documentElement.dataset.braindance;
     };
-  }, []);
+  }, [play]);
 
   // Audio needs a gesture on every page load. Arriving from the door or the
   // console brings one; a reload of this address does not, so the first
@@ -154,7 +174,7 @@ export default function Braindance() {
         e.start();
         if (drive) {
           if (!soundEnabled()) e.setMuted(true);
-          e.setRoam(true).then((on) => alive && !on && set({ status: "failed" }));
+          e.setRoam(true, { wait: play }).then((on) => alive && !on && set({ status: "failed" }));
           return;
         }
         // Reduced motion: the recording waits for its own play button.
@@ -171,10 +191,13 @@ export default function Braindance() {
       engineRef.current = null;
       engine?.dispose();
     };
-  }, [jacked, drive]);
+  }, [jacked, drive, play]);
 
-  useControls(engineRef, jacked && state.status === "ready");
+  useControls(engineRef, jacked && state.status === "ready", { drive });
   useMouse(jacked && state.status === "ready");
+
+  // The city is here, and the car is the player's.
+  const driving = drive && state.status === "ready" && state.roam !== "off";
 
   // Back to the page: the entry this came from, or the page afresh for an
   // address that was opened on its own.
@@ -185,16 +208,31 @@ export default function Braindance() {
   }, [cameFromPage, navigate]);
   useEffect(() => {
     if (!drive) return undefined;
-    // After the controls' own Esc, which closes what is open first.
+    // (While it loads. After that Esc is the controls', and the play menu.)
+    if (play || driving) return undefined;
     const onKey = (event) => {
       if (event.key === "Escape" && !event.defaultPrevented) leave();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [drive, leave]);
+  }, [drive, play, driving, leave]);
   // The card stands until the car is the player's, then is pulled off it.
-  const driving = drive && state.status === "ready" && state.roam !== "off";
-  const [card, setCard] = useState(drive);
+  const [card, setCard] = useState(drive && !play);
+  // So does the menu, which has first to be told what to begin with; told
+  // before the city was here, it begins as soon as it is.
+  const share = useDriveShare();
+  const begin = useCallback((choice) => {
+    unlockAudio().then((ok) => ok && engineRef.current?.resync());
+    chosen.current = choice;
+    if (!driving) return;
+    engineRef.current.begin(choice);
+    set({ atlas: false });
+    setFront("off");
+    window.setTimeout(() => setFront(""), 340);
+  }, [driving]);
+  useEffect(() => {
+    if (driving && chosen.current && front === "up") begin(chosen.current);
+  }, [driving, front, begin]);
   useEffect(() => {
     if (!driving) return undefined;
     const timer = window.setTimeout(() => setCard(false), 340);
@@ -207,8 +245,7 @@ export default function Braindance() {
     <div className={`bd-root ${state.status === "ready" ? "is-ready" : ""}`}>
       <canvas ref={canvasRef} className="bd-canvas" aria-label={BOOT.canvasLabel} />
       {card && <DriveCard leaving={driving} onLeave={leave} />}
-      {driving && <DriveKeys onLeave={leave} />}
-      {!jacked && !card && (
+      {!jacked && !card && !front && (
         <div className="bd-boot">
           <CardArt paint="#8a4dff" />
           <div className="bd-boot-card">
@@ -231,8 +268,10 @@ export default function Braindance() {
           </div>
         </div>
       )}
-      {jacked && !card && state.status !== "ready" && <Loading />}
-      {jacked && (!card || driving) && state.status === "ready" && <Hud engineRef={engineRef} />}
+      {jacked && !card && !front && state.status !== "ready" && <Loading />}
+      {jacked && (!(card || front) || driving) && front !== "up" && state.status === "ready" && <Hud engineRef={engineRef} drive={drive} />}
+      {front && <Menu engineRef={engineRef} front leaving={front === "off"} loading={driving ? null : share} failed={state.status === "failed"} onBegin={begin} onLeave={leave} />}
+      {!front && state.atlas === "menu" && <Menu engineRef={engineRef} onLeave={drive ? leave : () => engineRef.current?.setRoam(false)} leaves={drive ? MENU.page : MENU.recording} />}
     </div>
   );
 }

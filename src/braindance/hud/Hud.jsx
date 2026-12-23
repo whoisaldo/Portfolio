@@ -92,7 +92,7 @@ function Help() {
 // (A finger has no mouse to give.)
 const FINE = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: fine)").matches);
 
-export default function Hud({ engineRef }) {
+export default function Hud({ engineRef, drive = false }) {
   const state = useBd();
   const handlers = React.useMemo(() => pointerHandlers(engineRef), [engineRef]);
   const windows = engineRef.current?.scanner.windows ?? [];
@@ -109,7 +109,7 @@ export default function Hud({ engineRef }) {
         <Header engineRef={engineRef} />
         <Minimap engineRef={engineRef} />
         <Radio engineRef={engineRef} />
-        {roaming ? <Roam engineRef={engineRef} /> : <Timeline engineRef={engineRef} clues={windows} />}
+        {roaming ? <Roam engineRef={engineRef} drive={drive} /> : <Timeline engineRef={engineRef} clues={windows} />}
         {roaming && <Rearview engineRef={engineRef} />}
         {roaming && <Guide engineRef={engineRef} />}
         {roaming && <Cast />}
@@ -131,9 +131,12 @@ export default function Hud({ engineRef }) {
         <Help />
         {roaming && <CityMap engineRef={engineRef} />}
         {roaming && <Shop engineRef={engineRef} />}
-        <button type="button" className="bd-help-btn" data-bd-ui="" onClick={() => set({ help: !bd.help, journal: false })} aria-label="Controls">
-          ?
-        </button>
+        {/* (In a drive they are in the menu.) */}
+        {!drive && (
+          <button type="button" className="bd-help-btn" data-bd-ui="" onClick={() => set({ help: !bd.help, journal: false })} aria-label="Controls">
+            ?
+          </button>
+        )}
       </div>
     </>
   );

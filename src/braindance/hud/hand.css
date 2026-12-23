@@ -84,7 +84,8 @@
 .bd-root .bd-gigs:hover { background: var(--sheet-2); }
 
 /* ---- the radio, and the ? ------------------------------------------------- */
-.bd-hud.is-roam .bd-radio { left: auto; right: 5rem; bottom: 4.9rem; }
+.bd-hud.is-roam .bd-radio { left: auto; right: 1.6rem; bottom: 4.9rem; }
+.bd-hud.is-roam:has(.bd-help-btn) .bd-radio { right: 5rem; }
 /* (Up on the roof it goes where the street's name was, clear of the two who
    are sat there.) */
 .bd-hud.is-roam.is-roof .bd-radio { inset: 1.4rem auto auto 1.6rem; }

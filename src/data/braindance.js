@@ -26,18 +26,12 @@ export const BOOT = {
   canvasLabel: "A braindance of Night City at night. The clues in it are listed in the journal.",
 };
 
-/** Straight into the car (/braindance?drive): its card, and the keys. */
+/** Straight into the car (/braindance?drive): its card. */
 export const DRIVE_CARD = {
   title: "Drive the S4",
   loading: "Loading the city",
   failed: "This browser could not build the city",
   back: "Back to the page",
-  keys: [
-    { keys: ["W"], what: "Go" },
-    { keys: ["Shift"], what: "Hold for the Sandevistan" },
-    { keys: ["C"], what: "Show camera" },
-    { keys: ["T"], what: "Up to David and Lucy" },
-  ],
 };
 
 /**

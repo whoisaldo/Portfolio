@@ -37,6 +37,10 @@ export const PLAYGROUND = "/playground";
 // recording first (src/braindance/Braindance.jsx). Desktop only.
 export const DRIVE = { label: "Drive the S4", to: "/braindance?drive" };
 
+// The game's own front door: the play menu, with the city loading behind it
+// (src/braindance/hud/Menu.jsx).
+export const PLAY = { label: "Play", to: "/braindance?play" };
+
 // GitHub Pages answers /playground with a redirect to /playground/, so a
 // reader who arrives from outside lands on the trailing-slash form.
 export const atPlayground = (pathname) => pathname.replace(/\/+$/, "") === PLAYGROUND;

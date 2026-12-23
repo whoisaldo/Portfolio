@@ -35,7 +35,7 @@ export function createHeavy({ feet, chimes, reduced = false }) {
     if (pull && document.pointerLockElement) event.stopPropagation();
   };
   const key = (event) => {
-    if (!pull || event.code !== "Space") return;
+    if (!pull || bd.atlas || event.code !== "Space") return;
     held = event.type === "keydown";
     event.preventDefault();
   };
@@ -54,6 +54,10 @@ export function createHeavy({ feet, chimes, reduced = false }) {
     /** There is somebody left to use it on. */
     get on() {
       return Boolean(pull);
+    },
+    /** The controller's trigger. */
+    hold(is) {
+      held = Boolean(pull) && is;
     },
     /** What the room draws, or null before any of it. */
     get hands() {

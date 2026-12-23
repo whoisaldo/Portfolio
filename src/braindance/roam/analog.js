@@ -6,7 +6,7 @@
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** Nothing held. */
-export const REST = { throttle: 0, brake: 0, steer: 0, hand: false, implant: false };
+export const REST = { throttle: 0, brake: 0, steer: 0, hand: false, implant: false, run: false };
 
 /** Whichever is pushed further, sign and all. */
 export const larger = (a, b) => (Math.abs(b) > Math.abs(a) ? b : a);
@@ -54,8 +54,13 @@ export function readPad(pad, afoot) {
     // (A stick to the right is +1; a wheel to the right is -1.)
     steer: x ? -x : 0,
     hand: !afoot && down(0),
-    // The left shoulder: the Sandevistan.
+    // The left shoulder: the Sandevistan; on foot, a run.
     implant: !afoot && down(4),
+    run: afoot && down(4),
+    // On foot the triggers are his fists, and A a jump where there is one.
+    punch: afoot && down(7),
+    guard: afoot && down(6),
+    jump: afoot && down(0),
     lookX: stick(pad.axes[2] ?? 0),
     lookY: stick(pad.axes[3] ?? 0),
     door: down(1),
@@ -67,5 +72,7 @@ export function readPad(pad, afoot) {
     // X and left on the pad: a gig taken, and left.
     gig: down(2),
     quit: down(14),
+    // The menu button.
+    menu: down(9),
   };
 }

@@ -96,7 +96,8 @@ export const bd = {
   // The mouse is the player's head (pointer lock) while this is true.
   locked: false,
   // Whether the guide's way is shown, the stop it leads to (people.js), the
-  // stops found so far, and the city's map up over everything (Tab).
+  // stops found so far, and what is up over the city while it waits: its map
+  // (true, Tab), "shop" (the workshop's counter) or "menu" (hud/Menu.jsx).
   guided: true,
   goal: null,
   met: [],
@@ -152,6 +153,8 @@ export const bd = {
   brawlNow: { hp: 100, slow: 1, foes: [] },
   // Whether a controller was the last thing used, for the bar's key hints.
   pad: false,
+  // How the player likes it (settings.js), kept between visits.
+  settings: { music: true, mouse: 1, invert: false, picture: "full", lines: "normal", keys: true },
 };
 
 const subs = new Set();

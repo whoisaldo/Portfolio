@@ -622,6 +622,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let height = 1;
   let aspect = 1;
   let pixelScale = 1;
+  let sharpness = 1; // the player's own choice (the play menu)
   // The koi's loop for this screen, from the hero's own lens (koi.js).
   const heroFit = makePose();
   const workFit = makePose();
@@ -638,7 +639,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     aspect = width / height;
     // Pixels are the budget: a device pixel ratio cap per tier, and a cap on
     // the total so a 4K monitor does not render four times a laptop's work.
-    const ratio = Math.min(window.devicePixelRatio || 1, quality.dpr, Math.sqrt(quality.pixels / (width * height))) * pixelScale;
+    const ratio = Math.min(window.devicePixelRatio || 1, quality.dpr, Math.sqrt(quality.pixels / (width * height))) * pixelScale * sharpness;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     post.setSize(width, height);
@@ -1397,6 +1398,13 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       shed(next);
       startSampling();
     }
+  };
+
+  /** How many of its pixels the picture has, 0 to 1. */
+  const setSharpness = (k) => {
+    if (k === sharpness) return;
+    sharpness = k;
+    resize();
   };
 
   /** Shed the next quality step now (what the adaptive pass would do). */
@@ -3401,6 +3409,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     pause,
     resume,
     setQuality,
+    setSharpness,
     stats,
     dispose,
     get info() {

@@ -9,10 +9,10 @@ import { gigOf } from "../roam/jobs";
 import { GIG, SHOP } from "../roam/words";
 import Face from "./Face";
 import Moon from "./Moon";
+import { worth } from "./gig-words";
 
 const clock = (t) => `${Math.floor(t)}.${Math.floor((t % 1) * 10)}`;
 const money = (n) => `€$ ${n.toLocaleString("en-US")}`;
-const worth = (gig, value) => (gig.kind === "noise" ? value.toLocaleString("en-US") : gig.kind === "cruise" ? `${value} ${value === 1 ? GIG.knock : GIG.knocks}` : `${value.toFixed(1)} s`);
 
 /** What is counted beside the clock. */
 function going(gig, job) {

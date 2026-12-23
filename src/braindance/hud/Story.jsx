@@ -5,7 +5,7 @@ import React, { useEffect } from "react";
 import { set, useBd } from "../store";
 import { SLASH } from "../../lib/hand";
 import { STORY } from "../roam/words";
-import { CHAPTERS } from "../roam/story-script";
+import { CHAPTERS, reachedOf } from "../roam/story-script";
 import Face from "./Face";
 import { MoonDisc } from "./Moon";
 
@@ -17,9 +17,9 @@ export function Chapters({ engineRef }) {
   const roam = engineRef.current?.roam;
   const play = (n) => {
     set({ atlas: false });
-    roam?.story.play(n);
+    roam?.begin({ chapter: n });
   };
-  const reached = Math.max(story.chapter, story.done.length ? Math.max(...story.done.map((id) => CHAPTERS.findIndex((c) => c.id === id))) : 0);
+  const reached = reachedOf(story);
   return (
     <section className="bd-story-list" aria-label={STORY.title}>
       <header>

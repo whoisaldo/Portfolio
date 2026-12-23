@@ -11,7 +11,7 @@ import { navUrl } from "../src/data/nav-asset.js";
 import { AGAIN, FIRST, LEAN, LONGEST, TOP, createPursuit, streets } from "../src/braindance/roam/chase-bikers.js";
 import { BARS, OUTLINE, REAR, barsLit, dropAt } from "../src/braindance/roam/rear-shape.js";
 import { COMING, HITS, LIFTS, LOST, WORDS, wordShape } from "../src/braindance/roam/shouts.js";
-import { ROAM, ROAM_CONTROLS } from "../src/braindance/roam/words.js";
+import { ROAM_CONTROLS } from "../src/braindance/roam/words.js";
 import { JOINTS, KINDS, PARTS, TIPS, bikersModel } from "../src/world/bikers.js";
 
 const nav = createNav(unpackNav(Uint8Array.from(gunzipSync(readFileSync(new URL(`../public${navUrl.split("?")[0]}`, import.meta.url)))).buffer));
@@ -325,7 +325,6 @@ test("they have words of their own to come and go with, and a key", () => {
       assert.ok(!HITS.includes(word) && !LIFTS.includes(word));
     }
   }
-  assert.equal(ROAM.fight, "Fight");
   assert.ok(ROAM_CONTROLS.some((c) => c.keys.includes("B")));
 });
 

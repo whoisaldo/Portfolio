@@ -3,9 +3,9 @@
 // Skip, a failed build, or a stalled connection always lets the visitor in.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
-import { ArrowUpRight, ChevronsRight, FastForward, ScanEye, Volume2, VolumeX } from "lucide-react";
+import { ArrowUpRight, ChevronsRight, FastForward, Play, ScanEye, Volume2, VolumeX } from "lucide-react";
 import { useFocusTrap, useMediaQuery, usePrefersReducedMotion } from "../hooks";
-import { atPlayground } from "../data/site";
+import { PLAY, atPlayground } from "../data/site";
 import { profile } from "../data/profile";
 import { setSoundEnabled, soundEnabled, unlockAudio } from "../lib/audio";
 import { prefetchTrack, startAmbient, stopAmbient } from "../lib/ambient";
@@ -223,9 +223,24 @@ function TitleScreen({ mode, onEnter }) {
             <span>Playground</span>
           </h1>
           <div className="entrance-actions">
+            {accelerated && desktop && (
+              <Link
+                to={PLAY.to}
+                className="entrance-start entrance-play"
+                // (Its click is what lets the menu, and the drive, be heard.)
+                onClick={() => {
+                  setSoundEnabled(sound);
+                  if (sound) unlockAudio();
+                }}
+                aria-label="Play: the story, the gigs and the whole city to drive"
+              >
+                <span>{PLAY.label}</span>
+                <Play aria-hidden="true" />
+              </Link>
+            )}
             <button
               type="button"
-              className="entrance-start"
+              className={`entrance-start ${accelerated && desktop ? "is-second" : ""}`}
               // (Opening the sound holds the page up for thirty milliseconds:
               // as the button goes down, and not in the film's first frame.)
               onPointerDown={() => { if (sound) audio.current ??= unlockAudio(); }}

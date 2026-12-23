@@ -83,7 +83,7 @@ export function Torn() {
 }
 
 /** The strip that stands where the timeline stood. */
-export default function Roam({ engineRef }) {
+export default function Roam({ engineRef, drive = false }) {
   const state = useBd();
   const speedRef = useRef(null);
   const gearRef = useRef(null);
@@ -158,7 +158,7 @@ export default function Roam({ engineRef }) {
           <span className="bd-roam-foot">{state.roof === "court" ? ROAM.atCourt : state.roof === "call" ? ROAM.atCall : state.roof ? ROAM.onRoof : ROAM.walk}</span>
         )}
       </div>
-      {state.roof ? (
+      {!state.settings.keys ? null : state.roof ? (
         <div className="bd-roam-keys">
           {!state.pad && <Keys keys={[state.locked ? "Mouse" : "Drag"]} what={ROAM.drag} />}
           {!state.pad && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
@@ -180,32 +180,30 @@ export default function Roam({ engineRef }) {
             <Keys keys={["W", "A", "S", "D"]} what={driving ? "Drive" : "Walk"} />
             {driving && <Keys keys={["Space"]} what="Drift" />}
             <Keys keys={["Shift"]} what={driving ? ROAM.implant : "Run"} />
-            {/* (One row: while Capri is along, V has the bikers' place.) */}
-            {driving && (state.capri ? <Keys keys={["V"]} what={ROAM.capri} /> : <Keys keys={["B"]} what={ROAM.fight} />)}
+            {driving && state.capri && <Keys keys={["V"]} what={ROAM.capri} />}
           </>
         )}
         {state.room?.light && !state.pad && <Keys keys={["Space"]} what={ROAM.jump} />}
         {state.room && <Keys keys={[state.pad ? "X" : "E"]} what={ROAM.hold} />}
         {state.prompt && !state.room && <Keys keys={[state.pad ? "B" : "F"]} what={{ in: ROAM.getIn, far: ROAM.getInFar, stop: ROAM.stopping, none: ROAM.noRoom }[state.prompt] ?? ROAM.getOut} />}
-        {/* (At the wheel the bar is one row: R is in the ? panel.) */}
-        {(!driving || state.pad) && !state.room && <Keys keys={[state.pad ? "Y" : "R"]} what={ROAM.reset} />}
-        {!state.pad && !state.room && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
         {driving && <Keys keys={[state.pad ? "↑" : "C"]} what={ROAM.camera} />}
-        {!state.room && <Keys keys={[state.pad ? "↓" : "T"]} what={ROAM.roof} />}
-        {!driving && !state.pad && <span className="bd-roam-key bd-dim">{state.locked ? ROAM.unlock : ROAM.look}</span>}
+        {!state.room && <Keys keys={[state.pad ? "View" : "Tab"]} what={ROAM.map} />}
+        {/* (The rest of them are in the menu.) */}
       </div>
       )}
       <div className="bd-roam-side">
+        {/* (Whoever came to drive has no recording to go back to.) */}
         <button
           type="button"
           className="bd-roam-in bd-roam-out"
           onClick={(event) => {
             event.currentTarget.blur();
-            engineRef.current?.setRoam(false);
+            if (drive) engineRef.current?.roam?.openMenu();
+            else engineRef.current?.setRoam(false);
           }}
         >
-          <kbd>G</kbd>
-          <span>{ROAM.leave}</span>
+          <kbd>{drive ? (state.pad ? "Menu" : "Esc") : "G"}</kbd>
+          <span>{drive ? ROAM.menu : ROAM.leave}</span>
         </button>
       </div>
     </div>

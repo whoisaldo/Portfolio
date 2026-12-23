@@ -80,7 +80,7 @@ export function createBrawl({ nav, feet, picture, shouts, smoke = null, audio = 
   };
   const menu = (event) => fight && event.preventDefault();
   const key = (event) => {
-    if (!fight || event.code !== "Space" || event.repeat) return;
+    if (!fight || bd.atlas || event.code !== "Space" || event.repeat) return;
     fight.guard(event.type === "keydown");
     event.preventDefault();
   };
@@ -196,6 +196,9 @@ export function createBrawl({ nav, feet, picture, shouts, smoke = null, audio = 
     get fight() {
       return fight;
     },
+    /** The controller's triggers. */
+    punch: () => fight?.punch(),
+    guard: (up) => fight?.guard(up),
     /** Where it is, for whoever is passing to keep out of: [x, z], or null. */
     get where() {
       return fight ? [feet().w.x, feet().w.z] : null;

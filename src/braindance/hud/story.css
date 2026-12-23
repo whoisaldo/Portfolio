@@ -11,9 +11,6 @@
 .bd-act-sub { position: relative; margin: 1.5rem 0 0 0.4rem !important; padding: 0.3rem 1rem; font: 700 1.35rem/1.3 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #fff; box-shadow: 0 0 0 4px var(--ink); animation: bd-paint 0.3334s steps(4, start) 0.42s backwards; }
 .bd-hud:has(.bd-act) :is(.bd-tag, .bd-take, .bd-chapter-title) { visibility: hidden; }
 
-/* (The first note on the keys waits its turn.) */
-.bd-root:has(.bd-act, .bd-said, .bd-hud.is-roof, .bd-hud.is-inside) .drive-keys { visibility: hidden; }
-
 /* ---- what somebody says ------------------------------------------------------ */
 .bd-said { position: absolute; left: 50%; bottom: 7.4rem; display: flex; align-items: stretch; max-width: min(56rem, 78vw); color: #fff; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink), 6px 7px 0 4px #ff3d8b; transform: translateX(-50%); animation: bd-paint 0.1667s steps(2, start); }
 .bd-said.is-you { box-shadow: 0 0 0 4px var(--ink), 6px 7px 0 4px var(--bd-volt); }

@@ -9,7 +9,7 @@
 // take it up again from the map.
 import { bd, emit, on, set } from "../store.js";
 import { keep } from "../journal.js";
-import { CHAPTERS, CUT, GONE, SCRIPT, VOICES, lent, reads } from "./story-script.js";
+import { CHAPTERS, CUT, GONE, SCRIPT, VOICES, lent, lightAt, reads } from "./story-script.js";
 import { TICKET } from "./ticket.js";
 import { CAST, comesTo, stopOf } from "./people.js";
 import { gigOf } from "./jobs.js";
@@ -153,14 +153,19 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     } else open();
   };
 
+  /** How much longer a line is up for whoever asked for that; or until E is
+   *  pressed, where E is what goes on. */
+  const holds = () => ({ long: 1.7, wait: step.do === "talk" || step.do === "black" ? Infinity : 1.7 })[bd.settings.lines] ?? 1;
+
   /** The lines of a step: true when they have all been said. */
   const speak = (dt, lines, call) => {
+    if (card > 0) return false; // (not across the chapter's own name)
     if (clock === 0) {
       said(lines[line], call);
       chimes.play(call && line === 0 ? "ring" : "line");
     }
     clock += dt;
-    if (clock < reads(lines[line][1])) return false;
+    if (clock < reads(lines[line][1]) * holds()) return false;
     clock = 0;
     line += 1;
     return line >= lines.length;
@@ -179,8 +184,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       if (over) act.uncut();
       return over;
     },
-    // (Not across the chapter's own name.)
-    black: (dt) => t > DARK && card <= 0 && speak(dt, step.lines),
+    black: (dt) => t > DARK && speak(dt, step.lines),
     go: (dt, who) => {
       if ((who.busy && !step.up) || gigs.busy) return false;
       // (What is said on the way, once under way.)
@@ -410,6 +414,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       if (!bd.story.on) return;
       // (Kept from before the steps were moved: from the top of its chapter.)
       if (bd.story.script !== SCRIPT) save({ script: SCRIPT, step: 0 });
+      act.light(lightAt(bd.story.chapter, bd.story.step));
       if (bd.story.step === 0) open();
       else begin();
     },
@@ -436,6 +441,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       if (step?.do === "black") act.black(false);
       detour = null;
       save({ on: true, chapter: n, step: 0 });
+      act.light(lightAt(n, 0));
       open();
     },
     /** The player would first go to `id`. */
@@ -456,7 +462,9 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     yes() {
       if (!bd.story.on || detour) return false;
       if (step?.do === "talk" || (step?.do === "black" && t > DARK)) {
-        clock = Infinity;
+        // (The chapter's name first, if that is still up.)
+        if (card > 0) card = 0.001;
+        else clock = Infinity;
         return true;
       }
       const what = bd.use?.what;

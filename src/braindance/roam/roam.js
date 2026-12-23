@@ -834,8 +834,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     over(renderer) {
       bikers.over(renderer, !bd.hud || roof.on || bd.mode === "photo");
     },
-    /** Into the S4 at the foot of the avenue. */
-    enter() {
+    /** Into the S4 at the foot of the avenue. (`wait`: the play menu is still
+     *  up, and `begin` is told what was chosen on it.) */
+    enter({ wait = false } = {}) {
       on = true;
       keys.clear();
       Object.assign(pushed, REST);
@@ -859,7 +860,25 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       weather.hold = query.get("rain");
       // (?story=off is the city alone, for this visit.)
       if (query.get("story") === "off") set({ story: { ...bd.story, on: false } });
-      story.start();
+      if (!wait) story.start();
+    },
+    /** What was chosen on the play menu: a `chapter`, a `gig`, the city by one
+     *  `light` and nobody waiting, or (nothing) the story where it was left. */
+    begin({ chapter, gig, light } = {}) {
+      if (chapter !== undefined) {
+        // (Whatever was going on, the car is where it begins.)
+        if (gigs.busy) gigs.leave();
+        heavy.stop(true);
+        putAt(spawn.at[0], spawn.at[2], spawn.yaw ?? Math.PI);
+        story.play(chapter);
+      } else if (gig || light) {
+        if (light) lightUp(light);
+        story.set(false);
+        if (gig) gigs.play(gig);
+      } else {
+        set({ story: { ...bd.story, on: true } });
+        story.start();
+      }
     },
     /** The car goes back to the recording. */
     leave() {
@@ -933,7 +952,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         struck(step, pose, slow, false);
         stride.ahead = larger(ahead, pushed.throttle - pushed.brake);
         stride.side = -larger(left, pushed.steer);
-        stride.run = held("ShiftLeft", "ShiftRight") && !rooms.now?.stroll;
+        stride.run = (held("ShiftLeft", "ShiftRight") || pushed.run) && !rooms.now?.stroll;
         brawl.steer(stride);
         hands.steer(stride);
         feet.step(step, stride);
@@ -1014,7 +1033,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, inside: Boolean(rooms.now), find: !gigs.busy && !rooms.now, only: story.only, lead: gigs.led, cuts: !reduced && !bikers.on, still });
       if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active && !bd.use && !bd.near && !bd.dark && story.offers && !rooms.now, open: !roof.on && !bd.use && !bd.near && !rooms.now, without: story.gone });
       story.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), fast: sandevistan.charge.on, up: roof.on && roof.theirs, cut: bd.roof === "talk", busy: (roof.on && bd.roof !== "talk") || overhead.on || Boolean(call) || rooms.going || rooms.says, room: rooms.now?.id ?? null });
-      rooms.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !brawl.on && !gigs.busy && !bd.use && !bd.said && !still, slow: keys.has("ShiftLeft") || keys.has("ShiftRight") || pushed.implant }, story.wants, heavy.hands);
+      rooms.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !brawl.on && !gigs.busy && !bd.use && !bd.said && !still, slow: keys.has("ShiftLeft") || keys.has("ShiftRight") || pushed.run }, story.wants, heavy.hands);
       if (heavy.hands && !rooms.now?.heavy) heavy.stop(true);
       if (come) find(come, !bikers.on && (come.id === bd.goal || !sandevistan.charge.on));
       if (!still) named(dt);
@@ -1100,21 +1119,21 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       if ((story.talking && roof.on) || story.dark) {
         if (down && !repeat) {
           if (code === "KeyE" || code === "Space" || code === "Enter") story.yes();
-          else if (code === "KeyT" || code === "KeyX" || code === "Escape") story.skip();
+          else if (code === "KeyT" || code === "KeyX") story.skip();
         }
-        if (HELD.has(code) || ["KeyE", "KeyX", "KeyT", "KeyF", "KeyR", "KeyC", "KeyB", "Enter", "Escape"].includes(code)) return true;
+        if (HELD.has(code) || ["KeyE", "KeyX", "KeyT", "KeyF", "KeyR", "KeyC", "KeyB", "Enter"].includes(code)) return true;
       }
       if ((code === "KeyE" && bd.use) || (code === "KeyX" && bd.use?.past)) {
         if (down && !repeat) code === "KeyE" ? story.yes() : story.pass();
         return true;
       }
       // (Over the road, either only cuts back.)
-      if (overhead.on && (code === "Escape" || code === "KeyC")) {
+      if (overhead.on && code === "KeyC") {
         if (down && !repeat) land();
         return true;
       }
       if (code === "KeyT" && rooms.now && !roof.on) return true;
-      if (code === "KeyT" || (roof.on && (code === "Escape" || code === "KeyF" || code === "KeyR" || code === "KeyC" || HELD.has(code)))) {
+      if (code === "KeyT" || (roof.on && (code === "KeyF" || code === "KeyR" || code === "KeyC" || HELD.has(code)))) {
         // (Up there, whatever drives or walks takes the player back down; but
         // not the tap of the wheel they came to somebody with.)
         if (down && !repeat && !(HELD.has(code) && (call ? called : roof.theirs ? HANDS : parts.smasher.since) < HANDS)) toggleRoof();
@@ -1194,12 +1213,13 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
      * what the car gets. With nothing given, all of it is let go. On foot
      * throttle and brake are ahead and back, and steer is sideways.
      */
-    analog({ throttle = 0, brake = 0, steer = 0, hand = false, implant = false } = {}) {
+    analog({ throttle = 0, brake = 0, steer = 0, hand = false, implant = false, run = false } = {}) {
       pushed.throttle = clamp(throttle, 0, 1);
       pushed.brake = clamp(brake, 0, 1);
       pushed.steer = clamp(steer, -1, 1);
       pushed.hand = Boolean(hand);
       pushed.implant = Boolean(implant);
+      pushed.run = Boolean(run);
     },
     /** Everything let go (the window lost the keyboard). */
     release() {
@@ -1235,6 +1255,12 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     /** The guide: lead to a stop, or put the car down near it. */
     leads,
     gigs,
+    /** The play menu, up: everything waits. */
+    openMenu() {
+      keys.clear();
+      Object.assign(pushed, REST);
+      set({ atlas: "menu" });
+    },
     /** The city's map, up or away: everything waits while it is read. */
     toggleMap() {
       if (roof.on) return;

@@ -1,8 +1,9 @@
 // src/braindance/hud/Radio.jsx: the car's radio, which is the recording's sound.
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { bd, useBd } from "../store";
 
 const BARS = 14;
+const UP = 7000; // ms it says what is on, on the road
 
 export default function Radio({ engineRef }) {
   const state = useBd();
@@ -25,8 +26,17 @@ export default function Radio({ engineRef }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [engineRef]);
+  // On the road it says what is on as that begins, or changes, and goes.
+  const roaming = state.roam !== "off";
+  const on = `${roaming} ${state.radio} ${state.muted} ${state.room?.plays?.[0] ?? ""}`;
+  const [gone, setGone] = useState(null);
+  useEffect(() => {
+    if (!roaming) return undefined;
+    const timer = window.setTimeout(() => setGone(on), UP);
+    return () => window.clearTimeout(timer);
+  }, [on, roaming]);
   // (There is a place where nobody is listening to it.)
-  if (state.room?.quiet) return null;
+  if (state.room?.quiet || (roaming && gone === on)) return null;
   return (
     <button
       type="button"

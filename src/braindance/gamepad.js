@@ -10,28 +10,24 @@ import { readPad } from "./roam/analog.js";
 const SWING = 700;
 
 /**
- * `roam()` is free roam's player, `pads()` the browser's list, and `onUse`
- * hears true when the pad is being used and false when it has gone.
+ * `roam()` is free roam's player, `pads()` the browser's list, `onUse` hears
+ * true when the pad is being used and false when it has gone, and `settings()`
+ * is how the player likes to look about (settings.js).
  */
-export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], onUse = () => {} }) {
+export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], onUse = () => {}, settings = () => ({ mouse: 1, invert: false }) }) {
   let seen = null;
   // Whether roam was last told of anything, so a pad lying idle leaves the
   // glass and the keys alone.
   let holding = false;
-  let door = false;
-  let road = false;
-  let show = false;
-  let roof = false;
-  let map = false;
-  let gig = false;
-  let quit = false;
+  let was = null; // the pad a frame ago
   const letGo = () => {
     if (holding) roam()?.analog();
     holding = false;
   };
   return {
-    /** One frame: `afoot` out of the car, `still` in photo mode. */
-    poll(dt, { afoot = false, still = false } = {}) {
+    /** One frame: `afoot` out of the car, `still` in photo mode, `menu` with
+     *  the play menu up, which reads the pad for itself (hud/Menu.jsx). */
+    poll(dt, { afoot = false, still = false, menu = false } = {}) {
       const pad = Array.from(pads()).find((p) => p?.connected && p.mapping === "standard");
       const player = roam();
       if (!pad || !player) {
@@ -41,38 +37,41 @@ export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], 
         return;
       }
       const now = readPad(pad, afoot);
-      if (seen !== pad.index) {
-        // The press that woke the pad is not a press of what it is on.
-        seen = pad.index;
-        door = now.door;
-        road = now.road;
-        show = now.show;
-        roof = now.roof;
-        map = now.map;
-        gig = now.gig;
-        quit = now.quit;
+      // The press that woke the pad is not a press of what it is on, nor is
+      // one that is still held as the menu goes away.
+      if (seen !== pad.index || menu) was = now;
+      seen = pad.index;
+      if (menu) {
+        letGo();
+        return;
       }
-      const pushed = now.throttle > 0 || now.brake > 0 || now.steer !== 0 || now.hand || now.implant;
+      const pressed = (key) => now[key] && !was[key];
+      const pushed = now.throttle > 0 || now.brake > 0 || now.steer !== 0 || now.hand || now.implant || now.run;
       if (pushed) {
         player.analog(now);
         holding = true;
       } else letGo();
-      if (now.lookX || now.lookY) player.drag(now.lookX * SWING * dt, now.lookY * SWING * dt);
-      if (pushed || now.lookX || now.lookY || now.door || now.road || now.show || now.roof || now.map) onUse(true);
-      if (!still && now.door && !door) player.toggleCar();
-      if (!still && now.road && !road) player.reset();
-      if (!still && now.show && !show) player.toggleShow();
-      if (!still && now.roof && !roof) player.toggleRoof();
-      if (now.map && !map) player.toggleMap?.();
-      if (!still && now.gig && !gig) player.gigs?.take();
-      if (!still && now.quit && !quit) player.gigs?.leave();
-      door = now.door;
-      road = now.road;
-      show = now.show;
-      roof = now.roof;
-      map = now.map;
-      gig = now.gig;
-      quit = now.quit;
+      if (now.lookX || now.lookY) {
+        const { mouse, invert } = settings();
+        player.drag(now.lookX * SWING * dt * mouse, now.lookY * SWING * dt * (invert ? -mouse : mouse));
+      }
+      if (pushed || now.lookX || now.lookY || now.door || now.road || now.show || now.roof || now.map || now.menu) onUse(true);
+      if (!still) {
+        if (pressed("door")) player.toggleCar();
+        if (pressed("road")) player.reset();
+        if (pressed("show")) player.toggleShow();
+        if (pressed("roof")) player.toggleRoof();
+        // (X and left are E and X: whatever those do here.)
+        if (pressed("gig")) player.key?.("KeyE", true);
+        if (pressed("quit")) player.key?.("KeyX", true);
+        if (pressed("menu")) player.openMenu?.();
+        if (pressed("punch")) player.brawl?.punch();
+        if (now.guard !== was.guard) player.brawl?.guard(now.guard);
+        if (now.punch !== was.punch) player.heavy?.hold(now.punch);
+        if (now.jump !== was.jump) player.key?.("Space", now.jump);
+      }
+      if (pressed("map")) player.toggleMap?.();
+      was = now;
     },
     letGo,
   };

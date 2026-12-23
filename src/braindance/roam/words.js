@@ -15,12 +15,12 @@ export const ROAM = {
   drive: "Driving",
   walk: "On foot",
   leave: "Back to the recording",
+  menu: "Menu",
   getOut: "Get out",
   stopping: "Stopping to let you out",
   noRoom: "No room to get out here",
   getIn: "Get in",
   getInFar: "Get in, from beside the car",
-  reset: "Back onto the road",
   camera: "Camera",
   // In a room (rooms.js).
   hold: "Take hold of what you look at",
@@ -28,7 +28,6 @@ export const ROAM = {
   // V: Capri, who comes along (capri.js).
   capri: "Capri",
   // T: David and Lucy's roof, and back down from it.
-  roof: "Roof",
   onRoof: "On the roof",
   down: "Back down",
   // While Adam Smasher comes down off his tower (smasher-cuts.js).
@@ -52,14 +51,11 @@ export const ROAM = {
   take: "Click to look with the mouse",
   skip: "Skip",
   drag: "Look around",
-  look: "Click to look with the mouse",
   map: "Map",
-  unlock: "Esc frees the mouse",
   unit: "km/h",
   reverse: "R",
   implant: "Sandevistan",
   // The two bikers (chase-bikers.js), and the screen that shows them.
-  fight: "Fight",
   rear: "Rear cam",
   behind: "Roadworks behind",
   riders: ["Tug", "Heron"],
@@ -94,26 +90,59 @@ const LIGHTS = Object.keys(ROAM.light);
 /** The light L goes to from this one. */
 export const nextLight = (name) => LIGHTS[(LIGHTS.indexOf(name) + 1) % LIGHTS.length];
 
-/** The controls list while roaming (the ? panel). */
+/** The play menu (hud/Menu.jsx). */
+export const MENU = {
+  label: "Play Night City", paused: "Paused", loading: "Loading the city", failed: "This browser could not build the city",
+  play: "Play the story", go: "Continue", resume: "Resume", again: "From the beginning",
+  chapters: "Chapters", chapter: "Chapter", start: "Play from here", carry: "Go on from where you are", later: "Not yet", laterLine: "Finish the one before it first.", over: "Done", now: "You are here",
+  free: "Free drive", freeLine: "The whole city and nobody waiting. Pick a light.", lights: { night: "Rain, neon and a wet road", dusk: "The towers catch the last of it", day: "Everything it hides at night" },
+  gigs: "Gigs", gigsLine: "A minute each. Find somebody in the city and their gigs are here for good.", unmet: "Find them first", best: "Best",
+  settings: "Settings", controls: "Controls", map: "City map", back: "Back", page: "Back to the page", recording: "Back to the recording",
+  hints: { move: "Choose", yes: "Select", back: "Back" },
+};
+export const SETTINGS = {
+  volume: "Volume", music: "Music", mouse: "Look speed", invert: "Look up and down", picture: "Picture", lines: "What people say stays up", keys: "Keys along the bottom", screen: "Full screen",
+  on: "On", off: "Off", straight: "As it goes", turned: "Turned over", full: "Sharp", fast: "Faster", normal: "As written", long: "Longer", wait: "Until I press E",
+  forget: "Start over", forgetLine: "Everybody found, every gig, the money and the story: gone.", sure: "Yes, all of it", keep: "Keep it",
+};
+
+/** The controls (the play menu, and the ? panel): `of` where they are for. */
 export const ROAM_CONTROLS = [
-  { keys: ["W", "A", "S", "D"], what: "Drive or walk (the arrows too)" },
-  { keys: ["Space"], what: "Drift, with the wheel over; slow, it turns you round" },
-  { keys: ["Shift"], what: "Sandevistan, held at the wheel; run, on foot" },
-  { keys: ["F"], what: "Get out of the car, or back in beside it" },
-  { keys: ["B"], what: "Pick a fight with Roadworks, at the wheel" },
-  { keys: ["R"], what: "Back onto the nearest road" },
-  { keys: ["C"], what: "The show's camera, or the one behind the car" },
-  { keys: ["V"], what: "Capri, along for the ride or not" },
-  { keys: ["T"], what: "Up to David and Lucy on the roof, and back down" },
-  { keys: ["L"], what: "Night, day or dusk" },
-  { keys: ["E"], what: "Take the gig you are offered, or go again. X leaves it" },
-  { keys: ["Tab"], what: "The city's map: everybody to find, and the way to them" },
-  { keys: ["Mouse"], what: "Look around. Esc frees it, a click on the city takes it back" },
-  { keys: ["Hold click"], what: "Scan a highlighted clue" },
-  { keys: ["1", "2", "3"], what: "Visual, audio, thermal layer" },
-  { keys: ["J"], what: "Journal" },
-  { keys: ["P"], what: "Photo mode" },
-  { keys: ["M"], what: "Music on or off. The car and the city keep their sound" },
-  { keys: ["H"], what: "Hide the interface" },
-  { keys: ["G"], what: "Back to the recording" },
+  { of: "wheel", keys: ["W", "A", "S", "D"], what: "Drive (the arrows too)" },
+  { of: "wheel", keys: ["Space"], what: "Drift, with the wheel over" },
+  { of: "wheel", keys: ["Shift"], what: "Sandevistan, held at the wheel" },
+  { of: "wheel", keys: ["F"], what: "Get out" },
+  { of: "wheel", keys: ["C"], what: "The show's camera, or the one behind" },
+  { of: "wheel", keys: ["R"], what: "Back onto the road" },
+  { of: "wheel", keys: ["B"], what: "Pick a fight with Roadworks" },
+  { of: "wheel", keys: ["V"], what: "Capri, along or not" },
+  { of: "foot", keys: ["W", "A", "S", "D"], what: "Walk" },
+  { of: "foot", keys: ["Shift"], what: "Run; in a fight, slow it all down" },
+  { of: "foot", keys: ["E"], what: "Doors, people, what they say next" },
+  { of: "foot", keys: ["F"], what: "Back into the car" },
+  { of: "foot", keys: ["Click"], what: "Punch; the right button guards" },
+  { of: "city", keys: ["Esc"], what: "This menu" },
+  { of: "city", keys: ["Tab"], what: "The map, and who is on it" },
+  { of: "city", keys: ["E", "X"], what: "Take a gig, or leave it" },
+  { of: "city", keys: ["T"], what: "Up to David and Lucy on the roof, and down" },
+  { of: "city", keys: ["L"], what: "Night, day or dusk" },
+  { of: "city", keys: ["M"], what: "Music on or off" },
+  { of: "city", keys: ["P"], what: "Photo mode" },
+  { of: "city", keys: ["H"], what: "Hide the interface" },
+  { of: "city", keys: ["1", "2", "3"], what: "Visual, audio, thermal" },
+  { of: "city", keys: ["Hold click"], what: "Scan a clue" },
+  { of: "city", keys: ["J"], what: "Journal" },
 ];
+/** The same on a controller. */
+export const PAD_CONTROLS = [
+  { keys: ["RT", "LT"], what: "Drive, brake; punch, guard" },
+  { keys: ["LS", "RS"], what: "Steer or walk, look" },
+  { keys: ["A"], what: "Handbrake" },
+  { keys: ["LB"], what: "Sandevistan; run, on foot" },
+  { keys: ["X"], what: "Doors, people, what they say next" },
+  { keys: ["B"], what: "Out of the car, or in" },
+  { keys: ["Y"], what: "Back onto the road" },
+  { keys: ["↑", "↓"], what: "Camera, the roof" },
+  { keys: ["View", "Menu"], what: "The map, the play menu" },
+];
+export const CONTROLS_OF = { wheel: "At the wheel", foot: "On foot", city: "Anywhere", pad: "Controller" };

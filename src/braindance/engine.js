@@ -28,6 +28,8 @@ import { createAudio } from "./audio.js";
 import { MAP_BOUNDS, blankMap, fillMap, mapReady } from "./minimap.js";
 import { createScanner } from "./scanner.js";
 import { loadJournal, unlock } from "./journal.js";
+import { SHARPNESS, loadSettings, setSetting } from "./settings.js";
+import { setVolume } from "../lib/audio.js";
 import { bd, on, set, toast } from "./store.js";
 import { createSounds } from "./sounds.js";
 import { createEngineLoops } from "./engine-loops.js";
@@ -238,6 +240,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const _fwd = new THREE.Vector3();
   let lastShot = -1;
   loadJournal();
+  loadSettings();
+  world.setSharpness(SHARPNESS[bd.settings.picture]);
   const seenLayers = new Set(["visual"]);
   let disposed = false;
   // The S4's real engine takes the drawn one's place once it is made.
@@ -457,6 +461,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     return world.garage?.applyDirectedState?.(state);
   };
 
+  let rests = -1; // frames until it is not drawn: the play menu's painting is over all of it
   const intervals = new Float32Array(300);
   let nIntervals = 0;
   const frame = (now) => {
@@ -464,7 +469,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     if (last) intervals[nIntervals++ % intervals.length] = now - last;
     const dt = last ? clamp((now - last) / 1000, 0, 0.05) : 0;
     last = now;
-    if (document.hidden) return;
+    if (document.hidden || rests === 0) return;
+    if (rests > 0) rests--;
 
     // Time: the recording's, or held where it was while the player roams
     // (the song then loops as the radio, on its own).
@@ -498,7 +504,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     // (A hard hit in free roam all but stops the world for a moment, and so
     // does the Sandevistan, for as long as it is held.)
     const paced = free ? roam.pace(dt) : dt;
-    spec.flow = free ? (bd.mode === "photo" ? 0 : paced) : t - flowT - roamed;
+    // (And not at all while a photograph is taken, or the play menu is up.)
+    spec.flow = free ? (bd.mode === "photo" || bd.atlas === "menu" ? 0 : paced) : t - flowT - roamed;
     roamed = free ? roamed + spec.flow : 0;
     flowT = t;
     clock.t = t;
@@ -949,7 +956,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
      * of its map is waited for, with `bd.roamLoading` saying how far that has
      * got; asking again meanwhile calls it off.
      */
-    async setRoam(want = !(roam?.on || bd.roamLoading !== null)) {
+    async setRoam(want = !(roam?.on || bd.roamLoading !== null), { wait = false } = {}) {
       const job = ++roamJob;
       if (!want) {
         set({ roamLoading: null });
@@ -993,7 +1000,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
         dir = 1;
         set({ roamLoading: null, playing: false, rate: 1, direction: 1, mode: "play", open: null, ended: false, help: false, journal: false });
         gate.cancel();
-        roam.enter();
+        roam.enter({ wait });
+        if (drive) api.setRadio(bd.settings.music);
         radioOn();
         jolt = reduced ? 0 : 1;
         sounds?.cut();
@@ -1018,6 +1026,28 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     setRadio(on) {
       audio?.setRadio(on);
       set({ radio: on });
+      // (Kept for the next drive: a recording always begins with its song.)
+      if (roam?.on) setSetting("music", on);
+    },
+    setVolume(v) {
+      setVolume(v);
+      audio?.setVolume();
+    },
+    setPicture(name) {
+      setSetting("picture", name);
+      world.setSharpness(SHARPNESS[bd.settings.picture]);
+    },
+    /** The play menu is up over a city that waits; `behind` a painting, nothing
+     *  of it need be drawn once it has been. */
+    menu(is, { behind = false } = {}) {
+      rests = is && behind ? 40 : -1;
+      audio?.setHush(is);
+    },
+    /** What was chosen on the play menu before the drive began (roam.js). */
+    begin(choice) {
+      roam?.begin(choice);
+      jolt = reduced ? 0 : 1;
+      sounds?.cut();
     },
     /** The music alone, on or off: the car and the city keep their sound.
      *  (Whoever came with all sound off gets all of it at the first press.) */

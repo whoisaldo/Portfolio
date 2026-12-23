@@ -121,6 +121,10 @@
 .entrance-start:hover { background: var(--paper); transform: translateY(-2px); }
 .entrance-start:hover svg, .entrance-skip:hover svg:last-child { transform: translateX(4px); }
 .entrance-start:active { transform: translateY(1px); }
+/* (Where there is a game to play, the film and the page behind it are second.) */
+.entrance-start.is-second { background: var(--paper); }
+.entrance-start.is-second:hover { background: var(--paint); }
+.entrance-play svg { fill: currentColor; }
 .entrance-start:focus-visible { outline: none; box-shadow: none; }
 .is-keyboard .entrance-start:focus-visible {
   background: var(--paper);
