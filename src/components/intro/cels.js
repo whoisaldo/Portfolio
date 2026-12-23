@@ -69,6 +69,13 @@ import promiseNear from "../../assets/Intro/depth/promise.webp";
 import leapNear from "../../assets/Intro/depth/leap.webp";
 import turnNear from "../../assets/Intro/depth/turn.webp";
 import windowLightNear from "../../assets/Intro/depth/window.webp";
+import crewNear from "../../assets/Intro/depth/crew.webp";
+import crewTwoNear from "../../assets/Intro/depth/crew-two.webp";
+import crewDNear from "../../assets/Intro/depth/d.webp";
+import diveNear from "../../assets/Intro/depth/dive.webp";
+import plungeNear from "../../assets/Intro/depth/plunge.webp";
+import strideNear from "../../assets/Intro/depth/stride.webp";
+import marginsNear from "../../assets/Intro/depth/margins.webp";
 import handsNear from "../../assets/Intro/depth/hands.webp";
 
 // 1x1 AVIF feature probe (~279 bytes, settles in <1ms).
@@ -146,6 +153,13 @@ const nears = {
   turn: turnNear,
   windowLight: windowLightNear,
   hands: handsNear,
+  crew: crewNear,
+  crewTwo: crewTwoNear,
+  crewD: crewDNear,
+  dive: diveNear,
+  plunge: plungeNear,
+  stride: strideNear,
+  margins: marginsNear,
 };
 const trainKeys = [...Object.keys(act1), ...Object.keys(act2)];
 

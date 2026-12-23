@@ -10,9 +10,14 @@ SHEETS = {  # several drawings to a sheet, each with its own depth
     "turn": [(0, 0, 623, 619), (634, 0, 618, 619), (0, 628, 623, 617), (637, 628, 616, 617)],
     "window": [(0, 0, 622, 623), (633, 0, 618, 623), (0, 632, 623, 618), (629, 632, 624, 618)],
     "hands": [(0, 0, 1254, 640), (0, 660, 1254, 594)],
+    "crew": [(0, 0, 627, 627), (627, 0, 627, 627), (0, 627, 627, 627), (627, 627, 627, 627)],
+    "crew-two": [(0, 0, 627, 627), (627, 0, 627, 627), (0, 627, 627, 627), (627, 627, 627, 627)],
+    "dive": [(0, 0, 602, 632), (602, 0, 652, 632), (0, 632, 1254, 622)],
+    "plunge": [(0, 0, 602, 632), (602, 0, 652, 632), (0, 632, 1254, 622)],
+    "margins": [(0, 0, 1774, 441), (0, 445, 1774, 442)],
 }
 LONG = 512
-for name in sys.argv[2:] or "chrome plant lucy lucy-portrait david david-portrait promise leap turn window hands night-wide".split():
+for name in sys.argv[2:] or "chrome plant lucy lucy-portrait david david-portrait promise leap turn window hands night-wide crew crew-two d dive plunge stride margins".split():
     im = Image.open(src / f"{name}.webp"); im = im.convert("RGBA") if "A" in im.getbands() else im.convert("RGB")
     W, H = im.size; k = LONG / max(W, H); w2, h2 = round(W * k), round(H * k); sheet = np.zeros((3, h2, w2), np.float32); sheet[1:] = 0.5
     for x, y, w, h in SHEETS.get(name, [(0, 0, W, H)]):

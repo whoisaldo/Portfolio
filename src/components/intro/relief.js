@@ -33,6 +33,7 @@ uniform vec4 uShade;   // what the rest is multiplied by, and how far
 uniform vec4 uFar;     // a second light, on whatever faces it: as uLamp
 uniform vec4 uFarInk;  // its colour, and its step
 uniform vec4 uFall;    // down a shaft: how far, how blurred; 1 for a shaft
+uniform float uRoom;   // room round a cut-out, for what comes nearer than its own frame
 uniform float uAlive;  // the title's street: its seconds; under 0 for none
 
 // (Three grey pictures side by side: near, across, up.)
@@ -41,7 +42,10 @@ float third(vec2 p, float n) {
   return texture(uNear, vec2((clamp(at.x, 0.002, 0.998) + n) / 3.0, at.y)).r;
 }
 float near(vec2 p) { return third(p, 0.0); }
-vec4 art(vec2 p) { return texture(uArt, uCell.xy + clamp(p, 0.001, 0.999) * uCell.zw); }
+vec4 art(vec2 p) {
+  vec4 c = texture(uArt, uCell.xy + clamp(p, 0.001, 0.999) * uCell.zw);
+  return uRoom > 0.0 && (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) ? vec4(0.0) : c;
+}
 vec2 from(vec2 p, float z) {
   float d = z - uMove.w;
   return (p - uCentre.xy) / (uCentre.z * (1.0 + uMove.z * d)) + uCentre.xy - uMove.xy * d;
@@ -91,17 +95,18 @@ void main() {
   if (uFall.z > 0.5) { paint = shaft(vAt); return; }
   // From the lens inwards until something is met.
   float z = 1.0, last = 1.0;
-  vec2 q = from(vAt, z);
+  vec2 seen = vAt * (1.0 + 2.0 * uRoom) - uRoom;
+  vec2 q = from(seen, z);
   float over = near(q) - z, was = over;
   for (int i = 0; i < 28 && over < 0.0; i++) {
     last = z;
     was = over;
     z -= 1.0 / 28.0;
-    q = from(vAt, z);
+    q = from(seen, z);
     over = near(q) - z;
   }
   z = mix(last, z, clamp(was / min(was - over, -1e-4), 0.0, 1.0));
-  q = from(vAt, max(z, 0.0));
+  q = from(seen, max(z, 0.0));
   vec2 side = vec2(third(q, 1.0), third(q, 2.0)) * 2.0 - 1.0;
   vec4 c = art(uAlive < 0.0 ? q : street(q, side.y));
   float solid = 1.0;
@@ -170,7 +175,7 @@ export function createRelief([WIDE, TALL] = SIZE) {
     if (set) return true;
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
     gl.useProgram(program);
-    for (const name of ["uArt", "uNear", "uCell", "uAspect", "uMove", "uCentre", "uLamp", "uLampInk", "uStep", "uBand", "uShade", "uFar", "uFarInk", "uFall", "uAlive"]) at[name] = gl.getUniformLocation(program, name);
+    for (const name of ["uArt", "uNear", "uCell", "uAspect", "uMove", "uCentre", "uLamp", "uLampInk", "uStep", "uBand", "uShade", "uFar", "uFarInk", "uFall", "uAlive", "uRoom"]) at[name] = gl.getUniformLocation(program, name);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 2, 0, 0, 2]), gl.STATIC_DRAW);
     const where = gl.getAttribLocation(program, "at");
@@ -225,13 +230,14 @@ export function createRelief([WIDE, TALL] = SIZE) {
     },
     /** `key`'s painting from where the view is, for ink.js place() and put();
      *  null when it cannot be had. */
-    draw(key, { cell, move = [0, 0, 0], still = 0.5, centre = [0.5, 0.5], zoom = 1, lamp, shade, far, fall, alive = -1 } = {}) {
+    draw(key, { cell, move = [0, 0, 0], still = 0.5, centre = [0.5, 0.5], zoom = 1, lamp, shade, far, fall, room = 0, alive = -1 } = {}) {
       const plate = plates[key];
       if (lost || !set || !plate?.art) return null;
       const [x, y, w, h] = cell ?? [0, 0, plate.w, plate.h];
-      const k = Math.min(1, WIDE / w, TALL / h);
-      const wide = Math.round(w * k);
-      const tall = Math.round(h * k);
+      const round = 1 + 2 * room;
+      const k = Math.min(1, WIDE / (w * round), TALL / (h * round));
+      const wide = Math.round(w * round * k);
+      const tall = Math.round(h * round * k);
       gl.viewport(0, TALL - tall, wide, tall);
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(0, TALL - tall, wide, tall);
@@ -253,9 +259,10 @@ export function createRelief([WIDE, TALL] = SIZE) {
       gl.uniform4f(at.uFar, far?.at[0] ?? 0, far?.at[1] ?? 0, far?.at[2] ?? 0, far?.power ?? 0);
       gl.uniform4f(at.uFarInk, ...colour(far?.ink ?? "#ffffff"), far?.step ?? 0.5);
       gl.uniform1f(at.uAlive, alive);
+      gl.uniform1f(at.uRoom, room);
       gl.uniform4f(at.uFall, fall?.far ?? 0, fall?.blur ?? 0, fall ? 1 : 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      return { canvas, sw: wide, sh: tall, naturalWidth: w, naturalHeight: h };
+      return { canvas, sw: wide, sh: tall, naturalWidth: w, naturalHeight: h, room };
     },
     dispose() {
       for (const key of Object.keys(plates)) this.drop(key);
