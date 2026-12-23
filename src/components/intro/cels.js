@@ -161,6 +161,18 @@ const nears = {
   stride: strideNear,
   margins: marginsNear,
 };
+/** A picture already drawn, and on the graphics card: the film's canvas has
+ *  nothing left to unpack when it puts it down. As an <img> is, to whoever asks. */
+function drawnOnce(image) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  canvas.getContext("2d").drawImage(image, 0, 0);
+  return Object.assign(canvas, { complete: true, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, decode: () => Promise.resolve() });
+}
+/** Those of the first two seconds. */
+const FIRST = ["rails", "ncart", "coach"];
+
 const trainKeys = [...Object.keys(act1), ...Object.keys(act2)];
 
 export function loadCels() {
@@ -213,6 +225,12 @@ export function loadCels() {
 
     const settled = avifSupport !== null ? startWith(avifSupport) : detectAvif().then(startWith);
     promises[key] = settled;
+    if (FIRST.includes(key)) {
+      settled.then(() => {
+        // (While the title is up; not in the film's own frames.)
+        if (images[key] === image && image.naturalWidth && !document.documentElement.dataset.intro) images[key] = drawnOnce(image);
+      });
+    }
     if (relief && key in nears) {
       const depth = nears[key] && new Image();
       if (depth) depth.src = nears[key];

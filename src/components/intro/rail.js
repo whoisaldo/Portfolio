@@ -211,6 +211,18 @@ export function skyline(g, img, w, h, t, x, y, zoom) {
   }
 }
 
+/** The name is a drawing of lines: made a picture once, before it is wanted (it
+ *  is the dearest thing in the frame after the click), and not for every bar. */
+export function drawnName(image, w, h) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(w * 1.4));
+  canvas.height = Math.max(1, Math.round(h * 1.4));
+  const g = canvas.getContext("2d");
+  g.drawImage(image, 0, 0, canvas.width, canvas.height);
+  g.getImageData(0, 0, 1, 1); // (now, and not when it is first shown)
+  return canvas;
+}
+
 // The name off the title screen, as it was there, comes at the lens and goes to
 // pieces: bars of it that slide apart, its three colours after them.
 function burst({ g, mark, scale, bleed }, s) {
@@ -218,13 +230,7 @@ function burst({ g, mark, scale, bleed }, s) {
   if (!mark || t >= 1 || !ready(mark.image)) return;
   const w = mark.w * scale;
   const h = mark.h * scale;
-  if (!mark.drawn) {
-    // (A drawing of lines, made a picture once and not for every bar of it.)
-    mark.drawn = document.createElement("canvas");
-    mark.drawn.width = Math.round(w * 1.4);
-    mark.drawn.height = Math.round(h * 1.4);
-    mark.drawn.getContext("2d").drawImage(mark.image, 0, 0, mark.drawn.width, mark.drawn.height);
-  }
+  mark.drawn ??= drawnName(mark.image, w, h);
   const image = mark.drawn;
   const bars = 14;
   g.save();

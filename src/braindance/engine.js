@@ -242,7 +242,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   let disposed = false;
   // The S4's real engine takes the drawn one's place once it is made.
   let engineLoops = null;
-  if (sounds) void engineTape(audio.context).then((tape) => {
+  if (sounds) void engineTape().then((tape) => {
     if (!tape || disposed) return;
     engineLoops = createEngineLoops(audio.context, tape);
     sounds.engine(engineLoops);

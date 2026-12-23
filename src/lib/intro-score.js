@@ -16,12 +16,14 @@ import { samplesOf, vehicles } from "./intro-engine.js";
 
 const TINY = 0.0001;
 
+/** What everything here is drawn at; a context of another rate plays it so. */
+export const RATE = 48000;
+
 /** The room: a second and a half of noise dying away, darker as it goes. */
-function room(ac, seconds = 1.7) {
-  const n = Math.floor(ac.sampleRate * seconds);
-  const buffer = ac.createBuffer(2, n, ac.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buffer.getChannelData(ch);
+function room(seconds = 1.7) {
+  const n = Math.floor(RATE * seconds);
+  return [0, 1].map(() => {
+    const d = new Float32Array(n);
     let low = 0;
     for (let i = 0; i < n; i++) {
       const u = i / n;
@@ -29,8 +31,18 @@ function room(ac, seconds = 1.7) {
       low += ((Math.random() * 2 - 1) - low) * k;
       d[i] = low * (1 - u) ** 3.2 * (i < 380 ? i / 380 : 1);
     }
-  }
-  return buffer;
+    return d;
+  });
+}
+
+let stock = null;
+/** The noise it is all made of, once: a frame's work and a half, to be done
+ *  before the film and not in its first (intro-sfx.js). */
+export function noises() {
+  if (stock) return stock;
+  const pink = new Float32Array(RATE * 3);
+  noiseBuffer({ sampleRate: RATE, createBuffer: () => ({ getChannelData: () => pink }) }, 3);
+  return (stock = { pink: [pink], white: [Float32Array.from({ length: RATE * 2 }, () => Math.random() * 2 - 1)], room: room() });
 }
 
 /**
@@ -44,10 +56,14 @@ function room(ac, seconds = 1.7) {
  */
 export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = null, tape = null, brief = false } = {}) {
   const live = [];
-  const pink = noiseBuffer(ac, 3);
-  const white = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
-  const w = white.getChannelData(0);
-  for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
+  const inBuffer = (channels) => {
+    const buffer = ac.createBuffer(channels.length, channels[0].length, RATE);
+    channels.forEach((samples, i) => buffer.copyToChannel(samples, i));
+    return buffer;
+  };
+  const stocked = noises();
+  const pink = inBuffer(stocked.pink);
+  const white = inBuffer(stocked.white);
 
   // (Nothing in it is ever let over the top.)
   const top = ac.createDynamicsCompressor();
@@ -61,7 +77,7 @@ export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = nu
   dry.connect(top);
   const wet = ac.createGain();
   const hall = ac.createConvolver();
-  hall.buffer = room(ac);
+  hall.buffer = inBuffer(stocked.room);
   const wetOut = ac.createGain();
   wetOut.gain.value = 0.5;
   wet.connect(hall).connect(wetOut).connect(top);
@@ -174,15 +190,13 @@ export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = nu
   /** One of the vehicles, by name, from when it starts. */
   const engine = (name, how, tries = 0) => {
     const spec = specs[name];
-    const samples = made ? made[name] : samplesOf(ac.sampleRate, spec, tape);
+    const samples = made ? made[name] : samplesOf(RATE, spec, tape);
     if (!samples) {
       // (Not drawn yet, where the film starts with it: it comes in late.)
       if (tries < 12) setTimeout(() => engine(name, how, tries + 1), 80);
       return;
     }
-    const buffer = ac.createBuffer(1, samples.length, ac.sampleRate);
-    buffer.copyToChannel(samples, 0);
-    played(buffer, spec.from, { tilt: spec.tyre ? [] : [["highpass", 36], ["lowshelf", 170, 9], ["peaking", 2700, 1.5, 0.8]], ...how });
+    played(inBuffer([samples]), spec.from, { tilt: spec.tyre ? [] : [["highpass", 36], ["lowshelf", 170, 9], ["peaking", 2700, 1.5, 0.8]], ...how });
   };
   /** What was drawn into a buffer, from `cue`, through `tilt` ([[type, hz,
    *  gain]...]) and at `loud`. */

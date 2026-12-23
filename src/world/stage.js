@@ -127,6 +127,14 @@ export function subscribeStage(fn) {
   return subscribe(fn);
 }
 
+/** Resolves once the graphics card is through with the first of its heaviest
+ *  (world-scene.js HEAVY), or after `ms`: nothing moves on the page meanwhile,
+ *  and a film begun in it would stand still for a second. */
+export async function heavyDrawn(ms) {
+  const from = performance.now();
+  while (stage.heavy === "drawing" && performance.now() - from < ms) await new Promise((r) => setTimeout(r, 30));
+}
+
 /**
  * Whether the districts, the crowd and the signs may start coming in behind
  * the core city. The door and the intro film hold them back, because both

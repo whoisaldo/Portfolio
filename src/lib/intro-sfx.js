@@ -7,24 +7,26 @@
 import { audioContext } from "./audio";
 import { ambientBus, dipSong, liftSong } from "./ambient";
 import { CUT } from "./intro-cut";
-import { createScore } from "./intro-score";
+import { RATE, createScore, noises } from "./intro-score";
 import { engineTape } from "./engine-tape";
 
 const AHEAD = 3.5; // seconds before it is wanted that a part is written
 let playing = null;
 let drawn = null; // what the worker has made, for as long as the page is open
-let asked = 0;
+let asked = false;
 
-/** Have the engines drawn, while there is time. Once is enough. */
-export function prepareIntroSfx(rate = audioContext()?.sampleRate) {
-  if (!rate || asked === rate || typeof Worker === "undefined") return;
-  asked = rate;
+/** Have it all drawn, while there is time: behind the title (no context is
+ *  opened for it). Once is enough. */
+export function prepareIntroSfx() {
+  noises();
+  if (asked || typeof Worker === "undefined") return;
+  asked = true;
   drawn = {};
   const into = drawn;
   const worker = new Worker(new URL("./intro-engine-worker.js", import.meta.url), { type: "module" });
   worker.onmessage = ({ data }) => { into[data.name] = data.samples; };
   worker.onerror = () => worker.terminate();
-  engineTape().then((tape) => worker.postMessage({ rate, tape }));
+  engineTape().then((tape) => worker.postMessage({ rate: RATE, tape }));
 }
 
 /** `at(cue)` maps the song's timeline to the current Web Audio clock. */
@@ -33,7 +35,7 @@ export function scheduleIntroSfx(at, condensed = false) {
   const out = ambientBus();
   if (!ac || !out || ac.state !== "running") return;
   cancelIntroSfx();
-  prepareIntroSfx(ac.sampleRate);
+  prepareIntroSfx();
   const bus = ac.createGain();
   bus.gain.value = 0.8; // (with the song under it, short of the top)
   bus.connect(out);

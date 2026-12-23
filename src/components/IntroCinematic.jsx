@@ -8,7 +8,7 @@ import { runningContext, setSoundEnabled, unlockAudio } from "../lib/audio";
 import { getLevels, isTrackPlaying, setDuck, songTime, startAmbient, stopAmbient } from "../lib/ambient";
 import { cancelIntroSfx, scheduleIntroSfx } from "../lib/intro-sfx";
 import { createIntroClock, frameFor, illustratedTime, impactAt } from "../lib/intro-clock";
-import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, EYE_SLASH, EXTEND, HERO_IN, INTRO_GAIN, KICK, LUCY, REVEAL, TOSS, startOfCut } from "../lib/cues";
+import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, EYE_SLASH, EXTEND, HERO_IN, INTRO_GAIN, KICK, LUCY, RAIL, REVEAL, TOSS, startOfCut } from "../lib/cues";
 import { CUT } from "../lib/intro-cut";
 import { getWorld, setStage, stage, subscribeStage } from "../world/stage";
 import { track } from "../lib/beacon";
@@ -151,7 +151,8 @@ function Film({ run, close }) {
       // Stage cel waves behind playback so Act 1 starts immediately while
       // Act 2/3 and fallback drawings land well ahead of their cuts.
       if (mode === "full") {
-        if (!act2Started && (!withSound || isTrackPlaying() || s >= 2.2)) {
+        // (Not among the title's last frames: they have enough to do.)
+        if (!act2Started && s >= RAIL + 0.15) {
           act2Started = true;
           manga.preload.prepareAct(2);
         }

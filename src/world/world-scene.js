@@ -1616,11 +1616,14 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         await made(few - 1);
       }
       await made(0);
+      if (heavy.length) stage.heavy = "drawing"; // (the door waits a little for it)
       for (const o of heavy) {
-        if (disposed) return;
+        if (disposed) break;
         drawAlone(o, into);
         await drawn();
       }
+      stage.heavy = null;
+      if (disposed) return;
       let since = performance.now();
       for (const o of todo) {
         if (disposed) return;
@@ -1842,10 +1845,29 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // intro owns the pipe, then stream smoothly once the portfolio is live.
   let warmed = false;
   let postIntroStarted = false;
+  // The film's own city shots, from its twenty-fourth second, want the
+  // districts in; its first seconds want nothing else going on. So they are let
+  // in behind it a little way into it.
+  let behindFilm = false;
+  let behindTimer = null;
+  const IN_BEHIND = 2900; // ms after it begins
+  let looking = false;
   const schedulePostIntro = () => {
+    if (looking || disposed || !warmed || postIntroStarted) return;
+    looking = true;
+    // (Not here and now: the title takes its mark off the page a moment before
+    // the film puts its own on, and for that moment nothing holds them back.
+    // Everything came in on the click.)
+    queueMicrotask(() => {
+      looking = false;
+      startPostIntro();
+    });
+  };
+  const startPostIntro = () => {
     if (disposed || !warmed || postIntroStarted) return;
     const { gated, intro } = document.documentElement.dataset;
-    if (!cityMayStream({ mode: stage.mode, alwaysDirected, filming, gated: Boolean(gated), intro: Boolean(intro) })) return;
+    const held = !behindFilm;
+    if (!cityMayStream({ mode: behindFilm ? "stage" : stage.mode, alwaysDirected, filming: held && filming, gated: Boolean(gated), intro: held && Boolean(intro) })) return;
     postIntroStarted = true;
     void startDeferredCrowd();
     void streetScreens?.show(readyToDraw);
@@ -2015,6 +2037,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let filming = false;
   const releaseFilm = () => {
     filming = false;
+    behindFilm = false;
+    clearTimeout(behindTimer);
     if (waiting.length && !slotArmed) arm();
   };
   // The loading room gets the next upload when approaching or inside it; if
@@ -3001,6 +3025,11 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // Reset the pose on replay, including when returning from the garage.
   const beginIntro = () => {
     filming = true;
+    clearTimeout(behindTimer);
+    behindTimer = setTimeout(() => {
+      behindFilm = filming;
+      schedulePostIntro();
+    }, IN_BEHIND);
     prepareIntro();
     city?.boards?.warm?.(activeBoard());
     cineLast = null;
@@ -3130,6 +3159,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }
     if (crownsFallbackTimer !== null) {
       clearTimeout(crownsFallbackTimer);
+      clearTimeout(behindTimer);
       crownsFallbackTimer = null;
     }
     idleUploads.dispose();

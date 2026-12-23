@@ -144,6 +144,17 @@ void main() {
   paint = c;
 }`;
 
+// A picture as the graphics card wants it, unpacked off the page's own thread:
+// from its file (it has been fetched, so this is the browser's own copy). From
+// the <img> itself it would be done here and now, ten to twenty milliseconds
+// each, and the film's first half second had eight of them. One at a time.
+let queue = Promise.resolve();
+const HOW = { premultiplyAlpha: "premultiply" };
+const unpacked = (image) => (queue = queue.then(() => fetch(image.currentSrc || image.src, { cache: "force-cache" })
+  .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
+  .then((blob) => createImageBitmap(blob, HOW))
+  .catch(() => createImageBitmap(image, HOW))));
+
 const colour = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 /** Where a point of the drawing, `near` as it is, is seen in that view, and how
@@ -207,7 +218,7 @@ export function createRelief([WIDE, TALL] = SIZE) {
     take(key, painting, depth) {
       if (plates[key] || lost) return false;
       const plate = (plates[key] = { w: painting.naturalWidth, h: painting.naturalHeight, waiting: [], art: null, near: null });
-      Promise.all([painting, depth].map((image) => image && createImageBitmap(image, { premultiplyAlpha: "premultiply" })))
+      Promise.all([painting, depth].map((image) => image && unpacked(image)))
         .then(([a, b]) => { plate.waiting = b ? [["near", b], ["art", a]] : [["art", a]]; }, () => {});
       return true;
     },
