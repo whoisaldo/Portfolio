@@ -872,7 +872,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       if (come) find(come, !bikers.on && !sandevistan.charge.on);
       if (!still) named(dt);
       sandevistan.frame(still ? 0 : dt, slow);
-      shouts.frame(step, pose);
+      shouts.frame(step, pose, parts.camera.aspect, overhead.on ? null : car);
       const pace = Math.hypot(car.v, car.slide);
       if (pace > 1) ahead3.set(car.x + (velocity.x / pace) * 400, car.y + 1.1, car.z + (velocity.z / pace) * 400);
       capri.frame(still ? 0 : dt, car, pose, {

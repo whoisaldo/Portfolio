@@ -11,6 +11,7 @@ import { bd, useBd } from "../store";
 import { STOPS, CAST, stopOf } from "../roam/people";
 import { ROAM } from "../roam/words";
 import { gigOf } from "../roam/jobs";
+import { clearOf } from "../roam/tag";
 import Face from "./Face";
 
 const v = new Vector3();
@@ -57,11 +58,18 @@ export default function Guide({ engineRef }) {
         x /= k;
         y /= k;
       }
+      // (Under the clues' count, on the right.)
+      if (x > 0.62) y = Math.min(y, 0.24);
       const el = mark.current;
       if (el) {
+        // Over the S4's roof, not across its tail.
+        if (!off && state.roam === "drive") y = clearOf(x, y, e.roam.vehicle.car, camera);
         el.style.transform = `translate(${((x + 1) / 2) * window.innerWidth}px, ${((1 - y) / 2) * window.innerHeight}px)`;
         el.classList.toggle("is-off", off);
         el.style.setProperty("--turn", `${angle}rad`);
+        // Its point goes round the outside of it, which is wider than high.
+        el.style.setProperty("--px", `${(Math.sin(angle) * 70).toFixed(1)}px`);
+        el.style.setProperty("--py", `${(-Math.cos(angle) * 38).toFixed(1)}px`);
       }
       const words = metres(lead.left);
       const next = lead.behind ? (bd.pad ? ROAM.turnRoundPad : ROAM.turnRound) : lead.turn ? `${lead.turn.side} in ${metres(lead.turn.in)}` : bd.goal === "roof" && lead.left < 60 ? ROAM.goUp : ROAM.ahead;
@@ -74,7 +82,7 @@ export default function Guide({ engineRef }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [engineRef, up]);
+  }, [engineRef, up, state.roam]);
 
   if (!up) return null;
   const gig = gigOf(state.gig?.id);

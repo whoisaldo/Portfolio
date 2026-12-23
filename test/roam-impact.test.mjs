@@ -13,7 +13,8 @@ import { APART, DRAWN, HARD, HOLD, SLOW, createBeats, lightOf } from "../src/bra
 import { SETTLES, createChase } from "../src/braindance/roam/chase.js";
 import { LINES, createPicture, linesAt } from "../src/braindance/roam/picture.js";
 import { HEEL, LIFT, createRide, createStance } from "../src/braindance/roam/stance.js";
-import { HITS, LIFTS, createShouts } from "../src/braindance/roam/shouts.js";
+import { HITS, LIFTS, ROOM, WORDS, cabinIn, createShouts } from "../src/braindance/roam/shouts.js";
+import { clearOf } from "../src/braindance/roam/tag.js";
 import { createSparks } from "../src/braindance/roam/sparks.js";
 
 const DEG = 180 / Math.PI;
@@ -431,7 +432,7 @@ test("sparks are gone in 0.35 s, six to nine of them embers, and a scrape's as s
 
 test("a sound word is up for half a second, one at a time, never the same twice running", () => {
   const shouts = createShouts(createPicture());
-  const pose = { position: new THREE.Vector3(0, 1, -8), target: new THREE.Vector3(0, 1, 0) };
+  const pose = { position: new THREE.Vector3(0, 1, -8), target: new THREE.Vector3(0, 1, 0), fov: 60 };
   let last = "";
   for (let n = 0; n < 40; n++) {
     const from = n % 5 === 4 ? LIFTS : HITS;
@@ -445,6 +446,86 @@ test("a sound word is up for half a second, one at a time, never the same twice 
       t += 1 / FPS;
     }
     near(t, 0.5, 2 / FPS);
+  }
+});
+
+test("a sound word is whole in the picture from every shot, wherever it was said", () => {
+  const picture = createPicture();
+  const shouts = createShouts(picture);
+  const v = new THREE.Vector3();
+  for (const aspect of [1.25, 1.6, 2.35]) for (const fov of [40, 62, 74]) {
+    const pose = { position: new THREE.Vector3(2, 0.3, 3), target: new THREE.Vector3(-1, 0.6, 1), fov };
+    const camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 100);
+    camera.position.copy(pose.position);
+    camera.lookAt(pose.target);
+    camera.updateMatrixWorld();
+    for (const word of Object.keys(WORDS)) for (const at of [[2.4, 1.3, 3.2], [2, 0.3, 5], [-9, 6, 1], [-4, 0, -9], [-3, 1, 0]]) {
+      shouts.clear();
+      shouts.say(Object.keys(WORDS).filter((other) => other !== word), 0, 0, 0); // (never the same twice running)
+      shouts.clear();
+      assert.ok(shouts.say([word], ...at, { big: 1.25 }) && shouts.word === word);
+      for (let n = 0; n < 24; n++) shouts.frame(1 / FPS, pose, aspect); // its settled drawing
+      const mesh = picture.over.getObjectByName(`shout_${word}`);
+      const p = mesh.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld).project(camera);
+        assert.ok(v.z < 1 && v.x > -ROOM.left - 0.03 && v.x < ROOM.right + 0.03 && v.y < ROOM.top + 0.03 && v.y > -ROOM.foot - 0.03, `${word} from ${fov}, ${aspect}: ${v.x.toFixed(2)}, ${v.y.toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test("a sound word already in the picture is left where it was said", () => {
+  const picture = createPicture();
+  const shouts = createShouts(picture);
+  const pose = { position: new THREE.Vector3(0, 2, -8), target: new THREE.Vector3(0, 1.6, 0), fov: 58 };
+  shouts.say(["ドン"], 1.4, 2.4, 1);
+  for (let n = 0; n < 24; n++) shouts.frame(1 / FPS, pose, 1.6);
+  const at = picture.over.getObjectByName("shout_ドン").position;
+  assert.ok(at.distanceTo(new THREE.Vector3(1.4, 2.4, 1)) < 0.06, `${at.toArray()}`);
+});
+
+test("beside the front wheel, a lift's word is over the S4's roof, whole, on whichever side it was said", () => {
+  const picture = createPicture();
+  const shouts = createShouts(picture);
+  const car = { x: 0, y: 0, z: 0, heading: 0 };
+  const pose = { position: new THREE.Vector3(-2.8, 0.3, 2.7), target: new THREE.Vector3(0, 0.8, 0.5), fov: 62 };
+  const { top } = cabinIn(pose, 1.6, car);
+  const camera = new THREE.PerspectiveCamera(62, 1.6, 0.1, 100);
+  camera.position.copy(pose.position);
+  camera.lookAt(pose.target);
+  camera.updateMatrixWorld();
+  const v = new THREE.Vector3();
+  for (const x of [-2.6, 2.6]) for (const word of LIFTS) {
+    shouts.say(HITS, 0, 0, 0);
+    shouts.clear();
+    assert.ok(shouts.say([word], x, 1.3, 0));
+    for (let n = 0; n < 24; n++) shouts.frame(1 / FPS, pose, 1.6, car);
+    const mesh = picture.over.getObjectByName(`shout_${word}`);
+    const p = mesh.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld).project(camera);
+      assert.ok(v.y > top - 0.04 && v.y < ROOM.top + 0.03 && Math.abs(v.x) < 1, `${word} at ${x}: ${v.x.toFixed(2)}, ${v.y.toFixed(2)} over ${top.toFixed(2)}`);
+    }
+    shouts.clear();
+  }
+});
+
+test("the mark over whoever is looked for stands over the S4's roof and not across its tail", () => {
+  const camera = new THREE.PerspectiveCamera(74, 1.6, 0.1, 400);
+  camera.position.set(0, 0.42, -5.2);
+  camera.lookAt(0, 1, 4);
+  camera.updateMatrixWorld();
+  const car = { x: 0, y: 0, z: 0, heading: 0 };
+  const roof = new THREE.Vector3(0, 1.45, -2.3).project(camera).y;
+  assert.ok(clearOf(0, -0.1, car, camera) > roof);
+  assert.equal(clearOf(0.8, -0.1, car, camera), -0.1, "beside it, it is over them");
+  assert.equal(clearOf(0, 0.9, car, camera), 0.9, "and never brought down");
+  let was = clearOf(0, -0.1, car, camera);
+  for (let x = 0; x < 0.9; x += 0.005) {
+    const y = clearOf(x, -0.1, car, camera);
+    assert.ok(y <= was + 1e-9 && was - y < 0.06, `${x}`); // no jump
+    was = y;
   }
 });
 
