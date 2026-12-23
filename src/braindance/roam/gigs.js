@@ -11,6 +11,7 @@ import { createStreet } from "./street";
 import { warm } from "./warm";
 
 const HARD = 8; // m/s two things meet at to count as hit
+const SOFT = 2.5; // and at to have been felt at all
 const NEAR = 52; // metres from whoever has it that a gig is offered
 const STAYS = 11; // seconds its result is up
 
@@ -199,7 +200,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
       const blow = car.knock > 2.5 && car.hit.closing > HARD && struck > 0.6;
       if (blow) struck = 0;
       if (s.nodes.length && s.state === "on") nearest(s, car.x, car.z);
-      const heard = job.frame(dt, { x: car.x, z: car.z, vx: velocity.x, vz: velocity.z, slip: car.slip, passed: fresh, hit: blow, wrecked: blow && Boolean(car.hit.car), struck: bikers.events.filter((e) => e.what === "strike").length, lost, lifted: stance.left, fast: fast() });
+      const heard = job.frame(dt, { x: car.x, z: car.z, vx: velocity.x, vz: velocity.z, slip: car.slip, passed: fresh, hit: blow, wrecked: blow && Boolean(car.hit.car), struck: bikers.events.filter((e) => e.what === "strike").length, lost, lifted: stance.left, fast: fast(), soft: car.knock > SOFT && car.hit.closing > SOFT && car.hit.closing <= HARD && Boolean(car.hit.car) });
       for (const what of heard) {
         if (what !== "over") chimes.play(what);
         if (what === "go") {
@@ -251,6 +252,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
       show.gate = s.gate;
       show.gates = s.gates.length || s.nodes.length;
       show.smashed = s.smashed || s.lifts;
+      show.soft = s.soft;
       show.nodes = s.state === "over" ? [] : s.nodes;
       show.lives = Math.max(0, s.lives);
       show.wave = s.wave;

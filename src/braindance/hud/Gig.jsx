@@ -19,7 +19,7 @@ function going(gig, job) {
   if (gig.kind === "run" || gig.kind === "cruise") return `${gig.blink ? GIG.eye : GIG.gate} ${Math.min(job.gate + 1, job.gates)} / ${job.gates}`;
   if (gig.kind === "grab") return `${gig.screens ? GIG.screens : GIG.tap} ${job.gate} / ${job.gates}`;
   if (gig.kind === "lift") return `${GIG.up} ${job.smashed} / ${gig.need}`;
-  if (gig.kind === "smash") return `${GIG.cars} ${job.smashed} / ${gig.need}`;
+  if (gig.kind === "smash") return job.soft > 0 ? GIG.soft : `${GIG.cars} ${job.smashed} / ${gig.need}`;
   if (gig.kind === "noise") return `${job.points.toLocaleString("en-US")}`;
   if (gig.kind === "rockets") return `${Math.max(0, Math.round(gig.away - job.far))} m ${GIG.toGo}`;
   return `${GIG.shaken} ${job.wave} / ${gig.waves}`;
@@ -54,7 +54,10 @@ export default function Gig({ engineRef }) {
         time.current.textContent = clock(job.left);
         time.current.parentElement.classList.toggle("is-short", job.left < 10);
       }
-      if (how.current) how.current.textContent = going(gig, job);
+      if (how.current) {
+        how.current.textContent = going(gig, job);
+        how.current.classList.toggle("is-soft", job.soft > 0);
+      }
       if (times.current) {
         times.current.textContent = `×${job.chain}`;
         times.current.style.setProperty("--alive", Math.max(0, Math.min(1, job.alive / 2.6)));

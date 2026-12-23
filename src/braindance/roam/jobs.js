@@ -41,6 +41,7 @@ const GATE = 95; // metres between two gates
 export const WIDE = 11; // metres from a gate's middle that is through it
 const CHAIN = 2.6; // seconds a chain is kept alive with nothing new
 export const MOST = 8; // times over, the most a chain is worth
+const SAID = 1.4; // seconds "Too gentle" is up
 const FUSE = 1.5; // seconds from a rocket's mark to its landing
 const BLAST = 2.8; // metres
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -65,8 +66,9 @@ export function gatesOf(way) {
  *  `from` where rockets come from; `random` for where they land. */
 export function createJob(gig, { way = null, from = null, random = Math.random } = {}) {
   const gates = gig.kind === "run" || gig.kind === "cruise" ? gatesOf(way) : [];
-  const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, nodes: (gig.nodes ?? []).map(([x, z]) => ({ x, z, done: false })), smashed: 0, lifts: 0, hasty: 0, near: false, wave: 0, back: 0, rockets: [], result: null };
+  const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, nodes: (gig.nodes ?? []).map(([x, z]) => ({ x, z, done: false })), smashed: 0, soft: 0, lifts: 0, hasty: 0, near: false, wave: 0, back: 0, rockets: [], result: null };
   let next = 1.1;
+  let hush = 0; // seconds until a touch that was too soft is spoken of
   let gain = 0; // m/s2 the car is gaining
   let was = 0; // and its pace a frame ago
   const end = (won, why) => {
@@ -92,10 +94,10 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
      * that was somebody's car, `struck` how many blows the
      * bikers landed, `lost` whether they were shaken, `lifted` whether two of
      * its wheels have just left the road, `fast` whether the Sandevistan is
-     * on. Gives back what
-     * happened, by name.
+     * on, `soft` whether it has just touched somebody's car, and no more than
+     * that. Gives back what happened, by name.
      */
-    frame(dt, { x, z, vx = 0, vz = 0, slip = 0, passed = 0, hit = false, wrecked = false, struck = 0, lost = false, lifted = false, fast = false }) {
+    frame(dt, { x, z, vx = 0, vz = 0, slip = 0, passed = 0, hit = false, wrecked = false, struck = 0, lost = false, lifted = false, fast = false, soft = false }) {
       const out = [];
       if (s.state === "over") return out;
       if (s.state === "count") {
@@ -169,7 +171,17 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
         if (s.gate === s.nodes.length) return [...out, ...end(true, gig.screens ? "on every screen" : "got it all")];
         if (s.left <= 0) return end(false, gig.lost ?? "Traced");
       } else if (gig.kind === "smash") {
+        // One that was only touched does not count, and it is said so: not
+        // straight after one that did, and not at every touch.
+        hush -= dt;
+        s.soft = Math.max(0, s.soft - dt);
+        if (soft && !wrecked && hush <= 0) {
+          s.soft = SAID;
+          hush = 4;
+        }
         if (wrecked) {
+          s.soft = 0;
+          hush = 1.5;
           s.smashed++;
           out.push("smash");
           if (s.smashed >= gig.need) return [...out, ...end(true, "cleared")];

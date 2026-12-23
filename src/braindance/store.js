@@ -110,7 +110,7 @@ export const bd = {
   // What the pay has bought, and what of it is on the car (wares.js).
   owned: [],
   fitted: {},
-  job: { clock: 3, left: 0, points: 0, chain: 1, alive: 0, gate: 0, gates: 0, lives: 0, wave: 0, far: 0, smashed: 0, nodes: [] },
+  job: { clock: 3, left: 0, points: 0, chain: 1, alive: 0, gate: 0, gates: 0, lives: 0, wave: 0, far: 0, smashed: 0, soft: 0, nodes: [] },
   // What driving well has in the pot (roam/street.js): "", "on", "paid" or
   // "lost"; and its figures, written every frame without a render. `record` is
   // the most one has paid, and `beat` whether this one is more.

@@ -179,6 +179,18 @@ test("Dorio wants cars hit, not walls; Afterlife's delivery stands three knocks 
   assert.equal(dorio.s.smashed, 0);
   for (let i = 0; i < 5; i++) dorio.frame(DT, { x: 0, z: 0, hit: true, wrecked: true });
   assert.ok(dorio.s.result.won);
+  // One only touched is said to be, for a moment, and not again at once.
+  const shy = begin(createJob(gigOf("dorio")));
+  const told = [];
+  for (let i = 0; i < 60 * 7; i++) {
+    shy.frame(DT, { x: 0, z: 0, soft: i % 20 === 0 });
+    told.push(shy.s.soft > 0);
+  }
+  assert.equal(told.filter((is, i) => is && !told[i - 1]).length, 2, "twice in seven seconds");
+  assert.equal(shy.s.smashed, 0);
+  shy.frame(DT, { x: 0, z: 0, hit: true, wrecked: true });
+  shy.frame(DT, { x: 0, z: 0, soft: true });
+  assert.equal(shy.s.soft, 0, "nor in the same breath as one that counts");
   const gig = gigOf("delivery");
   const there = roads.way({ x: gig.start[0], z: gig.start[1], heading: gig.start[2] }, stopOf(gig.to).at);
   assert.ok(there.pts.length / gig.limit < 14, `${there.pts.length} m in ${gig.limit} s can be driven with care`);
