@@ -4,7 +4,8 @@
 // of them toward each other), is heard as a breath of air on that side, the
 // lens is shoved an arm's breadth away from it for an eighth of a second,
 // and three or four flat pale streaks hang down that side of the picture
-// for two drawings. Nothing is counted and nothing is said.
+// for two drawings. One it all but touched counts toward the street's pay
+// (street.js).
 // It does pull the S4 along a little (vehicle.js, `tow`): the closer and the
 // faster, the more, and more off one that is moving than off a parked one.
 //
@@ -20,6 +21,7 @@ import { COVERED } from "./picture.js";
 
 export const CLOSE = 3; // metres between the S4's side and the car's
 export const FAST = 60 / 3.6; // m/s between the two
+export const SHAVE = 1.1; // metres that are a hair's breadth: in its own lane nothing comes that near
 export const NUDGE = 0.12; // seconds, and metres
 const HALF = 0.92; // the S4's half width
 const COMING = 0.7; // seconds before it is beside the lens
@@ -88,6 +90,7 @@ export function createPasses({ picture = null, crunch = null, reduced = false } 
   let clock = 0;
   let lean = 0;
   let count = 0;
+  let shaved = 0;
   // The nudge: which way over the ground, and how long since.
   const nudge = { x: 0, z: 0, t: 1 };
   // The streaks: which side, how far over, and what is left of them.
@@ -147,9 +150,13 @@ export function createPasses({ picture = null, crunch = null, reduced = false } 
     get lean() {
       return lean;
     },
-    /** How many have gone by (the tests, and dev). */
+    /** How many have gone by. */
     get count() {
       return count;
+    },
+    /** And how many of them within SHAVE. */
+    get shaved() {
+      return shaved;
     },
     /**
      * What is coming, before the camera is placed: the S4 (`car`) going
@@ -211,6 +218,7 @@ export function createPasses({ picture = null, crunch = null, reduced = false } 
         }
         lastOn[o.side] = clock;
         count++;
+        if (o.gap < SHAVE) shaved++;
         car.tow = Math.max(car.tow ?? 0, towOf(o));
         // Over the ground, the way to it; and which side of the picture that is.
         const ax = -o.uz * o.side;
