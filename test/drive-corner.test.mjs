@@ -150,6 +150,27 @@ test("nose first into a wall, W alone has it off along it", () => {
   assert.ok(n > 20 && stuck <= n * 0.1, `${stuck} of ${n} still there after 3 s`);
 });
 
+test("coming round off a wall, the wheel turned the other way early on is obeyed", () => {
+  // The avenue's west side, met nearly square; which way it ends up along it.
+  const ends = (first, then) => {
+    const vehicle = createVehicle(nav);
+    const { car } = vehicle;
+    vehicle.place(1.85, -100, -Math.PI / 2, 0);
+    vehicle.push(-14, 0);
+    let hit = -1;
+    for (let f = 0; f < 480; f++) {
+      vehicle.step(1 / 60, { throttle: 1, brake: 0, steer: hit < 0 ? 0 : f - hit < 12 ? first : f - hit < 80 ? then : 0, hand: false });
+      if (hit < 0 && car.knock > 5) hit = f;
+      if (hit >= 0 && f - hit > 110) break;
+    }
+    assert.ok(hit >= 0, "it met the wall");
+    return Math.sign(Math.cos(car.heading));
+  };
+  assert.equal(ends(1, 1), -ends(-1, -1), "each way as it is held");
+  assert.equal(ends(-1, 1), ends(1, 1));
+  assert.equal(ends(1, -1), ends(-1, -1));
+});
+
 /** W and the wheel held from the right-hand lane of the plaza street, going
  *  east at `kmh` (`hand`: Space as well), until it goes the other way. */
 const back = (kmh, { hand = false, hold = Infinity, x = 55, upTo = 4 } = {}) => {

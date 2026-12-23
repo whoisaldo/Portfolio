@@ -417,14 +417,18 @@ export function createYield(traffic, nav = null) {
       offLine(m, s.x, s.z, s.yaw, m);
     }
   };
-  /** The S4 has the throttle held against a car, or has let go of it. */
-  const leaning = (dt, player, fx, fz) => {
+  /** The S4 has the throttle held against a car, ahead of it or backing up
+   *  behind it, or has let go of it. */
+  const leaning = (dt, player, nx, nz) => {
     const before = pushed;
     pushed = [];
     lean.since += dt;
     // It has the throttle held against it for long enough; and from then on
     // it goes for as long as it is in the S4's way.
     const { car } = player;
+    const end = car.leans ?? 1;
+    const fx = nx * end;
+    const fz = nz * end;
     Object.assign(way, { x: car.x + fx, y: car.y, z: car.z + fz, fx, fz });
     Object.assign(s4, { x: car.x, z: car.z, fx, fz });
     if (lean.m && lean.since > 0.12 && !(lean.v && meet(way, lean.m))) lean.m = null;
@@ -446,7 +450,7 @@ export function createYield(traffic, nav = null) {
       lean.v = Math.min(SHOVED.most, was + SHOVED.gains * dt);
       // (One that is across the road has further to go.)
       const across = (lean.m.fx * fz - lean.m.fz * fx) ** 2;
-      shoulder(lean.m, fx, fz, (was + lean.v) / 2, dt, SHOVED.aside * (1 + 0.45 * across), lean.x - lean.m.x, lean.z - lean.m.z, car.steer);
+      shoulder(lean.m, fx, fz, (was + lean.v) / 2, dt, SHOVED.aside * (1 + 0.45 * across), lean.x - lean.m.x, lean.z - lean.m.z, car.steer * end);
     }
     // One no longer pushed stops where it is.
     for (const { shove: s } of before) if (s?.phase === "push" && !pushed.some((m) => m.shove === s)) Object.assign(s, { phase: "slide", slow: GRIP, spin: 0 });
