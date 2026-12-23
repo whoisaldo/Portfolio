@@ -33,6 +33,12 @@ const cutOf = (name) => {
 };
 const TARPS = [["#d8402c", "#6a1c20"], ["#2f6fa0", "#152c50"], ["#2f8a7a", "#123c44"], ["#e8a02c", "#7a4420"], ["#e2d6bc", "#7a6a68"], ["#3a5ab0", "#1a2454"], ["#8a3f9a", "#3a1c50"]];
 
+// What is behind each trade (TRADES' order): a kind of back (0 shelves, 1 a
+// kitchen with its pots hung up and steaming, 2 a wall of screens, 3 a printed
+// curtain), its light and its shade.
+const BACKS = [[0, "#ffb84a", "#b0441c"], [2, "#6fe0ff", "#143a68"], [0, "#62dcb0", "#12463e"], [1, "#ff9a5a", "#9a2c1c"], [0, "#f2cc94", "#6e3a28"], [3, "#3f8fd0", "#153a78"], [1, "#ffd26a", "#b05a1e"],
+  [3, "#d8321e", "#6e1420"], [0, "#cfe06a", "#4a7a32"], [2, "#ff7ac0", "#5a1660"], [2, "#ac9aff", "#2a2068"], [3, "#ffc83a", "#b06a1a"], [0, "#ffffff", "#ffffff"], [3, "#7a3aa8", "#34164e"]];
+
 const VERTEX = /* glsl */ `
   attribute float aKind;
   attribute vec2 aAt;
@@ -69,9 +75,128 @@ const FRAGMENT = /* glsl */ `
   const vec3 DAY[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][2])).join(", ")});
   const vec3 TARP_[${TARPS.length}] = vec3[](${TARPS.map((t) => ink(t[0])).join(", ")});
   const vec3 TARPD[${TARPS.length}] = vec3[](${TARPS.map((t) => ink(t[1])).join(", ")});
+  const vec3 BACKHI[${BACKS.length}] = vec3[](${BACKS.map((b) => ink(b[1])).join(", ")});
+  const vec3 BACKLO[${BACKS.length}] = vec3[](${BACKS.map((b) => ink(b[2])).join(", ")});
+  const float BACKKIND[${BACKS.length}] = float[](${BACKS.map((b) => b[0].toFixed(1)).join(", ")});
   float in_(float d) { return clamp(0.5 - d / max(fwidth(d), 1e-5), 0.0, 1.0); }
   float far_(float px, float every) { return 1.0 - smoothstep(0.2, 0.5, px / every); }
   vec3 pic(vec2 uv) { vec3 c = texture2D(uSheet, uv).rgb; return pow(c, vec3(2.2)); }
+
+  // A stall's kitchen: pots on the range below, pans and ladles hung from a
+  // rail over whoever cooks, and flat steam going up between them.
+  vec3 kitchen(vec2 q, vec3 hi, vec3 lo, float px) {
+    const vec3 IRON = ${ink("#2a1a26")};
+    vec3 c = mix(lo, hi, step(q.y, 2.02 + 0.1 * step(0.5, fract(q.x * 0.8 + 0.2))));
+    vec2 tile = abs(fract(q / 0.17) - 0.5) * 0.17;
+    c = mix(c, lo, in_(0.079 - max(tile.x, tile.y)) * 0.45 * far_(px, 0.17));
+    // Steam: two flat tones, a new drawing eight times a second.
+    float t = floor(uClock * 8.0) / 8.0;
+    float rise = q.y - 1.35;
+    float w = q.x + 0.14 * sin(q.y * 3.1 - t * 1.4) + 0.06 * sin(q.y * 7.3 - t * 2.3);
+    float puff = abs(fract(w / 1.15 + 0.5) - 0.5) * 1.15 - 0.09 - 0.12 * rise - 0.05 * sin(q.y * 11.0 - t * 3.0);
+    puff = max(puff, rise - 1.25 - 0.2 * sin(w * 4.0));
+    c = mix(c, mix(hi, ${ink("#fff2d8")}, 0.45), in_(puff));
+    c = mix(c, ${ink("#fff2d8")}, in_(puff + 0.07) * 0.85);
+    // The rail, and what hangs on it: a pan, a pot, a ladle.
+    float n = floor(q.x / 0.4);
+    float h = hash12(vec2(n, 8.0));
+    vec2 b = vec2((fract(q.x / 0.4) - 0.5) * 0.4, q.y - 2.52);
+    float drop = 0.2 + 0.1 * hash12(vec2(n, 3.0));
+    float r = h < 0.45 ? 0.125 : h < 0.75 ? 0.115 : 0.075;
+    vec2 e = b + vec2(0.0, drop + r);
+    float hung = h > 0.45 && h < 0.75 ? max(abs(e.x) - 0.118, abs(e.y) - 0.095) : length(e) - r;
+    hung = min(hung, max(abs(b.x) - 0.014, max(b.y, -b.y - drop - 0.02)));
+    c = mix(c, IRON, in_(hung));
+    c = mix(c, hi, in_(max(hung + 0.02, abs(e.x + r * 0.55) - 0.013)) * far_(px, 0.05));
+    c = mix(c, IRON, in_(abs(q.y - 2.53) - 0.018));
+    // The range, and three great pots of stock on it.
+    vec2 g = vec2((fract(q.x / 0.8 + 0.1) - 0.5) * 0.8, q.y - 1.3);
+    float pot = max(abs(g.x) - 0.25, max(-g.y - 0.3, g.y - 0.3));
+    pot = min(pot, max(abs(g.x) - 0.275, abs(g.y - 0.3) - 0.022));
+    c = mix(c, ${ink("#5a5268")}, in_(pot));
+    c = mix(c, IRON, in_(max(pot, 0.02 - g.x)));
+    c = mix(c, IRON, in_(q.y - 1.0));
+    return c;
+  }
+  // A wall of screens: each a picture in three flat colours, changed every
+  // few seconds, no two at once.
+  vec3 screens(vec2 q, vec3 hi, vec3 lo, float px) {
+    vec2 size = vec2(0.66, 0.46);
+    vec2 g = vec2(q.x + 0.33, q.y - 0.36) / size;
+    vec2 id = floor(g);
+    vec2 s = (fract(g) - 0.5) * size;
+    float h = hash12(id + 3.0);
+    float n = hash12(id + floor(uClock * 0.22 + h));
+    vec3 a = n < 0.3 ? hi : n < 0.55 ? ${ink("#ff4f9a")} : n < 0.75 ? ${ink("#ffd23a")} : lo * 1.4;
+    vec3 on = mix(lo, ${ink("#0c1026")}, 0.35);
+    float kind = fract(n * 7.0);
+    // Bars, a line that climbs, a face, a big round mark, lines of text.
+    if (kind < 0.24) on = mix(on, a, in_(max(abs(fract(s.x / 0.09) - 0.5) * 0.09 - 0.03, s.y + 0.15 - 0.3 * hash12(vec2(floor(s.x / 0.09), n)))));
+    else if (kind < 0.44) { on = mix(on, a, in_(s.y - 0.1 * sin(s.x * 13.0 + n * 9.0) - 0.05 * sin(s.x * 31.0))); on = mix(on, ${ink("#f4fbff")}, in_(abs(s.y - 0.1 * sin(s.x * 13.0 + n * 9.0) - 0.05 * sin(s.x * 31.0)) - 0.012)); }
+    else if (kind < 0.64) {
+      on = a;
+      vec2 f = s - vec2(0.06, 0.0);
+      on = mix(on, ${ink("#141226")}, in_(min(length((f - vec2(0.0, 0.05)) / vec2(1.0, 1.2)) - 0.125, max(abs(f.x) - 0.2 + max(f.y + 0.13, 0.0), f.y + 0.1))));
+      on = mix(on, ${ink("#ffd8bc")}, in_(length((f - vec2(0.02, 0.01)) / vec2(1.0, 1.3)) - 0.08));
+      on = mix(on, ${ink("#141226")}, in_(max(abs(f.x) - 0.08, abs(f.y - 0.02) - 0.016)));
+    } else if (kind < 0.8) { on = mix(on, a, in_(abs(length(s) - 0.12) - 0.032)); on = mix(on, ${ink("#f4fbff")}, in_(length(s) - 0.045)); }
+    else on = mix(on, a, in_(max(abs(fract(s.y / 0.075) - 0.5) * 0.075 - 0.018, s.x + 0.24 - 0.46 * hash12(vec2(floor(s.y / 0.075), n)))));
+    float rim = max(abs(s.x) - 0.295, abs(s.y) - 0.195);
+    on = mix(on, ${ink("#0a0c18")}, 1.0 - in_(rim));
+    // (A lead hangs down between some of them.)
+    on = mix(on, hi * 0.8, in_(abs(s.x - 0.314) - 0.006) * step(0.55, h) * far_(px, 0.05));
+    return on;
+  }
+  // A printed curtain on its pole, its folds cut hard, slit where they come
+  // and go; what is on it is the trade's: waves, flames, checks, diamonds.
+  vec3 curtain(vec2 q, float trade, vec3 hi, vec3 lo) {
+    const vec3 PALE = ${ink("#fff0cc")};
+    float fold = fract(q.x / 0.42 + 0.07 * sin(q.y * 1.7));
+    float dark_ = step(0.66 + 0.05 * sin(q.y * 4.0 + q.x), fold);
+    float mark;
+    vec3 of_ = PALE;
+    if (trade == 5.0) {
+      // Waves, scale over scale.
+      float row = floor(q.y / 0.17);
+      float d = 1e3;
+      for (int i = 0; i < 2; i++) {
+        float y = row - float(i);
+        vec2 s = vec2((fract(q.x / 0.52 + 0.5 * mod(y, 2.0)) - 0.5) * 0.52, q.y - y * 0.17);
+        float r = length(s);
+        if (r < 0.27) { d = min(abs(r - 0.245) - 0.017, min(abs(r - 0.165) - 0.015, r - 0.07)); if (i == 1 || r < 0.27) break; }
+      }
+      mark = d;
+    } else if (trade == 7.0) {
+      // Three tongues of fire, one in another, to each width of cloth.
+      vec2 s = vec2((fract(q.x / 0.84) - 0.5) * 0.84, q.y - 1.72);
+      float x = abs(s.x + 0.05 * sin(s.y * 9.0));
+      mark = max(x - 0.3 * sqrt(max(1.0 - s.y / 0.72, 0.0)) * smoothstep(-0.18, 0.2, s.y), -s.y - 0.1);
+      float in2 = max(x - 0.17 * sqrt(max(1.0 - s.y / 0.42, 0.0)) * smoothstep(-0.14, 0.12, s.y), -s.y - 0.06);
+      of_ = mix(${ink("#ffb43a")}, PALE, in_(in2));
+    } else if (trade == 11.0) {
+      // Checks, and a plain disc over the middle of them.
+      vec2 s = (fract(q / 0.46) - 0.5) * 0.46;
+      float r = length(q - vec2(0.0, 1.95));
+      mark = max((s.x * s.y > 0.0 ? -1.0 : 1.0) * min(min(abs(s.x), abs(s.y)), 0.23 - max(abs(s.x), abs(s.y))), 0.44 - r);
+      mark = min(mark, r - 0.36);
+      of_ = mix(${ink("#d8321e")}, PALE, in_(r - 0.36));
+    } else {
+      // Diamonds, one in another.
+      vec2 s = (fract(vec2(q.x / 0.46, q.y / 0.62)) - 0.5) * vec2(0.46, 0.62);
+      float d = abs(s.x) / 0.23 + abs(s.y) / 0.31;
+      mark = max(d - 0.86, 0.5 - d) * 0.2;
+      mark = min(mark, (d - 0.24) * 0.2);
+      of_ = ${ink("#ffc23a")};
+    }
+    vec3 c = mix(hi, of_, in_(mark));
+    c = mix(c, mix(lo, of_ * vec3(0.5, 0.34, 0.42), in_(mark)), dark_);
+    // Its slits, its hem, the dark behind; the pole and its rings.
+    float slit = abs(fract(q.x / 0.84 + 0.5) - 0.5) * 0.84 - 0.012 - 0.03 * max(1.9 - q.y, 0.0);
+    c = mix(c, lo * 0.3, max(in_(max(slit, q.y - 1.9)), in_(q.y - 1.16)));
+    c = mix(c, ${ink("#3a1c24")}, in_(abs(q.y - 2.74) - 0.026));
+    c = mix(c, ${ink("#ffd88a")}, in_(abs(length(vec2((fract(q.x / 0.21) - 0.5) * 0.21, q.y - 2.72)) - 0.042) - 0.01));
+    return c;
+  }
 
   void main() {
     int k = int(floor(vKind + 0.5));
@@ -200,16 +325,17 @@ const FRAGMENT = /* glsl */ `
       dim = mix(dim, ${INK}, grain * 0.8);
       day = mix(day, day * 0.5, grain);
     } else if (k == ${K.BACK}) {
-      // Shelves with the light behind them, and what is on them; each trade
-      // its own light and its own shapes.
+      // Each trade its own; the shelves have the light behind them, and what
+      // is on them in its own shapes.
       own = true;
       glow = 0.55;
       float trade = floor((p.x + 50.0) / 100.0);
       vec2 q = vec2(p.x - trade * 100.0, p.y);
-      bool cool = trade == 1.0 || trade == 5.0 || trade == 10.0;
-      bool pink = trade == 9.0 || trade == 2.0;
-      vec3 hi = cool ? ${ink("#7fe8ff")} : pink ? ${ink("#ff8ac8")} : ${ink("#ffc266")};
-      vec3 lo = cool ? ${ink("#1f5a86")} : pink ? ${ink("#7a1f62")} : ${ink("#b05a24")};
+      vec3 hi = BACKHI[int(trade)];
+      vec3 lo = BACKLO[int(trade)];
+      float back_ = BACKKIND[int(trade)];
+      if (back_ > 0.5) night = back_ < 1.5 ? kitchen(q, hi, lo, px) : back_ < 2.5 ? screens(q, hi, lo, px) : curtain(q, trade, hi, lo);
+      else {
       night = mix(lo, hi, step(1.25, q.y + 0.18 * step(0.5, fract(q.x * 0.9))));
       float shelf = (q.y - 0.4) / 0.56;
       float row = floor(shelf);
@@ -231,7 +357,7 @@ const FRAGMENT = /* glsl */ `
       of_ = mix(of_, ${ink("#f2dcae")}, in_(label) * step(kind_, 0.8) * far_(px, 0.03));
       of_ = mix(of_, hi, in_(b.x + (kind_ < 0.34 ? 0.036 : kind_ < 0.55 ? 0.058 : half_ - 0.008)) * 0.7 * far_(px, 0.03));
       night = mix(night, of_, shows);
-      if (trade == 0.0 || trade == 3.0 || trade == 6.0 || trade == 7.0 || trade == 13.0) {
+      if (trade == 0.0 || trade == 4.0) {
         // Where they cook: what there is and what it costs, on paper along the top.
         float n_ = floor(q.x / 0.3);
         float hang = 2.18 + 0.14 * hash12(vec2(n_, 5.0));
@@ -244,6 +370,7 @@ const FRAGMENT = /* glsl */ `
         night = mix(night, paper, in_(slip));
       }
       night = mix(night, ${ink("#2a1420")}, in_(up - 0.045) * step(0.0, row));
+      }
       day = night * vec3(0.5, 0.52, 0.56);
     } else if (k == ${K.TANK}) {
       own = true;
