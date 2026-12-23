@@ -42,7 +42,7 @@ function street({ moving = [], parked = [], walls = [], kerbs = [], fps = 60 } =
   };
   const nav = { ground: () => 0, floor: () => 0, fits };
   const yielding = createYield({ cars: () => ({ slots, net: { cycle: 40 }, onPath: (P, d, out) => (P.z === null ? out.set(P.x, 0, d - 2000) : out.set(d - 2000, 0, P.z)), time: () => clock }) }, nav);
-  const vehicle = createVehicle({ ...nav, resolve: (p, r, y) => Math.max(wall(p, r), yielding.push(p, r, y, true) ? 1 : 0), strike: yielding.strike, shoving: yielding.shoving });
+  const vehicle = createVehicle({ ...nav, resolve: (p, r, y) => Math.max(wall(p, r), yielding.push(p, r, y, true) ? 1 : 0), strike: yielding.strike, shoving: yielding.shoving, around: yielding.around });
   const { car } = vehicle;
   const player = { afoot: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, car };
   const going = { x: 0, z: 0 };
@@ -400,4 +400,16 @@ test("wedged against one at the kerb, going back and forth has it up over the ke
   };
   assert.ok(rock(street({ parked: [{ x: 0, z: AHEAD }], kerbs: round })) > 1, "over the kerb");
   assert.ok(rock(street({ parked: [{ x: 0, z: AHEAD }], walls: round })) < 0.3, "not through a wall");
+});
+
+test("thrown across the street against a row of cars, W brings its nose round to the open road", () => {
+  // Three nose to tail along the kerb to its left, and it is thrown at them.
+  const row = [-6, -0.6, 4.8].map((z) => ({ x: 4.6, z }));
+  for (const heading of [0.7, 1]) {
+    const s = street({ parked: row, walls: [[6, 8, -40, 60], [-9, -7, -40, 60]] });
+    s.vehicle.place(1.2, -3, heading);
+    s.run(2.5, HELD, () => assert.ok(cut(s) < 0.2));
+    assert.ok(s.car.z > 3 && s.car.v > 6, `from ${heading}: ${s.car.z} m on at ${s.car.v} m/s`);
+    assert.ok(Math.abs(Math.sin(s.car.heading)) < 0.5);
+  }
 });

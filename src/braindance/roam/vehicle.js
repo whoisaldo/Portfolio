@@ -191,6 +191,18 @@ const SPUN = 10; // m/s the tyres turn at
 const SWINGS = 2.4; // rad/s its nose comes round along a wall it is held to,
 const LATE = 40 * DEG; // and with less than this to go the wheel does not change its mind
 const CLEARS = 1.6; // m/s off it meanwhile (its corners need the room)
+// Held up by cars it has leant on this long and is still at a crawl, its nose
+// comes round to the most open way there is, looked for again this often: of
+// these turns, how many metres are clear, less what a turn is worth in them.
+// (One it is in line with it shoulders out of its way instead.)
+const HELDUP = [0.3, 0.4]; // seconds
+const INLINE = 0.2; // sine of the angle between them
+const CRAWLS = 3.4; // m/s
+const OPENS = [15, 30, 45, 60, 75, 90].map((d) => d * DEG);
+const OPEN = 14; // metres looked at
+const PUSHED = 0.25; // of a metre, one with a car in it that can be pushed
+const TURNED = 3; // metres a radian
+const BETTER = 2.5; // metres more than straight on
 const DIP = 7; // m/s2 of braking its nose goes down as if for
 
 const TICK = 1 / 240; // seconds a step of the simulation may last
@@ -276,6 +288,7 @@ export function createVehicle(nav) {
   // How far the last hit has still to turn the nose.
   let swung = 0;
   let apart = 1; // seconds since something ahead of it was touched
+  let looked = 0; // seconds since it last looked for a way out of the cars
   let fast = 0; // seconds it has been held fast with the engine pulling
   let letGo = false; // the throttle was, in the middle of a shove
   let kept = 0; // seconds the charge still keeps
@@ -409,6 +422,31 @@ export function createVehicle(nav) {
     const across = Math.max(0, Math.abs(dz * c.fx - dx * c.fz) - c.hw);
     return along * along + across * across < berth * berth;
   });
+  // How far from here to the most open way on for one held up by cars, or null
+  // if straight on is as good (`by`: the wheel, whose side it is then). A car
+  // in the way can be pushed, a wall cannot.
+  const openWay = (by) => {
+    lookAbout();
+    if (!cars.length) return null;
+    const worth = (turn) => {
+      const [dx, dz] = [Math.sin(car.heading + turn), Math.cos(car.heading + turn)];
+      let clear = 0; // of cars
+      for (let d = 1; d <= OPEN; d++) {
+        const [x, z] = [car.x + dx * d, car.z + dz * d];
+        if (!nav.fits(x, z, 1.05, car.y, CAR, 0.6)) return clear + d * PUSHED;
+        if (clear === d - 1 && !inCar(x, z, 0, 1)) clear = d;
+      }
+      return clear + OPEN * PUSHED;
+    };
+    let best = null;
+    let most = worth(0) + BETTER;
+    for (const turn of OPENS) for (const side of [1, -1]) {
+      if (Math.abs(by) > 0.3 && by * side < 0) continue;
+      const is = worth(turn * side) - TURNED * turn;
+      if (is > most) [best, most] = [turn * side, is];
+    }
+    return best;
+  };
   // Whether (x, z), going `way`, is on its own side of the street: nearer the
   // kerb to its right than the one to its left, by `by` metres.
   const ownSide = (x, z, way, by = 0) => {
@@ -571,6 +609,7 @@ export function createVehicle(nav) {
     const h = dt / steps;
     let leaning = 0;
     let ahead = false;
+    let skew = 0; // sine of the angle to the car ahead it touches
     let wallX = 0; // the way out of a wall it is up against, last frame's end
     let wallZ = 0;
     let offX = 0; // and out of whatever it touches
@@ -780,6 +819,7 @@ export function createVehicle(nav) {
 
       // The street. Each circle at the height of the ground under it.
       ahead = false;
+      skew = 0;
       const end = back && !forward && v <= 0.4 ? -1 : 1;
       if (end !== car.leans) Object.assign(car, { leans: end, press: 0 });
       for (let pass = 0; pass < 2; pass++) {
@@ -799,7 +839,10 @@ export function createVehicle(nav) {
             // Another car: clear of it, and what each was carrying shared.
             car.x += p.x - px;
             car.z += p.z - pz;
-            ahead ||= (p.body.nx * fx + p.body.nz * fz) * end < -0.15;
+            if ((p.body.nx * fx + p.body.nz * fz) * end < -0.15) {
+              ahead = true;
+              skew = Math.max(skew, Math.abs(p.body.fx * fz - p.body.fz * fx));
+            }
             const hit = nav.strike(p.body, p.x, p.z, vx, vz, end > 0 ? car.heading : car.heading + Math.PI);
             rubbed(p.x - p.body.nx * radius, p.z - p.body.nz * radius, p.body.nx, p.body.nz);
             if (!hit) continue;
@@ -868,6 +911,13 @@ export function createVehicle(nav) {
         const by = Math.abs(input.steer) > 0.3 ? input.steer : wheel;
         const pick = Math.abs(by) > 0.3 ? turns.find((t) => t * by > 0) : null;
         along = { to: car.heading + (pick ?? turns.sort((p, q) => Math.abs(p) - Math.abs(q))[0]), x: wallX, z: wallZ, left: 1.6, ends: turns.map((t) => car.heading + t), asked: pick != null };
+      }
+      // And held up by cars, to the most open way.
+      looked += h;
+      if (ahead && !along && !about && pulling && car.press > HELDUP[0] && skew > INLINE && looked > HELDUP[1] && Math.hypot(vx, vz) < CRAWLS) {
+        looked = 0;
+        const turn = openWay(input.steer);
+        if (turn !== null) along = { to: car.heading + turn, x: offX, z: offZ, left: 0.9, ends: [], asked: false };
       }
       wallX = wallZ = 0;
       if (along) {
