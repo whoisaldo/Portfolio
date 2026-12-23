@@ -133,6 +133,8 @@ export function createSounds(audio) {
   };
   const easy = voice(EASY);
   const pull = voice(PULL);
+  // A real one in their place, once it is there (engine-loops.js).
+  let real = null;
   // A slow wobble on the note at idle, which never sits still.
   const wobble = ac.createOscillator();
   wobble.frequency.value = 6.5;
@@ -365,6 +367,11 @@ export function createSounds(audio) {
   let charge = null;
 
   return {
+    /** The S4's own engine from here on (engine-loops.js). */
+    engine(loops) {
+      real = loops;
+      loops.out.connect(engineTone);
+    },
     /**
      * Once a frame: `car` { x, y, z, heading, v } in recording time (and
      * in free roam { gear, rpm, shifting, slip, throttle }, each worked out
@@ -389,11 +396,16 @@ export function createSounds(audio) {
       for (const one of [easy, pull]) one.o.frequency.setTargetAtTime(rpm / 120, t, 0.06);
       wobbleG.gain.setTargetAtTime(16 * (1 - revs), t, 0.1);
       const loud = 0.5 + 0.5 * revs;
-      easy.g.setTargetAtTime(loud * (1 - load), t, 0.06);
-      pull.g.setTargetAtTime(loud * load, t, 0.05);
-      engineTone.frequency.setTargetAtTime(640 + rpm * 0.12 + load * (700 + 1300 * revs), t, 0.07);
+      const drawn = real?.ready() ? 0 : 1;
+      easy.g.setTargetAtTime(drawn * loud * (1 - load), t, 0.06);
+      pull.g.setTargetAtTime(drawn * loud * load, t, 0.05);
+      if (drawn) engineTone.frequency.setTargetAtTime(640 + rpm * 0.12 + load * (700 + 1300 * revs), t, 0.07);
+      else {
+        real.set(rpm, load, loud, t);
+        engineTone.frequency.setTargetAtTime(1500 + rpm * 0.35 + load * 6500, t, 0.07);
+      }
       intakeTone.frequency.setTargetAtTime(320 + rpm * 0.09, t, 0.08);
-      intakeG.gain.setTargetAtTime(1.6 * load * load * (0.3 + 0.7 * revs), t, 0.06);
+      intakeG.gain.setTargetAtTime((drawn ? 1.6 : 0.4) * load * load * (0.3 + 0.7 * revs), t, 0.06);
       whine.frequency.setTargetAtTime(rpm / 6, t, 0.08);
       whineG.gain.setTargetAtTime((0.006 + 0.034 * revs * (0.35 + 0.65 * load)) * live, t, 0.1);
       // (Free roam's car can go sideways: the tyres say so.)
@@ -409,11 +421,15 @@ export function createSounds(audio) {
       if (changed && playing && t - dipped > 0.15) {
         dipped = t;
         dip();
+        if (!drawn && load > 0.45 && rpm > 2600) real.crack(0.3 + 0.5 * load * revs, t + 0.045, carBus);
       }
       if (car.throttle > 0.3) onThrottle = true;
       else if (onThrottle && !(car.throttle > 0.1)) {
         onThrottle = false;
-        if (playing && car.throttle !== undefined && rpm > 4000) burble();
+        if (playing && car.throttle !== undefined && rpm > (drawn ? 4000 : 3300)) {
+          if (drawn) burble();
+          else for (let i = 0, at = 0.03; i < 3 + 4 * revs; i++, at += 0.05 + 0.13 * Math.random()) real.crack((0.16 + 0.34 * Math.random()) * revs, t + at, carBus);
+        }
       }
       carBus.gain.setTargetAtTime(0.9 * live, t, 0.05);
       // The rain: louder down in the street, a hush when paused.

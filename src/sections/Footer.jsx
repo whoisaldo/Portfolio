@@ -68,6 +68,12 @@ export default function Footer() {
             </p>
             {/* True of src/lib/beacon.js, and the reason it is allowed to exist. */}
             <p className="mono-label text-faint mt-1">Visits are logged · no cookies</p>
+            {/* What the licence of the recording asks for (src/lib/engine-grains.js). */}
+            <p className="mono-label text-faint mt-1">
+              Engine recorded by{" "}
+              <a className="ink-underline hover:text-volt" href="https://www.youtube.com/watch?v=JZkM1eOLEFA" target="_blank" rel="noreferrer">FiExhaust</a>
+              , <a className="ink-underline hover:text-volt" href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>, edited
+            </p>
           </div>
         </div>
 

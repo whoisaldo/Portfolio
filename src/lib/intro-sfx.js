@@ -5,8 +5,10 @@
 // the analyser like anything else. Nothing here plays unless the film asks,
 // and cancelIntroSfx() silences all of it on a skip.
 import { audioContext } from "./audio";
-import { ambientBus } from "./ambient";
+import { ambientBus, dipSong, liftSong } from "./ambient";
+import { CUT } from "./intro-cut";
 import { createScore } from "./intro-score";
+import { engineTape } from "./engine-tape";
 
 const AHEAD = 3.5; // seconds before it is wanted that a part is written
 let playing = null;
@@ -22,7 +24,7 @@ export function prepareIntroSfx(rate = audioContext()?.sampleRate) {
   const worker = new Worker(new URL("./intro-engine-worker.js", import.meta.url), { type: "module" });
   worker.onmessage = ({ data }) => { into[data.name] = data.samples; };
   worker.onerror = () => worker.terminate();
-  worker.postMessage(rate);
+  engineTape().then((tape) => worker.postMessage({ rate, tape }));
 }
 
 /** `at(cue)` maps the song's timeline to the current Web Audio clock. */
@@ -36,6 +38,8 @@ export function scheduleIntroSfx(at, condensed = false) {
   bus.gain.value = 0.8; // (with the song under it, short of the top)
   bus.connect(out);
   const score = createScore(ac, bus, at, { from: ac.currentTime + 0.02, drawn: drawn ?? {}, brief: condensed });
+  // Everything stops for his eye, the song as well.
+  dipSong(at(CUT.stop), at(CUT.drop), 0.5);
   const mine = { bus, live: score.live, timer: null };
   playing = mine;
   let next = 0;
@@ -54,6 +58,7 @@ export function cancelIntroSfx() {
   const { bus, live, timer } = playing;
   playing = null;
   clearTimeout(timer);
+  liftSong();
   const ac = audioContext();
   const t = ac ? ac.currentTime : 0;
   bus.gain.setTargetAtTime(0, t, 0.02);

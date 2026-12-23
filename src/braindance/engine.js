@@ -30,6 +30,8 @@ import { createScanner } from "./scanner.js";
 import { loadJournal, unlock } from "./journal.js";
 import { bd, on, set, toast } from "./store.js";
 import { createSounds } from "./sounds.js";
+import { createEngineLoops } from "./engine-loops.js";
+import { engineTape } from "../lib/engine-tape.js";
 import { createTag } from "./tag.js";
 import { createPicture } from "./roam/picture.js";
 import { createSandevistan } from "./roam/sandevistan.js";
@@ -238,6 +240,13 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   loadJournal();
   const seenLayers = new Set(["visual"]);
   let disposed = false;
+  // The S4's real engine takes the drawn one's place once it is made.
+  let engineLoops = null;
+  if (sounds) void engineTape(audio.context).then((tape) => {
+    if (!tape || disposed) return;
+    engineLoops = createEngineLoops(audio.context, tape);
+    sounds.engine(engineLoops);
+  });
   // The minimap's ground, drawn from the city once its programs are made.
   const map = blankMap(MAP_BOUNDS);
   const mapped = mapReady(parts, () => disposed);
@@ -1015,6 +1024,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
       set({ muted: m });
     },
     dispose() {
+      engineLoops?.dispose();
       disposed = true;
       gate.cancel();
       notice.remove();

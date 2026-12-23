@@ -157,6 +157,35 @@ export function ambientBus() {
   return ensureMaster(ac);
 }
 
+// The song's own way in, before the bus it shares with the film's sound.
+let song = null;
+function songBus(ac) {
+  if (song?.context !== ac) {
+    song = ac.createGain();
+    song.gain.value = 1;
+    song.connect(master);
+  }
+  return song;
+}
+
+/** The song, and nothing else, down to `level` from one moment of the audio
+ *  clock to another. */
+export function dipSong(from, to, level) {
+  if (!song || to <= song.context.currentTime) return;
+  const { gain } = song;
+  gain.cancelScheduledValues(0);
+  gain.setValueAtTime(1, Math.max(from - 0.05, song.context.currentTime));
+  gain.linearRampToValueAtTime(level, Math.max(from, song.context.currentTime + 0.01));
+  gain.setValueAtTime(level, to - 0.012);
+  gain.linearRampToValueAtTime(1, to);
+}
+/** As it was. */
+export function liftSong() {
+  if (!song) return;
+  song.gain.cancelScheduledValues(0);
+  song.gain.setTargetAtTime(1, song.context.currentTime, 0.05);
+}
+
 /** A soft sustained voice for the pad. */
 function pad(ac, at, freq, duration) {
   const osc = ac.createOscillator();
@@ -470,7 +499,7 @@ function scheduleFullHandoff(seq) {
     const next = ac.createBufferSource();
     next.buffer = buffer;
     next.loop = true;
-    next.connect(master);
+    next.connect(songBus(ac));
     next.start(swapAt, fullOffset);
     try { prev.stop(swapAt); } catch { /* already stopped */ }
     handoffSource = prev;
@@ -622,7 +651,7 @@ export async function playFile(url, { loop = true, offset = 0, gain = 1, fade = 
   fileSource = ac.createBufferSource();
   fileSource.buffer = buffer;
   fileSource.loop = loop;
-  fileSource.connect(master);
+  fileSource.connect(songBus(ac));
 
   master.gain.cancelScheduledValues(ac.currentTime);
   master.gain.setValueAtTime(0.0001, ac.currentTime);

@@ -1,5 +1,6 @@
 // src/lib/intro-engine.js: the film's S4, its two pursuers and its tyres, made
-// a firing at a time.
+// a firing at a time. (Only if the recording is not there: the engines are a
+// real one now, engine-grains.js.)
 //
 // A wave that repeats sings, however rough it is made: heard, the first S4 of
 // the film was a voice and not a car. So nothing here repeats. Each cylinder
@@ -11,6 +12,8 @@
 // that sticks and lets go, some hundreds of times a second and never evenly.
 //
 // Drawn once, in a worker (intro-engine-worker.js), before it is wanted.
+
+import { grainSamples } from "./engine-grains.js";
 
 const dice = (seed) => {
   let s = seed;
@@ -173,10 +176,10 @@ export function vehicles(cut) {
   const long = z - cut.slide;
   return {
     // At the lens and past it.
-    near: { from: cut.roll - 0.35, points: [[cut.roll - 0.35, 3900, 1, 0.01], [cut.roll, 4300, 1, 0.12], [near - 0.16, 5300, 1, 0.42], [near, 5500, 1, 1], [near + 0.14, 5650, 1, 0.5], [cut.beside, 6100, 1, 0.13]], bend: [[cut.roll, 1.09], [near - 0.07, 1.08], [near + 0.09, 0.88], [cut.beside, 0.86]] },
+    near: { from: cut.roll - 0.35, points: [[cut.roll - 0.35, 3700, 1, 0.01], [cut.roll, 3950, 1, 0.12], [near - 0.16, 4450, 1, 0.42], [near, 4550, 1, 1], [near + 0.14, 4640, 1, 0.5], [cut.beside, 4850, 1, 0.13]], bend: [[cut.roll, 1.09], [near - 0.07, 1.08], [near + 0.09, 0.88], [cut.beside, 0.86]] },
     // Beside it, on the change: nothing for a tenth of a second, and a crack.
-    beside: { from: cut.beside, points: [[cut.beside, 5200, 1, 0.8], [shift, 6700, 1, 1], [shift + 0.02, 6500, 0, 0.16], [shift + 0.1, 4850, 0, 0.12], [shift + 0.125, 4700, 1, 1], [c, 5700, 1, 0.9]] },
-    chased: { from: c, points: [[c, 5200, 1, 0.7], [cut.stop - 0.2, 6900, 1, 0.9], [cut.stop, 7050, 1, 0.9]] },
+    beside: { from: cut.beside, points: [[cut.beside, 5250, 1, 0.8], [shift, 5950, 1, 1], [shift + 0.02, 5800, 0, 0.16], [shift + 0.1, 4350, 0, 0.12], [shift + 0.125, 4250, 1, 1], [c, 4800, 1, 0.9]] },
+    chased: { from: c, points: [[c, 4820, 1, 0.75], [cut.stop - 0.05, 5900, 1, 1], [cut.stop, 5940, 1, 1]] },
     // The two who come after it.
     tug: { from: c, bike: true, seed: 5, points: [[0, 7400, 1, 0.1], [0.2, 9800, 1, 1], [0.215, 9700, 0, 0.1], [0.27, 7600, 0, 0.1], [0.285, 7600, 1, 0.9], [0.62, 10400, 1, 0.4], [0.72, 10800, 1, 0]], bend: [[0, 1.08], [0.22, 1.03], [0.4, 0.9], [0.72, 0.88]] },
     heron: { from: c + 0.44, bike: true, seed: 8, points: [[0, 11800, 1, 0], [0.16, 12200, 1, 0.8], [0.34, 12900, 1, 1], [0.44, 12800, 0.1, 0.5], [0.52, 9400, 0, 0.2]], bend: [[0, 1.1], [0.26, 1.08], [0.38, 0.9], [0.52, 0.88]] },
@@ -184,12 +187,17 @@ export function vehicles(cut) {
     under: { from: cut.stop, points: [[cut.stop, 1700, 0.5, 1], [cut.drop - 0.05, 640, 0.2, 0.5], [cut.drop, 600, 0, 0]] },
     slowed: { from: cut.drop, points: [[cut.drop, 1700, 1, 1], [cut.title, 1150, 1, 0.9]] },
     // Sideways: on it, off it as the tail comes round, and on it again.
-    slide: { from: a, points: [[a, 4700, 1, 0.2], [cut.slide, 5400, 1, 1], [cut.slide + 0.26, 6500, 1, 1], [cut.slide + 0.275, 6400, 0, 0.3], [cut.slide + 0.4, 5300, 0, 0.35], [cut.slide + 0.415, 5300, 1, 1], [z, 6900, 1, 0.8]] },
+    slide: { from: a, points: [[a, 4300, 1, 0.2], [cut.slide, 4900, 1, 1], [cut.slide + 0.26, 5600, 1, 1], [cut.slide + 0.275, 5500, 0, 0.3], [cut.slide + 0.4, 4700, 0, 0.35], [cut.slide + 0.415, 4700, 1, 1], [z, 5800, 1, 0.8]] },
     tyres: { from: a, tyre: long + 0.3, hard: [[0, 0], [0.09, 1], [0.36, 0.72], [0.55, 1], [long + 0.02, 0.8], [long + 0.3, 0]] },
-    away: { from: z, points: [[z, 5100, 1, 0.8], [z + 0.42, 6700, 1, 0.42], [z + 0.43, 6600, 0, 0.05], [z + 0.51, 4900, 0, 0.05], [z + 0.52, 4900, 1, 0.34], [cut.roof - 0.04, 5900, 1, 0.1], [cut.roof + 0.1, 6000, 1, 0]], bend: [[z, 0.93], [cut.roof, 0.86]] },
+    away: { from: z, points: [[z, 5400, 1, 0.8], [z + 0.42, 6000, 1, 0.42], [z + 0.43, 5900, 0, 0.05], [z + 0.51, 4400, 0, 0.05], [z + 0.52, 4400, 1, 0.34], [cut.roof - 0.04, 4900, 1, 0.1], [cut.roof + 0.1, 4950, 1, 0]], bend: [[z, 0.93], [cut.roof, 0.86]] },
   };
 }
-export function samplesOf(sr, { points, bend = null, bike = false, seed, tyre, hard, from }) {
+/** `tape`: a real engine's recording ({ samples, rate }, engine-grains.js), which
+ *  the S4 and the bikes are both made of; without it they are drawn here. */
+export function samplesOf(sr, { points, bend = null, bike = false, seed, tyre, hard, from }, tape = null) {
   if (tyre) return tyreSamples(sr, tyre, hard);
+  // (A bike's four go off twice a turn where a V6's six go off three times;
+  // and a bike is a smaller, higher thing.)
+  if (tape) return grainSamples(sr, tape.samples, tape.rate, bike ? points.map(([t, rpm, ...rest]) => [t, rpm * 0.8, ...rest]) : points, { bend, seed: seed ?? Math.round(from * 97) + 3 });
   return engineSamples(sr, points, { bend, kind: bike ? FOUR : V6, seed: seed ?? Math.round(from * 97) + 3 });
 }

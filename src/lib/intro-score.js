@@ -42,7 +42,7 @@ function room(ac, seconds = 1.7) {
  * are drawn here); `brief` the short cut without a live city, which has
  * nothing of the middle of it. `live` is all that was started.
  */
-export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = null, brief = false } = {}) {
+export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = null, tape = null, brief = false } = {}) {
   const live = [];
   const pink = noiseBuffer(ac, 3);
   const white = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
@@ -174,7 +174,7 @@ export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = nu
   /** One of the vehicles, by name, from when it starts. */
   const engine = (name, how, tries = 0) => {
     const spec = specs[name];
-    const samples = made ? made[name] : samplesOf(ac.sampleRate, spec);
+    const samples = made ? made[name] : samplesOf(ac.sampleRate, spec, tape);
     if (!samples) {
       // (Not drawn yet, where the film starts with it: it comes in late.)
       if (tries < 12) setTimeout(() => engine(name, how, tries + 1), 80);
@@ -182,7 +182,7 @@ export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = nu
     }
     const buffer = ac.createBuffer(1, samples.length, ac.sampleRate);
     buffer.copyToChannel(samples, 0);
-    played(buffer, spec.from, { tilt: spec.tyre ? [] : [["highpass", 42], ["peaking", 2700, 3, 0.8]], ...how });
+    played(buffer, spec.from, { tilt: spec.tyre ? [] : [["highpass", 36], ["lowshelf", 170, 9], ["peaking", 2700, 1.5, 0.8]], ...how });
   };
   /** What was drawn into a buffer, from `cue`, through `tilt` ([[type, hz,
    *  gain]...]) and at `loud`. */
@@ -211,28 +211,42 @@ export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = nu
 
   // ---- 1. the train ----
   parts.push([cut.open, () => {
-    air(cut.open, { source: white, type: "highpass", freq: [[0, 900], [0.3, 5200]], level: [[0, 0.09], [0.32, TINY]] });
-    thud(cut.open, 0.42, { body: 88, floor: 34, long: 0.34 });
+    // The click: one hard thing, by itself.
+    thud(cut.open, 0.8, { body: 112, floor: 36, long: 0.26, hard: 2 });
+    ring(cut.open, 233, 0.09, 0.3, middle, 1.5);
+    air(cut.open, { source: white, freq: [[0, 3900], [0.014, 3300]], q: 0.8, level: [[0, 0.9], [0.016, TINY]] });
     // The name goes to pieces, bar by bar, as it comes at the lens.
     for (let i = 0; i < 9; i++) {
-      const dt = i * 0.032;
-      air(cut.open + dt, { source: white, freq: [[0, 700 + ((i * 2357) % 5600)], [0.026, 700 + ((i * 1433) % 5600)]], q: 5, level: [[0, 0.2 * (1 - i / 12)], [0.026, TINY]], to: place(((i * 0.37) % 1.4) - 0.9, 0.15) });
+      const dt = 0.05 + i * 0.024;
+      air(cut.open + dt, { source: white, freq: [[0, 700 + ((i * 2357) % 5600)], [0.026, 700 + ((i * 1433) % 5600)]], q: 5, level: [[0, 0.16 * (1 - i / 11)], [0.022, TINY]], to: place(((i * 0.37) % 1.4) - 0.9, 0.15) });
     }
     // The lens goes in: air past it, cut dead by the train's picture; and that
     // is torn across from the left.
     const into = cut.rail - cut.open;
-    air(cut.open, { freq: [[0, 240], [into, 2100]], q: 0.7, level: [[0, 0.03], [into * 0.7, 0.2], [into, 0.3], [into + 0.03, TINY]] });
+    air(cut.open, { freq: [[0, 240], [into, 2100]], q: 0.7, level: [[0, TINY], [into * 0.4, 0.05], [into - 0.05, 0.16], [into - 0.03, TINY]] });
     const tear = place([[cut.rail - 0.38, -0.8], [cut.rail, 0.8]], 0.2);
-    air(cut.rail - 0.38, { source: white, freq: [[0, 1500], [0.36, 4600]], q: 0.9, level: [[0, TINY], [0.03, 0.13], [0.3, 0.2], [0.38, TINY]], to: tear });
-    for (let i = 0; i < 16; i++) air(cut.rail - 0.37 + i * 0.0225, { source: white, type: "highpass", freq: [[0, 2600 + ((i * 1709) % 3000)], [0.012, 5200]], level: [[0, 0.1 + 0.09 * ((i * 0.618) % 1)], [0.013, TINY]], to: tear });
+    // (Paper gives a fibre at a time, faster and faster: not one long hiss.)
+    for (let i = 0, t = 0; t < 0.21; i++, t += 0.007 + 0.013 * ((i * 0.618) % 1)) {
+      const hard = (i * 0.755) % 1;
+      air(cut.rail - 0.36 + t, { source: white, freq: [[0, 1100 + 2100 * hard + 9000 * t], [0.008, 900 + 1500 * hard]], q: 1.5, level: [[0, i ? 0.12 + 0.5 * hard ** 2 : 0.75], [0.006 + 0.006 * hard, TINY]], to: tear });
+    }
     {
       const lead = cut.pass - cut.rail;
       const into = place([[cut.rail, -0.35], [cut.pass - 0.2, -0.15], [cut.pass + 0.1, 0.55], [cut.david, 0.9]], 0.25);
       // Its motors: two notes that climb, and lean down as it goes by.
-      for (const [hz, a] of [[58, 0.1], [87.3, 0.06], [174, 0.026]]) {
+      for (const [hz, a] of [[58, 0.12], [87.3, 0.1], [174, 0.06], [261, 0.03]]) {
         tone(cut.rail, { type: "sawtooth", from: hz * 0.86, to: hz * 1.12, glide: lead, level: [[0, TINY], [lead * 0.45, a * 0.8], [lead, a * 1.35], [lead + 0.36, TINY]], into, filter: { freq: [[0, 180], [lead, 1300], [lead + 0.3, 260]] } });
       }
       air(cut.rail, { type: "lowpass", freq: [[0, 80], [lead, 240], [lead + 0.4, 70]], level: [[0, TINY], [lead * 0.5, 0.16], [lead, 0.62], [lead + 0.45, TINY]], to: into });
+      // The rails sing before it is there: steel, climbing, never quite steady.
+      // (From before its picture: heard through the paper.)
+      const early = 0.42;
+      for (const [hz, a] of [[830, 0.04], [1244, 0.034], [1867, 0.02], [3110, 0.01]]) {
+        const long = lead + early;
+        tone(cut.rail - early, { type: "triangle", from: hz * 0.84, to: hz * 1.16, glide: long, level: [[0, TINY], ...Array.from({ length: 16 }, (_, i) => [((i + 1) / 17) * long, a * (0.25 + 0.75 * ((i + 1) / 17) ** 1.3) * (i % 2 ? 1 : 0.6)]), [long, a], [long + 0.12, TINY]], into });
+      }
+      // And the weight of it, in the ground.
+      tone(cut.rail + lead * 0.35, { from: 34, to: 52, glide: lead * 0.65, level: [[0, TINY], [lead * 0.6, 0.3], [lead * 0.65 + 0.25, 0.42], [lead * 0.65 + 0.6, TINY]], into });
       // Its wheels over the joints, two and two, closer and closer.
       [0.18, 0.55, 0.86, 1.1, 1.29, 1.44, 1.56].forEach((dt, i) => {
         for (const [k, g] of [[0, 1], [0.052, 0.72]]) {
@@ -254,6 +268,8 @@ export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = nu
         }
       }
       air(cut.pass, { freq: [[0, 260], [0.6, 150]], q: 0.9, level: [[0, 0.5], [0.3, 0.3], [0.62, TINY]], to: into });
+      // Its body, close by: the ground hums with it before and after.
+      air(cut.pass - 0.75, { freq: [[0, 130], [0.75, 230], [1.5, 120]], q: 0.8, level: [[0, TINY], [0.55, 0.42], [0.75, 0.95], [1.05, 0.6], [1.5, TINY]], to: into });
     }
   }]);
 
@@ -431,25 +447,27 @@ export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = nu
       engine("beside", { pan: -0.15, loud: 0.14 });
       thud(shift + 0.112, 0.3, { body: 128, floor: 48, long: 0.12, into: place(-0.15, 0.1) });
       air(cut.beside, { source: white, freq: [[0, 1500], [0.96, 2100]], q: 0.5, level: [[0, 0.09], [0.8, 0.11], [0.97, TINY]], to: place(-0.3, 0.05) });
-      engine("chased", { pan: 0.05, loud: 0.088 });
+      engine("chased", { pan: 0.05, loud: 0.16 });
       // One bike comes up on the left, and the other cuts across behind.
       const c = cut.chased;
-      engine("tug", { pan: [[c, -1], [c + 0.3, -0.85], [c + 0.72, 0.1]], loud: 0.21, tilt: [["highpass", 260], ["peaking", 1900, 6, 1]] });
-      engine("heron", { pan: [[c + 0.44, 1], [c + 0.96, 0.7]], loud: 0.21, tilt: [["highpass", 420], ["peaking", 3100, 6, 1]] });
-      passes(c + 0.24, { lead: 0.14, tail: 0.2, gain: 0.12, size: 0.3, pan: [-0.95, -0.5] });
-      passes(c + 0.74, { lead: 0.14, tail: 0.2, gain: 0.12, size: 0.3, pan: [0.95, 0.5] });
+      engine("tug", { pan: [[c, -1], [c + 0.3, -0.85], [c + 0.72, 0.1]], loud: 0.13, tilt: [["highpass", 260], ["peaking", 1900, 4, 1]] });
+      engine("heron", { pan: [[c + 0.44, 1], [c + 0.96, 0.7]], loud: 0.12, tilt: [["highpass", 420], ["peaking", 3100, 4, 1]] });
+      passes(c + 0.24, { lead: 0.14, tail: 0.2, gain: 0.07, size: 0.3, pan: [-0.95, -0.5] });
+      passes(c + 0.74, { lead: 0.14, tail: 0.16, gain: 0.06, size: 0.3, pan: [0.95, 0.5] });
     }
   }]);
 
   // ---- 11. the eye: it all stops ----
-  parts.push([cut.stop, () => {
+  parts.push([cut.stop - 0.25, () => {
     {
+      // (Its tyres bite, a quarter of a second, and are gone with everything.)
+      for (const [hz, a] of [[1150, 0.3], [1720, 0.24], [2350, 0.12]]) air(cut.stop - 0.25, { source: white, freq: [[0, hz * 1.08], [0.25, hz * 0.94]], q: 7, level: [[0, TINY], [0.04, a], [0.22, a * 1.3], [0.255, TINY]], to: place(0.05, 0.12) });
       thud(cut.stop, 0.42, { body: 70, floor: 30, long: 0.6 });
       ring(cut.stop, 2217.46, 0.035, 0.9, place(0, 1), 0.8);
       // The engine, a long way under water; and his heart.
-      engine("under", { send: 0.6, loud: 0.3, tilt: [["lowpass", 210]] });
+      engine("under", { send: 0.6, loud: 0.16, tilt: [["lowpass", 190]] });
       for (const dt of [0.14, 0.3, 0.6]) thud(cut.stop + dt, dt === 0.3 ? 0.2 : 0.3, { body: 62, floor: 34, long: 0.16 });
-      drawn(cut.drop, 0.34, 0.22, 7000);
+      drawn(cut.drop, 0.2, 0.2, 7000);
     }
   }]);
 
@@ -509,10 +527,10 @@ export function createScore(ac, out, at, { from = 0, cut = CUT, drawn: made = nu
         thud(cut.roof + dt, g, { body: hz * 0.6, floor: hz * 0.3, long: 0.03, hard: 3.4, into: near });
         for (const [k, q] of [[1, 24], [1.61, 26], [2.7, 18]]) air(cut.roof + dt, { source: white, freq: [[0, hz * k], [0.07, hz * k]], q, level: [[0, g * 2.6 / k], [0.075 / k, TINY]], to: near });
       };
-      click(0.1, 0.3, 2300);
+      click(0.1, 0.19, 2300);
       for (const [dt, g] of [[0.3, 0.6], [0.46, 1]]) for (let i = 0; i < 7; i++) air(cut.roof + dt + i * 0.0085, { source: white, freq: [[0, 3900 + i * 260], [0.007, 5200]], q: 1.6, level: [[0, 0.3 * g], [0.007, TINY]], to: near });
       air(cut.roof + 0.53, { source: white, freq: [[0, 480], [0.06, 1300], [0.5, 640]], q: 0.6, level: [[0, TINY], [0.035, 0.3], [0.14, 0.12], [0.5, 0.05], [0.72, TINY]], to: near });
-      click(1.02, 0.34, 1700);
+      click(1.02, 0.19, 1700);
       // (A throat and lips: three bands of it, closing as it runs out.)
       for (const [a, b, q, g] of [[620, 430, 5, 0.34], [1450, 1080, 6, 0.24], [2700, 2350, 5, 0.12]]) {
         air(cut.roof + 1.14, { freq: [[0, a], [0.3, (a + b) / 2], [0.9, b]], q, level: [[0, TINY], [0.07, g], [0.2, g * 0.6], [0.34, g * 0.75], [0.9, TINY]], to: near });
