@@ -55,17 +55,20 @@ test("the same corner at 30 and 120 frames a second, within 4 %", () => {
 const nav = createNav(unpackNav(Uint8Array.from(gunzipSync(readFileSync(new URL(`../public${navUrl.split("?")[0]}`, import.meta.url)))).buffer));
 nav.open(~0);
 
-test("on the city's own map, a corner thrown early or late is still taken clean", () => {
-  // (By a driver who holds the wheel hard over till the S4 is round.)
-  // East off the avenue at the bazaar, at 95: thrown this many metres before.
+/** East off the avenue at the bazaar at `kmh`, by a driver who holds the
+ *  wheel hard over till the S4 is round, thrown 20 to 40 m before: the throws
+ *  that hit nothing, each with how far over it came once out of the corner
+ *  (metres to its own side of the middle, at the least). */
+const thrown = (kmh) => {
   const clean = [];
   for (let early = 20; early <= 40; early++) {
     const vehicle = createVehicle(nav);
     const { car } = vehicle;
     vehicle.place(1.85, -124, Math.PI, 0);
-    vehicle.push(0, -95 / 3.6);
+    vehicle.push(0, -kmh / 3.6);
     let stage = 0;
     let knock = 0;
+    let own = Infinity;
     for (let n = 0; n < 360 && car.x < 40; n++) {
       if (!stage && car.z < -179 + early) stage = 1;
       if (stage === 1 && car.slip > 0.45) stage = 2;
@@ -75,10 +78,23 @@ test("on the city's own map, a corner thrown early or late is still taken clean"
       const steer = !stage ? 0 : stage < 3 ? -1 : car.slip > 0.16 ? 0 : Math.max(-1, Math.min(1, off * 3));
       vehicle.step(1 / 60, { throttle: 1, brake: 0, steer, hand: stage === 1 });
       knock = Math.max(knock, car.knock);
+      if (car.x > 14) own = Math.min(own, car.z + 179);
     }
-    if (knock < 1.5 && car.x >= 40) clean.push(early);
+    if (knock < 1.5 && car.x >= 40) clean.push({ early, own });
   }
-  assert.ok(clean.length >= 10, `clean from ${clean}`);
+  return clean;
+};
+
+test("on the city's own map, a corner thrown early or late is still taken clean", () => {
+  const clean = thrown(95);
+  assert.ok(clean.length >= 10, `clean from ${clean.map((q) => q.early)}`);
+});
+
+test("a fast one comes out on its own side of the street, and not among the cars coming the other way", () => {
+  for (const kmh of [95, 110, 130]) {
+    const own = thrown(kmh).filter((q) => q.own > 0);
+    assert.ok(own.length >= 12, `${kmh}: ${own.length} of 21`);
+  }
 });
 
 /** East off the avenue at the south junction with W held and the wheel alone,
