@@ -27,6 +27,20 @@ test("Capri comes once the driving has got going, stays, and goes", () => {
   assert.equal(mind.here, true, "and in the end for nothing");
 });
 
+test("they leave whoever is to be alone, and come back to them after", () => {
+  const mind = createMind();
+  run(mind, FIRST + 1, { ...DRIVING, alone: true });
+  assert.equal(mind.here, false);
+  run(mind, 1, DRIVING);
+  assert.equal(mind.here, true);
+  run(mind, 0.1, { ...DRIVING, alone: true });
+  assert.equal(mind.here, false);
+  run(mind, ANYWAY + 1, { ...DRIVING, alone: true, thrill: true });
+  assert.equal(mind.here, false);
+  run(mind, 1, DRIVING);
+  assert.equal(mind.here, true);
+});
+
 test("V calls them to stay, and sends them off for good", () => {
   const mind = createMind();
   mind.ask();
