@@ -219,7 +219,7 @@ const FRAG = /* glsl */ `
       float lit = step(0.05, dot(normalize(vN), normalize(vec3(-0.45, 0.75, 0.4))));
       lit = max(lit, step(0.5, uHit));
       col = mix(uShade[k], uLit[k], lit);
-      if (k != ${K.MARK}) col = max(col * mix(uAir[1], uAir[0], lit), uUnder * step(0.2, dot(normalize(vN), normalize(vec3(0.5, -0.75, 0.3)))));
+      if (k != ${K.MARK}) col = max(col * mix(uAir[1], uAir[0], lit), uUnder * step(0.42, dot(normalize(vN), normalize(vec3(0.5, -0.75, 0.3)))));
       if (uHit > 2.5) col = uLine;
       else if (uHit > 1.5) col = vec3(1.0);
     } else if (uHit > 2.5) col = vec3(1.0);
@@ -229,7 +229,7 @@ const FRAG = /* glsl */ `
 // The street's light is in their colours already. The Totentanz (its rooms.js
 // name) is red, and lit from under the floor.
 const STREET = { air: ["#ffffff", "#ffffff"], under: "#000000" };
-const LIGHTS = { totentanz: { air: ["#ff9c8c", "#d0404c"], under: "#b00e18" } };
+const LIGHTS = { totentanz: { air: ["#ff9c8c", "#d0404c"], under: "#9c0d18" } };
 const air = { value: STREET.air.map((c) => new THREE.Color(c)) };
 const under = { value: new THREE.Color(STREET.under) };
 let litAs = null;
