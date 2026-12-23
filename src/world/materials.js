@@ -848,7 +848,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // Now and then somebody standing at the window, against the
             // light (not in a shop that is shut).
             vec3 f = p + d * (mix(0.5, 1.2, fract(seed * 43.0)) / d.z);
-            col = mix(col, col * 0.05, person(f.xy, roomW * mix(0.2, 0.8, fract(seed * 53.0))) * step(fract(seed * 59.0), 0.3) * step(kind, 6.5));
+            if (fract(seed * 59.0) < 0.3 && kind < 6.5) {
+              vec4 who = person(f.xy, roomW * mix(0.2, 0.8, fract(seed * 53.0)), fract(seed * 97.0), 0.0, away * 0.35 + street * 0.6, away * 0.08 + street * 0.08, fine);
+              col = mix(col, who.rgb, who.a);
+            }
             col = mix(away, col, 1.0 - smoothstep(0.25, 0.6, px)) * power * 0.52;
             // What is on the glass itself, each shop's own, so that no lit
             // pane is bare whatever lies behind it and however the eye
