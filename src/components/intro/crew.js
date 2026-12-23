@@ -1,7 +1,6 @@
 // Everybody else, a beat each: Maine and Dorio, Rebecca, Kiwi and Pilar; then
-// three quarters of one for Faraday, Adam Smasher, Talia, and D with Capri
-// behind; and
-// D's eye is what the city comes in through.
+// three quarters of one for Faraday, Adam Smasher, Talia, and
+// D with Capri behind; and D's eye is what the city comes in through.
 //
 // One painting a person, cut out, over a flat ground of their own: what moves
 // is where they are put. They land too big, with their own colour smeared
