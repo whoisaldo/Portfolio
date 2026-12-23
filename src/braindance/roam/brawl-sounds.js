@@ -3,12 +3,13 @@
 // Made on the braindance's own bus (audio.js), so its mute and its volume have
 // it. Cloth and air for a swing, a dull knock with a slap on top for a hit, a
 // body and its boots for a fall, and one clean ring for a guard put up in time.
+// Past the Sandevistan's murmur (zip.js): the player's own hands are heard in it.
 export function createBrawlSounds(audio) {
-  const names = ["swing", "winds", "hit", "fall", "hurt", "block", "parry", "end"];
+  const names = ["swing", "winds", "swings", "hit", "fall", "last", "hurt", "floored", "heart", "block", "parry", "full", "end", "paid"];
   if (!audio) return Object.fromEntries([...names, "dispose"].map((n) => [n, () => {}]));
   const ac = audio.context;
   const out = ac.createGain();
-  out.connect(audio.city);
+  out.connect(audio.over);
   const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const d = noise.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -48,6 +49,8 @@ export function createBrawlSounds(audio) {
 
   return {
     swing: (heavy) => air("bandpass", near(heavy ? 420 : 700), heavy ? 1500 : 2100, heavy ? 0.26 : 0.14, heavy ? 0.2 : 0.12, { q: 1.4, rise: heavy ? 0.12 : 0.05 }),
+    // His, on its way: lower than the player's, and nearer the longer it goes.
+    swings: () => air("bandpass", 260, near(980), 0.13, 0.2, { q: 1.6, rise: 0.09 }),
     winds: () => air("bandpass", 300, 620, 0.32, 0.07, { q: 2, rise: 0.2 }),
     hit(heavy) {
       tone(near(heavy ? 128 : 170), heavy ? 40 : 70, heavy ? 0.26 : 0.13, heavy ? 0.6 : 0.36);
@@ -60,10 +63,34 @@ export function createBrawlSounds(audio) {
       air("lowpass", 900, 180, 0.28, 0.32, { after: 0.29 });
       air("lowpass", 1600, 300, 0.12, 0.16, { after: 0.44 });
     },
+    // The last of them: the same blow a long way down, and the air let out.
+    last() {
+      tone(74, 25, 0.95, 0.6);
+      air("lowpass", 1700, 90, 0.8, 0.3);
+      tone(148, 49, 0.5, 0.12, "triangle");
+    },
+    // In the player's own head: dull, and a ringing after it.
     hurt() {
       tone(near(118), 46, 0.24, 0.5);
       air("lowpass", 1100, 200, 0.16, 0.36);
-      tone(740, 700, 0.5, 0.035, "sine", 0.05);
+      tone(2960, 2900, 0.6, 0.03, "sine", 0.05);
+    },
+    floored() {
+      tone(96, 30, 0.5, 0.6);
+      air("lowpass", 900, 110, 0.4, 0.45);
+      tone(70, 32, 0.3, 0.45, "sine", 0.42); // the road
+      air("lowpass", 1400, 200, 0.16, 0.25, { after: 0.42 });
+      tone(2620, 2180, 1.6, 0.035, "sine", 0.1);
+    },
+    // Little left of him.
+    heart() {
+      tone(58, 40, 0.13, 0.3);
+      tone(52, 36, 0.15, 0.22, "sine", 0.2);
+    },
+    // All of the Sandevistan there again.
+    full() {
+      tone(1320, 1330, 0.09, 0.035, "triangle");
+      tone(1980, 1990, 0.16, 0.035, "triangle", 0.07);
     },
     block() {
       tone(near(210), 120, 0.09, 0.24, "triangle");
@@ -76,6 +103,10 @@ export function createBrawlSounds(audio) {
     },
     end(won) {
       (won ? [392, 523, 784] : [220, 175]).forEach((f, i) => tone(f, f * 0.995, 0.34, 0.1, "triangle", 0.1 + i * 0.12));
+    },
+    // Eddies, counted into a hand.
+    paid() {
+      for (let i = 0; i < 4; i++) tone(2350 + (i % 2) * 420, 2300 + (i % 2) * 420, 0.09, 0.05, "triangle", 0.5 + i * 0.07);
     },
     dispose() {
       out.disconnect();

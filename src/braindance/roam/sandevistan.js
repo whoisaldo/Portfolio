@@ -7,8 +7,10 @@
 //   the charge   what there is of it, when it may start, and how fast
 //                everything goes meanwhile (createCharge, plain sums).
 //   the green    the finished picture by its brightness alone, in six flat
-//                values, inside a hard-edged circle that runs out from the
-//                car over the whole frame, and back into it at the end.
+//                values (tones.js), inside a hard-edged circle that runs out
+//                from the car over the whole frame, and back into it at the
+//                end. In a fist fight it runs out from the player's own hands
+//                (`tint`), and nothing else here is drawn.
 //   the car      kept out of the green by a mask of its own: the S4's own
 //                parts drawn once more into a small target, white, with a
 //                dark line round them so that no green gets under its edge.
@@ -23,6 +25,7 @@ import { BlendFunction, Effect } from "postprocessing";
 import { silhouette } from "../../world/sandevistan.js";
 import { COVERED } from "./picture.js";
 import { CALM_COPIES, COPIES, createFan, createShards } from "./fan.js";
+import { TONED, paint, tone } from "./tones.js";
 
 export const LASTS = 4; // seconds of it in a full charge
 export const REFILL = 10; // seconds it takes to fill
@@ -104,36 +107,25 @@ export function createCharge({ reduced = false } = {}) {
   return s;
 }
 
-// The six values, dark to light, as they are on screen, and where the
-// picture's brightness (0..1, as the eye has it) goes from each to the next.
-export const GREENS = ["#010a02", "#04330f", "#0a6b32", "#1fcf6a", "#1ff3a8", "#7dffd8"];
-const STEPS = [0.2, 0.36, 0.52, 0.7, 0.9];
-
 const FRAG = /* glsl */ `
   uniform float uOn;
-  uniform vec2 uFrom;
-  uniform float uReach;
-  uniform float uFade;
-  uniform vec3 uGreens[${GREENS.length}];
-  uniform float uSteps[${STEPS.length}];
+  ${TONED}
   uniform sampler2D uMask;
   uniform sampler2D uFan;
   uniform float uDrawn;
-  float bright(vec3 c) { return pow(clamp(dot(min(c, 2.0), vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 1.0 / 2.2); }
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
     vec3 col = inputColor.rgb;
     if (uOn > 0.0) {
-      float in_ = (uReach - length((uv - uFrom) * vec2(aspect, 1.0))) * resolution.y;
-      float l = bright(texture2D(inputBuffer, uv).rgb);
-      vec3 green = uGreens[0];
-      for (int i = 0; i < ${STEPS.length}; i++) green = mix(green, uGreens[i + 1], smoothstep(uSteps[i] - 0.012, uSteps[i] + 0.012, l));
-      col = mix(col, green, clamp(in_ + 0.5, 0.0, 1.0) * uFade);
+      float in_ = within(uv, resolution);
+      col = mix(col, toned(bright(texture2D(inputBuffer, uv).rgb)), clamp(in_ + 0.5, 0.0, 1.0) * uFade);
       float s = resolution.y / 900.0;
       if (uDrawn > 0.0) {
         vec4 fan = texture2D(uFan, uv) * clamp(in_ + 0.5, 0.0, 1.0) * uFade;
         col = col * (1.0 - fan.a) + fan.rgb;
-        // Its front: a hard bright band, and a dark line ahead of it.
-        if (in_ > -5.0 * s && in_ < 13.0 * s) col = in_ < 0.0 ? uGreens[0] : uGreens[5];
+      }
+      // Its front: a hard bright band, and a dark line ahead of it.
+      if (in_ > -5.0 * s && in_ < 13.0 * s) col = in_ < 0.0 ? uGreens[0] : uGreens[5];
+      if (uDrawn > 0.0) {
         // The S4, as it is and a little brighter, in one dark line.
         float car = texture2D(uMask, uv).r;
         float near = car;
@@ -153,16 +145,12 @@ const FRAG = /* glsl */ `
 `;
 
 class SandevistanEffect extends Effect {
-  constructor(reduced) {
+  constructor() {
     super("Sandevistan", FRAG, {
       blendFunction: BlendFunction.NORMAL,
       uniforms: new Map([
         ["uOn", new THREE.Uniform(0)],
-        ["uFrom", new THREE.Uniform(new THREE.Vector2(0.5, 0.4))],
-        ["uReach", new THREE.Uniform(reduced ? 9 : 0)],
-        ["uFade", new THREE.Uniform(1)],
-        ["uGreens", new THREE.Uniform(GREENS.map((c) => new THREE.Color(c)))],
-        ["uSteps", new THREE.Uniform(STEPS)],
+        ...["uFrom", "uReach", "uFade", "uGreens", "uSteps"].map((name) => [name, tone[name]]),
         ["uMask", new THREE.Uniform(null)],
         ["uFan", new THREE.Uniform(null)],
         ["uDrawn", new THREE.Uniform(0)],
@@ -186,7 +174,7 @@ class SandevistanEffect extends Effect {
 }
 
 export function createSandevistan({ reduced = false } = {}) {
-  const effect = new SandevistanEffect(reduced);
+  const effect = new SandevistanEffect();
   const u = (name) => effect.uniforms.get(name);
   const charge = createCharge({ reduced });
   const copies = reduced ? CALM_COPIES : COPIES;
@@ -242,6 +230,7 @@ export function createSandevistan({ reduced = false } = {}) {
   const look = new THREE.Vector3();
   const where = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
   let step = 0;
+  let hands = 0; // how far a fight's is over the frame
 
   // The S4's solid parts and its glass, whichever of its bodies is drawn.
   const parts = () => {
@@ -281,12 +270,18 @@ export function createSandevistan({ reduced = false } = {}) {
   effect.before = (renderer) => {
     const { k } = charge;
     const live = Boolean(camera && car && effect.size && effect.depth) && (k > 0 || fan?.trail.count > 0);
-    u("uOn").value = live ? 1 : 0;
+    u("uOn").value = live || hands > 0 ? 1 : 0;
     u("uDrawn").value = live ? 1 : 0;
+    if (reduced) {
+      u("uFade").value = Math.max(k, hands);
+      u("uReach").value = u("uOn").value ? 9 : -1;
+    } else if (!live) {
+      u("uFrom").value.set(0.5, 0.36);
+      u("uReach").value = hands > 0 ? Math.hypot(0.5 * (camera?.aspect ?? 1), 0.64) * hands + 0.03 : -1;
+    }
     if (!live) return;
     camera.updateMatrixWorld();
-    if (reduced) u("uFade").value = k;
-    else {
+    if (!reduced) {
       // From the middle of the car, to the furthest corner of the frame.
       point.setFromMatrixPosition(car.matrixWorld);
       point.y += 0.7;
@@ -357,11 +352,19 @@ export function createSandevistan({ reduced = false } = {}) {
       car.matrixWorld.decompose(where.p, where.q, where.s);
       if (dt > 0) fan?.trail.frame(dt, where.p, where.q);
       // The rain hangs in short bright dashes.
-      if (rain) rain.value = 1 + 5 * smooth(charge.k);
+      if (rain) rain.value = 1 + 5 * smooth(Math.max(charge.k, tone.uAll.value ? 0 : hands));
+    },
+    /** On foot, in a fight (brawl.js): how far over the frame it is, 0..1, and
+     *  in which paint. */
+    tint(k, name = "slow") {
+      if (!k && !hands) return;
+      hands = k;
+      paint(k ? name : "slow");
     },
     /** The car has been set down somewhere else, or put away. */
     clear() {
       charge.clear();
+      this.tint(0);
       fan?.trail.clear();
       if (rain) rain.value = 1;
     },

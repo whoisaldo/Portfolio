@@ -15,6 +15,8 @@
 // has its colours as they are given and tests itself against the city's depth.
 import * as THREE from "three";
 import { COVERED } from "../braindance/roam/picture.js";
+import { TONED, tone } from "../braindance/roam/tones.js";
+import { SLOWED, STRIDE } from "../braindance/roam/brawl-rules.js";
 
 const INK = "#0b0d24";
 /** Joint: where it turns, and what it hangs from. */
@@ -149,27 +151,38 @@ const GUARDS = { chest: [0.14, -0.4, 0], head: [0.02, 0.36, 0], armL: [-1.0, 0, 
 export const POSES = {
   guard: GUARDS,
   wind: { ...GUARDS, chest: [-0.06, -0.95, 0], head: [0.05, 0.85, 0], armR: [0.75, 0, -0.75], foreR: [-1.75, 0, 0], armL: [-1.15, 0, 0.3], legR: [0.42, 0, -0.1], shinR: [0.5, 0, 0] },
-  swing: { ...GUARDS, chest: [0.32, 0.75, 0], head: [-0.05, -0.6, 0], armR: [-1.62, 0.25, 0], foreR: [-0.08, 0, 0], armL: [-0.5, 0, 0.35], legL: [-0.75, 0, 0.05], shinL: [0.7, 0, 0], legR: [0.55, 0, 0], shinR: [0.15, 0, 0] },
+  // (His knuckles where the eye of whoever he hits is.)
+  swing: { ...GUARDS, chest: [0.32, 0.6, 0], head: [-0.05, -0.45, 0], armR: [-2.05, 0.3, -0.2], foreR: [-0.08, 0, 0], armL: [-0.5, 0, 0.35], legL: [-0.75, 0, 0.05], shinL: [0.7, 0, 0], legR: [0.55, 0, 0], shinR: [0.15, 0, 0] },
   stagger: { chest: [-0.42, 0.35, 0.12], head: [-0.5, 0.3, 0.1], armL: [-0.55, 0, 0.9], foreL: [-0.6, 0, 0], armR: [-0.35, 0, -0.95], foreR: [-0.7, 0, 0], legL: [-0.55, 0, 0.1], shinL: [0.35, 0, 0], legR: [0.35, 0, -0.1], shinR: [0.6, 0, 0] },
   stunned: { chest: [0.42, 0, 0], head: [0.45, 0, 0.25], armL: [-0.25, 0, 0.12], foreL: [-0.25, 0, 0], armR: [-0.3, 0, -0.12], foreR: [-0.2, 0, 0], legL: [-0.35, 0, 0.1], shinL: [0.65, 0, 0], legR: [-0.1, 0, -0.1], shinR: [0.5, 0, 0] },
   down: { chest: [0.06, 0.25, 0.1], head: [0.25, 0.7, 0], armL: [-0.35, 0, 1.45], foreL: [-0.5, 0, 0], armR: [-2.4, 0, -0.7], foreR: [-0.7, 0, 0], legL: [-0.75, 0, 0.2], shinL: [1.25, 0, 0], legR: [-0.06, 0, -0.22], shinR: [0.12, 0, 0] },
 };
 
+/** How far a leg is ahead, -1..1, at a part of two steps: back at one pace, as
+ *  the ground goes, and so his feet do not slide; and forward. */
+const swung = (t) => 1 - Math.abs(((t % 1) + 1) % 1 - 0.5) * 4;
 /** How a fighter (brawl-rules.js) stands now: his angles, how far he has gone
  *  over on his back (0..1), and how low he is. */
 export function poseOf(f, clock = 0) {
   if (f.state === "down") return { turns: POSES.down, over: Math.min(1, f.t / 0.42) ** 1.6, sink: 0 };
+  if (f.state === "rise") return { turns: f.t < 0.3 ? POSES.stunned : POSES.guard, over: 0.8 * (1 - Math.min(1, f.t / 0.5)) ** 1.4, sink: 0.07 };
   const turns = Object.fromEntries(Object.entries(POSES[f.state] ?? POSES.guard).map(([k, v]) => [k, [...v]]));
   if (f.state === "stunned") {
     turns.chest[2] += 0.16 * Math.sin(clock * 5);
     turns.head[2] += 0.3 * Math.sin(clock * 5 + 0.9);
   } else if (f.moving > 0) {
-    const s = Math.sin(clock * (f.moving > 1.5 ? 9 : 6) + f.n);
-    turns.legL[0] += 0.34 * s;
-    turns.legR[0] -= 0.34 * s;
-    turns.shinL[0] += 0.22 * Math.max(0, -s);
-    turns.shinR[0] += 0.22 * Math.max(0, s);
-  } else if (!POSES[f.state] || f.state === "guard") turns.chest[0] += 0.03 * Math.sin(clock * 4 + f.n * 1.7);
+    // (A leg is 0.94 m: this far over is a quarter of the ground two steps
+    // cover. The way he goes, which need not be the way he faces.)
+    const a = (f.moving > 1.5 ? STRIDE.walk : STRIDE.shuffle) / 4 / 0.94;
+    const [ahead, aside] = [Math.cos(f.toward) * a, Math.sin(f.toward) * a];
+    for (const [leg, shin, t] of [["legL", "shinL", f.step], ["legR", "shinR", f.step + 0.5]]) {
+      const u = swung(t);
+      turns[leg][0] -= ahead * u;
+      turns[leg][2] += aside * u;
+      // (The one on its way forward is off the ground.)
+      if (((t % 1) + 1) % 1 < 0.5) turns[shin][0] += 0.5 * (1 - u * u);
+    }
+  } else if (!POSES[f.state] || f.state === "guard") turns.chest[0] += 0.03 * Math.sin(clock * (3.4 + 0.5 * f.n) + f.n * 1.7);
   if (f.state === "stagger" && f.side < 0) for (const k of ["chest", "head"]) [turns[k][1], turns[k][2]] = [-turns[k][1], -turns[k][2]];
   return { turns, over: 0, sink: f.state === "stunned" ? 0.07 : 0.045 };
 }
@@ -200,6 +213,8 @@ const VERT = /* glsl */ `
   }`;
 const FRAG = /* glsl */ `
   ${COVERED}
+  ${TONED}
+  uniform float uAll;
   uniform vec3 uLit[${KINDS.length}];
   uniform vec3 uShade[${KINDS.length}];
   uniform vec3 uLine;
@@ -223,6 +238,9 @@ const FRAG = /* glsl */ `
       if (uHit > 2.5) col = uLine;
       else if (uHit > 1.5) col = vec3(1.0);
     } else if (uHit > 2.5) col = vec3(1.0);
+    // The Sandevistan's green has them as it has the street, and a value up,
+    // so that they stand clear of it. The hands before the eye keep their own.
+    if (uReach > 0.0 && uHit < 1.5 && (uNear < 0.5 || uAll > 0.5) && within(gl_FragCoord.xy / uSize, uSize) > 0.0) col = mix(col, uInk > 0.0 ? uGreens[0] : toned(bright(col) * 0.86 + 0.16), uFade);
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -254,6 +272,7 @@ export function painted(geometry, colours, picture, { near = false, order = 3, i
     uHit: { value: 0 },
     uAir: air,
     uUnder: under,
+    ...tone,
   };
   const make = (line) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ name: line ? "brawl_line" : "brawl", uniforms: { ...both, uInk: { value: line ? ink : 0 } }, vertexShader: VERT, fragmentShader: FRAG, blending: THREE.NoBlending, side: line ? THREE.BackSide : THREE.FrontSide }));
@@ -286,21 +305,25 @@ export function painted(geometry, colours, picture, { near = false, order = 3, i
 
 const turn = new THREE.Matrix4();
 const euler = new THREE.Euler();
-/** Every joint's matrix for `turns`, eased from the ones before by `k`. */
-function pose(parts, now, turns, k) {
+const LEGS = new Set(["legL", "shinL", "legR", "shinR"]);
+/** Every joint's matrix for `turns`, eased from the ones before by `k`; the
+ *  legs of somebody `walking` are where the ground has them. */
+function pose(parts, now, turns, k, walking = false) {
   NAMES.forEach((name, i) => {
     const [[x, y, z], from] = JOINTS[name];
     const to = turns[name] ?? [0, 0, 0];
     const at = (now[name] ??= [...to]);
-    for (let a = 0; a < 3; a++) at[a] += (to[a] - at[a]) * k;
+    const e = walking && LEGS.has(name) ? 1 : k;
+    for (let a = 0; a < 3; a++) at[a] += (to[a] - at[a]) * e;
     parts[i].makeTranslation(x, y, z).multiply(turn.makeRotationFromEuler(euler.set(...at))).multiply(turn.makeTranslation(-x, -y, -z));
     if (from) parts[i].premultiply(parts[PART[from]]);
   });
 }
 
 /** Up to four of them. What a cast's `make` gives brawl.js: `show(n)` how many
- *  there are, `pose(f, clock, snap)` one of them on a new drawing, `place(f)`
- *  every frame, `hide()`, `dispose()`. */
+ *  there are, `pose(f, clock, snap, slow)` one of them on a new drawing (`slow`:
+ *  the player is out of his time), `place(f)` every frame, `hide()`,
+ *  `dispose()`. */
 export const createRoadworks = (picture, options) => createTroupe(picture, CREW, fighterModel, options);
 
 /** Anybody else's (world/brawlers-cast.js): `crew` is each of them in turn, a
@@ -326,18 +349,19 @@ export function createTroupe(picture, crew, model, { reduced = false } = {}) {
         a.now = {};
       });
     },
-    pose(f, clock, snap = false) {
+    pose(f, clock, snap = false, slow = false) {
       const a = all[f.n % all.length];
       const { turns, over, sink } = poseOf(f, clock);
       // (A blow and a fall are there on the drawing they begin on.)
-      pose(a.drawn.parts, a.now, turns, snap || ["swing", "stagger", "down"].includes(f.state) ? 0.85 : 0.5);
+      const k = snap || ["swing", "stagger", "down"].includes(f.state) ? 0.85 : 0.5;
+      pose(a.drawn.parts, a.now, turns, slow ? 1 - (1 - k) ** SLOWED : k, f.moving > 0);
       a.over = over;
       a.sink = sink;
       // Struck, he is lit through for a drawing; by the heavy one he is white
       // for one and ink for the next. (He is, and not the picture: nothing in
       // free roam lights the whole of it up.)
-      const struck = (f.state === "stagger" || f.state === "down") && f.t < 0.17;
-      a.drawn.hit.value = !struck || reduced ? 0 : f.heavy ? (f.t < 0.08 ? 2 : 3) : f.t < 0.08 ? 1 : 0;
+      const struck = (f.state === "stagger" || f.state === "down") && f.lit < 0.17;
+      a.drawn.hit.value = !struck || reduced ? 0 : f.heavy ? (f.lit < 0.08 ? 2 : 3) : f.lit < 0.08 ? 1 : 0;
     },
     place(f) {
       const a = all[f.n % all.length];
@@ -382,6 +406,7 @@ export const HANDS = { COAT: ["#e9e4f4", "#8d88b8"], TRIM: ["#ff4d5e", "#8c2440"
 // Each hand as the eye has it: the knuckles, and the elbow they come from; to
 // the left, up and ahead, metres.
 const HOLDS = {
+  away: [[0.26, -0.75, 0.36, 0.4, -1.1, 0.1], [-0.27, -0.75, 0.34, -0.41, -1.1, 0.1]],
   rest: [[0.19, -0.19, 0.5, 0.36, -0.52, 0.22], [-0.2, -0.21, 0.47, -0.37, -0.52, 0.2]],
   guard: [[0.1, -0.07, 0.42, 0.24, -0.46, 0.33], [-0.11, -0.09, 0.4, -0.25, -0.47, 0.31]],
   left: [[0.0, -0.055, 0.92, 0.23, -0.34, 0.58], [-0.2, -0.17, 0.42, -0.34, -0.5, 0.22]],
@@ -390,6 +415,7 @@ const HOLDS = {
   heavy: [[0.2, -0.2, 0.4, 0.34, -0.52, 0.2], [0.05, -0.03, 1.0, -0.26, -0.27, 0.66]],
 };
 
+const thrown = (hold) => hold[2] > 0.9; // the hand of the two that is
 export function createFists(picture) {
   const drawn = painted(fistModel(), HANDS, picture, { near: true, order: 6, ink: 2.8 });
   picture.over.add(...drawn.meshes);
@@ -398,15 +424,21 @@ export function createFists(picture) {
   const eye = new THREE.Matrix4();
   const up = new THREE.Vector3(0, 1, 0);
   const flip = new THREE.Matrix4().makeRotationY(Math.PI);
+  let back = 0; // metres they have been knocked in, and down
   const [along, across, over, at] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   return {
     show: drawn.show,
+    /** Something landed on them. */
+    knock(k) {
+      back = k;
+    },
     /** `you` of the rules, and the eye. Eased at the frame's own rate: they
      *  are too near to jump. */
+    /** (`you` null: it is over, and they come down out of the picture.) */
     frame(dt, you, lens, { sway = 0, blows }) {
-      let hold = you.guard ? HOLDS.guard : HOLDS.rest;
-      let rate = 16;
-      if (you.punch >= 0) {
+      let hold = !you ? HOLDS.away : you.guard ? HOLDS.guard : HOLDS.rest;
+      let rate = you ? 16 : 9;
+      if (you?.punch >= 0) {
         const { name, lands, long } = blows[you.punch];
         if (name === "heavy" && you.t < lands * 0.55) hold = HOLDS.cocked;
         else if (you.t < lands + (long - lands) * 0.35) {
@@ -414,12 +446,15 @@ export function createFists(picture) {
           rate = 42;
         }
       }
-      if (you.down >= 0) hold = HOLDS.guard;
+      if (you?.down >= 0) hold = HOLDS.guard;
       const k = 1 - Math.exp(-dt * rate);
-      hold.forEach((h, i) => h.forEach((v, a) => (now[i][a] += (v - now[i][a]) * k)));
+      // (As far out as whoever it is for, so that it is him it lands on.)
+      const out = rate === 42 && you?.far ? Math.min(0.5, Math.max(-0.1, you.far - 1.12)) : 0;
+      back *= Math.exp(-dt * 12);
+      hold.forEach((h, i) => h.forEach((v, a) => (now[i][a] += (v + (a % 3 === 2 && thrown(h) ? out : 0) - now[i][a]) * k)));
       now.forEach(([x, y, z, ex, ey, ez], i) => {
         const bob = 0.01 * Math.sin(sway * 3.4 + i * Math.PI);
-        at.set(x, y + bob, z);
+        at.set(x, y + bob - back * 0.5, z - back);
         along.set(x - ex, y - ey, z - ez).normalize();
         // The back of the hand up, and turned a little outward.
         over.set(i ? -0.35 : 0.35, 1, -0.25).addScaledVector(along, -over.dot(along)).normalize();
@@ -436,6 +471,7 @@ export function createFists(picture) {
 // ---- a blow that lands -----------------------------------------------------------
 /** A hard star where it landed, two drawings of it, and never larger than a
  *  head and shoulders: a hit is seen and does not light the picture up. */
+const STAR = ["#ff8a1e", "#fff6d8"];
 export function createStar(picture) {
   const POINTS = 11;
   const geometry = new THREE.BufferGeometry();
@@ -446,7 +482,7 @@ export function createStar(picture) {
   geometry.setAttribute("tone", new THREE.BufferAttribute(tone, 1));
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     name: "brawl_star", side: THREE.DoubleSide, depthTest: false, blending: THREE.NoBlending,
-    uniforms: { uEdge: { value: new THREE.Color("#ff8a1e") }, uCore: { value: new THREE.Color("#fff6d8") } },
+    uniforms: { uEdge: { value: new THREE.Color(STAR[0]) }, uCore: { value: new THREE.Color(STAR[1]) } },
     vertexShader: "attribute float tone; varying float vTone; void main() { vTone = tone; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }",
     fragmentShader: "uniform vec3 uEdge; uniform vec3 uCore; varying float vTone; void main() { gl_FragColor = vec4(vTone > 0.5 ? uCore : uEdge, 1.0); }",
   }));
@@ -478,7 +514,10 @@ export function createStar(picture) {
   const up = new THREE.Vector3(0, 1, 0);
   const where = new THREE.Vector3();
   return {
-    burst(x, y, z, size = 1) {
+    /** `colours`: its edge, and its middle. */
+    burst(x, y, z, size = 1, [edge, core] = STAR) {
+      mesh.material.uniforms.uEdge.value.set(edge);
+      mesh.material.uniforms.uCore.value.set(core);
       where.set(x, y, z);
       big = size;
       left = 2;

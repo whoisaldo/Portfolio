@@ -2,7 +2,7 @@
 // on an open floor.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BLOW, GUARDED, HEALTH, JUST, LYING, PUNCHES, SLOWED, WIND, createFight } from "../src/braindance/roam/brawl-rules.js";
+import { BLOW, GUARDED, HEALTH, JUST, LYING, PUNCHES, SLOWED, STRIDE, WIND, createFight, purse } from "../src/braindance/roam/brawl-rules.js";
 
 const dice = (seed = 7) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const fight = (count, more = {}) => createFight({ spots: Array.from({ length: count }, (_, n) => [Math.sin(n * 1.6) * 2.2, 0, Math.cos(n * 1.6) * 2.2]), random: dice(), ...more });
@@ -108,8 +108,51 @@ test("Shift slows them and not the player, and runs out", () => {
     return 9 - o.foes[0].z;
   };
   assert.ok(Math.abs(far(true) / far(false) - SLOWED) < 0.05);
-  run(g, 6, () => void g.slow(true));
-  assert.ok(g.you.charge < 0.2);
+  let on = 0;
+  run(g, 9, () => {
+    g.slow(true);
+    on += g.you.slow ? 1 / 60 : 0;
+  });
+  assert.ok(on > 2.5 && on < 3.3, `${on} s of it, and not again while it is held`);
+  g.slow(false);
+  g.slow(true);
+  assert.ok(g.you.slow, "let go, it starts again");
+});
+
+test("however fast Shift is tapped, the picture does not go with it three times a second", () => {
+  const g = fight(1);
+  let turns = 0;
+  let was = false;
+  run(g, 4, (t) => {
+    g.slow(Math.floor(t * 20) % 2 === 0);
+    if (g.you.slow !== was) turns++;
+    was = g.you.slow;
+  });
+  assert.ok(turns >= 4 && turns <= 10, `${turns} times on or off in 4 s`);
+});
+
+test("nobody swings from behind him while there is a way round", () => {
+  const g = fight(4);
+  let from = 0;
+  run(g, 25, () => {
+    g.you.hp = HEALTH;
+    for (const f of g.foes) if (f.state === "wind" && f.t < 0.02) from = Math.max(from, Math.abs(Math.atan2(f.x, f.z)));
+  });
+  assert.ok(from > 0 && from < 1.1, `${from} radians off where he looks`);
+});
+
+test("his feet go as far as the ground does", async () => {
+  const { poseOf } = await import("../src/world/brawlers.js");
+  for (const [pace, stride] of [[2.5, STRIDE.walk], [0.8, STRIDE.shuffle]]) {
+    const leg = (step) => poseOf({ state: "come", n: 0, moving: pace, toward: 0, step }).turns.legL[0];
+    // On the ground, a leg of 0.94 m going back.
+    const back = (leg(0.9) - leg(0.6)) * 0.94;
+    assert.ok(Math.abs(back - 0.3 * stride) < 0.01, `${back} of ${0.3 * stride} m`);
+  }
+});
+
+test("a fight pays as a chain on the road does, and half for each time he was down", () => {
+  assert.deepEqual([purse(50, 1), purse(50, 3), purse(50, 4), purse(50, 3, 1), purse(50, 3, 2), purse(0, 4)], [50, 300, 500, 150, 80, 0]);
 });
 
 test("put down, the player gets up and all of them are back on their feet", () => {
@@ -133,7 +176,7 @@ test("they are put down one after another, stay down, and then it is won", () =>
     g.punch();
     return at(up, up.x * 0.45, up.z * 0.45);
   });
-  assert.equal(seen.filter((e) => e.what === "fall").length, 3);
+  assert.deepEqual(seen.filter((e) => e.what === "fall").map((e) => e.last), [false, false, true]);
   assert.equal(seen.at(-1).what, "won");
   assert.ok(g.done && g.foes.every((f) => f.state === "down"));
 });
@@ -146,6 +189,7 @@ test("nobody stands where there is no floor, inside another, or in the player", 
     g.you.hp = HEALTH;
     if (t % 0.5 < 0.02) g.punch();
     for (const f of g.foes) {
+      for (const o of g.foes) if (o !== f && o.state !== "down" && f.state !== "down") assert.ok(Math.hypot(f.x - o.x, f.z - o.z) > 0.4, "in another");
       assert.ok(!Number.isNaN(inside(f.x, f.z)), `out at ${f.x}, ${f.z}`);
       assert.ok(Math.hypot(f.x, f.z) > 0.4, "in the player");
     }
@@ -170,7 +214,9 @@ test("what the story asks of it: start, on, result, stop, and word of each", asy
   const room = { fits: (x, z) => Math.abs(x) < 4 && Math.abs(z) < 4, floor: () => -2 };
   const nowhere = { fits: () => false, floor: () => NaN };
   const walker = { w: { x: 0, y: -2, z: 0, yaw: 0, walked: 0 } };
-  const brawl = createBrawl({ nav: nowhere, feet: () => walker, picture, shouts: { say() {} } });
+  const due = [];
+  const tints = [];
+  const brawl = createBrawl({ nav: nowhere, feet: () => walker, picture, shouts: { say() {} }, won: (it) => due.push(it), tint: (k, name) => k && tints.push(name) });
   const heard = [];
   const off = on("brawl", (e) => heard.push(`${e.state} ${e.who}`));
   assert.equal(brawl.start({ who: "nobody cast", count: 1 }), false);
@@ -185,10 +231,22 @@ test("what the story asks of it: start, on, result, stop, and word of each", asy
     if (up[0]) Object.assign(walker.w, { x: up[0].x * 0.4, z: up[0].z * 0.4, yaw: Math.atan2(up[0].x, up[0].z) });
     brawl.fight.you.hp = 100;
     brawl.fight.punch();
-    brawl.frame(1 / 60, pose);
+    brawl.frame(brawl.pace(1 / 60, { x: walker.w.x, z: walker.w.z, heading: walker.w.yaw }) / 60, pose);
   }
   assert.deepEqual([brawl.on, brawl.result], [false, "won"]);
-  assert.ok(picture.over.children.every((m) => !m.visible), "nothing of it is left up");
+  assert.deepEqual([due.length, due[0].pay, due[0].count], [1, 300, 3], "it pays, once");
+  assert.ok(tints.includes("last"), "the last blow is seen to be the last");
+  // They lie there with the player by, and are gone once he has left them.
+  const up = () => picture.over.children.some((m) => m.visible);
+  for (let i = 0; i < 60; i++) {
+    brawl.pace(1 / 60, { x: 0, z: 0, heading: 0 });
+    brawl.frame(1 / 60, pose);
+  }
+  assert.ok(up() && brawl.shown, "they are still there");
+  brawl.stop();
+  assert.ok(up(), "and stop() is not to put them away");
+  brawl.pace(1 / 60, { x: 0, z: 30, heading: 0 });
+  assert.ok(!up() && !brawl.shown, "nothing of it is left up");
   brawl.start({ who: "roadworks", count: 1, at: [0, 2], y: -2, ground: room });
   brawl.stop();
   assert.equal(brawl.on, false);

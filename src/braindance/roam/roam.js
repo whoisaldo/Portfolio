@@ -218,7 +218,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const sparks = createSparks(picture);
   const shouts = createShouts(picture);
   // Fists, on foot (B).
-  const brawl = createBrawl({ nav: underfoot, feet: () => feet, picture, shouts, smoke, audio, reduced });
+  const brawl = createBrawl({ nav: underfoot, feet: () => feet, picture, shouts, smoke, audio, reduced, tint: sandevistan.tint, hush: (on) => zip.set(on), won: (it) => gigs.fought(it, () => !story.on && brawl.ask()) });
   // Things in the street to put a hand to (E).
   const hands = createTouch({ things: () => parts.crowd?.things, feet: () => feet, picture, audio, reduced });
   // Capri, who rides along (V).
@@ -818,8 +818,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         zip.set(said === "on");
         chase.aside(said === "on", car);
       }
-      moving = step * charge.car;
-      worldly = step * charge.world;
+      const fists = brawl.pace(bd.mode === "photo" || bd.atlas ? 0 : dt, { x: player.x, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading });
+      moving = step * charge.car * fists;
+      worldly = step * charge.world * fists * brawl.world;
       return worldly;
     },
     /** The Sandevistan's charge, 0 to 1, for the bar. */
@@ -884,7 +885,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     leave() {
       on = false;
       rooms.away();
-      brawl.stop();
+      brawl.clear();
       hands.stop();
       parts.crowd?.watch?.();
       roof.stop();
@@ -1031,7 +1032,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : story.talking ? 0 : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
       if (call && called > call.ends) toggleRoof();
       const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, inside: Boolean(rooms.now), find: !gigs.busy && !rooms.now, only: story.only, lead: gigs.led, cuts: !reduced && !bikers.on, still });
-      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active && !bd.use && !bd.near && !bd.dark && story.offers && !rooms.now, open: !roof.on && !bd.use && !bd.near && !rooms.now, without: story.gone });
+      if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active && !brawl.on && !bd.use && !bd.near && !bd.dark && story.offers && !rooms.now, open: !roof.on && !brawl.on && !bd.use && !bd.near && !rooms.now, without: story.gone, fights: brawl.on });
       story.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), fast: sandevistan.charge.on, up: roof.on && roof.theirs, cut: bd.roof === "talk", busy: (roof.on && bd.roof !== "talk") || overhead.on || Boolean(call) || rooms.going || rooms.says, room: rooms.now?.id ?? null });
       rooms.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !brawl.on && !gigs.busy && !bd.use && !bd.said && !still, slow: keys.has("ShiftLeft") || keys.has("ShiftRight") || pushed.run }, story.wants, heavy.hands);
       if (heavy.hands && !rooms.now?.heavy) heavy.stop(true);

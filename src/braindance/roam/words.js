@@ -80,6 +80,14 @@ export const MOON = { of: "Moon ticket", long: "Lucy's ticket to the Moon is", f
 /** The gigs (jobs.js, hud/Gig.jsx). */
 export const GIG = { take: "Take it", later: "Not now", again: "Again", leave: "Leave it", best: "New best", gate: "Gate", eye: "Eyes", tap: "Tapped", screens: "Screens", cars: "Cars", soft: "Too gentle", up: "Up", knock: "knock", knocks: "knocks", toGo: "to go", shaken: "Shaken" };
 
+/** A fist fight (brawl.js, hud/Brawl.jsx): what each hand does, by [key, the
+ *  controller's, what]; and how it goes. */
+export const BRAWL = {
+  keys: [["Click", "RT", "Punch, three in a row"], ["Right button", "LT", "Guard, just in time stuns"], ["Shift", "LB", "Slow them down"]],
+  one: "On your own feet", more: (n) => `${n} of them`,
+  down: "Down", won: "Out cold", men: (n) => (n === 1 ? "one down" : `${n} down`),
+};
+
 /** What the streets pay for (street.js, hud/Street.jsx). */
 export const STREET = { close: "Close", slide: "Sideways", shove: "Slung out", lift: "Two wheels", cracked: "Cracked", past: "Your best", paid: "Paid", lost: "Lost it", record: "Best pot" };
 
@@ -120,6 +128,7 @@ export const ROAM_CONTROLS = [
   { of: "foot", keys: ["Shift"], what: "Run; in a fight, slow it all down" },
   { of: "foot", keys: ["E"], what: "Doors, people, what they say next" },
   { of: "foot", keys: ["F"], what: "Back into the car" },
+  { of: "foot", keys: ["B"], what: "Pick a fight" },
   { of: "foot", keys: ["Click"], what: "Punch; the right button guards" },
   { of: "city", keys: ["Esc"], what: "This menu" },
   { of: "city", keys: ["Tab"], what: "The map, and who is on it" },
@@ -138,11 +147,11 @@ export const PAD_CONTROLS = [
   { keys: ["RT", "LT"], what: "Drive, brake; punch, guard" },
   { keys: ["LS", "RS"], what: "Steer or walk, look" },
   { keys: ["A"], what: "Handbrake" },
-  { keys: ["LB"], what: "Sandevistan; run, on foot" },
+  { keys: ["LB"], what: "Sandevistan; run, on foot; in a fight, slow it" },
   { keys: ["X"], what: "Doors, people, what they say next" },
   { keys: ["B"], what: "Out of the car, or in" },
   { keys: ["Y"], what: "Back onto the road" },
-  { keys: ["↑", "↓"], what: "Camera, the roof" },
+  { keys: ["↑", "↓"], what: "Camera, or on foot a fight; the roof" },
   { keys: ["View", "Menu"], what: "The map, the play menu" },
 ];
 export const CONTROLS_OF = { wheel: "At the wheel", foot: "On foot", city: "Anywhere", pad: "Controller" };

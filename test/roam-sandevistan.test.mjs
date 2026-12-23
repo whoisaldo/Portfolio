@@ -5,7 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { AFTER_IMPACT, BACK, CAR, GREENS, LASTS, OUT, REFILL, WORLD, createCharge } from "../src/braindance/roam/sandevistan.js";
+import { AFTER_IMPACT, BACK, CAR, LASTS, OUT, REFILL, WORLD, createCharge } from "../src/braindance/roam/sandevistan.js";
+import { GREENS } from "../src/braindance/roam/tones.js";
 import { CALM_COPIES, COLOURS, COPIES, RUN_IN, SPACING, colourOf, createTrail } from "../src/braindance/roam/fan.js";
 import { createChase } from "../src/braindance/roam/chase.js";
 import { VERTEBRAE, spineLit } from "../src/braindance/roam/dash.js";

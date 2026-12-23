@@ -55,11 +55,12 @@ export function createPad({ roam, pads = () => navigator.getGamepads?.() ?? [], 
         const { mouse, invert } = settings();
         player.drag(now.lookX * SWING * dt * mouse, now.lookY * SWING * dt * (invert ? -mouse : mouse));
       }
-      if (pushed || now.lookX || now.lookY || now.door || now.road || now.show || now.roof || now.map || now.menu) onUse(true);
+      if (pushed || now.lookX || now.lookY || now.door || now.road || now.punch || now.guard || now.show || now.roof || now.map || now.menu) onUse(true);
       if (!still) {
         if (pressed("door")) player.toggleCar();
         if (pressed("road")) player.reset();
-        if (pressed("show")) player.toggleShow();
+        // (There is no other camera on foot: up is B there.)
+        if (pressed("show")) afoot ? player.key?.("KeyB", true) : player.toggleShow();
         if (pressed("roof")) player.toggleRoof();
         // (X and left are E and X: whatever those do here.)
         if (pressed("gig")) player.key?.("KeyE", true);

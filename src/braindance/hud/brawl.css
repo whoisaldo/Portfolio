@@ -1,19 +1,53 @@
-/* src/braindance/hud/brawl.css: a fist fight's bars (Brawl.jsx), by the hand of
-   hand.css: flat ink, one colour, hard edges, and nothing that glows. */
-.bd-brawl { position: absolute; left: 50%; bottom: 7.4rem; display: grid; grid-template-columns: 21rem; justify-items: center; gap: 5px; width: 21rem; transform: translateX(-50%); pointer-events: none; }
+/* src/braindance/hud/brawl.css: a fist fight on the picture (Brawl.jsx), by the
+   hand of hand.css: flat ink, one colour, hard edges, and nothing that glows. */
+.bd-brawl { position: absolute; inset: 0; pointer-events: none; }
+.bd-brawl-low { position: absolute; left: 50%; bottom: 7.2rem; display: grid; grid-template-columns: 22rem; justify-items: center; gap: 6px; width: 22rem; transform: translateX(-50%); }
+
+/* Who it is, and what the hands do. */
+.bd-brawl-word { position: absolute; left: 6vw; top: 22%; width: fit-content; margin: 0; font: 700 clamp(3.2rem, 7.4vw, 7.4rem)/0.95 "Chakra Petch", sans-serif; font-style: italic; text-transform: uppercase; white-space: nowrap; color: #fff; animation: bd-paint 0.25s steps(3, start), bd-brawl-gone 0.17s steps(2, end) 1.7s forwards; }
+.bd-brawl-word > span { position: relative; -webkit-text-stroke: 0.12em var(--ink); paint-order: stroke fill; text-shadow: 0.04em 0.05em 0 var(--ink); }
+.bd-brawl-word > svg { position: absolute; left: -9%; top: 8%; width: 120%; height: 108%; fill: #ff5a1f; transform: rotate(-2deg); }
+.bd-brawl-word > b { position: absolute; left: 0.1em; top: 118%; padding: 0.25rem 0.8rem; font: 700 1.25rem/1.3 "JetBrains Mono Variable", ui-monospace, monospace; font-style: normal; text-transform: none; color: var(--ink); background: #fff; box-shadow: 0 0 0 4px var(--ink); }
+.bd-brawl-word.is-down { left: 50%; top: 24%; font-size: clamp(5rem, 13vw, 12rem); transform: translateX(-50%); animation: bd-paint 0.25s steps(3, start); }
+.bd-brawl-word.is-down > svg { fill: #e0162f; }
+@keyframes bd-brawl-gone { to { opacity: 0; } }
+.bd-brawl-keys { display: flex; gap: 6px; margin-bottom: 10px; white-space: nowrap; animation: bd-paint 0.25s steps(3, start); }
+.bd-brawl-keys > span { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.9rem 0.4rem 0.45rem; font: 700 1.0625rem/1.2 "Chakra Petch", sans-serif; color: #fff; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink); }
+.bd-root .bd-brawl-keys kbd { padding: 0.25rem 0.55rem; font: 700 0.9375rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: var(--bd-volt); }
+
+/* The bars. */
 .bd-brawl-who { padding: 0.15rem 0.6rem; font: 700 0.8125rem/1.3 "Chakra Petch", sans-serif; color: var(--ink); background: #ff7a2c; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 .bd-brawl-foes { display: flex; gap: 5px; }
-.bd-brawl-foe, .bd-brawl-you, .bd-brawl-slow { position: relative; display: block; overflow: hidden; background: var(--ink); border: 3px solid var(--ink); }
-.bd-brawl-foe { width: 3.6rem; height: 0.8rem; transform: skewX(-14deg); }
-.bd-brawl-foe::before, .bd-brawl-you > i, .bd-brawl-slow > i { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--hp)); background: #ff7a2c; }
+.bd-brawl-foe, .bd-brawl-you { position: relative; display: block; overflow: hidden; background: var(--ink); border: 3px solid var(--ink); }
+.bd-brawl-foe { width: 3.8rem; height: 0.95rem; transform: skewX(-14deg); }
+.bd-brawl-foe::before, .bd-brawl-you > i { content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--hp)); background: #ff7a2c; }
 .bd-brawl-foe.is-next { border-color: #fff; }
 .bd-brawl-foe.is-stunned::before { background: #fcee0a; }
 .bd-brawl-foe.is-down { opacity: 0.55; }
 .bd-brawl-foe.is-down::after { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1.5px); height: 3px; background: #fff; }
-.bd-brawl-you { width: 100%; height: 1.15rem; margin-top: 4px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%); }
+.bd-brawl-you { width: 100%; height: 1.35rem; margin-top: 4px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 9px 100%); }
 .bd-brawl-you > i { background: #f4f6ff; }
 .bd-brawl.is-low .bd-brawl-you > i { background: #ff2e4a; }
-.bd-brawl-slow { width: 62%; height: 0.55rem; border-width: 2px; }
-.bd-brawl-slow > i { transform: scaleX(var(--slow)); background: #39ff9c; }
-.bd-brawl-keys { display: flex; gap: 0.9rem; margin-bottom: 7px; padding: 0.35rem 0.7rem; font: 600 0.8125rem/1.3 "Barlow", sans-serif; white-space: nowrap; color: #fff; background: var(--ink); }
-.bd-brawl-keys kbd { margin-right: 0.4rem; padding: 0.05rem 0.4rem; font: 700 0.75rem/1.4 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #fff; }
+/* The charge: the spine at the wheel, laid down. */
+.bd-brawl-slow { display: flex; align-items: center; gap: 3px; padding: 3px 6px 3px 3px; background: var(--ink); }
+.bd-root .bd-brawl-slow kbd { margin-right: 4px; padding: 0.05rem 0.4rem; font: 700 0.75rem/1.4 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #fff; }
+.bd-brawl-slow i { width: 1.15rem; height: 0.7rem; background: #143a2a; transform: skewX(-14deg); }
+.bd-brawl-slow i.is-lit { background: #1fcf6a; }
+.bd-brawl.is-slow .bd-brawl-slow i.is-lit { background: #7dffd8; }
+.bd-root .bd-brawl.is-slow .bd-brawl-slow kbd { background: #1ff3a8; }
+
+/* What has been done to him. Only ever the edge of the picture. */
+.bd-brawl-torn { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+.bd-brawl-torn path { fill: #e0162f; stroke: var(--ink); stroke-width: 14; paint-order: stroke; }
+.bd-brawl.is-hurt .bd-brawl-torn { visibility: visible; }
+.bd-brawl[data-side="left"] .is-right, .bd-brawl[data-side="right"] .is-left { display: none; }
+.bd-brawl.is-second .bd-brawl-torn .is-left { transform: translateX(-90px) scaleY(1.12); }
+.bd-brawl.is-second .bd-brawl-torn .is-right { transform: translateX(90px) scaleY(1.12); }
+.bd-brawl-edge { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; transform-origin: 50% 60%; }
+.bd-brawl-edge path { fill: #a80f28; stroke: var(--ink); stroke-width: 10; paint-order: stroke; }
+.bd-brawl.is-low .bd-brawl-edge { visibility: visible; }
+.bd-brawl.is-beat .bd-brawl-edge { transform: scale(0.965, 0.95); outline: 40px solid #ff2e4a; }
+.bd-brawl.is-beat .bd-brawl-edge path { fill: #ff2e4a; }
+
+.bd-hud:has(.bd-brawl) :is(.bd-radio, .bd-lead, .bd-tag, .bd-take) { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .bd-brawl-word { animation: bd-brawl-gone 0.17s steps(2, end) 1.7s forwards; } .bd-brawl-word.is-down { animation: none; } .bd-brawl-keys { animation: none; } .bd-brawl.is-beat .bd-brawl-edge { transform: none; outline: 0; } .bd-brawl.is-beat .bd-brawl-edge path { fill: #a80f28; } .bd-brawl.is-second .bd-brawl-torn path { transform: none; } }
