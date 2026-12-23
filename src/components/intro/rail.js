@@ -1,4 +1,5 @@
 import { GLANCE, RAIL } from "../../lib/cues.js";
+import { CUT } from "../../lib/intro-cut.js";
 import {
   BLACK,
   MINT,
@@ -248,12 +249,17 @@ export function roof(film, s) {
 }
 
 export function rail({ g, w, h, images }, s) {
-  const t = ramp(RAIL, GLANCE, s);
+  // It is well on its way when the picture opens, is at the lens on the beat
+  // it goes by, and what it stands on shakes with it.
+  const t = s < CUT.pass ? mix(0.4, 0.8, ramp(RAIL, CUT.pass, s)) : mix(0.8, 1, ramp(CUT.pass, GLANCE, s));
+  const weight = smooth(ramp(0.46, 0.82, t)) * (1 - 0.55 * ramp(0.86, 1, t));
+  const beatOf = Math.floor(s * 24);
   const close = smooth(ramp(0.76, 0.994, t));
   const tilt = -0.065 + 0.14 * smooth(t) - 0.24 * close;
   g.save();
-  g.translate(w * 0.5, h * 0.5);
+  g.translate(w * 0.5 + h * 0.013 * weight * (seed(beatOf) - 0.5) * 2, h * 0.5 + h * 0.021 * weight * (seed(beatOf + 71) - 0.5) * 2);
   g.rotate(tilt);
+  g.scale(1 + 0.05 * weight, 1 + 0.05 * weight);
   g.translate(-w * 0.5, -h * 0.5);
   skyline(g, images.rails, w, h, t, 0.47 + 0.16 * t, 0.42, 1.31 - 0.17 * t + close * 0.4);
   train(g, images, w, h, t);
@@ -264,5 +270,5 @@ export function rail({ g, w, h, images }, s) {
     poly(g, BLACK, [x, 0, w, 0, w, h, x + w * 0.16, h]);
     poly(g, MINT, [x, 0, x + 0.011 * w, 0, x + w * 0.16, h]);
   }
-  soundMark(g, "rail", w * 0.073, h * 0.164, Math.min(h * 0.45, w * 0.43), -0.18, (t - 0.34) / 0.54, WHITE);
+  soundMark(g, "rail", w * 0.073, h * 0.164, Math.min(h * 0.45, w * 0.43), -0.18, (t - 0.47) / 0.42, WHITE);
 }

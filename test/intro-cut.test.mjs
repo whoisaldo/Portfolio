@@ -10,10 +10,11 @@ const each = (from, to, fn) => { for (let s = from; s < to; s += 1 / 60) fn(s); 
 const pose = () => ({ position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 0, shift: 0 });
 
 test("the cuts are on the beat, or on the song's own accent beside it", () => {
-  const on = (s, by = 0.09) => assert.ok(Math.abs((s - beat(0)) / BEAT - Math.round(((s - beat(0)) / BEAT) * 2) / 2) * BEAT < by, `${s} is off the beat`);
+  const on = (s, parts = 2, by = 0.09) => assert.ok(Math.abs((s - beat(0)) / BEAT - Math.round(((s - beat(0)) / BEAT) * parts) / parts) * BEAT < by, `${s} is off the beat`);
   for (const [name, s] of Object.entries(CUT)) {
     if (["open", "rail", "dive", "reach", "link", "drop"].includes(name)) continue; // (accents, measured)
-    for (const v of typeof s === "number" ? [s] : Object.values(s)) on(v);
+    if (name === "crew") for (const v of Object.values(s)) on(v, 4, 0.002); // (the last four go across the beat)
+    else for (const v of typeof s === "number" ? [s] : s) on(v);
   }
   // The name of the place is on the first kick, which is at 30.76.
   assert.ok(Math.abs(CUT.title - 30.76) < 0.01);
@@ -21,11 +22,11 @@ test("the cuts are on the beat, or on the song's own accent beside it", () => {
   for (let i = 1; i < order.length; i++) assert.ok(order[i] > order[i - 1], `cut ${i}`);
 });
 
-test("no more than three flashes in any second: the title is one, and nobody's card is shorter than half a beat", () => {
+test("no more than three flashes in any second: the title is one, and nobody's card is shorter than three quarters of a beat", () => {
   const cards = [...Object.values(CUT.crew), CUT.city];
-  for (let i = 1; i < cards.length; i++) assert.ok(cards[i] - cards[i - 1] > 0.23);
+  for (let i = 1; i < cards.length; i++) assert.ok(cards[i] - cards[i - 1] > 0.35);
   // (A flash is there and back: two cuts.)
-  each(CUT.open, CUT.end, (s) => assert.ok(cards.filter((c) => c >= s && c < s + 1).length <= 5));
+  each(CUT.open, CUT.end, (s) => assert.ok(cards.filter((c) => c >= s && c < s + 1).length <= 4));
 });
 
 test("the S4 goes one way up the avenue, on the road, and the lens is never in it", () => {

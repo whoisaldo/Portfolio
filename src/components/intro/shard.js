@@ -14,6 +14,7 @@ import {
   mix,
   out,
   poly,
+  put,
   ramp,
   seed,
   smooth,
@@ -222,7 +223,16 @@ export function toss(film, s) {
   g.rotate(angle);
   g.scale(size, size);
   g.translate(-820, -967);
-  g.drawImage(images.hands, 0, 710, 1254, 530, 0, 710, 1254, 530);
+  // (Red on the palm for as long as the chip is over it.)
+  const palm = film.cel("hands", {
+    cell: [0, 710, 1254, 530],
+    move: [0.03 - 0.06 * t, 0.02 * throwUp, 0.06 * t],
+    still: 0.6,
+    lamp: { at: [0.36, 0.33 - 1.5 * air, 0.62], ink: "#ff3a50", power: 1 - 0.6 * air, step: 0.3, reach: 0.5 + 0.4 * air },
+    shade: { ink: "#6a5cb8", power: 0.42 },
+  });
+  if (palm.canvas) put(g, palm, 0, 710, 1254, 530);
+  else g.drawImage(images.hands, 0, 710, 1254, 530, 0, 710, 1254, 530);
   glow(g, 453, 934, 169, "#fe183b", 1 - air);
   g.restore();
   const center = w * 0.49 - 0.075 * w * air;

@@ -12,6 +12,7 @@ import {
   glow,
   out,
   poly,
+  put,
   ramp,
   ready,
   seed,
@@ -106,14 +107,16 @@ export function abyss(film, distance, angle, live) {
   g.fillStyle = BLACK;
   g.fillRect(0, 0, w, h);
   if (ready(images.vertigo)) {
-    const side = d * (1 + 0.16 * distance);
+    // Down it: the same walls again and again, each time nearer.
+    const cel = film.cel("vertigo", { centre: [0.5, 0.5], fall: { far: 0.35 + distance * 0.85, blur: 0.055 } });
+    const side = cel.canvas ? d : d * (1 + 0.16 * distance);
     g.save();
     g.translate(w * 0.5, h * 0.5);
     g.rotate(angle);
-    g.drawImage(images.vertigo, -side / 2, -side / 2, side, side);
+    put(g, cel, -side / 2, -side / 2, side, side);
     g.restore();
   }
-  g.fillStyle = live ? "#020d32a0" : "#24032983";
+  g.fillStyle = live ? "#020d3278" : "#24032958";
   g.fillRect(0, 0, w, h);
   glow(g, w / 2, h / 2, 0.4 * d, live ? "#018784" : "#d00032", 0.63);
   shards(g, w, h, distance, angle, false);
@@ -237,7 +240,7 @@ function actor(film, david, t, prior) {
 export function freefall(film, s, david) {
   const { g, w, h } = film;
   const t = david ? ramp(PURSUIT, REACH, s) : ramp(DIVE, PURSUIT, s);
-  const distance = david ? 1.74 + 0.086 * t : 1.74 * t;
+  const distance = david ? 1.74 + 1.9 * t : 1.74 * t;
   const angle = david ? 1.3 + 0.11 * t : -0.43 + 1.73 * smooth(t);
   const span = Math.min(w, h * 1.47);
   abyss(film, distance, angle, david);
