@@ -33,11 +33,12 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
   // What the streets pay with no gig on (street.js).
   const street = createStreet();
   let shaves = null;
+  const pay = (due) => keep({ eddies: bd.eddies + due, record: Math.max(bd.record, due) });
   const settle = () => {
     const due = street.settle();
     if (!due) return;
     chimes.play("gate");
-    keep({ eddies: bd.eddies + due });
+    pay(due);
   };
   const paves = (dt, { car, velocity, shaved, drives, slowed }) => {
     const fresh = shaves === null ? 0 : Math.max(0, shaved - shaves);
@@ -49,10 +50,12 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
       const hit = car.knock > 2.5 && car.hit.closing > HARD && struck > 0.6;
       if (hit) struck = 0;
       for (const what of street.frame(dt, { pace: Math.hypot(velocity.x, velocity.z), slip: car.slip, shaved: fresh, fired: car.fired, lifted: stance.left, hit })) {
-        chimes.play({ paid: "gate", lost: "dropped", close: "close" }[what] ?? "slide");
-        if (what === "paid") keep({ eddies: bd.eddies + street.s.pot });
+        chimes.play({ paid: "gate", cracked: "dropped", lost: "dropped", close: "close" }[what] ?? "slide");
+        if (what === "paid") pay(street.s.pot);
       }
     }
+    // (The first ever has nothing to beat; one that has been paid is the record itself.)
+    if (street.s.state !== "paid") bd.pot.beat = street.s.state === "on" && bd.record > 0 && street.s.pot > bd.record;
     Object.assign(bd.pot, street.s);
     set({ street: street.s.state });
   };

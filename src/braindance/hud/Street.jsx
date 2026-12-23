@@ -1,11 +1,11 @@
 // src/braindance/hud/Street.jsx: what driving well has in the pot, under the
 // guide's card: how many in a row, what they are worth so far and what the
-// last one was; then paid, or lost (roam/street.js). The figures are moved in
+// last one was; cracked by a hard hit; then paid, or lost (roam/street.js). The figures are moved in
 // an animation frame of their own, without a render.
 import React, { useEffect, useRef } from "react";
 import { bd, useBd } from "../store";
 import { ALIVE } from "../roam/street";
-import { STREET } from "../roam/words";
+import { GIG, STREET } from "../roam/words";
 
 const money = (n) => `€$ ${n.toLocaleString("en-US")}`;
 
@@ -28,7 +28,8 @@ export default function Street() {
       shown = p.chain;
       times.current.firstChild.textContent = `×${p.chain}`;
       pot.current.textContent = money(p.pot);
-      what.current.textContent = STREET[p.what];
+      what.current.textContent = STREET[p.beat && !p.cracked ? "past" : p.what];
+      times.current.parentNode.classList.toggle("is-cracked", p.cracked);
       // (Each one lands: the figure is painted again.)
       times.current.classList.remove("is-new");
       void times.current.offsetWidth;
@@ -46,7 +47,7 @@ export default function Street() {
         </span>
       )}
       <span className="bd-pot-sum" ref={pot}>{street === "on" ? "" : `${street === "paid" ? "+ " : ""}${money(bd.pot.pot)}`}</span>
-      <span className="bd-pot-what" ref={what}>{street === "on" ? "" : STREET[street]}</span>
+      <span className="bd-pot-what" ref={what}>{street === "on" ? "" : street === "paid" && bd.pot.beat ? GIG.best : STREET[street]}</span>
     </div>
   );
 }
