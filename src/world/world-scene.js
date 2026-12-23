@@ -560,8 +560,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // (load: the GPU's process starts building the city's programs now,
     // while the people are placed and the koi made; warm compiles what is
     // added after this and waits for all of it.)
-    early = compileFor([scene], post.composer.inputBuffer);
-    early.programs.push(...glassPrograms());
+    early = compileInTurn([scene], post.composer.inputBuffer);
+    early.done.then(() => { if (!disposed) early?.programs.push(...glassPrograms()); });
     const koiMade = createKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // (load: and the city's light, baked on a worker meanwhile; city.js.)
     const [k] = await Promise.all([koiMade, car.ready, c.light.ready]);
@@ -1552,6 +1552,142 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // PICTURES_MS, so the first frame never shows a wall without it; and so
   // is anything `ready()` says is not.
   const PICTURES_MS = 4000;
+  // The ones that keep the graphics card longest when they are first drawn
+  // (the skyline two seconds, the garage's front more than one).
+  const HEAVY = ["skyline", "placeholder", "shop", "facade", "facade_end", "asphalt", "far_street"];
+  const materialOf = (o) => (Array.isArray(o.material) ? o.material[0] : o.material);
+  /** The same, a few at a time: what `compileFor` gives back, filling up as it
+   *  goes, and `done` when it has. All hundred and twenty of the city's asked
+   *  for at once kept the graphics card from drawing anything until it had made
+   *  them, ten seconds of a first visit; so no more than a handful are ever
+   *  waiting, and the picture gets in between. HEAVY's go first, and are drawn
+   *  as soon as they are made: whoever has just come is still reading the
+   *  title. */
+  const FEW = 3;
+  const compileInTurn = (roots, into) => {
+    const out = { kids: scene.children.length, materials: new Set(), programs: [], done: null };
+    const todo = [];
+    for (const root of roots) root.traverse((o) => { if (o.material) todo.push(o); });
+    let waiting = [];
+    let few = FEW;
+    const made = async (left) => {
+      const from = performance.now();
+      while (!disposed) {
+        waiting = waiting.filter((q) => q.program !== undefined && !q.isReady());
+        if (waiting.length <= left) break;
+        await new Promise((r) => setTimeout(r, 4));
+      }
+      // (Whoever has been here before has them made: no turns to wait.)
+      few = performance.now() - from < 12 ? few + 1 : FEW;
+    };
+    const ask = (o) => {
+      const before = renderer.info.programs.length;
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(into);
+      const kids = o.children;
+      o.children = [];
+      try {
+        for (const m of renderer.compile(o, camera, scene)) out.materials.add(m);
+      } finally {
+        o.children = kids;
+        renderer.setRenderTarget(prev);
+      }
+      const asked = renderer.info.programs.slice(before);
+      out.programs.push(...asked);
+      waiting.push(...asked);
+    };
+    out.done = (async () => {
+      const heavy = HEAVY.map((name) => todo.find((o) => o.isMesh && materialOf(o).name === name)).filter(Boolean);
+      for (const o of heavy) {
+        if (disposed) return;
+        ask(o);
+        await made(few - 1);
+      }
+      await made(0);
+      for (const o of heavy) {
+        if (disposed) return;
+        drawAlone(o, into);
+        await drawn();
+      }
+      let since = performance.now();
+      for (const o of todo) {
+        if (disposed) return;
+        ask(o);
+        await made(few - 1);
+        if (performance.now() - since > 8) {
+          await new Promise((r) => setTimeout(r));
+          since = performance.now();
+        }
+      }
+    })();
+    return out;
+  };
+  /** One thing's first draw, by itself, into a corner of `into` nobody sees: a
+   *  program that is made still has to be set up for what it draws. The lights
+   *  stay in: how many there are is part of what a program is. */
+  const drawAlone = (o, into) => {
+    const lights = [];
+    scene.traverseVisible((l) => { if (l.isLight) lights.push(l); });
+    const was = { children: scene.children, kids: o.children, visible: o.visible, culled: o.frustumCulled, clear: renderer.autoClear, target: renderer.getRenderTarget() };
+    try {
+      scene.children = [...lights, o];
+      o.children = [];
+      o.visible = true;
+      o.frustumCulled = false;
+      renderer.autoClear = false;
+      into.scissorTest = true;
+      into.scissor.set(0, 0, 2, 2);
+      renderer.setRenderTarget(into);
+      renderer.render(scene, camera);
+    } finally {
+      scene.children = was.children;
+      o.children = was.kids;
+      o.visible = was.visible;
+      o.frustumCulled = was.culled;
+      renderer.autoClear = was.clear;
+      into.scissorTest = false;
+      into.scissor.set(0, 0, into.width, into.height);
+      renderer.setRenderTarget(was.target);
+    }
+  };
+  /** The graphics card is through with all it was given. */
+  const drawn = async () => {
+    const gl = renderer.getContext();
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const from = performance.now();
+    while (!disposed && performance.now() - from < 3000) {
+      await new Promise((r) => setTimeout(r, 4));
+      if (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) break;
+    }
+    gl.deleteSync(sync);
+  };
+  /** The first draw of every material there is, one after another, the smallest
+   *  thing there is of each: the first frame of the city asked for all of them
+   *  at once, and the picture stood still for six or seven seconds of a first
+   *  visit. (More at a time for as long as they take no time: whoever has been
+   *  here before has them all set up.) */
+  const firstDraws = async (into) => {
+    const best = new Map();
+    const size = (o) => (o.geometry.index?.count ?? o.geometry.attributes.position?.count ?? Infinity) * (o.isInstancedMesh ? Math.max(o.count, 1) : 1);
+    scene.traverse((o) => {
+      if (!o.isMesh || o.isSkinnedMesh) return;
+      // (A district's boards are dealt their adverts by their first draw.)
+      const materials = [].concat(o.material);
+      if (materials.some((m) => m.name === "billboard")) return;
+      const key = `${materials.map((m) => m.uuid)} ${Object.keys(o.geometry.attributes)} ${o.isInstancedMesh} ${o.isBatchedMesh}`;
+      const was = best.get(key);
+      if (!was || size(o) < size(was)) best.set(key, o);
+    });
+    const left = [...best.values()];
+    let few = 1;
+    while (left.length && !disposed) {
+      const from = performance.now();
+      for (const o of left.splice(0, few)) drawAlone(o, into);
+      await drawn();
+      few = performance.now() - from < 14 ? Math.min(few * 2, 6) : 1;
+    }
+  };
   const compileFor = (roots, into) => {
     const before = renderer.info.programs.length;
     const prev = renderer.getRenderTarget();
@@ -1579,10 +1715,14 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     renderer.setRenderTarget(target);
     return renderer.info.programs.slice(before);
   };
-  const prepare = (into, ready = () => true) => {
+  const prepare = async (into, ready = () => true) => {
+    await early?.done;
+    if (disposed) return undefined;
     // What was added to the scene since the early compile (the koi), or all
     // of it.
-    const late = compileFor(early ? scene.children.slice(early.kids) : [scene], into);
+    const late = compileInTurn(early ? scene.children.slice(early.kids) : [scene], into);
+    await late.done;
+    if (disposed) return undefined;
     const materials = new Set([...(early?.materials ?? []), ...late.materials]);
     const programs = [...(early?.programs ?? []), ...late.programs];
     early = null;
@@ -1773,6 +1913,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       if (!isIntroPlaying()) crowd?.lightNow?.();
       return crowdLit();
     });
+    await firstDraws(post.composer.inputBuffer);
     if (disposed) return;
     // Spread warm-up draws across separate frames so they never stall a
     // running 2D intro or title animation.

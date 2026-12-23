@@ -228,6 +228,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             id = floor(dot(vWorld, nh) * 0.37 + 0.123) + (floor(nh.x * 1.5 + 1.77) * 3.0 + floor(nh.z * 1.5 + 1.77)) * 7.0;
             reach = vProp < 0.5 && abs(n.y) < 0.3 && vWorld.y < 4.6 && px < 0.15;
           }
+          // What is pasted, stuck and sprayed on it, a wall or a shutter.
+          vec4 mk = vec4(0.0);
+          float spray = tidy(vWorld.xz) > 0.5 ? -1.0 : uSpray;
+          if (uShutter > 0.5 ? vProp < 0.5 && abs(n.y) < 0.3 : reach && uDoor < 0.5) mk = wallMarks(q, uShutter > 0.5 ? id + 50.0 : id, px, spray);
           if (uWall > 0.5) {
             if (reach) {
               if (uDoor > 0.5) {
@@ -242,8 +246,8 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
                 albedo *= 1.0 - 0.5 * step(abs(q.y - 2.2), 0.012) - 0.3 * step(abs(q.y - 0.49), 0.01);
               }
               // Dirt to knee height, splashed up from the pavement; rain run
-              // down from the ledge overhead; what is fixed to it; what is
-              // pasted, stuck and sprayed on it.
+              // down from the ledge overhead; what is fixed to it; and its
+              // marks.
               float low = smoothstep(0.75, 0.25, q.y + 0.3 * vnoise(vec2(q.x * 2.7, id)));
               float run = smoothstep(0.5, 0.8, vnoise(vec2(q.x * 8.0, q.y * 0.3 + id))) * smoothstep(1.6, 4.2, q.y);
               low *= celFine();
@@ -254,10 +258,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               albedo = mix(albedo, vec3(0.15, 0.16, 0.18), fit.x * 0.8) * fit.y;
               // (Not on a door's leaf: a piece sprayed across the wall ran on
               // over the door as if the door were painted into it.)
-              if (uDoor < 0.5) {
-                vec4 mk = wallMarks(q, id, px, tidy(vWorld.xz) > 0.5 ? -1.0 : uSpray);
-                albedo = mix(albedo, mk.rgb * 0.5 * (1.0 - 0.4 * low), mk.a * (1.0 - fit.x));
-              }
+              if (uDoor < 0.5) albedo = mix(albedo, mk.rgb * 0.5 * (1.0 - 0.4 * low), mk.a * (1.0 - fit.x));
             } else if (vProp < 0.5 && n.y > 0.7 && vWorld.y < 0.4 && px < 0.06) {
               // Flat on the pavement, in yellow: a tactile strip's studs, and
               // the paint worn off it and off a painted kerb.
@@ -277,7 +278,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float mq = abs(dFdx(q.x)) + abs(dFdy(q.x));
               float mu = abs(dFdx(vUv.x)) + abs(dFdy(vUv.x));
               bool own = mu > 0.8 * mq && mu < 1.25 * mq;
-              albedo = shutterAt(albedo, q, id, px, tidy(vWorld.xz) > 0.5 ? -1.0 : uSpray, own ? q.y - 1.0 + vUv.y : 0.15, own ? vec2(vUv.x, 1.0 - vUv.y) : vec2(-1.0), leak);
+              albedo = shutterAt(albedo, q, id, px, spray, own ? q.y - 1.0 + vUv.y : 0.15, own ? vec2(vUv.x, 1.0 - vUv.y) : vec2(-1.0), mk, leak);
               glowing = mix(vec3(1.0, 0.72, 0.42), vec3(0.75, 0.9, 1.0), step(0.7, fract(id * 0.37))) * leak;
             }
           }
@@ -498,7 +499,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // from each pool of light and the dark between them is dark.
           float santo = santoAt(vWorld.xz) * uHaze;
           light += SODIUM * santo * (0.5 + 0.5 * up) * exp(-max(vWorld.y, 0.0) * 0.02) * 1.6 * mix(0.3, 1.0, smoothstep(0.02, 0.3, dot(spill, vec3(0.5, 0.4, 0.1))));
-          vec3 col = ((uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0 ? celFloor(albedo, light, vWorld) : celLit(albedo, light, vWorld)) + (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
+          bool floored = (uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0;
+          vec3 col = celLit(albedo, floored ? celFloorLight(light, vWorld) : light, vWorld);
+          if (floored) col *= celFloorHold(col);
+          col += (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
           // (A manhole's lid, drawn, is one tone up from the tar round it: lit
           // as steel is it was a black hole in the road.)
           if (uCel > 0.0 && uKind > 0 && vProp < 0.5 && n.y > 0.9 && vWorld.y > 0.01 && vWorld.y < 0.03) col = mix(vec3(0.0660, 0.0720, 0.0890), col, sunOut(vWorld));
@@ -827,7 +831,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // Shut: a roller shutter (src/world/marks.js), the street's light
             // along its slats, and at its foot a line of the shop's own.
             float leak;
-            vec3 steel = shutterAt(vec3(0.1, 0.1, 0.115), vec2(along, vWorld.y), wall * 7.0 + floor(dot(vWorld, n) * 0.37 + 0.123), px, tidy(vWorld.xz) > 0.5 ? -1.0 : 0.4, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), leak);
+            vec2 sq = vec2(along, vWorld.y);
+            float sid = wall * 7.0 + floor(dot(vWorld, n) * 0.37 + 0.123);
+            float spray = tidy(vWorld.xz) > 0.5 ? -1.0 : 0.4;
+            vec3 steel = shutterAt(vec3(0.1, 0.1, 0.115), sq, sid, px, spray, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), wallMarks(sq, sid + 50.0, px, spray), leak);
             col = celLit(steel, vec3(0.14) + street * 1.15, vWorld) + L * leak * 0.9;
           } else if (px > 0.6) {
             // Too far to see into: the light in its window.

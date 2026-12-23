@@ -427,7 +427,7 @@ export function createPaintedSky(scene, shared, { reduced = false, page = false,
   const places = Object.fromEntries(Object.entries(MOONS).map(([k, m]) => [k, new THREE.Vector3(Math.cos(m.azimuth), Math.tan(m.elevation), Math.sin(m.azimuth)).normalize()]));
   let place = "east";
   const domeUniforms = {
-    uGreen: shared.uGreen, uCam: shared.uCam,
+    uGreen: shared.uGreen, uGreens: shared.uGreens, uCam: shared.uCam,
     uMoonTo: { value: places.east.clone() },
     uPool: { value: 1 },
     uMoonSize: { value: Math.sin(MOON_RADIUS) },
@@ -447,7 +447,7 @@ export function createPaintedSky(scene, shared, { reduced = false, page = false,
 
   const { geometry, clouds } = layCards();
   const uniforms = {
-    uGreen: shared.uGreen, uCam: shared.uCam,
+    uGreen: shared.uGreen, uGreens: shared.uGreens, uCam: shared.uCam,
     uTime: shared.uTime,
     uMotion: { value: reduced ? 0 : 1 },
     uArt: { value: null },
