@@ -146,6 +146,9 @@ export const SUNLIGHT = /* glsl */ `
     vec3 n = normalize(cross(dFdx(p), dFdy(p)) + 1e-9);
     return n * (dot(n, uCam - p) < 0.0 ? -1.0 : 1.0);
   }
+  // (The inside of a thin thing: the sun never gets there, and asked it is
+  // speckled with its own outside's shadow.)
+  bool sunInside = false;
   // x: lit, 1, or away from the sun, 0. y: with the sun on it, or beside
   // it, 1, or in the shade, 0.
   vec2 sunOn(vec3 p) {
@@ -154,7 +157,7 @@ export const SUNLIGHT = /* glsl */ `
     // (What looks away from the sun is in its own shade: whether the ground
     // before it is in the sun says if any is thrown back on it.)
     float open = sunAt(p + n * mix(7.0, 0.3, lit) + uSunTo * 0.15);
-    return vec2(lit, n.y < -0.5 ? 0.0 : open);
+    return vec2(lit, n.y < -0.5 || sunInside ? 0.0 : open);
   }
   vec3 sunBands(vec3 albedo, vec3 light, vec3 p) {
     vec3 paint = sunPaint(albedo);

@@ -210,6 +210,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             albedo *= grain * 2.0;
           }
           vec3 n = normalize(gl_FrontFacing ? vNormalW : -vNormalW);
+          sunInside = !gl_FrontFacing;
           // Metres a pixel covers here.
           float px = max(fwidth(vWorld.x) + fwidth(vWorld.z), fwidth(vWorld.y));
           vec3 glowing = vec3(0.0);
