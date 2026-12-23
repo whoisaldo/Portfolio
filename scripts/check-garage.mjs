@@ -1112,7 +1112,8 @@ await checkAsync("on a drive the workshop's files are read one after another, an
       city: {}, findMod: null, construction: { run: () => new Promise(() => {}) }, garagePaintBatch: null, garageCars: null, meta: { env: { DEV: false } },
     };
     void runInNewContext(executable, context)().catch(() => {});
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    // (As long as four reads take: on a busy machine more than a moment.)
+    for (const end = performance.now() + 5000; (order.length < 4 || open) && performance.now() < end; ) await new Promise((resolve) => setTimeout(resolve, 5));
     assert.deepEqual([...order].sort(), ["S6", "cars", "data", "room"]);
     if (alwaysDirected) { assert.equal(most, 1); assert.deepEqual(order, ["room", "S6", "cars", "data"]); }
     else assert.equal(most, 4);
