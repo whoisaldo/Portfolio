@@ -14,6 +14,7 @@ const HARD = 8; // m/s two things meet at to count as hit
 const SOFT = 2.5; // and at to have been felt at all
 const NEAR = 52; // metres from whoever has it that a gig is offered
 const STAYS = 11; // seconds its result is up
+const FOUGHT = 5; // and that of a fight on foot
 
 export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () => false, home = () => {}, smoke = null, crunch = null, kick = () => {}, audio, reduced = false, place }) {
   const marks = createGigMarks(parts.scene, parts.shared);
@@ -21,6 +22,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
   const chimes = createChimes(audio);
   let job = null;
   let over = 0; // seconds its result has been up
+  let fight = null; // one just won (brawl.js), whose result is up: { again }
   let turned = []; // the offers here the player has said no to
   let before = null; // who the guide was leading to
   let gone = [];
@@ -70,6 +72,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
   const { takeover = null, crossing = null } = parts;
   if (takeover) void warm(parts, takeover.face).then(() => warm(parts, crossing.capri));
   const begin = (gig) => {
+    fight = null;
     if (!place(gig)) return false;
     if (gig.screens) takeover?.clear();
     before = bd.goal;
@@ -129,8 +132,23 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
     get led() {
       return !job || ["run", "grab", "cruise"].includes(job.s.gig.kind);
     },
+    /** A fight on foot is won: the same card, and paid into the same hand. */
+    fought({ name, count, value, pay }, again) {
+      if (job) return;
+      keep({ eddies: bd.eddies + pay });
+      fight = { again };
+      over = 0;
+      set({ gig: { id: "fight", state: "over", result: { won: true, name, count, value, pay, again: !bd.story.on } } });
+    },
     /** E: take what is offered, or the one just played again. */
     take() {
+      if (fight) {
+        const { again } = fight;
+        if (bd.story.on) return false;
+        fight = null;
+        set({ gig: null });
+        return again();
+      }
       if (job && job.s.state === "over") {
         const { gig } = job.s;
         const was = before;
@@ -153,7 +171,10 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
     /** X: leave it. */
     leave() {
       if (job) stop();
-      else if (bd.gig) {
+      else if (fight) {
+        fight = null;
+        set({ gig: null });
+      } else if (bd.gig) {
         turned.push(bd.gig.id);
         set({ gig: null });
       } else return false;
@@ -166,13 +187,16 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
      * the workshop's counter is (`open`). And for the streets' own pay: how
      * many cars it has all but touched so far (`shaved`), whether the player
      * is at the wheel of it (`drives`), and the city slowed (`slowed`).
-     * `without`: whoever of them is not there any more, and offers nothing.
+     * `fights`: on foot, another has begun. `without`: whoever of them is not there any more, and offers nothing.
      */
-    frame(dt, { car, velocity, count, shaved = 0, drives = false, slowed = false, x, z, free, open = free, without = [] }) {
+    frame(dt, { car, velocity, count, shaved = 0, drives = false, slowed = false, x, z, free, open = free, without = [], fights = false }) {
       if (!job) paves(dt, { car, velocity, shaved, drives, slowed });
       gone = gone.filter((g) => (g.age += dt) < 0.45);
       if (!job) {
         marks.frame(null, { gone });
+        // (Nothing is offered over it.)
+        if (fight && !fights && (over += dt) < FOUGHT) return;
+        fight = null;
         // Whoever is near, found, and has something not yet done; or, all
         // done, the first they have.
         const theirs = free ? GIGS.filter((g) => mayOffer(g, bd.met, without) && Math.hypot(stopOf(g.stop).at[0] - x, stopOf(g.stop).at[1] - z) < NEAR) : [];

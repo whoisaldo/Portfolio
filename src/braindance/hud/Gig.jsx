@@ -6,7 +6,7 @@ import React, { useEffect, useRef } from "react";
 import { bd, useBd } from "../store";
 import { SLASH } from "../../lib/hand";
 import { gigOf } from "../roam/jobs";
-import { GIG, SHOP } from "../roam/words";
+import { BRAWL, GIG, SHOP } from "../roam/words";
 import Face from "./Face";
 import Moon from "./Moon";
 import { worth } from "./gig-words";
@@ -28,6 +28,9 @@ function going(gig, job) {
 // The workshop's own offer, in the same words' place.
 const COUNTER = { id: "shop", stop: "workshop", by: null, name: SHOP.who, title: SHOP.offer, pitch: SHOP.pitch };
 
+// And a fight's, won: whoever it was with, how many, and how long it took.
+const fought = ({ name, count, value }) => ({ id: "fight", title: name, how: `${BRAWL.men(count)}, ${value.toFixed(1)} s`, word: BRAWL.won });
+
 export default function Gig({ engineRef }) {
   const state = useBd();
   const time = useRef(null);
@@ -36,7 +39,7 @@ export default function Gig({ engineRef }) {
   const lives = useRef(null);
   const count = useRef(null);
   const at = state.gig?.state ?? null;
-  const gig = state.gig?.id === "shop" ? COUNTER : gigOf(state.gig?.id);
+  const gig = state.gig?.id === "shop" ? COUNTER : state.gig?.id === "fight" ? fought(state.gig.result) : gigOf(state.gig?.id);
 
   useEffect(() => {
     if (!gig || (at !== "on" && at !== "count")) return undefined;
@@ -102,18 +105,20 @@ export default function Gig({ engineRef }) {
           <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
             <path d={SLASH} fillRule="evenodd" />
           </svg>
-          <span>{result.won ? result.medal : result.why}</span>
+          <span>{gig.word ?? (result.won ? result.medal : result.why)}</span>
         </p>
         <p className="bd-result-line">
-          <b>{gig.title}</b> {worth(gig, result.value)}
+          <b>{gig.title}</b> {gig.how ?? worth(gig, result.value)}
           {result.best && <em>{GIG.best}</em>}
         </p>
         {result.pay > 0 && <p className="bd-result-pay">+ {money(result.pay)}</p>}
         {result.pay > 0 && <Moon eddies={state.eddies} long />}
         <p className="bd-result-keys">
-          <button type="button" data-bd-ui="" onClick={again}>
-            <kbd>{state.pad ? "X" : "E"}</kbd> {GIG.again}
-          </button>
+          {result.again !== false && (
+            <button type="button" data-bd-ui="" onClick={again}>
+              <kbd>{state.pad ? "X" : "E"}</kbd> {GIG.again}
+            </button>
+          )}
           <span>
             <kbd>{state.pad ? "←" : "X"}</kbd> {GIG.leave}
           </span>

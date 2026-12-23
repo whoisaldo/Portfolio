@@ -53,10 +53,11 @@ test("every key is under a heading there is", () => {
 
 test("a controller talks, opens doors, fights, runs and pauses", () => {
   const did = [];
+  let used = 0;
   const note = (what) => (...a) => did.push([what, ...a].join(" "));
   const player = { analog: () => {}, drag: () => {}, toggleCar: note("car"), reset: note("reset"), toggleShow: note("show"), toggleRoof: note("roof"), key: note("key"), openMenu: note("menu"), toggleMap: note("map"), brawl: { punch: note("punch"), guard: note("guard") }, heavy: { hold: note("hold") } };
   const pad = { connected: true, mapping: "standard", index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-  const it = createPad({ roam: () => player, pads: () => [pad] });
+  const it = createPad({ roam: () => player, pads: () => [pad], onUse: () => used++ });
   const press = (i) => {
     did.length = 0;
     pad.buttons[i] = { pressed: true, value: 1 };
@@ -71,6 +72,11 @@ test("a controller talks, opens doors, fights, runs and pauses", () => {
   assert.deepEqual(press(14), ["key KeyX true"]);
   assert.ok(press(7).includes("punch"));
   assert.deepEqual(press(6).filter((d) => d.startsWith("guard")), ["guard true", "guard false"]);
+  assert.deepEqual(press(12), ["key KeyB true"], "up on the pad picks a fight, on foot");
+  used = 0;
+  press(7);
+  press(6);
+  assert.ok(used >= 2, "the triggers alone are a controller in the hand");
   assert.deepEqual(press(9), ["menu"]);
   // With the menu up it is the menu's, and a button held through is no press.
   did.length = 0;
