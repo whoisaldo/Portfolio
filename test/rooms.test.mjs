@@ -5,9 +5,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { PLANS } from "../src/world/inside/plans.js";
+import { PLANS, isThere } from "../src/world/inside/plans.js";
 import { createPlan } from "../src/braindance/roam/plan.js";
-import { VOICES } from "../src/braindance/roam/story-script.js";
+import { CHAPTERS, VOICES } from "../src/braindance/roam/story-script.js";
 import { CAST, stopOf } from "../src/braindance/roam/people.js";
 
 const known = (who) => who in VOICES || CAST.some((c) => c.id === who);
@@ -73,4 +73,20 @@ test("a room's own ground: walls stop, doors do not, a stair is walked up", () =
   assert.ok(Math.abs(plan.floor(1, 5.5, 0.8, 0, 0.42) - 0.9) < 1e-9);
   assert.equal(plan.floor(1, 8, 1.8, 0, 0.42), 1.8);
   assert.ok(Number.isNaN(plan.floor(9, 9, 0, 0, 0.42)));
+});
+
+test("whoever the story has speak in a room, or be gone up to there, is there in that chapter", () => {
+  let held = 0;
+  CHAPTERS.forEach((c, chapter) => {
+    for (const s of c.steps) {
+      if (!s.room || s.do === "enter" || s.do === "leave") continue;
+      for (const who of [...(s.lines ?? []).map(([w]) => w), s.use]) {
+        if (!PLANS[s.room].when?.[who]) continue;
+        held++;
+        assert.ok(isThere(s.room, who, { on: true, chapter }), `${who} is not in ${s.room} in "${c.title}"`);
+      }
+    }
+  });
+  assert.ok(held > 8, `${held} of them`);
+  assert.ok(isThere("ncart", "lucy", { on: false }) && !isThere("ncart", "lucy", { on: true, chapter: 5 }));
 });

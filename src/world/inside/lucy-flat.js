@@ -12,6 +12,7 @@ import { housed, ink, roomGlow, roomPaint, shadeOf } from "./kit.js";
 import { lucyOf } from "./lucy.js";
 import { BED, CHAIR, DESK, KITCHEN, LEDGE, LUCY_THERE, ROOM, SLATS, TABLE } from "./lucy-flat-places.js";
 import { CUTS, drawLucyFlat } from "./lucy-flat-paint.js";
+import { isThere } from "./plans.js";
 import { K, KINDS, lucyFlatRoom } from "./lucy-flat-room.js";
 
 const PAINT = {
@@ -166,10 +167,10 @@ export function createLucyFlat(scene, shared, { at, reduced = false }) {
       made = Boolean(step.done);
       return false;
     },
-    update(is, { story: { on = false, chapter = 0 } = {} } = {}) {
+    update(is, { story = {} } = {}) {
       for (const mesh of [room, glow]) mesh.visible = is && made;
       // (She is not here once Arasaka has her.)
-      lucy.update(is && (!on || chapter < 8));
+      lucy.update(is && isThere("lucy", "lucy", story));
       if (is && made && !reduced) uClock.value = shared.uTime.value % 3600;
     },
     dispose() {
