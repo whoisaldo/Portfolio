@@ -276,17 +276,31 @@ function glowMesh(list, uniforms) {
           float body = in_(r - 0.2);
           col = vec4(mix(${ink("#ff2a24")} * halo, mix(${ink("#ff3a2a")}, ${ink("#ffd0b0")}, in_(r - 0.1)), body), max(halo * 0.7, body));
         } else {
-          // Fire: three flat tongues of it, one inside another, a new drawing
-          // eight times a second.
-          float beat = floor(t * 8.0) + vWhat.y * 17.0;
+          // Fire, flat and torn: four points of it, each its own height and
+          // lean, a hotter one inside and a hotter still, and a scrap that
+          // has broken off going up over them. A new drawing seven times a
+          // second; under reduced motion, one drawing.
+          float beat = floor(t * 7.0) + vWhat.y * 17.0;
           vec2 p = vec2(vC.x, vC.y * 0.5 + 0.5);
-          float lean = 0.16 * (noise(vec2(beat * 0.37, 2.0)) - 0.5) * p.y * 3.0;
-          float x = abs(p.x - lean);
-          float lick = 0.75 + 0.5 * noise(vec2(p.x * 3.2 + beat * 1.7, beat));
-          float edge = 0.52 * sqrt(max(p.y + 0.02, 0.0) * 3.4) * pow(max(1.0 - p.y / lick, 0.0), 0.75);
-          float d = x - edge - 0.09 * (noise(vec2(p.y * 9.0 - beat * 1.9, beat + 5.0)) - 0.5);
-          vec3 c = mix(${ink("#d8331c")}, ${ink("#ff8f1f")}, in_(d + 0.1));
-          c = mix(c, ${ink("#ffdf6e")}, in_(d + 0.24 + p.y * 0.12));
+          float d = 1.0;
+          for (int i = 0; i < 4; i++) {
+            float n = float(i);
+            float r1 = hash12(vec2(beat, n));
+            float r2 = hash12(vec2(beat + 5.0, n));
+            float tall = (i == 1 ? 0.8 : i == 2 ? 0.66 : 0.46) + 0.2 * r1;
+            float w = i == 1 || i == 2 ? 0.34 : 0.27;
+            float up = clamp(p.y / tall, 0.0, 1.0);
+            // (Straight sides to a point, bent over at the tip.)
+            float mid = (n - 1.5) * 0.34 * (1.0 - 0.35 * up) + (r2 - 0.5) * 0.7 * up * up;
+            d = min(d, max(abs(p.x - mid) - w * (1.0 - up) * (1.0 + 0.9 * up) - 0.05 * (abs(fract(p.y * 5.0 + r1 * 3.0) - 0.5) - 0.25), p.y - tall));
+          }
+          d = max(d, abs(p.x) - 0.5 - 0.5 * min(p.y * 3.0, 0.5));
+          vec3 c = mix(${ink("#d8331c")}, ${ink("#ff8f1f")}, in_(d + 0.075 + 0.09 * p.y));
+          c = mix(c, ${ink("#ffdf6e")}, in_(d + 0.17 + 0.3 * p.y));
+          float loose = fract(beat * 0.25 + 0.13);
+          vec2 s = p - vec2((hash12(vec2(floor(beat * 0.25 + 0.13), 9.0)) - 0.5) * 0.5, 0.76 + 0.2 * loose);
+          float scrap = abs(s.x + s.y * 0.5) * 1.1 + abs(s.y) * 0.75 - 0.085 * (1.0 - 0.6 * loose);
+          if (scrap < d) { d = scrap; c = ${ink("#ff8f1f")}; }
           float a = in_(d) * step(0.0, p.y);
           col = vec4(c * a, a);
         }
