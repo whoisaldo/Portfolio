@@ -47,12 +47,14 @@ import { createPropSurfaces } from "./prop-surfaces.js";
 import { identityBatching } from "./merge.js";
 
 const CELL = 12;
-// What stands thin and dark between the eye and a lit name: its trim's
-// colour carries an alpha of 0, and materials.js draws it a rim.
-const POSTS = ["lamp_sodium", "traffic_light", "traffic_light_post", "pole_utility", "jt_pole"];
+// What stands thin and dark between the eye and a lit name: materials.js
+// draws it a rim. Its trim's colour carries that in its alpha, under a half:
+// how far round its own side of the post a corner is, 0 to 0.4.
+const POSTS = ["lamp_sodium", "traffic_light", "traffic_light_post", "pole_utility", "jt_pole", "cctv"];
 function markPost(geometry) {
   const color = geometry.attributes.color.clone();
-  for (let i = 0; i < color.count; i++) color.setW(i, 0);
+  const { position: p, normal: n } = geometry.attributes;
+  for (let i = 0; i < color.count; i++) color.setW(i, p.getZ(i) * n.getX(i) - p.getX(i) * n.getZ(i) > 0 ? 0.4 : 0);
   geometry.setAttribute("color", color);
 }
 // The most vertices a part may have in the whole city and be written out.

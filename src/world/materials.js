@@ -510,17 +510,21 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           bool floored = (uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0;
           vec3 col = celLit(albedo, floored ? celFloorLight(light, vWorld) : light, vWorld);
           if (floored) col *= celFloorHold(col);
-          // A street post (its alpha is 0: props.js) has a thin rim in its
-          // district's colour down each side: as dark as a sign's board, it
-          // read as a stroke missing from the name behind it.
+          // A street post (props.js, markPost) has a thin rim in its
+          // district's colour down each side, two pixels in from its edge:
+          // as dark as a sign's board, it read as a stroke missing from the
+          // name behind it.
           if (uCel > 0.0 && uTinted > 0.5 && vColor.a < 0.5 && abs(n.y) < 0.5) {
             vec2 to = uCam.xz - vWorld.xz;
             float far = length(to);
-            float edge = abs(n.x * to.y - n.z * to.x) / max(far, 1e-3);
+            to /= max(far, 1e-3);
+            float edge = abs(n.x * to.y - n.z * to.x);
+            float round_ = vColor.a / 0.4;
+            float in2 = (n.x * to.y > n.z * to.x ? round_ : 1.0 - round_) * 0.08 * abs(dot(n.xz, to));
             vec3 key;
             vec3 dim;
             celPlace(vWorld.xz, 0.0, key, dim);
-            col = mix(col, key * 0.55, step(1.0 - clamp(far * 0.024, 0.16, 0.4), edge) * (1.0 - smoothstep(45.0, 80.0, far)) * (1.0 - sunOut(vWorld)) * uCel);
+            col = mix(col, key * 0.55, step(0.5, edge) * step(in2, far * 0.0024) * (1.0 - smoothstep(45.0, 80.0, far)) * (1.0 - sunOut(vWorld)) * uCel);
           }
           col += (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
           // (A manhole's lid, drawn, is one tone up from the tar round it: lit
