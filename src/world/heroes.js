@@ -131,6 +131,45 @@ export const STROKES = /* glsl */ `
   float fringed(float x, float at, float deep, float n) { return at - deep * abs(fract(x * n) - 0.5) * 2.0; }
 `;
 
+/** Lucy's face and her hair, for whoever draws her: `K` has FACE_L and HAIR_L,
+ *  `open` is the GLSL of how open her eyes are. (inside/lucy.js too.) */
+export const LUCY = (K, open) => /* glsl */ `
+  vec3 lucyFace(vec3 col, vec2 p, inout float lit) {
+    vec2 m = vec2(abs(p.x), p.y);
+    vec3 dark = SHADE[${K.FACE_L}];
+    float shade = fringed(p.x + 0.004, 0.113, 0.013, 26.0) - p.y;
+    shade = min(shade, max(max(p.x - 0.0062, -p.x - 0.0045), max(p.y - 0.0672 + 0.35 * abs(p.x), 0.0612 - p.y)));
+    lit *= 1.0 - in_(shade);
+    col = mix(col, dark, in_(shade));
+    // Red all round the eye, broad beneath it and out past its corner.
+    vec2 q = vec2(m.x - 0.0345, p.y - 0.095);
+    vec2 w = q - vec2(0.002, 0.2 * q.x - 0.0016);
+    float red = min(oval(w, vec2(0.0212, 0.0152)), max(stroke(m, vec2(0.047, 0.0985), vec2(0.0665, 0.1085), 0.0034 - 0.12 * max(m.x - 0.05, 0.0)), 0.0));
+    col = mix(col, mix(${ink("#a02a55")}, ${ink("#e8323f")}, lit), in_(red));
+    col = eye(col, q, vec2(0.0182, 0.0126), 0.2, ${open}, 0.0026, ${ink("#7fa3c4")}, ${ink("#f7f7fd")}, ${ink("#b3b3dc")});
+    // Lashes, two, off the corner.
+    col = mix(col, ${INK}, in_(min(stroke(m, vec2(0.05, 0.1055), vec2(0.0622, 0.1135), 0.0013), stroke(m, vec2(0.047, 0.1085), vec2(0.0565, 0.1165), 0.001))));
+    col = mix(col, ${ink("#8d86c8")}, in_(stroke(m, vec2(0.017, 0.1175), vec2(0.05, 0.1235), 0.0015)));
+    // Her lips, a shine on the lower, the corners turned up.
+    float lips = min(oval(p - vec2(0.0, 0.0385), vec2(0.0118, 0.0052)), oval(vec2(m.x - 0.0045, p.y - 0.0412), vec2(0.0058, 0.0026)));
+    col = mix(col, mix(${ink("#8f3a62")}, ${ink("#ee6a5e")}, lit), in_(lips));
+    col = mix(col, ${ink("#ffd9d2")}, in_(oval(p - vec2(0.003, 0.0362), vec2(0.0036, 0.0011))) * lit);
+    float mouth = min(stroke(m, vec2(0.0, 0.0398), vec2(0.011, 0.0402), 0.0009), stroke(m, vec2(0.011, 0.0402), vec2(0.0152, 0.0422), 0.0008));
+    return mix(col, ${INK}, in_(mouth));
+  }
+  // Her hair: silver, a hard band of light round the crown, and down the
+  // long locks blue, then teal, then pink.
+  vec3 lucyHair(vec3 col, vec3 p, float lit) {
+    float turn = atan(p.x, p.z);
+    float jag = 0.004 * abs(fract(turn * 5.0) - 0.5) + 0.004 * abs(fract(turn * 11.0 + 0.3) - 0.5);
+    float band = abs(p.y - 0.196 + 0.02 * cos(turn)) - 0.0055 - jag;
+    col = mix(col, ${ink("#ffffff")}, in_(band) * lit);
+    float e = 0.012 * abs(fract(turn * 7.0) - 0.5);
+    col = mix(col, mix(${ink("#4d7fd0")}, ${ink("#9ad2ff")}, lit), in_(p.y - 0.034 - e));
+    col = mix(col, mix(${ink("#2b8fae")}, ${ink("#4fe0cf")}, lit), in_(p.y + 0.026 - e));
+    return mix(col, mix(${ink("#b0438c")}, ${ink("#ff86a8")}, lit), in_(p.y + 0.062 - e));
+  }
+`;
 const FRAGMENT = /* glsl */ `
   ${COMMON}
   uniform vec3 uMoonAt;
@@ -191,29 +230,7 @@ const FRAGMENT = /* glsl */ `
     d = max(d, plate + 0.002);
     return mix(col, mix(${ink("#9aa3c8")}, ${ink("#f0f3f6")}, lit), in_(d));
   }
-  vec3 lucyFace(vec3 col, vec2 p, inout float lit) {
-    vec2 m = vec2(abs(p.x), p.y);
-    vec3 dark = SHADE[${K.FACE_L}];
-    float shade = fringed(p.x + 0.004, 0.113, 0.013, 26.0) - p.y;
-    shade = min(shade, max(max(p.x - 0.0062, -p.x - 0.0045), max(p.y - 0.0672 + 0.35 * abs(p.x), 0.0612 - p.y)));
-    lit *= 1.0 - in_(shade);
-    col = mix(col, dark, in_(shade));
-    // Red all round the eye, broad beneath it and out past its corner.
-    vec2 q = vec2(m.x - 0.0345, p.y - 0.095);
-    vec2 w = q - vec2(0.002, 0.2 * q.x - 0.0016);
-    float red = min(oval(w, vec2(0.0212, 0.0152)), max(stroke(m, vec2(0.047, 0.0985), vec2(0.0665, 0.1085), 0.0034 - 0.12 * max(m.x - 0.05, 0.0)), 0.0));
-    col = mix(col, mix(${ink("#a02a55")}, ${ink("#e8323f")}, lit), in_(red));
-    col = eye(col, q, vec2(0.0182, 0.0126), 0.2, uBlink.y, 0.0026, ${ink("#7fa3c4")}, ${ink("#f7f7fd")}, ${ink("#b3b3dc")});
-    // Lashes, two, off the corner.
-    col = mix(col, ${INK}, in_(min(stroke(m, vec2(0.05, 0.1055), vec2(0.0622, 0.1135), 0.0013), stroke(m, vec2(0.047, 0.1085), vec2(0.0565, 0.1165), 0.001))));
-    col = mix(col, ${ink("#8d86c8")}, in_(stroke(m, vec2(0.017, 0.1175), vec2(0.05, 0.1235), 0.0015)));
-    // Her lips, a shine on the lower, the corners turned up.
-    float lips = min(oval(p - vec2(0.0, 0.0385), vec2(0.0118, 0.0052)), oval(vec2(m.x - 0.0045, p.y - 0.0412), vec2(0.0058, 0.0026)));
-    col = mix(col, mix(${ink("#8f3a62")}, ${ink("#ee6a5e")}, lit), in_(lips));
-    col = mix(col, ${ink("#ffd9d2")}, in_(oval(p - vec2(0.003, 0.0362), vec2(0.0036, 0.0011))) * lit);
-    float mouth = min(stroke(m, vec2(0.0, 0.0398), vec2(0.011, 0.0402), 0.0009), stroke(m, vec2(0.011, 0.0402), vec2(0.0152, 0.0422), 0.0008));
-    return mix(col, ${INK}, in_(mouth));
-  }
+  ${LUCY(K, "uBlink.y")}
   // His jacket: piping round the shoulder, a pocket low on each side with its
   // flap, a line of stitching by the opening; behind, a yoke and one seam.
   vec3 jacket(vec3 col, vec3 p, float lit) {
@@ -243,18 +260,6 @@ const FRAGMENT = /* glsl */ `
     col = mix(col, ${INK}, in_(seam));
     float red = min(stroke(m, vec2(0.03, 0.417), vec2(0.066, 0.404), 0.0026), stroke(m, vec2(0.066, 0.404), vec2(0.098, 0.418), 0.0026));
     return mix(col, mix(${ink("#7c1730")}, ${ink("#e2393c")}, lit), in_(red));
-  }
-  // Her hair: silver, a hard band of light round the crown, and down the
-  // long locks blue, then teal, then pink.
-  vec3 lucyHair(vec3 col, vec3 p, float lit) {
-    float turn = atan(p.x, p.z);
-    float jag = 0.004 * abs(fract(turn * 5.0) - 0.5) + 0.004 * abs(fract(turn * 11.0 + 0.3) - 0.5);
-    float band = abs(p.y - 0.196 + 0.02 * cos(turn)) - 0.0055 - jag;
-    col = mix(col, ${ink("#ffffff")}, in_(band) * lit);
-    float e = 0.012 * abs(fract(turn * 7.0) - 0.5);
-    col = mix(col, mix(${ink("#4d7fd0")}, ${ink("#9ad2ff")}, lit), in_(p.y - 0.034 - e));
-    col = mix(col, mix(${ink("#2b8fae")}, ${ink("#4fe0cf")}, lit), in_(p.y + 0.026 - e));
-    return mix(col, mix(${ink("#b0438c")}, ${ink("#ff86a8")}, lit), in_(p.y + 0.062 - e));
   }
 
   void main() {
