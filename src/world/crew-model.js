@@ -108,7 +108,7 @@ function maine(m) {
   limb(m, K.VISOR_M, top, [[0, hy + 0.092, hz + 0.004, 0.11, 0.124], [0, hy + 0.122, hz + 0.006, 0.113, 0.13], [0, hy + 0.15, hz + 0.002, 0.109, 0.122]], 26);
 }
 
-function dorio(m) {
+function dorio(m, thumb = true) {
   const [still, torso, top, right, left] = LIMBS.map((l) => P[`dorio_${l}`]);
   legs(m, still, { hip: 1.02, knee: 0.55, out: 0.19, r: 0.11, cloth: K.BLACK, boot: K.BOOT, sole: K.BLACK, high: 0.34 });
   limb(m, K.BLACK, torso, [[0, 0.96, 0, 0.19, 0.13], [0, 1.2, 0, 0.175, 0.125], [0, 1.34, 0.01, 0.2, 0.14]], 24);
@@ -130,7 +130,7 @@ function dorio(m) {
     ball(m, K.QUILT, p, [s * 0.275, 1.53, 0], [0.108, 0.1, 0.11], 18);
     const [e, w] = s < 0 ? [[-0.4, 1.26, 0.06], [-0.25, 1.33, 0.35]] : [[0.4, 1.24, -0.03], [0.36, 0.98, 0.07]];
     arm(m, p, K.COAT, [[s * 0.3, 1.5, 0], e, w], [0.1, 0.086, 0.07]);
-    fist(m, p, K.GLOVE, [w[0], w[1] + 0.01, w[2] + 0.06], 0.062, s < 0 ? 1 : -1, s < 0);
+    fist(m, p, K.GLOVE, [w[0], w[1] + 0.01, w[2] + 0.06], 0.062, s < 0 ? 1 : -1, s < 0 && thumb);
   }
   const [, hy, hz] = HEADS.dorio;
   limb(m, K.SKIN_O, torso, [[0, 1.62, 0.0, 0.072], [0, 1.78, 0.012, 0.066]], 18);
@@ -235,9 +235,10 @@ function pilar(m) {
   for (const [z, y, dz, s] of [[0.03, 0.235, 0.2, 1], [-0.02, 0.24, -0.1, -1], [-0.06, 0.21, -0.5, 1], [-0.085, 0.15, -0.9, -1]]) spike(m, K.RUST, top, [s * 0.022, hy + y, hz + z], [s * 0.34, 1, dz], 0.17, 0.034, 0.1);
 }
 
-export function crewModel(who = WHO) {
+/** `who` of them; `thumb`: whether Dorio's is up. */
+export function crewModel(who = WHO, { thumb = true } = {}) {
   const m = sheet();
-  for (const [name, make] of Object.entries({ maine, dorio, rebecca, kiwi, pilar })) if (who.includes(name)) make(m);
+  for (const [name, make] of Object.entries({ maine, dorio, rebecca, kiwi, pilar })) if (who.includes(name)) make(m, thumb);
   return m.done();
 }
 

@@ -279,6 +279,41 @@ export const spike = (m, k, p, [x, y, z], [dx, dy, dz], long, wide, bend = 0.12)
   limb(m, k, p, [at(-0.12, wide * 0.8), at(0.2, wide), at(0.6, wide * 0.6), at(1, 0.0012)], 6);
 };
 
+/** David's head, on part `p`, his chin at (x, hy, hz): lean, shaved at the sides
+ *  (the shader's plates), the hair one tall mass of blades. */
+export function davidHead(m, K, p, [x, hy, hz]) {
+  head(m, K.FACE_D, p, [x, hy, hz], [[0, 0, 0, 0], [0.002, 0.022, 0.08, 0.008], [0.014, 0.036, 0.089, 0.03], [0.034, 0.054, 0.092, 0.052], [0.065, 0.069, 0.094, 0.08], [0.115, 0.079, 0.095, 0.1], [0.165, 0.083, 0.095, 0.106], [0.21, 0.075, 0.082, 0.097], [0.24, 0.042, 0.05, 0.055], [0.25, 0, 0, 0]], [0.068, 0.081, 0.126, 0.0235, 0.0115]);
+  for (const s of [1, -1]) limb(m, K.EAR_D, p, [[x + s * 0.079, hy + 0.076, hz - 0.006, 0.008, 0.01], [x + s * 0.087, hy + 0.1, hz - 0.014, 0.009, 0.019], [x + s * 0.09, hy + 0.122, hz - 0.018, 0.008, 0.02], [x + s * 0.084, hy + 0.134, hz - 0.012, 0.006, 0.012]], 12, true);
+  // One tall solid mass of hair, up off the brow and swept back: broad
+  // blades fanned from front to nape over a core, so close that only their
+  // points come apart.
+  limb(m, K.HAIR_D, p, [[x, hy + 0.176, hz - 0.014, 0.079, 0.099], [x, hy + 0.21, hz - 0.012, 0.086, 0.108], [x + 0.002, hy + 0.246, hz - 0.006, 0.08, 0.1], [x + 0.003, hy + 0.276, hz + 0.004, 0.056, 0.074]], 24, true);
+  /** A blade: from inside the head, broadest a third of the way, to a point
+   *  that bends back. tip and root from the head's own middle. */
+  const blade = (root, tip, wide, deep, bow = 0.02) => {
+    const at = (u, w) => [0, 1, 2].map((c) => [x, hy, hz][c] + root[c] + ((c === 1 ? 0.2 + (tip[1] - 0.2) * 0.84 : tip[c]) - root[c]) * u + (c === 2 ? bow * Math.sin(u * Math.PI) : 0)).concat([wide * w, deep * w]);
+    limb(m, K.HAIR_D, p, [at(0, 0.8), at(0.3, 1), at(0.62, 0.68), at(0.86, 0.27), at(1, 0.012)], 12, false);
+  };
+  // The front, straight up and a little over.
+  blade([0.006, 0.2, 0.03], [0.022, 0.392, 0.112], 0.054, 0.05);
+  blade([0.038, 0.2, 0.026], [0.082, 0.362, 0.088], 0.044, 0.046);
+  blade([-0.034, 0.2, 0.026], [-0.052, 0.378, 0.092], 0.048, 0.048);
+  // The crown, the tallest.
+  blade([0.012, 0.205, -0.004], [0.004, 0.418, 0.046], 0.056, 0.052);
+  blade([0.036, 0.205, -0.02], [0.062, 0.384, 0.018], 0.046, 0.05);
+  blade([-0.03, 0.205, -0.018], [-0.044, 0.398, 0.012], 0.05, 0.05);
+  // And down the back, each lower than the last.
+  blade([0.01, 0.2, -0.034], [0.018, 0.384, -0.058], 0.056, 0.05, 0.012);
+  blade([-0.022, 0.196, -0.044], [-0.03, 0.342, -0.112], 0.05, 0.046, 0.008);
+  blade([0.026, 0.19, -0.046], [0.036, 0.312, -0.142], 0.046, 0.042, 0.004);
+  blade([-0.004, 0.18, -0.05], [-0.012, 0.256, -0.176], 0.048, 0.042, 0);
+  blade([0.004, 0.17, -0.05], [0.01, 0.198, -0.17], 0.042, 0.036, 0);
+  // Its edge over the brow.
+  for (const [a, long] of [[-0.058, 0.03], [-0.032, 0.042], [0.002, 0.036], [0.03, 0.046], [0.056, 0.03]]) {
+    spike(m, K.HAIR_D, p, [x + a, hy + 0.192, hz + 0.088 - a * a * 9], [a * 2.4, -1, 0.16 - Math.abs(a) * 2], long, 0.019, 0);
+  }
+}
+
 function david(m) {
   const x = D;
   // Dark loose trousers, a grey-teal panel on each thigh, a pale band at the
@@ -355,39 +390,8 @@ function david(m) {
     return [[bx, 0.017, bz], [bx + dx * 0.03 * long, 0.021, bz + dz * 0.03 * long], [bx + dx * 0.068 * long, 0.009, bz + dz * 0.068 * long]];
   }));
   fingers(m, K.SKIN_D, P.still, 0.0118, [[[palm[0] - 0.024, 0.022, -0.146], [palm[0] - 0.05, 0.018, -0.158], [palm[0] - 0.064, 0.011, -0.176]]]);
-  // His head: lean, a sharp chin, shaved at the sides (the shader's plates).
-  const [hy, hz] = HEAD.D;
   limb(m, K.SKIN_D, P.torsoD, [[x, 0.57, 0.004, 0.056, 0.05], [x, 0.63, 0.012, 0.05, 0.048], [x, 0.71, 0.014, 0.052, 0.05]], 20);
-  head(m, K.FACE_D, P.headD, [x, hy, hz], [[0, 0, 0, 0], [0.002, 0.022, 0.08, 0.008], [0.014, 0.036, 0.089, 0.03], [0.034, 0.054, 0.092, 0.052], [0.065, 0.069, 0.094, 0.08], [0.115, 0.079, 0.095, 0.1], [0.165, 0.083, 0.095, 0.106], [0.21, 0.075, 0.082, 0.097], [0.24, 0.042, 0.05, 0.055], [0.25, 0, 0, 0]], [0.068, 0.081, 0.126, 0.0235, 0.0115]);
-  for (const s of [1, -1]) limb(m, K.EAR_D, P.headD, [[x + s * 0.079, hy + 0.076, hz - 0.006, 0.008, 0.01], [x + s * 0.087, hy + 0.1, hz - 0.014, 0.009, 0.019], [x + s * 0.09, hy + 0.122, hz - 0.018, 0.008, 0.02], [x + s * 0.084, hy + 0.134, hz - 0.012, 0.006, 0.012]], 12, true);
-  // One tall solid mass of hair, up off the brow and swept back: broad
-  // blades fanned from front to nape over a core, so close that only their
-  // points come apart.
-  limb(m, K.HAIR_D, P.headD, [[x, hy + 0.176, hz - 0.014, 0.079, 0.099], [x, hy + 0.21, hz - 0.012, 0.086, 0.108], [x + 0.002, hy + 0.246, hz - 0.006, 0.08, 0.1], [x + 0.003, hy + 0.276, hz + 0.004, 0.056, 0.074]], 24, true);
-  /** A blade: from inside the head, broadest a third of the way, to a point
-   *  that bends back. tip and root from the head's own middle. */
-  const blade = (root, tip, wide, deep, bow = 0.02) => {
-    const at = (u, w) => [0, 1, 2].map((c) => [x, hy, hz][c] + root[c] + ((c === 1 ? 0.2 + (tip[1] - 0.2) * 0.84 : tip[c]) - root[c]) * u + (c === 2 ? bow * Math.sin(u * Math.PI) : 0)).concat([wide * w, deep * w]);
-    limb(m, K.HAIR_D, P.headD, [at(0, 0.8), at(0.3, 1), at(0.62, 0.68), at(0.86, 0.27), at(1, 0.012)], 12, false);
-  };
-  // The front, straight up and a little over.
-  blade([0.006, 0.2, 0.03], [0.022, 0.392, 0.112], 0.054, 0.05);
-  blade([0.038, 0.2, 0.026], [0.082, 0.362, 0.088], 0.044, 0.046);
-  blade([-0.034, 0.2, 0.026], [-0.052, 0.378, 0.092], 0.048, 0.048);
-  // The crown, the tallest.
-  blade([0.012, 0.205, -0.004], [0.004, 0.418, 0.046], 0.056, 0.052);
-  blade([0.036, 0.205, -0.02], [0.062, 0.384, 0.018], 0.046, 0.05);
-  blade([-0.03, 0.205, -0.018], [-0.044, 0.398, 0.012], 0.05, 0.05);
-  // And down the back, each lower than the last.
-  blade([0.01, 0.2, -0.034], [0.018, 0.384, -0.058], 0.056, 0.05, 0.012);
-  blade([-0.022, 0.196, -0.044], [-0.03, 0.342, -0.112], 0.05, 0.046, 0.008);
-  blade([0.026, 0.19, -0.046], [0.036, 0.312, -0.142], 0.046, 0.042, 0.004);
-  blade([-0.004, 0.18, -0.05], [-0.012, 0.256, -0.176], 0.048, 0.042, 0);
-  blade([0.004, 0.17, -0.05], [0.01, 0.198, -0.17], 0.042, 0.036, 0);
-  // Its edge over the brow.
-  for (const [a, long] of [[-0.058, 0.03], [-0.032, 0.042], [0.002, 0.036], [0.03, 0.046], [0.056, 0.03]]) {
-    spike(m, K.HAIR_D, P.headD, [x + a, hy + 0.192, hz + 0.088 - a * a * 9], [a * 2.4, -1, 0.16 - Math.abs(a) * 2], long, 0.019, 0);
-  }
+  davidHead(m, K, P.headD, [x, ...HEAD.D]);
 }
 
 /** Lucy's head, on part `p`, her chin at (x, hy, hz): the small chin, the bob

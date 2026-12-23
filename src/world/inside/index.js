@@ -4,6 +4,7 @@
 import { PLANS } from "./plans.js";
 import { createAfterlife } from "./afterlife.js";
 import { createClass } from "./class.js";
+import { createEnd } from "./end.js";
 import { createFlat } from "./flat.js";
 import { createLucyFlat } from "./lucy-flat.js";
 import { createMoon } from "./moon.js";
@@ -12,5 +13,5 @@ import { createTotentanz } from "./totentanz.js";
 import { createWreck } from "./wreck.js";
 import { createYard } from "./yard.js";
 
-const MAKERS = { flat: createFlat, totentanz: createTotentanz, ncart: createNcart, afterlife: createAfterlife, lucy: createLucyFlat, moon: createMoon, class: createClass, wreck: createWreck, yard: createYard };
+const MAKERS = { flat: createFlat, totentanz: createTotentanz, ncart: createNcart, afterlife: createAfterlife, lucy: createLucyFlat, moon: createMoon, class: createClass, wreck: createWreck, yard: createYard, end: createEnd };
 export const ROOMS = Object.fromEntries(Object.entries(PLANS).map(([id, plan]) => [id, { ...plan, make: MAKERS[id] }]));

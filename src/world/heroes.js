@@ -170,25 +170,10 @@ export const LUCY = (K, open) => /* glsl */ `
     return mix(col, mix(${ink("#b0438c")}, ${ink("#ff86a8")}, lit), in_(p.y + 0.062 - e));
   }
 `;
-const FRAGMENT = /* glsl */ `
-  ${COMMON}
-  uniform vec3 uMoonAt;
-  uniform vec3 uLampAt;
-  uniform vec2 uBlink;
-  uniform vec4 uEdge; // what lights their edge somewhere else, and whether it does
-  varying float vKind;
-  varying vec3 vHead;
-  varying vec3 vWorld;
-  varying vec3 vN;
-  varying float vHer;
-  varying vec2 vFold;
-  varying vec3 vBody;
-  flat varying int vPart;
-  ${heatTable(KINDS)}
-  const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
-  const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => (PAINT[k][1] ? ink(PAINT[k][1]) : vec(pot(shadowOf(PAINT[k][0]))))).join(", ")});
-
-  ${STROKES}
+/** David's face, his temples and his jacket, for whoever draws him: `K` has
+ *  FACE_D, and SHADE is what each is in the shade. `jacket` is told from the
+ *  seat of his trousers. */
+export const DAVID = (K, open) => /* glsl */ `
   vec3 davidFace(vec3 col, vec2 p, inout float lit) {
     vec2 m = vec2(abs(p.x), p.y);
     vec3 dark = SHADE[${K.FACE_D}];
@@ -200,7 +185,7 @@ const FRAGMENT = /* glsl */ `
     col = mix(col, dark, in_(shade));
     // Narrow eyes under straight heavy brows, a tired mark beneath each.
     vec2 e = vec2(m.x - 0.0345, p.y - 0.1085);
-    col = eye(col, e, vec2(0.0174, 0.0086), 0.19, uBlink.x, 0.0026, ${ink("#8a5a38")}, ${ink("#eef0f6")}, ${ink("#a9a6bd")});
+    col = eye(col, e, vec2(0.0174, 0.0086), 0.19, ${open}, 0.0026, ${ink("#8a5a38")}, ${ink("#eef0f6")}, ${ink("#a9a6bd")});
     col = mix(col, ${ink("#8d4b4c")}, in_(stroke(m, vec2(0.026, 0.0945), vec2(0.045, 0.0962), 0.0011)));
     float brow = stroke(m, vec2(0.0135, 0.1232), vec2(0.034, 0.1335), 0.0038);
     brow = min(brow, stroke(m, vec2(0.034, 0.1335), vec2(0.0575, 0.136), 0.0026));
@@ -231,7 +216,6 @@ const FRAGMENT = /* glsl */ `
     d = max(d, plate + 0.002);
     return mix(col, mix(${ink("#9aa3c8")}, ${ink("#f0f3f6")}, lit), in_(d));
   }
-  ${LUCY(K, "uBlink.y")}
   // His jacket: piping round the shoulder, a pocket low on each side with its
   // flap, a line of stitching by the opening; behind, a yoke and one seam.
   vec3 jacket(vec3 col, vec3 p, float lit) {
@@ -253,6 +237,29 @@ const FRAGMENT = /* glsl */ `
     col = mix(col, line, in_(yoke));
     return mix(col, line, in_(max(abs(p.x) - 0.001, p.y - 0.455)));
   }
+`;
+
+const FRAGMENT = /* glsl */ `
+  ${COMMON}
+  uniform vec3 uMoonAt;
+  uniform vec3 uLampAt;
+  uniform vec2 uBlink;
+  uniform vec4 uEdge; // what lights their edge somewhere else, and whether it does
+  varying float vKind;
+  varying vec3 vHead;
+  varying vec3 vWorld;
+  varying vec3 vN;
+  varying float vHer;
+  varying vec2 vFold;
+  varying vec3 vBody;
+  flat varying int vPart;
+  ${heatTable(KINDS)}
+  const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
+  const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => (PAINT[k][1] ? ink(PAINT[k][1]) : vec(pot(shadowOf(PAINT[k][0]))))).join(", ")});
+
+  ${STROKES}
+  ${DAVID(K, "uBlink.x")}
+  ${LUCY(K, "uBlink.y")}
   // Her top: seams that follow her, and red piping at the neck.
   vec3 fitted(vec3 col, vec3 p, float lit) {
     if (p.z < 0.0) return col;

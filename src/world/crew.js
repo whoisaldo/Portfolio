@@ -568,7 +568,7 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
   const pose = (clock) => {
     const { turns, shut } = poseOf(clock);
     // (Nobody's thumb is up either; and what Rebecca holds is pointed at him.)
-    if (uniforms.uGrim.value) Object.assign(turns, { dorio_right: [1.05, 0, 0], maine_head: [0.02, -0.1, 0], dorio_head: [0.1, 0.1, 0], kiwi_head: [0.05, 0, 0], rebecca_head: [-0.12, 0, 0], rebecca_right: [1.15, 0, 0] });
+    if (uniforms.uGrim.value && poseOf === crewAt) Object.assign(turns, { dorio_right: [1.05, 0, 0], maine_head: [0.02, -0.1, 0], dorio_head: [0.1, 0.1, 0], kiwi_head: [0.05, 0, 0], rebecca_head: [-0.12, 0, 0], rebecca_right: [1.15, 0, 0] });
     for (const n of who) {
       if (gone.includes(n)) {
         for (const limb of ["still", "torso", "head", "right", "left"]) part[`${n}_${limb}`].makeScale(0, 0, 0);
@@ -618,8 +618,8 @@ export const createCrew = (scene, shared, { reduced = false } = {}) => figures(s
 });
 
 /** Some of the crew, somewhere else: `who`, at a `spot`, by its own light. */
-export const createSome = (scene, shared, { name, who, spot, stands, key, sign, neon, room, reduced = false }) => figures(scene, shared, {
-  name, who, geometry: crewModel(who), spot, stands, poseOf: crewAt, key, sign, neon, room, reduced,
+export const createSome = (scene, shared, { name, who, spot, stands, key, sign, neon, room, poseOf = crewAt, thumb = true, reduced = false }) => figures(scene, shared, {
+  name, who, geometry: crewModel(who, { thumb }), spot, stands, poseOf, key, sign, neon, room, reduced,
 });
 
 /** Faraday, at the plaza's edge by his car, lit pink on one side by the ringed

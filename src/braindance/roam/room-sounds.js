@@ -9,6 +9,7 @@
 //               what is left of it when the class goes down
 //   wreck       fire, a ringing that goes, and what comes down out of the smoke
 //   yard        a lamp that hums, wind in the wires; after it, one's own ears
+//   end         water, sirens over it; and in his head, wind and nothing else
 //   totentanz   four bars of our own at 125 beats a minute, on the clock its
 //               lights keep (world/inside/totentanz-places.js), instead of
 //               the radio. M has it, like all music
@@ -23,7 +24,7 @@ const BEAT = 60 / BEATS;
 const LOOP = BAR * BEAT;
 const JOINTS = 0.62; // a second: the pillars going by (inside/ncart.js)
 // How much of the radio is left in each.
-const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0, yard: 0 };
+const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0, yard: 0, end: 0 };
 
 function hiss(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, Math.round(ac.sampleRate * seconds), ac.sampleRate);
@@ -388,6 +389,39 @@ export function createRoomSounds(audio) {
         ears.gain.setTargetAtTime(wrong, now_, 0.05);
         wind.g.setTargetAtTime((0.04 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.43) * Math.sin(t * 0.17))) * (1 - 0.8 * wrong), now_, 0.3);
         far.g.setTargetAtTime(0.2 * (1 - 0.85 * wrong), now_, 0.1);
+      } };
+    },
+    end(out) {
+      const hall = wash("lowpass", 130, 0.6, 0.3, out);
+      const wind = wash("bandpass", 520, 0.5, 0, out);
+      const lamp = hum("sawtooth", 100, 0.014, out);
+      const siren = ac.createGain();
+      siren.gain.value = 0;
+      siren.connect(through(ac, "lowpass", 620)).connect(out);
+      const wail = hum("triangle", 620, 0.5, siren);
+      const blades = wash("lowpass", 90, 1.2, 0, out);
+      let t = 0;
+      let next = 1;
+      return { stops: [hall, wind, lamp, wail, blades], frame(dt, { wrong = 0, slowed: soon = 0 }) {
+        t += dt;
+        const now_ = ac.currentTime;
+        // (The one place or the other, at once: it is only a cut.)
+        hall.g.setTargetAtTime(wrong ? 0 : 0.3, now_, 0.02);
+        wind.g.setTargetAtTime(wrong ? 0.13 + 0.06 * Math.sin(t * 0.9) : 0, now_, 0.02);
+        siren.gain.setTargetAtTime(wrong ? 0 : 0.03 + 0.12 * soon, now_, 0.05);
+        wail.frequency.setTargetAtTime(620 + 190 * Math.sin(t * 1.4), now_, 0.05);
+        blades.g.setTargetAtTime(wrong ? 0 : (0.2 + 1.1 * soon) * (0.5 + 0.5 * Math.sin(t * 34)), now_, 0.01);
+        if (wrong || (next -= dt) > 0) return;
+        next = 0.5 + Math.random() * 1.6;
+        const o = ac.createOscillator();
+        o.frequency.setValueAtTime(1500 + 500 * Math.random(), now_);
+        o.frequency.exponentialRampToValueAtTime(500, now_ + 0.05);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.05, now_);
+        g.gain.exponentialRampToValueAtTime(0.0001, now_ + 0.12);
+        o.connect(g).connect(out);
+        o.start(now_);
+        o.stop(now_ + 0.14);
       } };
     },
     // Nothing: and so, one's own breath.

@@ -80,6 +80,20 @@ export function createChimes(audio) {
       air(0.3, 2600, 500, 0.07, 0.2);
     },
     leap: () => air(0, 320, 1500, 0.5, 0.1),
+    // Somebody else's, a lot of them, through a wall.
+    shots: () => {
+      for (const [i, at] of [0, 0.09, 0.18, 0.27, 0.36, 0.9, 0.98, 1.06, 1.5].entries()) { air(at, 1500, 120, 0.22, i === 8 ? 0.7 : 0.4, "lowpass"); tone(at, "triangle", 110, 48, 0.14, 0.3); }
+    },
+    // MaxTac, and how long there is.
+    maxtac: () => {
+      for (let i = 0; i < 3; i++) { tone(i * 0.62, "square", 392, 392, 0.24, 0.12); tone(i * 0.62 + 0.27, "square", 311, 311, 0.28, 0.12); }
+      air(0, 260, 180, 2.4, 0.3, "lowpass");
+    },
+    boom: () => {
+      air(0, 900, 26, 3.4, 1.6, "lowpass");
+      air(0.02, 5200, 300, 0.7, 0.7);
+      tone(0, "sine", 74, 19, 2.6, 1.2);
+    },
     // One, and then nothing at all.
     shot: () => {
       air(0, 5200, 60, 1.3, 1.3, "lowpass");

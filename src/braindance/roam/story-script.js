@@ -46,7 +46,7 @@ export const GONE = [["pilar", 3], ["maine", 5], ["dorio", 5], ["kiwi", 8, true]
 
 /** Which writing of it this is. One more whenever steps move: whoever was in
  *  the middle of a chapter then begins that chapter again (story.js). */
-export const SCRIPT = 5;
+export const SCRIPT = 6;
 
 export const CHAPTERS = [
   {
@@ -273,13 +273,28 @@ export const CHAPTERS = [
       talk("crew",
         ["maine", "I'm fine. It's just loud in here."],
         ["dorio", "He hasn't slept in four days. Don't tell him I told you."],
-        ["dorio", "Clear me a road, David. I have to get him out of the city."]),
+        ["dorio", "We have Tanaka in a hole in Santo Domingo, and every badge in town wants him. Clear us a road."]),
       gig("dorio", "Clear the road for Dorio"),
-      say(["dorio", "He doesn't know who I am."], ["david", "I'm coming. Hold on to him."]),
-      go({ at: [300, 1], high: 4, near: 18 }, "Find them in Santo Domingo", holo(
-        ["dorio", "He is talking to people who are not here."],
-        ["dorio", "He keeps running, David. He says he can see the end of the road."])),
-      black(["maine", "Kid. You see that road? You run. Don't look at me. Run."], ["maine", "This is as far as I go."]),
+      call(["dorio", "He hit Kiwi. He doesn't know he did it."], ["dorio", "The jammer is dead. They know where we are. Get Lucy out of here, and then come back for us."]),
+      go({ at: [300, 1], high: 4, near: 18 }, "Go back for Maine and Dorio", holo(
+        ["dorio", "Maine, look at me. Look at ME. Baby. Put it down."],
+        ["dorio", "Hold still. One more of these and you'll know me."])),
+      { ...black(["maine", "Dorio?"], ["maine", "Dorio. Get up."]), sound: "shots" },
+      { ...enter("end", "Find them"), auto: true },
+      touch("end", "maine", "Get to Maine"),
+      { ...within("end",
+        ["maine", "Keep it down. She's sleeping."],
+        ["david", "Maine. They're on the stairs. We have to go."],
+        ["maine", "Who's that? Who ARE you?"],
+        ["david", "It's David. It's the kid."]), use: "lost" },
+      { ...within("end",
+        ["maine", "Kid. Ha. Come and look at this road."],
+        ["david", "There's no road, Maine."],
+        ["maine", "I ran it every night. I never once saw the end of it. There it is."],
+        ["maine", "This is as far as I go. You keep running. Don't look at me. Run."]), use: "sees" },
+      { ...touch("end", "out", "Run"), sound: "maxtac" },
+      { ...within("end", ["maine", "There she is."], ["maine", "Hey, baby. You waited."]), use: "end" },
+      { ...black(["david", "His arm was on the seat beside me. I don't remember taking it."], ["lucy", "Don't talk. Just drive."]), to: "h4", sound: "boom" },
       light("night"),
       say(["rebecca", "So. What now?"], ["david", "Now we work."]),
     ],

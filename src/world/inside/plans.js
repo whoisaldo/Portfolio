@@ -16,6 +16,7 @@ import { BAR, BOOTHS, EMMERICK_AT, FOLK, ROGUE_AT, ROOM, STEP, STOOLS, STOOL_Z, 
 import { BED, CHAIR, DESK, KITCHEN, LEDGE, LUCY_THERE, ROOM as LOFT, TABLE } from "./lucy-flat-places.js";
 import { BOULDERS, FLAG, LANDER, PARKED, PLAIN, PULL, RIM, SIT, WAITS, WALK_ } from "./moon-places.js";
 import { DAVIDS, HALL, KATSUOS, SEATS } from "./class-places.js";
+import { CHAIR_, HALL_, MAINE_AT, PYRE, ROAD_Z, TUB, WAY } from "./end-places.js";
 import { RIDERS } from "./ncart-places.js";
 import { GALENA, GLORIA_LIES, OTHER } from "./wreck-places.js";
 import { FELL, LUCY_WALKS, STEPS_, WALKERS, YARD } from "./yard-places.js";
@@ -343,7 +344,45 @@ export const YARD_ = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK, yard: YARD_ };
+/** The hole under Santo Domingo where Maine stopped, and the road he saw. One is
+ *  let in at the far end of the passage, and has to be out of it again in time. */
+export const END = {
+  id: "end", title: "Santo Domingo", quiet: true, at: [1400, 0, 2600], door: null, from: null,
+  spawn: { at: [0, 0, 21.5], yaw: Math.PI },
+  exit: null,
+  floors: [{ x0: -HALL_.x, x1: HALL_.x, z0: HALL_.z0, z1: HALL_.z1, y: 0 }, { x0: -WAY.x, x1: WAY.x, z0: HALL_.z1, z1: WAY.z1, y: 0 }],
+  solids: [
+    box(-HALL_.x - 0.5, -HALL_.x, HALL_.z0, HALL_.z1, 6), box(HALL_.x, HALL_.x + 0.5, HALL_.z0, HALL_.z1, 6), box(-HALL_.x, HALL_.x, HALL_.z0 - 0.5, HALL_.z0, 6),
+    box(-HALL_.x, -WAY.x + 0.12, HALL_.z1, HALL_.z1 + 0.5, 6), box(WAY.x - 0.12, HALL_.x, HALL_.z1, HALL_.z1 + 0.5, 6),
+    box(-WAY.x - 0.5, -WAY.x + 0.14, HALL_.z1, WAY.z1 + 1, 3), box(WAY.x - 0.14, WAY.x + 0.5, HALL_.z1, WAY.z1 + 1, 3), box(-WAY.x, WAY.x, WAY.z1, WAY.z1 + 0.5, 3),
+    box(PYRE.at[0] - 2.5, PYRE.at[0] + 2.5, PYRE.at[1] - 2.2, PYRE.at[1] + 2.2, 1.8),
+    box(MAINE_AT.at[0] - 0.5, MAINE_AT.at[0] + 0.5, MAINE_AT.at[2] - 0.45, MAINE_AT.at[2] + 0.45, 2.1),
+    box(TUB.at[0] - 0.6, TUB.at[0] + 0.6, TUB.at[1] - 1.05, TUB.at[1] + 1.05, 0.8),
+    box(-6.5, -5.05, 2.5, 4.8, 1),
+  ],
+  uses: [
+    { id: "maine", at: [MAINE_AT.at[0], 1.5, MAINE_AT.at[2]], r: 1.9, what: "Maine", says: [["david", "Maine?"]] },
+    { id: "dorio", at: [PYRE.at[0] + 0.3, 1.6, PYRE.at[1] + 2.0], r: 1.6, what: "Look at her", says: [["david", "He closed her eyes. He folded her coat."]] },
+    { id: "tub", at: [TUB.at[0], 0.8, TUB.at[1] + 0.6], r: 1.9, what: "Look in the tub", says: [["david", "Lucy was in here an hour ago. It's still cold."]] },
+    { id: "chair", at: [CHAIR_[0], 0.5, CHAIR_[1]], r: 1.6, what: "Look at the chair", says: [["david", "Tanaka's. Nobody is in it. I'm not going to look for him."]] },
+    { id: "pens", at: [1.9, 0.3, -0.4], r: 1.5, what: "Pick one up", says: [["david", "Blockers. All of them used. She gave him every one she had."]] },
+    { id: "out", at: [0, 1.4, WAY.z1 - 1.4], r: 1.6, what: "Out" },
+  ],
+  shots: [
+    { who: "lost", at: [0.15, 1.35, 1.9], to: [MAINE_AT.at[0] - 0.1, 1.85, MAINE_AT.at[2]], fov: 44, go: [0.05, 0.02, -0.2] },
+    { who: "lost", at: [0.3, 1.62, -2.1], to: [-0.16, 1.36, 0.55], fov: 42, go: [-0.05, 0, 0.12] },
+    { who: "lost", at: [1.0, 1.05, 0.15], to: [MAINE_AT.at[0], 1.95, MAINE_AT.at[2]], fov: 46, go: [0.05, 0.02, -0.15] },
+    { who: "lost", at: [0.12, 1.56, -1.0], to: [-0.12, 1.5, 0.55], fov: 36, go: [-0.03, 0, 0.1] },
+    { who: "sees", at: [4.2, 5.4, 6.4 + ROAD_Z], to: [-0.4, 0.6, -2.4 + ROAD_Z], fov: 52, go: [-0.3, -0.1, -0.2] },
+    { who: "sees", at: [4.2, 5.4, 4.7], to: [-0.4, 0.6, -2.4], fov: 58, go: [-0.3, -0.1, -0.1] },
+    { who: "sees", at: [0.5, 1.35, 6.2 + ROAD_Z], to: [-0.1, 1.5, -4 + ROAD_Z], fov: 40, go: [0, 0.03, -0.3] },
+    { who: "sees", at: [0.9, 1.5, 0.1], to: [MAINE_AT.at[0], 1.95, MAINE_AT.at[2]], fov: 38, go: [0.02, 0.02, -0.1] },
+    { who: "end", at: [2.2, 0.7, 2.0 + ROAD_Z], to: [2.7, 2.0, -20 + ROAD_Z], fov: 46, go: [0.05, 0.08, 0.1] },
+    { who: null, at: [5.4, 3.4, 4.2], to: [-1.2, 1.0, -3.6], fov: 58 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK, yard: YARD_, end: END };
 /** Whether `who` is in a room now: always, with the story put down. */
 export const isThere = (id, who, { on = false, chapter = 0 } = {}) => !on || (PLANS[id].when?.[who]?.includes(chapter) ?? true);
 /** A place in a room, in the city's metres. */
