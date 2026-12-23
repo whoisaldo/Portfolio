@@ -11,7 +11,7 @@ import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
 import { letter } from "./letters.js";
 import { INKS, KINDS, worksModel } from "./works-model.js";
-import { BRIDGES, CLEAR, LAMP_EVERY, LAMP_ROWS, RUN, STACK, STALL } from "./works-places.js";
+import { BRIDGES, CABINETS, CLEAR, HUT, LAMP_EVERY, LAMP_ROWS, RUN, STACK, STALL } from "./works-places.js";
 
 /** Whether any of it can be seen from (x, z): from its own street, from the
  *  crossing at its west end on, or from the yards either side. The avenue,
@@ -92,6 +92,8 @@ const solidMaterial = (uniforms) => new THREE.ShaderMaterial({
       ${BRIDGES.map(({ x }) => `light = max(light, 0.9 * max(from(vec3(${x.toFixed(1)}, ${(CLEAR - 0.2).toFixed(2)}, -3.0), n, 5.0), from(vec3(${x.toFixed(1)}, ${(CLEAR - 0.2).toFixed(2)}, 5.0), n, 5.0)));`).join("\n      ")}
       float own = from(vec3(${SX.toFixed(2)}, 2.45, ${(SZ - 0.1).toFixed(2)}), n, 2.6);
       if (distance(p.xz, vec2(${SX.toFixed(2)}, ${SZ.toFixed(2)})) < 4.2) light = max(light, own * 1.4);
+      // (Across the road, the lamp over the substation's cabinets.)
+      if (p.x > 350.0 && p.z > 14.0) light = max(light, 1.5 * from(vec3(${CABINETS.at[0].toFixed(1)}, 3.3, ${(CABINETS.at[1] - 2.2).toFixed(2)}), n, 2.4));
       float glow = max(dot(n, normalize(vec3(-0.55, 0.35, 0.25))), 0.0) * 0.17 * smoothstep(5.0, 14.0, p.y);
       light = max(light, glow) + (torn - 0.5) * 0.09;
       float lit = in_(0.21 - light);
@@ -171,6 +173,9 @@ function glowList() {
   list.push({ kind: SIGN, seed: 0, at: [SX, 3.34, SZ - 0.64], size: [3.3, 0.62] });
   for (const { x } of BRIDGES) for (const z of [-3, 5]) list.push({ kind: BULB, seed: 0, at: [x, CLEAR - 0.16, z], size: [2.6, 2.6] });
   for (const s of [-1, 1]) list.push({ kind: BULB, seed: 0, at: [SX + s * 2.5, 2.15, SZ - 1.2], size: [1.5, 1.5] });
+  list.push({ kind: POOL, seed: 5, at: [HUT.at[0], 0.19, HUT.at[1] - 2.3], size: [5.4, 3.2] });
+  list.push({ kind: POOL, seed: 8, at: [CABINETS.at[0], 0.19, CABINETS.at[1] - 1.9], size: [8.6, 4.4] });
+  list.push({ kind: BULB, seed: 0, at: [CABINETS.at[0], 3.3, CABINETS.at[1] - 1.25], size: [2.2, 2.2] });
   const puffs = (kind, n, at, size) => { for (let i = 0; i < n; i++) list.push({ kind, seed: i / n, at, size }); };
   puffs(STEAM, 5, [SX - 1.1, 1.6, SZ + 0.3], [0.9, 1.5]);
   puffs(STEAM, 6, [BRIDGES[0].x - 0.6, CLEAR + 1.5, 3.4], [1.7, 3.4]);
