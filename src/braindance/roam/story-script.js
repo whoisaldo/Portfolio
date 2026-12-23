@@ -39,6 +39,10 @@ const black = (...lines) => ({ do: "black", lines });
 const over = (...lines) => ({ over: lines });
 const holo = (...lines) => ({ over: lines, call: true });
 
+/** Which writing of it this is. One more whenever steps move: whoever was in
+ *  the middle of a chapter then begins that chapter again (story.js). */
+export const SCRIPT = 2;
+
 export const CHAPTERS = [
   {
     id: "down", title: "Let You Down", line: "Home, and late for school",

@@ -14,6 +14,7 @@ import { claireOf } from "./claire.js";
 import { emmerickOf } from "./emmerick.js";
 import { rogueOf } from "./rogue.js";
 import { createFolk } from "./afterlife-folk.js";
+import { isThere } from "./plans.js";
 import { housed, ink, roomGlow, roomPaint, shadeOf } from "./kit.js";
 import { BAR, BOOTHS, CLAIRE_AT, CREW_AT, CREW_STANDS, EMMERICK_AT, ROGUE_AT, STEP, STOOLS, STOOL_Z, TANK } from "./afterlife-places.js";
 import { CUTS, drawAfterlife } from "./afterlife-paint.js";
@@ -396,7 +397,7 @@ export function createAfterlife(scene, shared, { at, reduced = false }) {
       for (const p of people) p.update(is);
       // (They drink here together until Maine cannot.)
       since = done.includes("moon") ? 2 : on && chapter > 5 ? 1 : 0;
-      here_ = !on || (chapter > 2 && chapter < 6);
+      here_ = isThere("afterlife", "crew", { on, chapter });
       crew.update(is && made && here_);
       if (!is || !made) return;
       if (!reduced) clock.value = shared.uTime.value % 3600;

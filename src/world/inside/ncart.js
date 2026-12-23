@@ -12,6 +12,7 @@ import { housed, ink, roomGlow, roomPaint, shadeOf } from "./kit.js";
 import { lucyOf } from "./lucy.js";
 import { CUTS, drawNcart } from "./ncart-paint.js";
 import { LUCY_AT, RIDERS, minds, wakes } from "./ncart-places.js";
+import { isThere } from "./plans.js";
 import { createRiders } from "./ncart-riders.js";
 import { K, KINDS, ncartRoom } from "./ncart-room.js";
 
@@ -193,9 +194,9 @@ export function createNcart(scene, shared, { at, reduced = false }) {
       left = LASTS;
       spent = false;
     },
-    update(is, { story: { on = false, chapter = 0 } = {}, wants = null, slow = false } = {}) {
+    update(is, { story = {}, wants = null, slow = false } = {}) {
       for (const mesh of [room, glow, ...riders.meshes]) mesh.visible = is && made;
-      here_ = !on || chapter === 2;
+      here_ = isThere("ncart", "lucy", story);
       lifting = wants === "chips";
       lucy.update(is && here_);
       if (!is || !made) return;

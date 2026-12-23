@@ -10,6 +10,8 @@
 // is to take hold of: where, from how near, what E does, and what is said.
 // `shots`: how whoever talks in there is seen, `who` null for all of it. A room
 // with no `door` of its own is gone into `from` another, by one of its uses.
+// `when`: who is only there in some of the story's chapters, and which (from 0:
+// test/rooms.test.mjs holds them to what the script has them say there).
 import { BAR, BOOTHS, EMMERICK_AT, FOLK, ROGUE_AT, ROOM, STEP, STOOLS, STOOL_Z, TANK } from "./afterlife-places.js";
 import { BED, CHAIR, DESK, KITCHEN, LEDGE, LUCY_THERE, ROOM as LOFT, TABLE } from "./lucy-flat-places.js";
 import { BOULDERS, FLAG, LANDER, PARKED, PLAIN, PULL, RIM, SIT, WAITS, WALK_ } from "./moon-places.js";
@@ -102,7 +104,7 @@ export const TOTENTANZ = {
 /** A carriage of the NCART, moving: in at the station by Megabuilding H4, off
  *  again at Kabuki Market. Lucy works the far end of it (ncart-places.js). */
 export const NCART = {
-  id: "ncart", title: "NCART", at: [1400, 0, -400],
+  id: "ncart", title: "NCART", at: [1400, 0, -400], when: { lucy: [1] },
   door: { stop: "h4", at: [24, -727], reach: [15, 8], what: "Get on the NCART", out: [20.5, -723.5, 0.9] },
   spawn: { at: [0.75, 0, 4.2], yaw: Math.PI },
   exit: { at: [1.5, 4.2], r: 1.0, what: "Get off at Kabuki Market", out: [10.3, -313.5, Math.PI], car: [1.85, -306, Math.PI] },
@@ -134,6 +136,7 @@ export const NCART = {
  *  who comes in; Maine and his crew are up before the middle booth. */
 export const AFTERLIFE = {
   id: "afterlife", title: "Afterlife", plays: ["What Claire puts on", "Afterlife"], at: [1400, 0, 400],
+  when: { maine: [2, 3], dorio: [2, 3], rebecca: [2, 3], pilar: [2, 3], crew: [2, 3] },
   door: { stop: "afterlife", at: [433, -279], reach: [16, 8], what: "Go down into Afterlife", out: [431.5, -276.5, 1.1] },
   spawn: { at: [7.55, 0, 1.25], yaw: -Math.PI / 2 - 0.16 },
   exit: { at: [8.75, 1.3], r: 1.2, what: "Go out" },
@@ -180,7 +183,7 @@ export const AFTERLIFE = {
 /** Lucy's flat, under the roof she sits on: the window, the Moon over the bed, a
  *  runner's chair, and the wreath on the low table that has the Moon in it. */
 export const LUCY = {
-  id: "lucy", title: "Lucy's flat", at: [1800, 0, 400],
+  id: "lucy", title: "Lucy's flat", at: [1800, 0, 400], when: { lucy: [0, 1, 2, 3, 4, 5, 6, 7] },
   door: { stop: "roof", at: [-12.6, -63], reach: [14, 7], what: "Go up to Lucy's", out: [-10.6, -63, 1.57] },
   spawn: { at: [2.75, 0, 2.3], yaw: Math.PI + 0.62 },
   exit: { at: [2.9, 2.9], r: 1.1, what: "Go down" },
@@ -244,5 +247,7 @@ export const MOON = {
 };
 
 export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON };
+/** Whether `who` is in a room now: always, with the story put down. */
+export const isThere = (id, who, { on = false, chapter = 0 } = {}) => !on || (PLANS[id].when?.[who]?.includes(chapter) ?? true);
 /** A place in a room, in the city's metres. */
 export const inRoom = (id, [x, y, z]) => PLANS[id].at.map((v, i) => v + [x, y, z][i]);
