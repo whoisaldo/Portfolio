@@ -16,6 +16,7 @@ import Guide from "./Guide";
 import CityMap from "./CityMap";
 import Cast from "./Cast";
 import Gig from "./Gig";
+import Brawl from "./Brawl";
 import Shop from "./Shop";
 import Street from "./Street";
 import Journal from "./Journal";
@@ -110,6 +111,7 @@ export default function Hud({ engineRef }) {
         {roaming && <Cast />}
         {roaming && <Gig engineRef={engineRef} />}
         {roaming && <Street />}
+        {roaming && <Brawl />}
         {roaming && !state.locked && !state.pad && !state.atlas && FINE && <span className="bd-take">{ROAM.take}</span>}
         {!roaming && <Tutorial />}
         <Call />

@@ -47,6 +47,7 @@ import { pot } from "../../world/cel-paint.js";
 import { rollcallOf } from "./rollcall.js";
 import { stopOf } from "./people.js";
 import { createDirector } from "./director.js";
+import { createBrawl } from "./brawl.js";
 import { createPasses } from "./passes.js";
 import { createOverhead } from "./overhead.js";
 import { createMarks } from "./marks.js";
@@ -205,6 +206,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const beats = createBeats({ reduced });
   const sparks = createSparks(picture);
   const shouts = createShouts(picture);
+  // Fists, on foot (B).
+  const brawl = createBrawl({ nav: ground, feet: () => feet, picture, shouts, smoke, audio, reduced });
   // Capri, who rides along (V).
   const capri = createCapri(picture, { nav, reduced });
   parts.renderer.initTexture(capri.sheet);
@@ -750,6 +753,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     /** The car goes back to the recording. */
     leave() {
       on = false;
+      brawl.stop();
       roof.stop();
       parts.heroes?.away(false);
       parts.car?.riders?.(0, null);
@@ -786,6 +790,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const step = still ? 0 : moving;
       const slow = still ? 0 : worldly;
       const afoot = mode === "walk" && !roof.on;
+      if (!afoot && brawl.on) brawl.stop();
       const ahead = (held("KeyW", "ArrowUp") ? 1 : 0) - (held("KeyS", "ArrowDown") ? 1 : 0);
       const left = (held("KeyA", "ArrowLeft") ? 1 : 0) - (held("KeyD", "ArrowRight") ? 1 : 0);
       // The cars, for where the player was a frame ago: who brakes, and who
@@ -812,8 +817,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         stride.ahead = larger(ahead, pushed.throttle - pushed.brake);
         stride.side = -larger(left, pushed.steer);
         stride.run = held("ShiftLeft", "ShiftRight");
+        brawl.steer(stride);
         feet.step(step, stride);
         feet.pose(pose);
+        brawl.frame(step, pose);
       } else if (roof.on) {
         // The car stops where it is, and waits.
         vehicle.step(step, parked);
@@ -905,7 +912,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         red,
         at: car.hit,
         car,
-        drawn: capri.shown || sparks.shown || shouts.shown || passes.shown || overhead.shown,
+        drawn: brawl.shown || capri.shown || sparks.shown || shouts.shown || passes.shown || overhead.shown,
         plain: bd.layer === "visual",
       });
       car.cut = false;
@@ -929,7 +936,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const fx = Math.sin(car.heading);
       const fz = Math.cos(car.heading);
       const { ahead: lead, side } = berth(car.v, !afoot && lens() === director ? director.settled : 0);
-      parts.crowd?.avoid?.(car.x + fx * lead, car.z + fz * lead, side, side + Math.abs(car.v) * 0.3, fx, fz, car.v);
+      // (And clear of a fight, all round it.)
+      if (brawl.where) parts.crowd?.avoid?.(...brawl.where, 4.2, 4.2, 0, 1, 0);
+      else parts.crowd?.avoid?.(car.x + fx * lead, car.z + fz * lead, side, side + Math.abs(car.v) * 0.3, fx, fz, car.v);
       spec.afoot = afoot;
       spec.carPosition.set(car.x, car.y, car.z);
       spec.carHeading = car.heading;
@@ -978,7 +987,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         return true;
       }
       if (code === "KeyB") {
-        if (down && !repeat && mode === "drive") bikers.call();
+        if (down && !repeat) mode === "drive" ? bikers.call() : brawl.ask();
         return true;
       }
       if (code === "KeyR" || code === "KeyF" || code === "KeyC") {
@@ -1000,6 +1009,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     toggleRoof,
     roof,
     capri,
+    brawl,
     director,
     overhead,
     passes,
@@ -1118,6 +1128,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       sparks.dispose();
       shouts.dispose();
       capri.dispose();
+      brawl.dispose();
       passes.dispose();
       overhead.dispose();
       crunch.dispose();
