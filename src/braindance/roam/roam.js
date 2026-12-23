@@ -43,6 +43,7 @@ import { createGigs } from "./gigs.js";
 import { createStory } from "./story.js";
 import { createChimes } from "./chimes.js";
 import { createRooms } from "./rooms.js";
+import { LEAP } from "../../world/inside/moon-places.js";
 import { createUnderglow } from "./underglow.js";
 import { trade, wearing } from "./wares.js";
 import { keep } from "../journal.js";
@@ -518,6 +519,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         const spot = laneBy({ ...stop, drop: stop.at });
         if (spot) putAt(spot.x, spot.z, spot.heading);
       },
+      into: (id) => rooms.enter(id),
     },
   });
   rooms = createRooms({
@@ -1099,6 +1101,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         return true;
       }
       if (rooms.now && ["KeyT", "KeyB", "KeyC", "KeyV"].includes(code)) return true; // (not in here)
+      if (code === "Space" && rooms.now?.pull && !roof.on) {
+        if (down && !repeat && feet.leap(LEAP, rooms.now.pull)) says.play("leap");
+        return true;
+      }
       if (code === "KeyE" && bd.near) {
         if (down && !repeat) rooms.yes();
         return true;

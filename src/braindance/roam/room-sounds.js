@@ -4,6 +4,7 @@
 //   flat        the fridge, the washing machine, and the city through a wall
 //   ncart       the carriage: its weight on the line, a joint in it every
 //               pillar, the motor under the floor. Slowed, all of it sinks
+//   lucy, moon  the song, and next to nothing; on the Moon one's own breath
 //   totentanz   four bars of our own at 125 beats a minute, on the clock its
 //               lights keep (world/inside/totentanz-places.js), instead of
 //               the radio. M has it, like all music
@@ -18,7 +19,7 @@ const BEAT = 60 / BEATS;
 const LOOP = BAR * BEAT;
 const JOINTS = 0.62; // a second: the pillars going by (inside/ncart.js)
 // How much of the radio is left in each.
-const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0 };
+const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1 };
 
 function hiss(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, Math.round(ac.sampleRate * seconds), ac.sampleRate);
@@ -306,6 +307,21 @@ export function createRoomSounds(audio) {
           w.f.setTargetAtTime(f * (1 - 0.55 * slow), t, 0.05);
         }
         motor.frequency.setTargetAtTime(86 * (1 - 0.6 * slow), t, 0.05);
+      } };
+    },
+    // (The song, mostly: it is hers. And the city a long way down.)
+    lucy(out) {
+      return { stops: [wash("lowpass", 190, 0.5, 0.09, out), hum("sine", 60, 0.02, out), hum("triangle", 121, 0.004, out)], frame() {} };
+    },
+    // Nothing: and so, one's own breath.
+    moon(out) {
+      const breath = wash("bandpass", 850, 0.7, 0, out);
+      let t = 0;
+      return { stops: [breath, hum("sine", 48, 0.03, out)], frame(dt) {
+        t += dt;
+        const u = (t % 4.6) / 4.6;
+        breath.g.setTargetAtTime(u < 0.4 ? 0.02 * Math.sin((u / 0.4) * Math.PI) : u > 0.5 && u < 0.95 ? 0.013 * Math.sin(((u - 0.5) / 0.45) * Math.PI) : 0, ac.currentTime, 0.06);
+        breath.f.setTargetAtTime(u < 0.45 ? 1150 : 700, ac.currentTime, 0.1);
       } };
     },
     totentanz(out, music) {

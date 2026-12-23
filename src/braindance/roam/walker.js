@@ -64,6 +64,11 @@ export function createWalker(nav, { reduced = false } = {}) {
     return true;
   };
 
+  // Off the ground, where that is worth doing (the Moon): how high, how fast,
+  // and what pulls.
+  let up = 0;
+  let rise = 0;
+  let pull = 0;
   /** One frame. `input`: ahead and side (-1..1 each, side + to the right),
    *  run. */
   const step = (dt, input) => {
@@ -76,7 +81,13 @@ export function createWalker(nav, { reduced = false } = {}) {
     // Right is (-fz, fx).
     const wantX = ((fx * input.ahead - fz * input.side) / len) * pace * (input.ahead || input.side ? 1 : 0);
     const wantZ = ((fz * input.ahead + fx * input.side) / len) * pace * (input.ahead || input.side ? 1 : 0);
-    const k = 1 - Math.exp(-dt * 11);
+    if (up > 0 || rise > 0) {
+      rise -= pull * dt;
+      up = Math.max(0, up + rise * dt);
+      if (up === 0) rise = 0;
+    }
+    // (In the air one goes on the way one was going.)
+    const k = 1 - Math.exp(-dt * (up > 0 ? 0.7 : 11));
     vx += (wantX - vx) * k;
     vz += (wantZ - vz) * k;
     const moving = Math.hypot(vx, vz);
@@ -132,8 +143,21 @@ export function createWalker(nav, { reduced = false } = {}) {
 
   return {
     w,
-    place,
+    place(...where) {
+      up = rise = 0;
+      return place(...where);
+    },
     step,
+    /** Up off the ground at `v`, with `g` to bring one down. */
+    leap(v, g) {
+      if (up > 0) return false;
+      rise = v;
+      pull = g;
+      return true;
+    },
+    get up() {
+      return up;
+    },
     /** The mouse: dx to the right turns right, dy down looks down. */
     look(dx, dy, rate = 0.0022) {
       w.yaw -= dx * rate;
@@ -142,8 +166,9 @@ export function createWalker(nav, { reduced = false } = {}) {
     /** The eye's pose this frame. */
     pose(pose) {
       const cp = Math.cos(w.pitch);
-      pose.position.set(w.x, eyeY + bob, w.z);
-      pose.target.set(w.x + Math.sin(w.yaw) * cp, eyeY + bob + Math.sin(w.pitch), w.z + Math.cos(w.yaw) * cp);
+      const y = eyeY + bob * (up > 0 ? 0 : 1) + up;
+      pose.position.set(w.x, y, w.z);
+      pose.target.set(w.x + Math.sin(w.yaw) * cp, y + Math.sin(w.pitch), w.z + Math.cos(w.yaw) * cp);
       pose.fov = 68;
       pose.shift = 0;
     },

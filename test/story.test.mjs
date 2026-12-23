@@ -29,10 +29,13 @@ test("every step is somewhere there is, and whoever talks has a name", () => {
       assert.notEqual(nameOf(who), who);
       assert.ok(text.length <= 110 && reads(text) >= 2, text);
     }
-    if (s.do === "talk") for (const cut of setups(s.stop, s.lines, s.room)) assert.ok([...cut.at, ...cut.to, cut.fov, ...cut.go].every(Number.isFinite), s.stop);
+    if (s.do === "talk") for (const cut of setups(s.stop, s.lines, s.room, s.use)) assert.ok([...cut.at, ...cut.to, cut.fov, ...cut.go].every(Number.isFinite), s.stop);
   }
+  // Whoever talks in a room is the one looked at, unless it is seen its own way.
+  assert.equal(setups(null, [["lucy", "x"]], "lucy")[0].fov, PLANS.lucy.shots.find((s) => s.who === "lucy").fov);
+  assert.equal(setups(null, [["lucy", "x"]], "moon", "sit")[0].fov, PLANS.moon.shots.find((s) => s.who === "sit").fov);
   // It goes to everybody and everywhere of the first season there is.
-  const been = new Set(steps.flatMap((s) => [s.to, s.stop, s.room ? PLANS[s.room].door.stop : null, s.do === "gig" ? gigOf(s.id).stop : null]));
+  const been = new Set(steps.flatMap((s) => [s.to, s.stop, s.room ? PLANS[s.room].door?.stop : null, s.do === "gig" ? gigOf(s.id).stop : null]));
   for (const s of STOPS) if (!["crossing"].includes(s.id)) assert.ok(been.has(s.id), s.id);
 });
 
@@ -55,7 +58,7 @@ test("played by somebody who goes where they are told, it ends", () => {
   const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
   const leads = { choose(id) { led = id; who.x = stopOf(id).at[0]; who.z = stopOf(id).at[1]; set({ met: [...new Set([...bd.met, id])] }); }, mark(at) { led = at; [who.x, who.z] = at; }, none() { led = null; }, next() {} };
   const did = [];
-  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light: (l) => did.push(l), cut: () => { who.cut = true; }, uncut: () => { who.cut = false; }, black: (is) => did.push(is), put: (id) => did.push(id), out() {} } });
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light: (l) => did.push(l), cut: () => { who.cut = true; }, uncut: () => { who.cut = false; }, black: (is) => did.push(is), put: (id) => did.push(id), into() {}, out() {} } });
   story.start();
   let n = 0;
   for (; n < 60_000 && bd.story.on; n++) {
@@ -95,7 +98,7 @@ test("nobody is sent away for want of money, and nobody is given more than the t
   for (const [had, lent, left] of [[TICKET + 1200, false, 1200], [31_400, true, 0]]) {
     set({ story: { on: true, chapter: 9, step: at, done: [] }, met: [], use: null, eddies: had });
     const gigs = { busy: false, play() { return true; }, leave() {} };
-    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, out() {} } });
+    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
     const who = { x: 0, z: 0, afoot: false, pace: 0, fast: false, up: false, cut: false, busy: false, room: null };
     story.start();
     const said = new Set();
@@ -115,7 +118,7 @@ test("what is said on the way stops nobody, and the goal stays up", () => {
   const n = CHAPTERS[0].steps.findIndex((s) => s.over);
   const step = CHAPTERS[0].steps[n];
   set({ story: { on: true, chapter: 0, step: n, done: [] }, met: [step.to], use: null });
-  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, out() {} } });
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
   const who = { x: 0, z: 0, afoot: false, pace: 20, fast: false, up: false, cut: false, busy: false, room: null };
   story.start();
   const said = new Set();
@@ -137,24 +140,24 @@ test("whatever is done in a room begins again at its door, if somebody walks out
   for (const c of CHAPTERS) c.steps.forEach((s, i) => {
     if (s.room && !["enter", "leave"].includes(s.do)) assert.ok(c.steps.slice(0, i).some((q) => q.do === "enter" && q.room === s.room), `${c.id} ${i}`);
   });
-  const at = CHAPTERS[2].steps.findIndex((s) => s.do === "lift");
-  set({ story: { on: true, chapter: 2, step: at, done: [] }, met: [], use: null });
+  const at = CHAPTERS[1].steps.findIndex((s) => s.do === "lift");
+  set({ story: { on: true, chapter: 1, step: at, done: [] }, met: [], use: null });
   const gigs = { busy: false, play() { return true; }, leave() {} };
   const leads = { choose() {}, mark() {}, none() {}, next() {} };
-  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, out() {} } });
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
   const who = { x: 0, z: 0, afoot: true, pace: 0, fast: false, up: false, cut: false, busy: false, room: null };
   story.start();
   story.frame(0.1, who);
-  assert.equal(CHAPTERS[2].steps[bd.story.step].do, "enter");
+  assert.equal(CHAPTERS[1].steps[bd.story.step].do, "enter");
   story.dispose();
 });
 
 test("somebody who loses a job twice may go on without it", () => {
-  set({ story: { on: true, chapter: 3, step: CHAPTERS[3].steps.findIndex((s) => s.do === "gig"), done: [] }, met: ["crew"], use: null });
+  set({ story: { on: true, chapter: 2, step: CHAPTERS[2].steps.findIndex((s) => s.id === "maine"), done: [] }, met: ["crew"], use: null });
   let playing = null;
   const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
   const leads = { choose() {}, mark() {}, none() {}, next() {} };
-  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, out() {} } });
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
   const [x, z] = stopOf("crew").at;
   const who = { x, z, afoot: false, pace: 0, fast: false, up: false, cut: false, busy: false };
   story.start();

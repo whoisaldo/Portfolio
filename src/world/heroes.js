@@ -175,6 +175,7 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uMoonAt;
   uniform vec3 uLampAt;
   uniform vec2 uBlink;
+  uniform vec4 uEdge; // what lights their edge somewhere else, and whether it does
   varying float vKind;
   varying vec3 vHead;
   varying vec3 vWorld;
@@ -267,7 +268,7 @@ const FRAGMENT = /* glsl */ `
     vec3 n = normalize(vN);
     bool theirs = k < ${K.WALL};
     bool his = vHer < 0.5;
-    float sun = sunOut(vWorld);
+    float sun = uEdge.w > 0.5 ? 0.0 : sunOut(vWorld);
     float l = dot(n, sun > 0.5 ? uSunTo : uMoonAt);
     float lit = in_(0.12 - l);
     // The jaw's shade down the neck, cut on a slant; the collar's inside.
@@ -307,7 +308,7 @@ const FRAGMENT = /* glsl */ `
       vec3 v = normalize(uCam - vWorld);
       float d = 0.52 + dot(n, v) - max(dot(n, normalize(uLampAt - vWorld)), 0.0) * 1.1;
       float rim = in_(d) * (1.0 - smoothstep(0.16, 0.3, fwidth(d)));
-      vec3 neon = his ? ${ink("#52ff8e")} : ${ink("#ff3fd8")};
+      vec3 neon = uEdge.w > 0.5 ? uEdge.rgb : his ? ${ink("#52ff8e")} : ${ink("#ff3fd8")};
       col = mix(col, theirs ? neon : ${ink("#ffb45e")}, rim * (theirs ? (k == ${K.HAIR_D} ? 0.0 : 1.0) : 0.25));
     }
     col = cityFog(col, vWorld, k == ${K.BULB} ? 1.0 : 0.3);
@@ -365,7 +366,9 @@ export function poseAt(clock) {
   };
 }
 
-export function createHeroes(scene, shared, { reduced = false, page = false } = {}) {
+/** Or somewhere else (`own`): { at, faces, moon: where the light comes from,
+ *  edge: { at, hex }, has, not, turns: what of poseAt is held otherwise }. */
+export function createHeroes(scene, shared, { reduced = false, page = false, own = null } = {}) {
   const geometry = heroesModel();
   const parts = Array.from({ length: PART_COUNT }, () => new THREE.Matrix4());
   const uniforms = {
@@ -375,6 +378,7 @@ export function createHeroes(scene, shared, { reduced = false, page = false } = 
     uWind: { value: reduced ? 0 : 1 },
     uBlink: { value: new THREE.Vector2(1, 1) },
     uMoonAt: { value: new THREE.Vector3() },
+    uEdge: { value: new THREE.Vector4(...(own ? pot(own.edge.hex) : [0, 0, 0]), own ? 1 : 0) },
     uLampAt: { value: new THREE.Vector3() },
     uScreen: { value: new THREE.Vector2(1440, 900) },
   };
@@ -400,7 +404,7 @@ export function createHeroes(scene, shared, { reduced = false, page = false } = 
   group.name = "heroes_roof";
   group.add(figures, line);
   scene.add(group);
-  const places = page ? [AVENUE, GARAGE] : [AVENUE];
+  const places = own ? [own] : page ? [AVENUE, GARAGE] : [AVENUE];
   let place = null;
   let gone = false; // in the car, and not up here
   const stand = (where) => {
@@ -408,11 +412,12 @@ export function createHeroes(scene, shared, { reduced = false, page = false } = 
     group.position.set(...where.at);
     group.rotation.y = where.faces;
     group.updateMatrixWorld(true);
-    uniforms.uLampAt.value.set(0, 1.3, -0.62).applyMatrix4(group.matrixWorld);
+    if (where.edge) uniforms.uLampAt.value.set(...where.edge.at);
+    else uniforms.uLampAt.value.set(0, 1.3, -0.62).applyMatrix4(group.matrixWorld);
     const [x, y, z] = where.moon;
     uniforms.uMoonAt.value.set(x, y + 0.35, z).normalize();
   };
-  stand(AVENUE);
+  stand(places[0]);
   const _at = new THREE.Vector3();
 
   const turn = new THREE.Matrix4();
@@ -421,7 +426,7 @@ export function createHeroes(scene, shared, { reduced = false, page = false } = 
     const { turns, eyes } = poseAt(clock);
     for (const [name, [[x, y, z], from]] of Object.entries(JOINTS)) {
       const m = parts[P[name]].makeTranslation(x, y, z);
-      const r = turns[name];
+      const r = place.turns?.[name] ?? turns[name];
       if (r) m.multiply(turn.makeRotationFromEuler(euler.set(...r)));
       m.multiply(turn.makeTranslation(-x, -y, -z));
       if (from) m.premultiply(parts[P[from]]);
@@ -435,6 +440,12 @@ export function createHeroes(scene, shared, { reduced = false, page = false } = 
   pose(0);
   return {
     group,
+    /** Somewhere else again (their own place only). */
+    stand(where) {
+      if (where === place) return;
+      stand((places[0] = where));
+      if (reduced) pose(0);
+    },
     /** Whether they are off in the car (free roam, at the wheel). */
     away(is) {
       if (is === gone) return;

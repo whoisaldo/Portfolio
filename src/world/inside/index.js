@@ -4,8 +4,10 @@
 import { PLANS } from "./plans.js";
 import { createAfterlife } from "./afterlife.js";
 import { createFlat } from "./flat.js";
+import { createLucyFlat } from "./lucy-flat.js";
+import { createMoon } from "./moon.js";
 import { createNcart } from "./ncart.js";
 import { createTotentanz } from "./totentanz.js";
 
-const MAKERS = { flat: createFlat, totentanz: createTotentanz, ncart: createNcart, afterlife: createAfterlife };
+const MAKERS = { flat: createFlat, totentanz: createTotentanz, ncart: createNcart, afterlife: createAfterlife, lucy: createLucyFlat, moon: createMoon };
 export const ROOMS = Object.fromEntries(Object.entries(PLANS).map(([id, plan]) => [id, { ...plan, make: MAKERS[id] }]));
