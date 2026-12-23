@@ -355,11 +355,11 @@ export function createSandevistan({ reduced = false } = {}) {
       if (rain) rain.value = 1 + 5 * smooth(Math.max(charge.k, tone.uAll.value ? 0 : hands));
     },
     /** On foot, in a fight (brawl.js): how far over the frame it is, 0..1, and
-     *  in which paint. */
-    tint(k, name = "slow") {
+     *  in which paint, the city in what `light`. */
+    tint(k, name = "slow", light = "night") {
       if (!k && !hands) return;
       hands = k;
-      paint(k ? name : "slow");
+      paint(k ? name : "slow", light);
     },
     /** The car has been set down somewhere else, or put away. */
     clear() {

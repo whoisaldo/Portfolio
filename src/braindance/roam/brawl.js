@@ -40,7 +40,7 @@ const OUT = 0.22; // seconds the green takes over the frame, as at the wheel
 const BACK = 0.3; // and to leave it
 // The last blow: seconds it is drawn out over, at this much of the pace, and
 // how many of them are in two tones.
-const LAST = { long: 0.45, pace: 0.3, toned: 0.32 };
+const LAST = { long: 0.42, pace: 0.3, toned: 0.4 };
 const ROAD = 1.15; // seconds the player's eye is on it
 const LOW = 30; // of a hundred: his heart is heard
 const BEAT = 0.95; // seconds between two of it
@@ -55,7 +55,7 @@ const smooth = (k) => k * k * (3 - 2 * k);
 export function createBrawl({ nav, feet, picture, shouts, smoke = null, audio = null, reduced = false, tint = () => {}, hush = () => {}, won = () => {} }) {
   const casts = new Map();
   const troupes = new Map();
-  const fists = createFists(picture);
+  const fists = createFists(picture, { reduced });
   const star = createStar(picture);
   const sounds = createBrawlSounds(audio);
   let fight = null;
@@ -182,6 +182,7 @@ export function createBrawl({ nav, feet, picture, shouts, smoke = null, audio = 
     result = null;
     troupe = troupeOf(whom);
     fight = createFight({ spots, tough, ground: stands });
+    for (const f of fight.foes) f.yaw = Math.atan2(p.x - f.x, p.z - f.z);
     from = [p.x, p.z];
     drawn = -1;
     long = falls = beat = 0;
@@ -261,8 +262,8 @@ export function createBrawl({ nav, feet, picture, shouts, smoke = null, audio = 
       k = Math.min(1, Math.max(0, k + (down || slowed ? dt / (reduced ? BACK : down ? 0.01 : OUT) : -dt / BACK)));
       if (last < LAST.toned && !reduced) {
         k = 0;
-        tint(1, "last");
-      } else tint(k, look);
+        tint(1, "last", bd.light);
+      } else tint(k, look, bd.light);
       if (lying) {
         const [dx, dz] = [from[0] - who.x, from[1] - who.z];
         const far = Math.hypot(dx, dz);
@@ -369,7 +370,7 @@ export function createBrawl({ nav, feet, picture, shouts, smoke = null, audio = 
       if (!end) return;
       result = end.what;
       const whom = who;
-      if (end.what === "lost") set({ brawl: { ...bd.brawl, state: "on" } });
+      if (end.what === "lost") set({ brawl: { ...bd.brawl, state: "again" } });
       else {
         const { name, each = 0, gone = false } = casts.get(whom);
         const count = foes.length;

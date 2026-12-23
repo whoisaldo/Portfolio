@@ -90,9 +90,10 @@ export default function Brawl() {
       <svg className="bd-brawl-edge" viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true">
         <path fillRule="evenodd" d="M0 0H1600V1000H0ZM30 34L20 210L38 400L22 590L40 760L26 1000H1572L1584 820L1562 640L1580 430L1560 240L1576 30L1240 40L930 22L610 38L300 20Z" />
       </svg>
-      {brawl.state === "down" ? (
+      {brawl.state === "down" && (
         <p className="bd-brawl-word is-down" key="down"><Slash /><span>{BRAWL.down}</span></p>
-      ) : (
+      )}
+      {brawl.state === "on" && (
         <p className="bd-brawl-word" key="who"><Slash /><span>{brawl.name}</span>{brawl.count > 1 && <b>{BRAWL.more(brawl.count)}</b>}</p>
       )}
       <div className="bd-brawl-low">

@@ -42,7 +42,7 @@ const RISES = 0.55; // seconds one who was down takes to get up
 const SEEN = 0.85; // radians off where the player looks that one may swing from
 const PATIENT = 3; // and seconds he spends getting there
 const LUNGE = 5; // m/s he comes in at with it, no nearer than
-const CLOSEST = 0.95;
+const CLOSEST = 1.2;
 const BODY = 0.62; // metres between two of them, whatever has thrown them there
 const RING = 2.7; // metres off they wait their turn at
 const APART = 0.95; // and from each other
@@ -67,7 +67,7 @@ export const purse = (each, count, falls = 0) => {
  */
 export function createFight({ spots, tough = 5, ground = () => 0, random = Math.random }) {
   const you = { hp: HEALTH, punch: -1, t: 0, queued: false, row: 0, since: 9, guard: false, up: 9, hurt: 9, down: -1, slow: false, spell: 9, spent: false, charge: 1, far: 0 };
-  const foes = spots.map(([x, y, z], n) => ({ n, home: [x, y, z], x, y, z, yaw: 0, hp: tough, state: "wait", t: 0, vx: 0, vz: 0, round: random() * Math.PI * 2, way: n % 2 ? 1 : -1, arm: 0, side: 1, moving: 0, step: n * 0.37, toward: 0, beaten: 9, lit: 9 }));
+  const foes = spots.map(([x, y, z], n) => ({ n, home: [x, y, z], x, y, z, yaw: 0, hp: tough, state: "wait", t: 0, vx: 0, vz: 0, round: random() * Math.PI * 2, way: n % 2 ? 1 : -1, arm: 0, near: 0, side: 1, moving: 0, step: n * 0.37, toward: 0, beaten: 9, lit: 9 }));
   let events = [];
   let next = 1.5; // seconds until somebody's turn: who it is is seen first
   let hold = 0; // the moment of a hit, held
@@ -221,6 +221,7 @@ export function createFight({ spots, tough = 5, ground = () => 0, random = Math.
       if (f.t >= WIND) {
         enter(f, "swing");
         f.arm = 0;
+        f.near = clamp((CLOSEST - d) / 0.45, 0, 1);
         say("swings", { foe: f });
       }
       return;

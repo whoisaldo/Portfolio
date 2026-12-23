@@ -153,6 +153,8 @@ export const POSES = {
   wind: { ...GUARDS, chest: [-0.06, -0.95, 0], head: [0.05, 0.85, 0], armR: [0.75, 0, -0.75], foreR: [-1.75, 0, 0], armL: [-1.15, 0, 0.3], legR: [0.42, 0, -0.1], shinR: [0.5, 0, 0] },
   // (His knuckles where the eye of whoever he hits is.)
   swing: { ...GUARDS, chest: [0.32, 0.6, 0], head: [-0.05, -0.45, 0], armR: [-2.05, 0.3, -0.2], foreR: [-0.08, 0, 0], armL: [-0.5, 0, 0.35], legL: [-0.75, 0, 0.05], shinL: [0.7, 0, 0], legR: [0.55, 0, 0], shinR: [0.15, 0, 0] },
+  // (And the same for one who stands too near for a straight arm.)
+  hook: { chest: [0.2, 0.6, 0], armR: [-0.8, 0.6, -1.2], foreR: [-1.9, 0, 0] },
   stagger: { chest: [-0.42, 0.35, 0.12], head: [-0.5, 0.3, 0.1], armL: [-0.55, 0, 0.9], foreL: [-0.6, 0, 0], armR: [-0.35, 0, -0.95], foreR: [-0.7, 0, 0], legL: [-0.55, 0, 0.1], shinL: [0.35, 0, 0], legR: [0.35, 0, -0.1], shinR: [0.6, 0, 0] },
   stunned: { chest: [0.42, 0, 0], head: [0.45, 0, 0.25], armL: [-0.25, 0, 0.12], foreL: [-0.25, 0, 0], armR: [-0.3, 0, -0.12], foreR: [-0.2, 0, 0], legL: [-0.35, 0, 0.1], shinL: [0.65, 0, 0], legR: [-0.1, 0, -0.1], shinR: [0.5, 0, 0] },
   down: { chest: [0.06, 0.25, 0.1], head: [0.25, 0.7, 0], armL: [-0.35, 0, 1.45], foreL: [-0.5, 0, 0], armR: [-2.4, 0, -0.7], foreR: [-0.7, 0, 0], legL: [-0.75, 0, 0.2], shinL: [1.25, 0, 0], legR: [-0.06, 0, -0.22], shinR: [0.12, 0, 0] },
@@ -167,7 +169,11 @@ export function poseOf(f, clock = 0) {
   if (f.state === "down") return { turns: POSES.down, over: Math.min(1, f.t / 0.42) ** 1.6, sink: 0 };
   if (f.state === "rise") return { turns: f.t < 0.3 ? POSES.stunned : POSES.guard, over: 0.8 * (1 - Math.min(1, f.t / 0.5)) ** 1.4, sink: 0.07 };
   const turns = Object.fromEntries(Object.entries(POSES[f.state] ?? POSES.guard).map(([k, v]) => [k, [...v]]));
-  if (f.state === "stunned") {
+  if (f.state === "swing") {
+    // (Drawn back again once it has been.)
+    if (f.t > 0.4) return { turns: POSES.guard, over: 0, sink: 0.045 };
+    for (const [k, to] of Object.entries(POSES.hook)) turns[k] = turns[k].map((v, i) => v + (to[i] - v) * (f.near ?? 0));
+  } else if (f.state === "stunned") {
     turns.chest[2] += 0.16 * Math.sin(clock * 5);
     turns.head[2] += 0.3 * Math.sin(clock * 5 + 0.9);
   } else if (f.moving > 0) {
@@ -238,9 +244,14 @@ const FRAG = /* glsl */ `
       if (uHit > 2.5) col = uLine;
       else if (uHit > 1.5) col = vec3(1.0);
     } else if (uHit > 2.5) col = vec3(1.0);
-    // The Sandevistan's green has them as it has the street, and a value up,
-    // so that they stand clear of it. The hands before the eye keep their own.
-    if (uReach > 0.0 && uHit < 1.5 && (uNear < 0.5 || uAll > 0.5) && within(gl_FragCoord.xy / uSize, uSize) > 0.0) col = mix(col, uInk > 0.0 ? uGreens[0] : toned(bright(col) * 0.86 + 0.16), uFade);
+    // The Sandevistan's green has them as it has the street, a value up and
+    // nearer blue, so that they stand clear of it. The hands before the eye
+    // keep their own.
+    if (uReach > 0.0 && uHit < 1.5 && (uNear < 0.5 || uAll > 0.5) && within(gl_FragCoord.xy / uSize, uSize) > 0.0) {
+      vec3 to = uInk > 0.0 ? uGreens[0] : toned(uAll > 0.5 ? 1.0 : bright(col) * 0.8 + 0.24);
+      if (uAll < 0.5) to.b = max(to.b, to.g * 0.78);
+      col = mix(col, to, uFade);
+    }
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -415,11 +426,21 @@ const HOLDS = {
   heavy: [[0.2, -0.2, 0.4, 0.34, -0.52, 0.2], [0.05, -0.03, 1.0, -0.26, -0.27, 0.66]],
 };
 
+// What a hand leaves behind it while the rest of them stand still: itself, in
+// the colours the S4 leaves (fan.js), the oldest first.
+const COPIES = [["#9dff2e", "#4d9a1c"], ["#2dffa0", "#149a72"], ["#23e6ee", "#1287a8"], ["#2b9bff", "#1a55b8"], ["#5a5cf0", "#3230a0"]];
+const LEAVES = 0.05; // seconds between two
 const thrown = (hold) => hold[2] > 0.9; // the hand of the two that is
-export function createFists(picture) {
-  const drawn = painted(fistModel(), HANDS, picture, { near: true, order: 6, ink: 2.8 });
-  picture.over.add(...drawn.meshes);
-  drawn.show(false);
+export function createFists(picture, { reduced = false } = {}) {
+  const model = fistModel();
+  const drawn = painted(model, HANDS, picture, { near: true, order: 6, ink: 2.8 });
+  const copies = reduced ? [] : COPIES.map((c) => painted(model, { COAT: c, TRIM: c, GLOVE: c }, picture, { near: true, order: 5, ink: 1.6 }));
+  picture.over.add(...drawn.meshes, ...copies.flatMap((c) => c.meshes));
+  for (const d of [drawn, ...copies]) d.show(false);
+  // (They are nearer than anything there is, and never behind their copies.)
+  drawn.meshes[0].onBeforeRender = (renderer) => left && renderer.clearDepth();
+  let left = 0; // how many of them there are
+  let laid = 0; // seconds since the last
   const now = HOLDS.rest.map((h) => [...h]);
   const eye = new THREE.Matrix4();
   const up = new THREE.Vector3(0, 1, 0);
@@ -427,7 +448,11 @@ export function createFists(picture) {
   let back = 0; // metres they have been knocked in, and down
   const [along, across, over, at] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   return {
-    show: drawn.show,
+    show(shown) {
+      drawn.show(shown);
+      for (const c of copies) c.show(false);
+      left = 0;
+    },
     /** Something landed on them. */
     knock(k) {
       back = k;
@@ -463,8 +488,25 @@ export function createFists(picture) {
       });
       eye.lookAt(lens.position, lens.target, up).setPosition(lens.position).multiply(flip);
       drawn.place(eye);
+      if (!copies.length) return;
+      // One more behind it, each handed down to the next; and, the hands at
+      // rest or everybody in his own time again, one less.
+      laid += dt;
+      if (laid < LEAVES) return;
+      laid = 0;
+      const lays = Boolean(you?.slow) && you.punch >= 0;
+      if (!lays && !left) return;
+      left = Math.max(0, Math.min(copies.length, left + (lays ? 1 : -1)));
+      copies.forEach((c, i) => {
+        const next = copies[i + 1] ?? drawn;
+        for (const p of [PART.foreL, PART.foreR]) c.parts[p].copy(next.parts[p]);
+        c.place(eye);
+        c.show(i >= copies.length - left);
+      });
     },
-    dispose: drawn.dispose,
+    dispose() {
+      for (const d of [drawn, ...copies]) d.dispose();
+    },
   };
 }
 

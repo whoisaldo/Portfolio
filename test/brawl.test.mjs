@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BLOW, GUARDED, HEALTH, JUST, LYING, PUNCHES, SLOWED, STRIDE, WIND, createFight, purse } from "../src/braindance/roam/brawl-rules.js";
+import { STEPS, paint, tone } from "../src/braindance/roam/tones.js";
 
 const dice = (seed = 7) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const fight = (count, more = {}) => createFight({ spots: Array.from({ length: count }, (_, n) => [Math.sin(n * 1.6) * 2.2, 0, Math.cos(n * 1.6) * 2.2]), random: dice(), ...more });
@@ -254,4 +255,15 @@ test("what the story asks of it: start, on, result, stop, and word of each", asy
   off();
   brawl.dispose();
   assert.equal(picture.over.children.length, 0);
+});
+
+test("the two tones of a last blow are the light's own, and Shift's greens are always the same", () => {
+  paint("last", "night");
+  const night = tone.uSteps.value[1];
+  paint("last", "day");
+  assert.ok(tone.uSteps.value[1] > night + 0.3, "a day street is not one sheet of red");
+  assert.ok(tone.uSteps.value[1] < 0.98, "and whoever is in it still is");
+  assert.equal(tone.uAll.value, 1);
+  paint("slow", "day");
+  assert.deepEqual([tone.uSteps.value, tone.uAll.value], [STEPS, 0]);
 });

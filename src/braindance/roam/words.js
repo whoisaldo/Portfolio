@@ -84,7 +84,7 @@ export const GIG = { take: "Take it", later: "Not now", again: "Again", leave: "
  *  controller's, what]; and how it goes. */
 export const BRAWL = {
   keys: [["Click", "RT", "Punch, three in a row"], ["Right button", "LT", "Guard, just in time stuns"], ["Shift", "LB", "Slow them down"]],
-  one: "On your own feet", more: (n) => `${n} of them`,
+  more: (n) => `${n} of them`,
   down: "Down", won: "Out cold", men: (n) => (n === 1 ? "one down" : `${n} down`),
 };
 
