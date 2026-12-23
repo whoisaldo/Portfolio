@@ -47,6 +47,55 @@ export const FLAT = {
   ],
 };
 
-export const PLANS = { flat: FLAT };
+/** The Low Tide: a bar in the pump station under the garage street. In at the
+ *  top of a stair along the front wall; the bar over by the far one, booths on
+ *  the left, the odds on the right, a grille over the water in the middle. */
+export const LOW_TIDE = {
+  id: "lowtide", title: "The Low Tide", at: [1400, 0, 400],
+  door: { stop: "afterlife", at: [433, -279], reach: [26, 12], what: "Go down into the Low Tide", out: [439, -272, 0.7] },
+  spawn: { at: [6.9, 1.6, 4.8], yaw: -2.0 },
+  exit: { at: [7.7, 4.8], r: 1.3, what: "Go up to the street" },
+  floors: [
+    { x0: -8, x1: 8, z0: -5.5, z1: 4.05, y: 0 },
+    { x0: -8, x1: 1.6, z0: 4.05, z1: 5.5, y: 0 },
+    { x0: 1.6, x1: 5.2, z0: 4.05, z1: 5.5, y: 0, rise: { x: 1.6 } }, // the stair
+    { x0: 5.2, x1: 8, z0: 4.05, z1: 5.5, y: 1.6 }, // the landing
+  ],
+  solids: [
+    ...walls(-8, 8, -5.5, 5.5, 4.2),
+    box(1.6, 8, 4.02, 4.14, 2.6), // the stair's rail
+    box(-4.86, 3.6, -5.5, -2.4, 1.1), // the bar
+    ...[-4.05, -3.0, -1.95, 0.85, 1.95].map((x) => box(x - 0.24, x + 0.24, -2.4, -1.6, 1.6)), // who sits at it
+    ...[-4.15, -1.6, 0.95].map((z) => box(-8, -6.4, z - 1.2, z + 1.2, 2.3)), // the booths
+    box(-7.35, -2.5, 4.56, 5.5, 1.1), // the crew's sofa, and round its corner
+    box(-7.35, -6.38, 3.2, 5.5, 1.1),
+    box(-5.35, -4.15, 3.15, 4.35, 0.5), // their table
+    box(7.45, 8, -4.6, -0.3, 1.1), // the shelf under the odds
+    box(6.6, 7.0, -2.8, -2.3, 1.8), // who came for them
+    box(7.28, 8, 1.25, 2.25, 1.6), // the jukebox
+    box(4.35, 5.05, -1.25, -0.55, 1.07), // two tables to stand at
+    box(3.25, 3.95, 1.35, 2.05, 1.07),
+    box(3.95, 5.0, -2.2, -2.06, 1.45), // the board
+    box(4.35, 7.25, -5.5, -4.68, 1.1), // crates
+  ],
+  uses: [
+    { id: "bar", at: [-0.55, 1.1, -2.5], r: 1.6, what: "Order a drink", says: [["bartender", "First one is on the house. The second one is how I learn your name."]] },
+    { id: "legend", at: [4.48, 1.0, -2.1], r: 1.5, what: "Ask about the Marrow", says: [["bartender", "Rum, smoke, sea salt. Marrow walked out into the tunnels to shut a valve by hand."], ["bartender", "The valve is shut. So we pour one."]] },
+    { id: "crew", at: [-4.75, 0.9, 4.4], r: 1.9, what: "Sit with the crew", says: [["bartender", "That table is taken. It is always taken. Go on, they like you."]] },
+    { id: "odds", at: [7.8, 1.9, -3.6], r: 1.7, what: "Read the odds", says: [["bartender", "Never bet on Tin Fin. I have, every week, for eleven years."]] },
+    { id: "jukebox", at: [7.3, 1.1, 1.75], r: 1.6, what: "Pick a song", says: [["bartender", "It only plays the one. You get to choose how loud."]] },
+    { id: "sump", at: [-0.6, 0.2, 1.15], r: 1.4, what: "Look down", says: [["bartender", "Two and a half metres down, and holding. If you hear it stop, take the stair."]] },
+    { id: "booth", at: [-6.7, 0.9, 0.95], r: 1.5, what: "Look into the booth", says: [["bartender", "Storm drain, that was. Talk in there stays in there, if you talk low."]] },
+    { id: "portrait", at: [4.75, 1.9, -5.4], r: 1.8, what: "Look at the picture", says: [["bartender", "Marrow. Nobody ever saw what was in the suit. Good tipper."]] },
+  ],
+  shots: [
+    { who: "bartender", at: [0.35, 1.58, -1.75], to: [-0.6, 1.5, -3.6], fov: 36 },
+    // The crew's booth, its seats left free: from over the table, and along it.
+    { who: "booth", at: [-2.6, 1.5, 2.3], to: [-5.0, 0.95, 4.7], fov: 46 },
+    { who: null, at: [6.7, 3.1, 4.5], to: [-2.2, 0.9, -1.6], fov: 66 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, lowtide: LOW_TIDE };
 /** A place in a room, in the city's metres. */
 export const inRoom = (id, [x, y, z]) => PLANS[id].at.map((v, i) => v + [x, y, z][i]);

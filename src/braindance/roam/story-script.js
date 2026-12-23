@@ -233,7 +233,7 @@ export const CHAPTERS = [
 
 /** Who speaks that is not somewhere to be found (people.js has the rest). */
 export const VOICES = {
-  gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team",
+  gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team", bartender: "Bartender",
 };
 /** What each chapter pays when it is over. */
 export const CUT = 2500;
