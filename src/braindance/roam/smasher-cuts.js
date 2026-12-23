@@ -14,7 +14,7 @@ import { FALL, RISE, WAKES } from "../../world/smasher.js";
 
 export const LEAD = 0.55; // seconds of the empty court first
 export const ENDS = 8.1;
-export const NEAR = { foot: 19, car: 24.5 }; // metres from him that bring him down
+export const NEAR = { foot: 19, car: 24.5, led: 34 }; // metres from him that bring him down; led to him, from any lane of the avenue
 export const SLOW = 9; // m/s: at more than this nobody's wheel is taken from them
 
 export const ARRIVAL = [

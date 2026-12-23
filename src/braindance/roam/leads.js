@@ -9,12 +9,13 @@ import { bd, set } from "../store";
 import { markMet } from "../journal";
 import { createTrail } from "./trail";
 import { OFF, along, createRoads } from "./guide";
-import { CAST, STOPS, nextStop, stopOf } from "./people";
+import { CAST, STOPS, comesTo, nextStop, stopOf, tooFast } from "./people";
 import { CAR } from "./nav-build";
 import { warm } from "./warm";
 
 const AGAIN = 0.7; // seconds between looks for a better way
-const SLOW = 11; // m/s: at the wheel, slow enough to have come to see them
+const BEHIND = 1.9; // radians off the way on, at which it is behind them
+const turnsBack = (to, from, by = BEHIND) => Math.abs(Math.atan2(Math.sin(to - from), Math.cos(to - from))) > by;
 
 export function createLeads({ parts, graph, nav, reduced = false }) {
   const roads = createRoads(graph);
@@ -49,6 +50,13 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
       way = null;
       since = AGAIN;
     },
+    /** Where a car at `from`, come to `id`, would stand to go straight on to
+     *  the next: places along the way there, or none if it faces it now. */
+    onward(id, from) {
+      const to = nextStop(bd.met, id);
+      const pts = to && to.id !== id ? roads.way(from, to.at)?.pts : null;
+      return pts?.[5] && turnsBack(pts[5].turn, from.heading) ? pts.slice(2, 14) : [];
+    },
     /** The way from the player to a stop, for a gig to be run along. */
     wayTo(id) {
       return roads.way(last, stopOf(id).at);
@@ -76,10 +84,10 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
      * One frame. `who` is where the player is (x, y, z) and the way they
      * face, `afoot`, their `pace`, whether the picture is theirs to be led in
      * (`free`), whether anybody can be found just now (`find`) or be led to
-     * (`lead`), and whether time runs. Returns the stop they have just come
-     * to, or null.
+     * (`lead`), whether the picture can be taken from them at speed (`cuts`),
+     * and whether time runs. Returns the stop they have just come to, or null.
      */
-    frame(dt, who, { afoot, pace, free, find = true, lead: leads = true, still }) {
+    frame(dt, who, { afoot, pace, free, find = true, lead: leads = true, cuts = false, still }) {
       last = { x: who.x, z: who.z, heading: who.heading };
       const led = free && leads && bd.guided && goal !== null && !still;
       if (goal && !still) {
@@ -101,17 +109,16 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
         lead.turn = straight < 45 && !goal.fixed ? null : now?.turn ?? null;
         // The way goes off behind them, at the wheel: first they turn round.
         const at = way?.pts[Math.min(i + 5, way.pts.length - 1)];
-        const off = at && Math.abs(Math.atan2(Math.sin(at.turn - who.heading), Math.cos(at.turn - who.heading)));
-        lead.behind = Boolean(at) && !afoot && off > (lead.behind ? 1.2 : 1.9);
+        lead.behind = Boolean(at) && !afoot && turnsBack(at.turn, who.heading, lead.behind ? 1.2 : BEHIND);
+        lead.slow = Boolean(goal.id) && find && !bd.met.includes(goal.id) && tooFast(goal, straight, { afoot, pace, led: cuts });
         lead.at = [goal.at[0], goal.high, goal.at[1]];
       }
       bd.lead.shown = led;
       trail.frame(dt, way, i, goal && [goal.at[0], goal.id === "roof" ? goal.high - 3 : 0.1, goal.at[1]], led, height);
       if (!free || !find || still) return null;
       for (const stop of STOPS) {
-        const reach = stop.reach[afoot ? 1 : 0];
-        if (!reach || bd.met.includes(stop.id) || (!afoot && pace > SLOW)) continue;
-        if (Math.hypot(stop.at[0] - who.x, stop.at[1] - who.z) < reach) return stop;
+        if (bd.met.includes(stop.id)) continue;
+        if (comesTo(stop, Math.hypot(stop.at[0] - who.x, stop.at[1] - who.z), { afoot, pace, led: led && cuts && goal.id === stop.id })) return stop;
       }
       return null;
     },
