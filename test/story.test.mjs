@@ -150,6 +150,20 @@ test("the way on is asked for in every room, and a room with no way out has none
   assert.ok(marks.length > 100 && marks.every((at) => at.every(Number.isFinite)));
 });
 
+test("nobody offers a job of their own while Maine is dying, or Lucy is taken", () => {
+  const offersIn = (chapter) => CHAPTERS[chapter].steps.some((s, step) => {
+    if (s.do !== "go") return false;
+    set({ story: { script: SCRIPT, on: true, chapter, step, done: [] }, met: [], use: null });
+    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+    story.start();
+    for (let i = 0; i < 60; i++) story.frame(0.1, { x: 9999, y: 0, z: 9999, yaw: 0, afoot: false, pace: 9, fast: false, up: false, cut: false, busy: true, room: null });
+    const is = story.offers;
+    story.dispose();
+    return is;
+  });
+  assert.deepEqual(CHAPTERS.map((_, i) => offersIn(i)), [false, false, false, false, true, false, true, true, false, false]);
+});
+
 test("whoever dies in it is not in the street after, and nobody gone has anything to say there", () => {
   const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
   const goneAt = (chapter, step) => { set({ story: { script: SCRIPT, on: true, chapter, step, done: [] } }); return story.gone; };

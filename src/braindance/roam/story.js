@@ -329,9 +329,10 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       return typeof to === "string" ? to : "";
     },
     /** Whether anybody offers a job of their own meanwhile: not while the
-     *  player is still finding out what this is, nor once Lucy is taken. */
+     *  player is still finding out what this is, nor while Maine is
+     *  dying, nor once Lucy is taken. */
     get offers() {
-      return !bd.story.on || (card <= 0 && bd.story.chapter > 3 && bd.story.chapter < 8 && step?.do === "go");
+      return !bd.story.on || (card <= 0 && [4, 6, 7].includes(bd.story.chapter) && step?.do === "go");
     },
     /** The room the step is in, and what of it it asks for ({ room, use }),
      *  or null. */
