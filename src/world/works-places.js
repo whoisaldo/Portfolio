@@ -22,6 +22,11 @@ export const STALL = { at: [234, 10.3], half: 2.3 };
 /** The car up on blocks, and the heap of scrap across from it. */
 export const WRECK = { at: [238.9, -8.75] };
 export const SCRAP = { at: [246.4, 14] };
+/** Behind the fence across from Doc's: the container yard's guard in a lit
+ *  hut, and the substation's cabinets under a lamp. Their middles, and half
+ *  how long and deep each is. */
+export const HUT = { at: [326, 15.1], half: [1.5, 1.05] };
+export const CABINETS = { at: [359, 17.2], half: [3.3, 0.45] };
 /** The run of pipe along the north wall. */
 export const RUN = { x: [345.5, 361.2], z: -11.75 }; // (to Doc's corner)
 /** The street's sodium lamps, one every thirty metres a side (they are the
@@ -41,4 +46,6 @@ export const WORKS_SOLIDS = [
   round(STALL.at[0], STALL.at[1], STALL.half + 0.35, 1.45, 3),
   round(WRECK.at[0], WRECK.at[1], 2.45, 1.05, 1.7),
   round(SCRAP.at[0], SCRAP.at[1], 3.5, 1.6, 3.4),
+  round(...HUT.at, ...HUT.half, 2.9),
+  round(...CABINETS.at, ...CABINETS.half, 2.5),
 ];

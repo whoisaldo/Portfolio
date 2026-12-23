@@ -56,7 +56,7 @@
 //
 // Where the city is drawn as cel animation (uCel, glsl.js) they are flat
 // shapes with a line round them, in clothes of their own: crowd-cel.js.
-import { RULES, deal } from "./prop-deal.js";
+import { RULES, deal, settle } from "./prop-deal.js";
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { preloadProps } from "./props.js";
@@ -69,7 +69,7 @@ import { NCPD_SOLIDS } from "./ncpd-places.js";
 import { WORKS_SOLIDS } from "./works-places.js";
 import { ACADEMY_SOLIDS } from "./academy-places.js";
 import { KANG_TAO_SOLIDS } from "./kang-tao-places.js";
-import { KABUKI_SOLIDS, inMarket } from "./kabuki-places.js";
+import { KABUKI_SOLIDS, KABUKI_STALLS, inMarket } from "./kabuki-places.js";
 import { DOC_SOLIDS, inClinic } from "./inside/doc-places.js";
 
 const RIMS = ["#27dcf2", "#ff2e88", "#eceae4", "#fcee0a"];
@@ -365,7 +365,7 @@ const bits = (...tags) => tags.reduce((m, t) => m + 2 ** t, 0);
 // a seed) and their colours (jacket, trousers, skin, hair).
 const STRIDE = 20;
 /** Who is in the city: every walker of every walk, then everyone standing. */
-function populate({ phone, walks, standers, benches = [], rails = [], bare = false, ahead = [], crossings = [], cel = false }) {
+export function populate({ phone, walks, standers, benches = [], rails = [], bare = false, ahead = [], crossings = [], cel = false }) {
   const people = [];
   const FREE_TALK = POSES.indexOf("talk");
   // One of a list of [what, odds] pairs, of those `ok` lets through.
@@ -502,6 +502,8 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
   const lines = bare ? [] : WALKS.map((w) => ({ ...w }));
   const first = lines.length;
   for (let i = 0; i + 6 < walks.length; i += 7) lines.push({ from: [walks[i], walks[i + 1]], dir: [walks[i + 2], walks[i + 3]], len: walks[i + 4], n: [walks[i + 5], walks[i + 6]] });
+  // (The boulevard's end at Kang Tao's wall, not in it.)
+  if (cel) for (const w of lines) if (w.dir[0] === 1 && Math.abs(w.from[1] + 330) < 14 && w.from[0] + w.len > 449) w.len = 449 - w.from[0];
   for (let i = first; i + 1 < lines.length; i += 2) {
     // A pavement's two lines go opposite ways, and the kerb's keeps a step
     // further in, clear of the lamps along the kerb.
@@ -591,8 +593,8 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
     if (!paves.has(key)) paves.set(key, { ref: w, span: w.span ?? [Math.min(...files) - 0.6, Math.max(...files) + 0.6], files: [], worn: [] });
     const pave = paves.get(key);
     const shift = (w.from[0] - pave.ref.from[0]) * pave.ref.dir[1] - (w.from[1] - pave.ref.from[1]) * pave.ref.dir[0];
-    const lanes = files.map((off) => {
-      pave.files.push({ row: rows.length, u: shift + off });
+    const lanes = files.map((off, k) => {
+      pave.files.push({ row: rows.length, u: shift + off, second: k === 1 });
       rows.push(w);
       return rows.length - 1;
     });
@@ -1017,6 +1019,14 @@ const LANE_W = 512;
 const BODY = 0.3;
 const GAP = 0.46;
 const EASE = 2;
+// The ways to get by, dearest last: with that much room, a shoulder turned
+// (how much nearer they go, and what it costs), and then minding only what
+// they are beside and not what comes next; and what going through a thing is
+// reckoned at against going round it.
+const SQUEEZE = [[0, 0, false], [0.14, 6, false], [0.28, 14, false], [0.14, 50, true], [0.28, 60, true]];
+const THROUGH = 900;
+// As far to the side of its line as the lanes' map can say a file runs.
+const FARTHEST = 2.1;
 // How far to the side of the eye a walker passes it, how far to either side
 // of it a file gives way at all, how far off someone standing free has
 // stepped back to by the time the eye is where they stood, and how near the
@@ -1040,11 +1050,12 @@ const BROLLY = 0.3;
  *  its light and its colour, six floats each. */
 // What somebody on foot can put a hand to (roam/touch.js), by what it is.
 const THINGS = { vending: "can", vending_warm: "coffee", bench: "bench", food_cart: "skewer", jt_cart: "skewer", cy_stall: "bowl", jt_stall: "bowl", jt_stall_b: "bowl", jt_stall_c: "bowl", jt_stall_d: "bowl" };
-function footprints(buffer) {
+export function footprints(buffer) {
   const view = new DataView(buffer);
   const hl = view.getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, hl)));
   const data = new Int16Array(buffer, 4 + hl, header.count * 8);
+  settle(header, data);
   const out = [];
   const benches = [];
   const rails = [];
@@ -1076,6 +1087,12 @@ function footprints(buffer) {
   return { solid: out, benches, rails, things, lamps: new Float32Array(lamps) };
 }
 
+/** What stands on the pavements and is drawn elsewhere: Maine's crew, the
+ *  police, the market's stalls and the rest of the show's places. (Of what is
+ *  kept clear before D, a metre down the middle: it is wider than the
+ *  pavement, and nobody could go by.) */
+export const BUILT = [...CREW_SOLIDS, ...NCPD_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS, ...KABUKI_SOLIDS, ...KABUKI_STALLS, ...DOC_SOLIDS, ...KEPT_CLEAR].map((b) => ({ x: (b.min[0] + b.max[0]) / 2, z: (b.min[2] + b.max[2]) / 2, cos: 1, sin: 0, hx: (b.max[0] - b.min[0]) / 2, hz: b === KEPT_CLEAR[0] ? 0.55 : (b.max[2] - b.min[2]) / 2 }));
+
 /** The files of one pavement at one point along it: as near where each
  *  wants to be as the free stretch [l, r] and each other allow. */
 function fit(want, l, r) {
@@ -1088,9 +1105,9 @@ function fit(want, l, r) {
   return x;
 }
 
-function layLanes(paves, rows, solid) {
+export function layLanes(paves, rows, solid) {
   // A texel a point along a file: how far to the side of its line it runs
-  // there (centimetres about 128), and how much room a walker has to move
+  // there (sixtieths of a metre about 128), and how much room a walker has to move
   // off it to either side before the kerb, the wall or something standing.
   const out = new Uint8Array(Math.max(1, rows) * LANE_W * 4);
   const sums = new Float32Array(LANE_W + 1);
@@ -1118,68 +1135,94 @@ function layLanes(paves, rows, solid) {
       const a = rx * dir[0] + rz * dir[1];
       if (a < -1.2 - EASE || a > len + 1.2 + EASE) continue;
       const u = rx * dir[1] - rz * dir[0];
-      if (u < lo - 0.55 - BODY || u > hi + 0.55 + BODY) continue;
       const c = Math.abs(o.cos * dir[0] - o.sin * dir[1]);
       const sn = Math.abs(o.sin * dir[0] + o.cos * dir[1]);
       const ha = o.hx * c + o.hz * sn + EASE;
-      const hu = Math.min(o.hx * sn + o.hz * c, 0.55) + BODY;
+      const hu = o.hx * sn + o.hz * c + BODY;
       if (u + hu < lo || u - hu > hi) continue;
       const k0 = Math.max(0, Math.floor(((a - ha) / len) * LANE_W));
       const k1 = Math.min(LANE_W - 1, Math.ceil(((a + ha) / len) * LANE_W));
-      for (let k = k0; k <= k1; k++) (cells[k] ??= []).push([u - hu, u + hu]);
+      for (let k = k0; k <= k1; k++) (cells[k] ??= []).push([u - hu, u + hu, Math.abs(((k + 0.5) / LANE_W) * len - a) < ha - EASE + 0.7]);
     }
-    const at = new Float32Array(n * LANE_W);
-    for (let k = 0; k < LANE_W; k++) {
-      free[k * 2] = lo;
-      free[k * 2 + 1] = hi;
-      const blocks = cells[k];
-      if (!blocks) continue;
-      // Of the free stretches between what stands here, the one that moves
-      // the files least and squeezes them least.
+    // The free stretches between what stands at a point, each with where the
+    // files run in it and what that moves and squeezes them.
+    const whole = [{ l: lo, r: hi, x: want, cost: 0 }];
+    const ways = (blocks) => {
       blocks.sort((p, q) => p[0] - q[0]);
-      let best = want;
-      let least = Infinity;
-      let l = lo;
-      for (let j = 0; j <= blocks.length; j++) {
-        const r = j < blocks.length ? Math.min(hi, blocks[j][0]) : hi;
-        if (r - l > 0.02) {
-          const x = fit(want, l, r);
-          let cost = 0;
-          for (let i = 0; i < n; i++) {
-            cost += (x[i] - want[i]) ** 2;
-            if (i) cost += 12 * Math.max(0, Math.min(GAP, want[i] - want[i - 1]) - (x[i] - x[i - 1])) ** 2;
+      const out = [];
+      for (const [give, dear, beside] of SQUEEZE) {
+        const by = beside ? blocks.filter((b) => b[2]) : blocks;
+        let l = lo;
+        for (let j = 0; j <= by.length; j++) {
+          const r = j < by.length ? Math.min(hi, by[j][0] + give) : hi;
+          if (r - l > 0.1) {
+            const x = fit(want, l, r);
+            let cost = dear;
+            for (let i = 0; i < n; i++) {
+              cost += (x[i] - want[i]) ** 2;
+              if (Math.abs(x[i] - own[i]) > FARTHEST) cost += THROUGH;
+              if (i) cost += 12 * Math.max(0, Math.min(GAP, want[i] - want[i - 1]) - (x[i] - x[i - 1])) ** 2;
+            }
+            out.push({ l, r, x, cost });
           }
-          if (cost < least) {
-            least = cost;
-            best = x;
-            free[k * 2] = l;
-            free[k * 2 + 1] = r;
-          }
+          if (j < by.length) l = Math.max(l, by[j][1] - give);
         }
-        if (j < blocks.length) l = Math.max(l, blocks[j][1]);
       }
-      for (let i = 0; i < n; i++) at[i * LANE_W + k] = best[i] - want[i];
+      return out.length ? out : whole;
+    };
+    // The least of it from one end of the walk to the other, and never from
+    // one side of a thing to the other while they are beside it.
+    const at = new Float32Array(n * LANE_W);
+    const steps = new Array(LANE_W);
+    for (let k = 0; k < LANE_W; k++) {
+      steps[k] = (cells[k] ? ways(cells[k]) : whole).map((way) => {
+        let sum = k ? Infinity : way.cost;
+        let from = null;
+        for (const b of steps[k - 1] ?? []) {
+          const c = b.sum + way.cost + (Math.min(b.way.r, way.r) - Math.max(b.way.l, way.l) > 0.02 ? 0 : THROUGH);
+          if (c < sum) [sum, from] = [c, b];
+        }
+        return { way, sum, from };
+      });
+    }
+    let last = steps[LANE_W - 1].reduce((a, b) => (b.sum < a.sum ? b : a));
+    for (let k = LANE_W - 1; k >= 0; k--, last = last.from) {
+      free[k * 2] = last.way.l;
+      free[k * 2 + 1] = last.way.r;
+      for (let i = 0; i < n; i++) at[i * LANE_W + k] = last.way.x[i] - want[i];
     }
     // Eased along the walk: two passes of a running mean, together as long
-    // as the stretch each block was given.
+    // as the stretch each block was given; then out of whatever that left a
+    // file in, and the corner of it taken off. (Past either end the walk goes
+    // on as it ended.)
     const reach = Math.max(1, Math.round(EASE / 2 / (len / LANE_W)));
+    const ease = (line, by) => {
+      for (let k = 0; k < LANE_W; k++) sums[k + 1] = sums[k] + line[k];
+      for (let k = 0; k < LANE_W; k++) {
+        const k0 = Math.max(0, k - by);
+        const k1 = Math.min(LANE_W - 1, k + by);
+        line[k] = (sums[k1 + 1] - sums[k0]) / (k1 + 1 - k0);
+      }
+    };
     for (let i = 0; i < n; i++) {
       const line = at.subarray(i * LANE_W, (i + 1) * LANE_W);
-      for (let pass = 0; pass < 2; pass++) {
-        for (let k = 0; k < LANE_W; k++) sums[k + 1] = sums[k] + line[k];
-        for (let k = 0; k < LANE_W; k++) {
-          const k0 = Math.max(0, k - reach);
-          const k1 = Math.min(LANE_W - 1, k + reach);
-          // Past either end the walk runs straight: nothing stands there.
-          line[k] = (sums[k1 + 1] - sums[k0]) / (2 * reach + 1);
-        }
-      }
+      ease(line, reach);
+      ease(line, reach);
+      for (let k = 0; k < LANE_W; k++) if (cells[k]?.some((b) => b[2])) line[k] = Math.min(free[k * 2 + 1], Math.max(free[k * 2], want[i] + line[k])) - want[i];
+      ease(line, 1);
+    }
+    for (let i = 0; i < n; i++) {
+      const line = at.subarray(i * LANE_W, (i + 1) * LANE_W);
+      // (Who the second file walks beside: where they are pressed together
+      // it goes on ahead, by as much as keeps the two of them apart.)
+      const m = files[i].second ? files.findIndex((o) => o.row === files[i].row - 1) : -1;
       for (let k = 0; k < LANE_W; k++) {
         const o = (files[i].row * LANE_W + k) * 4;
         const x = want[i] + line[k];
-        out[o] = Math.round(128 + Math.min(1.27, Math.max(-1.27, x - own[i])) * 100);
+        out[o] = Math.round(128 + Math.min(FARTHEST, Math.max(-FARTHEST, x - own[i])) * 60);
         out[o + 1] = Math.round(Math.min(2.55, Math.max(0, x - free[k * 2])) * 100);
         out[o + 2] = Math.round(Math.min(2.55, Math.max(0, free[k * 2 + 1] - x)) * 100);
+        if (m >= 0) out[o + 3] = Math.round(100 * Math.max(0, Math.sqrt(Math.max(0, 0.42 - (x - want[m] - at[m * LANE_W + k]) ** 2)) - 0.3));
       }
     }
   }
@@ -1341,10 +1384,16 @@ const HEAD = /* glsl */ `
     return uCoverScale.x - texture2D(uCover, cuv).r * uCoverScale.y;
   }
   // A file at a point along it: how far to the side of its line it runs,
-  // and the room to move off it toward either side.
-  vec3 laneAt(float u, float row) {
-    vec3 l = texture2D(uLanes, vec2(u, row)).rgb * 2.55;
-    return vec3(l.r - 1.28, l.g, l.b);
+  // the room to move off it toward either side, and how far ahead of the
+  // file beside it whoever is in it goes.
+  vec4 laneAt(float u, float row) {
+    vec4 l = texture2D(uLanes, vec2(u, row)) * 2.55;
+    return vec4((l.r - 1.28) / 0.6, l.gba);
+  }
+  // How far they have walked by then: a little ahead of the walk's pace and
+  // then behind, by their own drift and in their own time, a pair's the same.
+  float walkedAt(float t) {
+    return abs(aWalk.z) * t + (0.3 + 0.15 * floor(aWalk.w * 0.5)) * sin(t * 0.21 + fract(aWalk.w * 2.0) * 6.2832);
   }
   // Where they stand, which way they look, how much of them a walk's end
   // or the lens leaves, how far they have walked, how far the eye is.
@@ -1352,9 +1401,7 @@ const HEAD = /* glsl */ `
     float t = uTime * uMotion;
     bool walking = aBody.z < -0.5;
     float way = aWalk.z < 0.0 ? -1.0 : 1.0;
-    // (A little ahead of the walk's pace and then behind, by their own drift
-    // and in their own time: a pair's the same.)
-    gone = walking ? abs(aWalk.z) * t + (0.3 + 0.15 * floor(aWalk.w * 0.5)) * sin(t * 0.21 + fract(aWalk.w * 2.0) * 6.2832) : 0.0;
+    gone = walking ? walkedAt(t) : 0.0;
     // (Someone standing keeps other things where a walker keeps a pace, a
     // step and a place along the walk.)
     float s = walking ? mod(aPath.w + way * gone, aPath.z) : 0.0;
@@ -1375,7 +1422,10 @@ const HEAD = /* glsl */ `
       // Along the walk their file bends round what stands in it.
       float row = (-aBody.z - 0.5) / uLaneRows;
       float u = s / aPath.z;
-      vec3 lane = laneAt(u, row);
+      vec4 lane = laneAt(u, row);
+      s += lane.w;
+      gone += way * lane.w;
+      at += aPath.xy * lane.w;
       float o0 = lane.x;
       float o1 = laneAt(u + 0.6 / aPath.z, row).x;
       vec2 across = vec2(aPath.y, -aPath.x);
@@ -1615,8 +1665,9 @@ const VERTEX = /* glsl */ `
     // put back by it, so they stay where they were put.
     float lag = gone;
     if (uMotion > 0.0 && eye > uTwos) {
+      if (walking) gone -= walkedAt(t);
       t = (floor(t * 12.0 + seed) + 0.5 - seed) / 12.0;
-      if (walking) gone = abs(pace) * t + (0.3 + 0.15 * floor(aWalk.w * 0.5)) * sin(t * 0.21 + fract(aWalk.w * 2.0) * 6.2832);
+      if (walking) gone += walkedAt(t);
     }
     lag = (lag - gone) / h;
     #endif
@@ -2784,9 +2835,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   let over = false;
   const lay = () => {
     const { data, count, rows, paves } = people;
-    const solid = [...furniture];
-    // (Maine's crew and the police, who are drawn elsewhere: crew.js.)
-    if (cel) for (const { min, max } of [...CREW_SOLIDS, ...KEPT_CLEAR, ...NCPD_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS, ...KABUKI_SOLIDS, ...DOC_SOLIDS]) solid.push({ x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, cos: 1, sin: 0, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2 });
+    const solid = [...furniture, ...(cel ? BUILT : [])];
     for (let i = 0; i < Math.min(count, people.standing); i++) if (data[i * STRIDE + 10] > -0.5) solid.push({ x: data[i * STRIDE], z: data[i * STRIDE + 1], cos: 1, sin: 0, hx: 0.2, hz: 0.2 });
     base.uLanes.value?.dispose();
     const texels = layLanes(paves, rows + 1, solid);
@@ -2809,7 +2858,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     crossing = people.crossers.length ? createCrossers(people.crossers, people.rows, PAVE_Y) : null;
     crossing?.start(shared.uTime.value * motion, people.data, STRIDE);
   };
-  base.uLanes.value = new THREE.DataTexture(new Uint8Array([128, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
+  base.uLanes.value = new THREE.DataTexture(new Uint8Array([128, 0, 0, 0]), 1, 1, THREE.RGBAFormat);
   base.uLanes.value.needsUpdate = true;
   const nextFrame = () =>
     typeof document !== "undefined" && document.documentElement.dataset.intro === "true" && !document.hidden && typeof requestAnimationFrame === "function"

@@ -59,6 +59,11 @@ export const KABUKI_SOLIDS = [
   ...FOLK.filter((p) => p.at[1] < 1 && Math.abs(p.at[0]) < WALL - 1.9).map(({ at: [x, , z] }) => box(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 1.8)),
 ];
 
+/** The same stalls as the crowd takes them, whole: from the wall to the front
+ *  of the counter, or of the stools before it. (Not in KABUKI_SOLIDS, which
+ *  the player's own map is made of: they can get in behind one.) */
+export const KABUKI_STALLS = STALLS.map(({ side, z, wide, trade }) => box(side * WALL, side * (WALL - (EATS.has(trade) ? 2.4 : 1.8)), z - wide / 2, z + wide / 2, 2.6));
+
 /** Whether a stall is where somebody of the city's own would stand. */
 export const inMarket = (x, z) => Math.abs(x) > 11.5 && Math.abs(x) < 14.4 && STALLS.some((s) => Math.sign(x) === s.side && Math.abs(z - s.z) < s.wide / 2 + 0.35);
 

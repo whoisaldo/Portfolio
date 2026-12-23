@@ -42,11 +42,21 @@ import * as THREE from "three";
 import { worldPropsUrl } from "../data/world-assets.js";
 import { fetchUnpacked } from "./fetched.js";
 import { NEON } from "./materials.js";
-import { RULES, deal } from "./prop-deal.js";
+import { RULES, deal, settle } from "./prop-deal.js";
 import { createPropSurfaces } from "./prop-surfaces.js";
 import { identityBatching } from "./merge.js";
 
 const CELL = 12;
+// What stands thin and dark between the eye and a lit name: materials.js
+// draws it a rim. Its trim's colour carries that in its alpha, under a half:
+// how far round its own side of the post a corner is, 0 to 0.4.
+const POSTS = ["lamp_sodium", "traffic_light", "traffic_light_post", "pole_utility", "jt_pole", "cctv"];
+function markPost(geometry) {
+  const color = geometry.attributes.color.clone();
+  const { position: p, normal: n } = geometry.attributes;
+  for (let i = 0; i < color.count; i++) color.setW(i, p.getZ(i) * n.getX(i) - p.getX(i) * n.getZ(i) > 0 ? 0.4 : 0);
+  geometry.setAttribute("color", color);
+}
 // The most vertices a part may have in the whole city and be written out.
 const BAKED = 6000;
 // three draws a list of runs of an index in one call for its own
@@ -76,7 +86,7 @@ export function parseProps(buffer) {
   const hl = view.getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, hl)));
   const data = new Int16Array(buffer, 4 + hl, header.count * 8);
-  return { ...header, data };
+  return { ...header, data, dark: settle(header, data) };
 }
 
 const _m = new THREE.Matrix4();
@@ -329,7 +339,7 @@ export function opaqueOrder(a, b) {
  * sources (for the light bake), dispose }.
  */
 export function createProps(protoMeshes, buffer, { phone = false, reflectLayer = 0, visibleBox = null, visibilityKey = null, exterior = null, originalBuffer = null, originalRecords = null, deferWrite = false } = {}) {
-  const { protos, data, count, sectorRuns = [] } = parseProps(buffer);
+  const { protos, data, count, dark, sectorRuns = [] } = parseProps(buffer);
   const placementSectors = new Array(count).fill("exterior");
   for (const { sector, start, count: n } of sectorRuns) placementSectors.fill(sector, start, start + n);
   const attachments = [];
@@ -346,6 +356,9 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
     const name = mesh.userData.proto ?? mesh.name.replace(/^proto_/, "").replace(/_[a-z]+(_[a-z]+)?$/, "");
     if (!parts.has(name)) parts.set(name, []);
     parts.get(name).push(mesh);
+  }
+  for (const name of POSTS) {
+    for (const mesh of parts.get(name) ?? []) if (mesh.material.name === "trim" && mesh.geometry.attributes.color) markPost(mesh.geometry);
   }
 
   // Each prototype's instances, sorted by cell, as matrices.
@@ -892,6 +905,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       for (const child of attachments) child.update(camera);
     },
     sources,
+    dark,
     /** How high the city is so far, height(x, z) in metres, asked again as
      *  each district comes in: a cell with a dish or an aerial higher than
      *  anything built there is not drawn, or it would hang in the sky. With

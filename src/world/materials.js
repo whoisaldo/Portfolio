@@ -426,6 +426,14 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // spillWall, glsl.js.)
           bool upright = abs(n.y) < 0.3 && vWorld.y < 7.0 && vProp < 0.5;
           vec3 spill = (uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 ? spillGround(vWorld) : (upright ? spillWall(vWorld) : spillAt(vWorld));
+          // (A shed's lamp is under its eave: its light stops there.)
+          if (upright && uCel > 0.0) {
+            float shed = celSodium(vWorld.xz);
+            if (shed > 0.0) {
+              float hung = texture2D(uSpill, (vWorld.xz - uSpillBounds.xy) * uSpillBounds.zw).a * 15.94;
+              spill *= 1.0 - 0.85 * shed * step(hung + 1.15, vWorld.y);
+            }
+          }
           float laneDim = 1.0;
           if (uWall > 0.5 || uShutter > 0.5 || uLane > 0.5) {
             // A lane off the street is dark, and lit where its tubes and its
@@ -502,6 +510,22 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           bool floored = (uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0;
           vec3 col = celLit(albedo, floored ? celFloorLight(light, vWorld) : light, vWorld);
           if (floored) col *= celFloorHold(col);
+          // A street post (props.js, markPost) has a thin rim in its
+          // district's colour down each side, two pixels in from its edge:
+          // as dark as a sign's board, it read as a stroke missing from the
+          // name behind it.
+          if (uCel > 0.0 && uTinted > 0.5 && vColor.a < 0.5 && abs(n.y) < 0.5) {
+            vec2 to = uCam.xz - vWorld.xz;
+            float far = length(to);
+            to /= max(far, 1e-3);
+            float edge = abs(n.x * to.y - n.z * to.x);
+            float round_ = vColor.a / 0.4;
+            float in2 = (n.x * to.y > n.z * to.x ? round_ : 1.0 - round_) * 0.08 * abs(dot(n.xz, to));
+            vec3 key;
+            vec3 dim;
+            celPlace(vWorld.xz, 0.0, key, dim);
+            col = mix(col, key * 0.55, step(0.5, edge) * step(in2, far * 0.0024) * (1.0 - smoothstep(45.0, 80.0, far)) * (1.0 - sunOut(vWorld)) * uCel);
+          }
           col += (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
           // (A manhole's lid, drawn, is one tone up from the tar round it: lit
           // as steel is it was a black hole in the road.)
@@ -848,7 +872,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // Now and then somebody standing at the window, against the
             // light (not in a shop that is shut).
             vec3 f = p + d * (mix(0.5, 1.2, fract(seed * 43.0)) / d.z);
-            col = mix(col, col * 0.05, person(f.xy, roomW * mix(0.2, 0.8, fract(seed * 53.0))) * step(fract(seed * 59.0), 0.3) * step(kind, 6.5));
+            if (fract(seed * 59.0) < 0.3 && kind < 6.5) {
+              vec4 who = person(f.xy, roomW * mix(0.2, 0.8, fract(seed * 53.0)), fract(seed * 97.0), 0.0, away * 0.35 + street * 0.6, away * 0.08 + street * 0.08, fine);
+              col = mix(col, who.rgb, who.a);
+            }
             col = mix(away, col, 1.0 - smoothstep(0.25, 0.6, px)) * power * 0.52;
             // What is on the glass itself, each shop's own, so that no lit
             // pane is bare whatever lies behind it and however the eye

@@ -7,7 +7,7 @@
 // (works.js). Everything round is one sweep of rings along a path: a pipe, a
 // tank, an arm, a head.
 import * as THREE from "three";
-import { BRIDGES, CLEAR, LEGS, RUN, SCRAP, SPHERE, STACK, STALL, TOWER, WRECK } from "./works-places.js";
+import { BRIDGES, CABINETS, CLEAR, HUT, LEGS, RUN, SCRAP, SPHERE, STACK, STALL, TOWER, WRECK } from "./works-places.js";
 
 // By day; at night out of the light, and in it.
 export const INKS = {
@@ -537,6 +537,52 @@ function run(m) {
   }
 }
 
+/** The yard guard's hut, its window to the street: whoever is on tonight is
+ *  a dark shape against the lit wall behind them. */
+function hut(m) {
+  const { at: [x, z], half: [w, d] } = HUT;
+  m.at([x, 0.15, z], 0, 6);
+  m.box([-w, 0, -d], [w, 0.12, d], I.CONCRETE, K.worn);
+  m.box([-w, 0.12, -d], [w, 1.05, -d + 0.08], I.TEAL, K.worn);
+  m.box([-w, 0.8, -d - 0.03], [w, 0.98, -d], I.OCHRE, K.hazard);
+  for (const s of [-1, 1]) {
+    m.box([s * w - 0.05, 0.12, -d], [s * w + 0.05, 2.45, -d + 0.1], I.TEAL);
+    m.box([s * w - 0.05, 0.12, -d + 0.1], [s * w + 0.05, 1.05, d], I.TEAL, K.worn);
+    m.box([s * w - 0.05, 0.12, d - 0.1], [s * w + 0.05, 2.45, d], I.TEAL);
+  }
+  m.box([0.52, 1.05, -d], [0.6, 2.45, -d + 0.08], I.TEAL);
+  m.box([-w, 0.12, d - 0.08], [w, 2.45, d], I.TEAL, K.worn);
+  m.quad([w - 0.06, 1.0, d - 0.1], [-w + 0.06, 1.0, d - 0.1], [-w + 0.06, 2.4, d - 0.1], [w - 0.06, 2.4, d - 0.1], I.LIGHT, K.lit);
+  m.box([-w - 0.3, 2.45, -d - 0.4], [w + 0.3, 2.62, d + 0.2], I.DARK, K.worn);
+  m.box([0.9, 2.62, -0.2], [1.4, 2.95, 0.3], I.STEEL);
+  // On the wall in there: a board of keys, a sheet.
+  m.box([-1.2, 1.5, d - 0.14], [-0.85, 2.05, d - 0.11], I.RUST);
+  m.box([0.85, 1.6, d - 0.14], [1.15, 2.0, d - 0.11], I.DARK);
+  m.box([-w + 0.1, 0.98, -d + 0.08], [w - 0.1, 1.05, -d + 0.45], I.WOOD);
+  m.at([x - 0.35, 0.27, z + 0.12], Math.PI + 0.35, 6);
+  person(m, { top: I.COAT, trim: I.DARK, legs: I.DARK, hat: I.DARK, arms: [[[0.3, 0.22, 0.12], [0.2, 0.1, 0.34]], [[0.3, 0.22, 0.12], [0.16, 0.2, 0.36]]], lean: 0.16 });
+}
+
+/** The substation's cabinets, a lamp on an arm over them (works.js lights
+ *  their faces): what the fence's pickets are dark against. */
+function cabinets(m) {
+  const { at: [x, z], half: [w, d] } = CABINETS;
+  m.at([x, 0.15, z]);
+  m.box([-w - 0.1, 0, -d - 0.1], [w + 0.1, 0.16, d + 0.1], I.CONCRETE, K.worn);
+  const wide = (2 * w) / 4;
+  [2.3, 2.3, 1.95, 2.3].forEach((tall, i) => {
+    const u = -w + i * wide;
+    m.box([u + 0.02, 0.16, -d], [u + wide - 0.02, tall, d], i === 2 ? I.TEAL : I.CREAM, K.worn);
+    m.box([u + 0.14, 0.34, -d - 0.02], [u + wide - 0.14, 0.62, -d], I.DARK, K.ribbed);
+    m.box([u + wide - 0.3, 1.05, -d - 0.05], [u + wide - 0.24, 1.4, -d], I.DARK);
+    m.box([u + 0.3, tall - 0.62, -d - 0.02], [u + 0.72, tall - 0.3, -d], i % 2 ? I.OCHRE : I.RED, i % 2 ? K.hazard : 0);
+  });
+  m.beam([0, 0.16, d + 0.12], [0, 3.35, d + 0.12], 0.08, I.STEEL);
+  m.beam([0, 3.35, d + 0.12], [0, 3.35, -d - 0.75], 0.07, I.STEEL);
+  m.box([-0.34, 3.22, -d - 1.0], [0.34, 3.36, -d - 0.6], I.DARK);
+  m.box([-0.28, 3.17, -d - 0.96], [0.28, 3.22, -d - 0.64], I.LIGHT, K.lit);
+}
+
 export function worksModel() {
   const m = kit();
   for (const b of BRIDGES) bridge(m, b);
@@ -547,5 +593,7 @@ export function worksModel() {
   wreck(m);
   scrap(m);
   run(m);
+  hut(m);
+  cabinets(m);
   return m.done();
 }

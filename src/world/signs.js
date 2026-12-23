@@ -530,7 +530,11 @@ function street(ctx, spec, w, h) {
     // letters together into one shape, as it does on the street.
     const fill = panel(spec.fill ?? color, 1.6);
     const edge = spec.edge ?? color;
-    layout(ctx, spec, w, h, inset * 1.15, (text, x, y, px, weight) => {
+    // (Two words across a board leave most of it empty: one over the other,
+    // each as large as the board lets it be.)
+    const words = spec.lines[0].split(" ");
+    const stack = spec.lines.length === 1 && words.length === 2 && w > h * 1.35;
+    const paint = (text, x, y, px, weight) => {
       const size = Math.floor(px * 0.8);
       ctx.save();
       ctx.translate(x, y);
@@ -539,17 +543,27 @@ function street(ctx, spec, w, h) {
       ctx.lineJoin = "round";
       ctx.shadowColor = edge;
       ctx.shadowBlur = size * 0.5;
-      ctx.strokeStyle = edge;
-      ctx.lineWidth = size * 0.36;
-      ctx.strokeText(text, 0, 0);
-      ctx.shadowBlur = 0;
+      // (Letters this small have no room for an outline: one stroke.)
+      if (size > h * 0.3) {
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = size * 0.36;
+        ctx.strokeText(text, 0, 0);
+        ctx.shadowBlur = 0;
+      }
       ctx.strokeStyle = fill;
       ctx.lineWidth = size * 0.09;
       ctx.strokeText(text, 0, 0);
+      ctx.shadowBlur = 0;
       ctx.fillStyle = fill;
       ctx.fillText(text, 0, 0);
       ctx.restore();
-    }, 700);
+    };
+    if (stack) words.forEach((word, i) => {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      paint(word, w / 2, h * (i ? 0.735 : 0.285), fitFont(ctx, word, w * 0.98, h * 0.52, 700), 700);
+    });
+    else layout(ctx, spec, w, h, inset * 1.15, paint, 700);
     return;
   }
   if (spec.style === "outline") {
