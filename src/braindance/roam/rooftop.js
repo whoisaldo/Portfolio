@@ -13,6 +13,7 @@
 // motion), and a drag looks about from it. The first is always `wide`, for
 // long enough to be read whenever the key is pressed.
 import { ROUND } from "../../world/heroes.js";
+import { speech } from "../../world/speech.js";
 
 export const CUTS = [
   { name: "wide", from: 0, at: [-19.5, 25.0, -63.75], to: [0, 27.35, -59.7], go: [0.55, 0.0, 0.1], fov: 40 },
@@ -21,6 +22,7 @@ export const CUTS = [
   { name: "wide", from: 19, at: [-19.5, 25.0, -63.75], to: [0, 27.35, -59.7], go: [0.55, 0.0, 0.1], fov: 40 },
 ];
 export const LEAST = 4; // seconds the first is held
+const TIGHT = 0.21; // metres of somebody's face above the middle of it, and below
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (t) => ((t % ROUND) + ROUND) % ROUND;
@@ -42,6 +44,7 @@ export function createRooftop({ reduced = false } = {}) {
   let cut = CUTS[0];
   let held = 0; // seconds of this set-up
   let since = 0; // and up here
+  const near = [0, 0, 0]; // the face it is right up to
   const look = { yaw: 0, pitch: 0, yawTo: 0, pitchTo: 0 };
   const still = () => Object.assign(look, { yaw: 0, pitch: 0, yawTo: 0, pitchTo: 0 });
   return {
@@ -64,6 +67,7 @@ export function createRooftop({ reduced = false } = {}) {
       way = next;
       cut = way.cuts[0];
       held = since = 0;
+      near.on = false;
       still();
     },
     stop() {
@@ -73,9 +77,9 @@ export function createRooftop({ reduced = false } = {}) {
       look.yawTo = clamp(look.yawTo + dx * 0.0022, -0.6, 0.6);
       look.pitchTo = clamp(look.pitchTo + dy * 0.0018, -0.22, 0.3);
     },
-    /** One frame: `dt` seconds of the player's, `clock` the city's. True on
-     *  the frame it cuts. */
-    frame(dt, clock, pose) {
+    /** One frame: `dt` seconds of the player's, `clock` what the set-ups go
+     *  by, `now` the city's own. True on the frame it cuts. */
+    frame(dt, clock, pose, now = clock) {
       held += dt;
       since += dt;
       const want = way.at(clock);
@@ -91,14 +95,20 @@ export function createRooftop({ reduced = false } = {}) {
       const gone = reduced ? 0 : Math.min(1, held / (cut.over ?? 9));
       const jar = reduced ? 0 : (way.shake?.(clock) ?? 0);
       const [x, y, z] = cut.at.map((v, i) => v + cut.go[i] * gone + jar * Math.sin(clock * (61 + i * 17)));
-      const [dx, dy, dz] = [cut.to[0] - x, cut.to[1] - y, cut.to[2] - z];
+      // (Right up to whoever it is, wherever their face is now.)
+      const face = cut.close ? speech.heads.get(cut.close) : null;
+      const is = face && now - face.clock < 0.5;
+      if (is) for (const [i, k] of ["x", "y", "z"].entries()) near[i] = held === 0 || !near.on ? face[k] : near[i] + (face[k] - near[i]) * (1 - Math.exp(-dt * 3));
+      near.on = is;
+      const to = is ? [near[0], near[1] - 0.045, near[2]] : cut.to;
+      const [dx, dy, dz] = [to[0] - x, to[1] - y, to[2] - z];
       const flat = Math.hypot(dx, dz);
       const far = Math.hypot(flat, dy);
       const yaw = Math.atan2(dx, dz) - look.yaw;
       const pitch = clamp(Math.atan2(dy, flat) + look.pitch, -0.5, 0.9);
       pose.position.set(x, y, z);
       pose.target.set(x + Math.sin(yaw) * Math.cos(pitch) * far, y + Math.sin(pitch) * far, z + Math.cos(yaw) * Math.cos(pitch) * far);
-      pose.fov = cut.fov;
+      pose.fov = is ? Math.min(cut.fov, (2 * Math.atan(TIGHT * (1 - 0.06 * gone) / far) * 180) / Math.PI) : cut.fov;
       pose.shift = 0;
       return cuts;
     },

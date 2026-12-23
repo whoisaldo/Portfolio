@@ -10,7 +10,7 @@ import { createFaradayIn, faradayAt } from "../crew.js";
 import { createSmasher } from "../smasher.js";
 import { FACES, arrived, standIn } from "../stand-in.js";
 import { douglasOf } from "./douglas.js";
-import { createFigure } from "./figure.js";
+import { TINTED, createFigure } from "./figure.js";
 import { housed, ink, roomGlow, roomPaint } from "./kit.js";
 import { AFRAID, lucyOf } from "./lucy.js";
 import { createMen } from "./militech.js";
@@ -186,7 +186,7 @@ export function createTower(scene, shared, { at, reduced = false }) {
     paint: { HULL: ["#4f8088", "#070e14"], HULL2: ["#6fa4aa", "#0c1820"], EDGE: ["#c8fff8", "#2a5a62"], JOINT: ["#2f5058", "#05090e"], STRAP: ["#ff6a3a", "#8a2418"], VENT: ["#ff5a3a", "#d83a24"], SKIN_D: ["#b8b4a0", "#3a4448"], FACE_D: ["#b8b4a0", "#3a4448"], EAR_D: ["#b8b4a0", "#3a4448"], HAIR_D: ["#3a4448", "#0a1016"] },
   }), { at: here([0, 0, 0]), faces: Math.PI, reduced });
   const tone = [0.6, 0.92, 0.94];
-  const colder = (who, more = () => "") => ({ ...who, glsl: (a, b) => `${who.glsl(a, b)}\n${more(a)}\n if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.3) * vec3(${tone.map((c) => c.toFixed(2)).join(", ")});` });
+  const colder = (who, more = () => "") => ({ ...who, glsl: (a, b) => `${who.glsl(a, b)}\n${more(a)}\n${TINTED} if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.3) * vec3(${tone.map((c) => c.toFixed(2)).join(", ")});` });
   const lucy = createFigure(scene, shared, colder(lucyOf(rim, { key: front }), AFRAID), { at: here(LUCY_T.at), faces: LUCY_T.faces, reduced });
   const douglas = createFigure(scene, shared, douglasOf(rim, { key: front, tint: tone }), { at: here(DOUGLAS_T.at), faces: DOUGLAS_T.faces, reduced });
   let hurt = false;

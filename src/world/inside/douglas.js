@@ -5,6 +5,7 @@
 //
 // At the origin, facing +z, the left hand at +x, in metres.
 import { arm, fist, legs, skull } from "../crew-model.js";
+import { TINTED } from "./figure.js";
 import { ball, box, head, limb, wrap } from "../heroes-model.js";
 import { ink } from "./kit.js";
 
@@ -46,6 +47,7 @@ export const douglasOf = (rim, { key = [-0.45, 0.5, 0.74], tint = null } = {}) =
   from: { torso: "still", head: "torso", right: "torso", left: "torso" },
   joints: { torso: [0, 1.05, 0], head: [0, 1.65, 0.005], right: [-0.21, 1.47, 0], left: [0.21, 1.47, 0] },
   chin: CHIN,
+  mouth: [0, 0.0445, 0.019],
   key,
   edge: 0.2,
   rim,
@@ -69,7 +71,7 @@ export const douglasOf = (rim, { key = [-0.45, 0.5, 0.74], tint = null } = {}) =
       col = line_(col, stroke(m, vec2(0.024, 0.074), vec2(0.04, 0.046), 0.0011));
       for (int i = 0; i < 2; i++) col = line_(col, abs(m.x - 0.012 - 0.016 * float(i)) + max(abs(vHead.y - 0.016) - 0.007, 0.0) - 0.0013);
     }
-    ${tint ? `if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.25) * vec3(${tint.map((c) => c.toFixed(3)).join(", ")});` : ""}
+    ${TINTED}${tint ? `if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.25) * vec3(${tint.map((c) => c.toFixed(3)).join(", ")});` : ""}
   `,
   pose(clock, { turn = 0 }) {
     const w = (f, off = 0) => Math.sin(clock * f + off);

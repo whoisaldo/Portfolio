@@ -44,10 +44,12 @@ import { createStory } from "./story.js";
 import { createChimes } from "./chimes.js";
 import { createRooms } from "./rooms.js";
 import { LEAP } from "../../world/inside/moon-places.js";
+import { createHimself } from "../../world/inside/himself.js";
 import { createUnderglow } from "./underglow.js";
 import { trade, wearing } from "./wares.js";
 import { keep } from "../journal.js";
 import { pot } from "../../world/cel-paint.js";
+import { tell } from "../../world/speech.js";
 import { rollcallOf } from "./rollcall.js";
 import { stopOf } from "./people.js";
 import { createDirector } from "./director.js";
@@ -72,6 +74,7 @@ import { createZip } from "./zip.js";
 import { createStatic } from "./static.js";
 import { createChaseBikers } from "./chase-bikers.js";
 import { ROAM, nextLight } from "./words.js";
+import { warm } from "./warm.js";
 import { FALL, WAKES } from "../../world/smasher.js";
 
 // The builder's exports, beside the kit's GLBs. Asked for afresh each visit
@@ -255,6 +258,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   await bikers.warm(parts.renderer).catch(() => {});
   await sandevistan.load({ car: parts.car?.car, scene: parts.scene, renderer: parts.renderer }).catch(() => {});
   await overhead.warm(parts.renderer).catch(() => {});
+  // (David, for when he is talked with.)
+  const himself = createHimself(parts.scene, parts.shared, { reduced });
+  while (!himself.make("crew")) await new Promise((done) => setTimeout(done));
+  await Promise.all(himself.meshes.map((m) => warm(parts, m)));
   // The seconds of this frame the S4 moves for, and the world.
   let moving = 0;
   let worldly = 0;
@@ -489,6 +496,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     sky.inside = !afoot;
     parts.splash?.around(nav, yielding?.around(who.x, who.z, who.y, 34) ?? []);
   };
+  let heard = null; // the line the city was last told of (speech.js)
   // F with nowhere to stand beside the car: said on the bar for this long.
   let noRoom = 0;
   let told = false; // of the way into the megabuilding
@@ -520,6 +528,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         if (at && !roof.on && Math.hypot(at[0] - car.x, at[1] - car.z) < 60) halt(stop);
         if (roof.on) roof.go(way);
         else toggleRoof(way);
+        // (Nobody walks through the middle of it.)
+        if (at) parts.crowd?.clear(...at, SET);
         set({ roof: "talk" });
       },
       uncut: () => roof.on && toggleRoof(),
@@ -546,6 +556,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     chimes: says,
     reduced,
     act: {
+      him: himself,
       black: (is) => set({ dark: is }),
       up: () => !roof.on && toggleRoof(),
       // (Left at one end of a ride, the S4 is at the other.)
@@ -570,6 +581,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   });
   /** Whoever is next: the story's, or the first not yet found. */
   const onward = () => (story.on ? story.lead() : leads.next());
+  const SET = 9; // metres round whoever is being introduced that nobody walks
   const HANDS = 1.2; // seconds of one that the driving keys do not skip
   let call = null;
   let called = 0;
@@ -679,7 +691,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         if (bd.goal === call.stop.id) ledOn = 0.3;
         call = null;
       }
-      if (parts.crowd) parts.crowd.mesh.visible = true;
+      parts.crowd?.clear();
       if (bd.cast) set({ cast: null });
     } else {
       if (overhead.on) land();
@@ -688,7 +700,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       stopping = false;
       roof.go(way?.cuts ? way : undefined);
       // (Nobody walks through the middle of being introduced.)
-      if ((call || story.talking) && parts.crowd) parts.crowd.mesh.visible = false;
+      if (call) parts.crowd?.clear(...call.stop.at, SET);
     }
     lens().reset();
     keys.clear();
@@ -905,7 +917,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       world.rain?.(0);
       call = null;
       bd.lead.shown = false;
-      if (parts.crowd) parts.crowd.mesh.visible = true;
+      parts.crowd?.clear();
       set({ said: null, task: null, use: null, card: null, dark: false });
       underglow.frame(car, false);
       parts.car?.paintLines?.(null);
@@ -1028,10 +1040,12 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       parts.heroes?.away(!out);
       parts.crew?.without(story.gone);
       if (!still && !rooms.now) smasherComes(player.x, player.z, mode === "walk", Math.hypot(car.v, car.slide));
-      if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : story.talking ? 0 : parts.smasher.since, pose)) jolt = reduced ? 0 : 0.18;
+      if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : story.talking ? 0 : parts.smasher.since, pose, parts.shared.uTime.value)) jolt = reduced ? 0 : 0.18;
       if (call && called > call.ends) toggleRoof();
       const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, inside: Boolean(rooms.now), find: !gigs.busy && !rooms.now, only: story.only, lead: gigs.led, cuts: !reduced && !bikers.on, still });
       if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active && !bd.use && !bd.near && !bd.dark && story.offers && !rooms.now, open: !roof.on && !bd.use && !bd.near && !rooms.now, without: story.gone });
+      himself.update(roof.on ? story.with : null);
+      if (bd.said !== heard) tell((heard = bd.said));
       story.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), fast: sandevistan.charge.on, up: roof.on && roof.theirs, cut: bd.roof === "talk", busy: (roof.on && bd.roof !== "talk") || overhead.on || Boolean(call) || rooms.going || rooms.says, room: rooms.now?.id ?? null });
       rooms.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, yaw: walker.yaw, afoot: mode === "walk", pace: mode === "walk" ? 0 : Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !brawl.on && !gigs.busy && !bd.use && !bd.said && !still, slow: keys.has("ShiftLeft") || keys.has("ShiftRight") || pushed.run }, story.wants, heavy.hands);
       if (heavy.hands && !rooms.now?.heavy) heavy.stop(true);
@@ -1320,6 +1334,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       gigs.dispose();
       underglow.dispose();
       rooms.dispose();
+      himself.dispose();
       story.dispose();
       says.dispose();
       leads.dispose();

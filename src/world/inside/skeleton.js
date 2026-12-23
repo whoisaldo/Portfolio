@@ -13,7 +13,7 @@
 import * as THREE from "three";
 import { DAVID } from "../heroes.js";
 import { davidHead, limb } from "../heroes-model.js";
-import { blinks } from "./figure.js";
+import { TINTED, blinks } from "./figure.js";
 import { ink } from "./kit.js";
 
 const CHIN = [0, 2.585, 0.075];
@@ -149,6 +149,7 @@ export const skeletonOf = (rim, { key = [-0.45, 0.5, 0.74], name = "skeleton", e
   from: { legL: "still", legR: "still", torso: "still", head: "torso", shL: "torso", shR: "torso", arL: "shL", arR: "shR" },
   joints: { legL: [0.4, 1.74, 0], legR: [-0.4, 1.74, 0], torso: [0, 1.74, -0.05], head: [0, 2.62, 0.05], shL: [0.62, 2.46, -0.15], shR: [-0.62, 2.46, -0.15], arL: [1.77, 2.02, -0.02], arR: [-1.77, 2.02, -0.02] },
   chin: CHIN,
+  mouth: [0.001, 0.0425, 0.0145],
   key,
   edge,
   rim,
@@ -211,7 +212,7 @@ export const skeletonOf = (rim, { key = [-0.45, 0.5, 0.74], name = "skeleton", e
       }
       if (abs(vHead.x) > 0.035 || vHead.z < 0.0) col = davidSide(col, vHead.zy, lit);
     }
-    ${tint ? `if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.25) * vec3(${tint.map((c) => c.toFixed(3)).join(", ")});` : ""}
+    ${TINTED}${tint ? `if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.25) * vec3(${tint.map((c) => c.toFixed(3)).join(", ")});` : ""}
   `,
   pose(clock, { lift = 0, slam = 0, walk = 0, pace = 0, turn = 0, look: nod = 0, trail = 0, away = null }) {
     const w = (f, off = 0) => Math.sin(clock * f + off);

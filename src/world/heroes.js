@@ -22,6 +22,7 @@ import { COMMON } from "./glsl.js";
 import { pot, shadowOf } from "./cel-paint.js";
 import { HEATED, heatTable } from "./body-heat.js";
 import { MOONS } from "./painted-sky.js";
+import { createTalk, hears } from "./speech.js";
 import { HEAD, JOINTS, K, KINDS, LIFT, P, PART_COUNT, SEAT, SETTING, heroesModel } from "./heroes-model.js";
 
 /** The parapet's top, as the kit draws it: a metre over the roof, its face
@@ -78,6 +79,8 @@ const VERTEX = /* glsl */ `
   varying vec2 vFold;
   varying vec3 vBody;
   flat varying int vPart;
+  flat varying vec3 vFrom;
+  uniform vec3 uMoonAt;
   attribute vec2 aFold;
   void main() {
     vHer = step(0.0, position.x);
@@ -90,6 +93,7 @@ const VERTEX = /* glsl */ `
     vec4 w = m * vec4(blown(position), 1.0);
     vWorld = w.xyz;
     vN = mat3(m) * normal;
+    vFrom = transpose(mat3(m)) * uMoonAt;
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
@@ -126,6 +130,40 @@ export const STROKES = /* glsl */ `
     // The lower lid only at its outer half.
     float under = max(abs(oval(p, r)) - 0.0007, max(0.1 * r.x - p.x, p.y + r.y * 0.25));
     return mix(col, ${INK}, in_(min(line, under + 1.0 - step(0.25, open))));
+  }
+  // The light on a face: one hard edge down it, in under the brow, round the
+  // nose and under the lip, and a little of it over on the dark cheek. k is
+  // where it comes from as the head has it. 1 lit, 0 not.
+  float facelit(vec2 p, vec3 k) {
+    float s = k.x < 0.0 ? -1.0 : 1.0;
+    float at = 0.078 * sin(atan(abs(k.x), k.z) - 1.28);
+    vec2 q = vec2(p.x * s, p.y);
+    float e = q.y > 0.133 ? mix(-0.004, -0.014, clamp((q.y - 0.133) / 0.06, 0.0, 1.0))
+      : q.y > 0.112 ? mix(0.011, -0.004, (q.y - 0.112) / 0.021)
+      : q.y > 0.094 ? mix(0.0035, 0.011, (q.y - 0.094) / 0.018)
+      : q.y > 0.0715 ? mix(-0.006, 0.0035, (q.y - 0.0715) / 0.0225)
+      : q.y > 0.0585 ? mix(0.003, 0.0125, (q.y - 0.0585) / 0.013)
+      : q.y > 0.036 ? mix(-0.002, 0.003, (q.y - 0.036) / 0.0225)
+      : q.y > 0.0275 ? 0.0075 : -0.003;
+    float is = in_(at + e * (1.0 - smoothstep(0.018, 0.05, abs(at))) - q.x);
+    // (The cheek: a corner of light, point down.)
+    vec2 c = q - vec2(at - 0.0315, 0.0745);
+    float cheek = max(abs(c.x + 0.12 * c.y) - 0.013 - 0.5 * c.y, max(c.y - 0.0125, -c.y - 0.024));
+    return max(is, in_(cheek) * step(abs(at), 0.03));
+  }
+  // A mouth that is saying something, over the one that is drawn shut: 1
+  // open, 2 wide; r how far to each side it goes; bare the skin there.
+  vec3 mouth(vec3 col, vec2 p, float says, float r, vec3 bare) {
+    if (says < 0.5) return col;
+    vec2 w = says > 1.5 ? vec2(r * 0.9, r * 0.8) : vec2(r, r * 0.38);
+    col = mix(col, bare, in_(oval(p, vec2(r * 1.75, r * 0.42))));
+    p.y += w.y * 0.45;
+    // (Flat along the top, and round below.)
+    float d = max(oval(p, w), p.y - w.y * 0.62);
+    col = mix(col, ${INK}, in_(d - 0.0015));
+    vec3 in_side = mix(${ink("#4a0f24")}, ${ink("#c2415a")}, in_(oval(p + vec2(0.0, w.y * 0.95), w * vec2(0.7, 0.62))) * step(1.5, says));
+    col = mix(col, in_side, in_(d));
+    return mix(col, ${ink("#f3f2f8")}, in_(max(d + 0.0004, w.y * (says > 1.5 ? 0.22 : -0.05) - p.y)));
   }
   // What the hair and the jaw keep the light off, in hard shapes.
   float fringed(float x, float at, float deep, float n) { return at - deep * abs(fract(x * n) - 0.5) * 2.0; }
@@ -253,6 +291,8 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vFold;
   varying vec3 vBody;
   flat varying int vPart;
+  flat varying vec3 vFrom;
+  uniform vec2 uSays; // his mouth, and hers
   ${heatTable(KINDS)}
   const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
   const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => (PAINT[k][1] ? ink(PAINT[k][1]) : vec(pot(shadowOf(PAINT[k][0]))))).join(", ")});
@@ -278,6 +318,7 @@ const FRAGMENT = /* glsl */ `
     float sun = uEdge.w > 0.5 ? 0.0 : sunOut(vWorld);
     float l = dot(n, sun > 0.5 ? uSunTo : uMoonAt);
     float lit = in_(0.12 - l);
+    if ((k == ${K.FACE_D} || k == ${K.FACE_L}) && vHead.z > 0.0 && abs(vHead.x) < 0.06 && sun < 0.5) lit = facelit(vHead.xy, vFrom);
     // The jaw's shade down the neck, cut on a slant; the collar's inside.
     if ((k == ${K.SKIN_D} && vPart == ${P.torsoD}) || (k == ${K.SKIN_L} && vPart == ${P.torsoL} && vBody.y > 0.535)) {
       lit *= 1.0 - in_((his ? 0.598 : 0.562) + (his ? 0.55 : 0.4) * vBody.x - vBody.y);
@@ -303,11 +344,12 @@ const FRAGMENT = /* glsl */ `
     if (k == ${K.YELLOW} && vPart == ${P.torsoD} && vBody.y < 0.6) col = jacket(col, vBody, lit);
     if (k == ${K.TOP} && vPart == ${P.torsoL}) col = fitted(col, vBody, lit);
     if (k == ${K.FACE_D}) {
-      if (vHead.z > 0.0) col = davidFace(col, vHead.xy, lit);
+      vec3 bare = col;
+      if (vHead.z > 0.0) col = mouth(davidFace(col, vHead.xy, lit), vHead.xy - vec2(0.001, 0.0425), uSays.x, 0.0135, bare);
       if (abs(vHead.x) > 0.035 || vHead.z < 0.0) col = davidSide(col, vHead.zy, lit);
     }
     if (k == ${K.EAR_D}) col = mix(col, shade, in_(stroke(vHead.zy, vec2(-0.02, 0.124), vec2(-0.012, 0.1), 0.0045)));
-    if (k == ${K.FACE_L} && vHead.z > 0.0) col = lucyFace(col, vHead.xy, lit);
+    if (k == ${K.FACE_L} && vHead.z > 0.0) { vec3 bare = col; col = mouth(lucyFace(col, vHead.xy, lit), vHead.xy - vec2(0.0, 0.0405), uSays.y, 0.0112, bare); }
     if (k == ${K.HAIR_L}) col = lucyHair(col, vHead, lit);
     if (k != ${K.BULB} && sun < 0.5) {
       // The neon behind: a broad hard edge, on what turns from the eye. None
@@ -384,6 +426,7 @@ export function createHeroes(scene, shared, { reduced = false, page = false, own
     uClock: { value: 0 },
     uWind: { value: reduced ? 0 : 1 },
     uBlink: { value: new THREE.Vector2(1, 1) },
+    uSays: { value: new THREE.Vector2(0, 0) },
     uMoonAt: { value: new THREE.Vector3() },
     uEdge: { value: new THREE.Vector4(...(own ? pot(own.edge.hex) : [0, 0, 0]), own ? 1 : 0) },
     uLampAt: { value: new THREE.Vector3() },
@@ -429,11 +472,23 @@ export function createHeroes(scene, shared, { reduced = false, page = false, own
 
   const turn = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
+  const talks = { D: createTalk("david"), L: createTalk("lucy") };
+  const face = new THREE.Vector3();
   const pose = (clock) => {
     const { turns, eyes } = poseAt(clock);
+    if (!gone && group.visible) for (const [n, who] of [["D", "david"], ["L", "lucy"]]) {
+      if (place.not?.includes(`head${n}`)) continue;
+      face.set(SEAT[n], HEAD[n][0] + 0.1, HEAD[n][1]).applyMatrix4(group.matrixWorld);
+      hears(who, face.x, face.y, face.z, clock);
+      talks[n].step(clock, face.x, face.z, group.rotation.y);
+      uniforms.uSays.value.setComponent(n === "D" ? 0 : 1, talks[n].mouth);
+    }
     for (const [name, [[x, y, z], from]] of Object.entries(JOINTS)) {
       const m = parts[P[name]].makeTranslation(x, y, z);
-      const r = place.turns?.[name] ?? turns[name];
+      let r = place.turns?.[name] ?? turns[name];
+      const talk = talks[name.at(-1)];
+      if (r && name.startsWith("head")) r = talk.head(r, clock);
+      else if (r && name.startsWith("torso")) r = talk.torso(r, clock);
       if (r) m.multiply(turn.makeRotationFromEuler(euler.set(...r)));
       m.multiply(turn.makeTranslation(-x, -y, -z));
       if (from) m.premultiply(parts[P[from]]);

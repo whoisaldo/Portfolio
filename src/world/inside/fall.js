@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { COMMON } from "../glsl.js";
 import { FACES, arrived, standIn } from "../stand-in.js";
-import { createFigure } from "./figure.js";
+import { TINTED, createFigure } from "./figure.js";
 import { HELP, build, housed, ink, roomPaint } from "./kit.js";
 import { AFRAID, lucyOf } from "./lucy.js";
 import { NIGHT_VIEW } from "./night-view.js";
@@ -124,7 +124,7 @@ export function createFall(scene, shared, { at, reduced = false }) {
     david.stand(here([0, 0, 0]), way);
     lucy.stand(here(hers.toArray()), way + Math.PI);
   };
-  const blue = (who, [r, g, b], more = () => "") => ({ ...who, glsl: (a, c) => `${who.glsl(a, c)}\n${more(a)}\n if (glow < 0.65) { float g_ = dot(col, vec3(0.35, 0.5, 0.15)); col = mix(vec3(g_), col, 0.3) * vec3(${r}, ${g}, ${b}); }` });
+  const blue = (who, [r, g, b], more = () => "") => ({ ...who, glsl: (a, c) => `${who.glsl(a, c)}\n${more(a)}\n${TINTED} if (glow < 0.65) { float g_ = dot(col, vec3(0.35, 0.5, 0.15)); col = mix(vec3(g_), col, 0.3) * vec3(${r}, ${g}, ${b}); }` });
   const david = createFigure(scene, shared, blue(skeletonOf({ at: here([2, -14, 5]), hex: "#6bff2a" }, {
     name: "fall_skeleton", key: [0.12, 0.42, -0.9], edge: 0.32, uWild, uCharge,
     paint: { HULL: ["#6a88b0", "#0a1426"], HULL2: ["#86a4c8", "#101c34"], EDGE: ["#b8d8f0", "#2a4a78"], JOINT: ["#4a6288", "#080f1e"], STRAP: ["#ff8a5a", "#7a3038"], SKIN_D: ["#c0c8d8", "#4a5678"], FACE_D: ["#c0c8d8", "#4a5678"], EAR_D: ["#c0c8d8", "#4a5678"], HAIR_D: ["#4a5a80", "#0c1428"] },

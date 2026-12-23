@@ -12,6 +12,7 @@ import { COMMON } from "../glsl.js";
 import { pot } from "../cel-paint.js";
 import { HEATED, heatTable } from "../body-heat.js";
 import { STROKES } from "../heroes.js";
+import { createTalk, hears } from "../speech.js";
 import { arm, crease, fist, skull } from "../crew-model.js";
 import { ball, box, head, limb, sheet, spike } from "../heroes-model.js";
 import { BODIES, arrived, standIn } from "../stand-in.js";
@@ -125,6 +126,7 @@ const VERTEX = /* glsl */ `
   varying vec3 vN;
   varying vec2 vFold;
   flat varying int vPart;
+  flat varying vec3 vFrom;
   void main() {
     vPart = int(aPart + 0.5);
     vKind = aKind;
@@ -134,6 +136,7 @@ const VERTEX = /* glsl */ `
     vec4 w = uParts[vPart] * vec4(position, 1.0);
     vWorld = w.xyz;
     vN = mat3(uParts[vPart]) * normal;
+    vFrom = transpose(mat3(uParts[vPart])) * vec3(-0.5, 0.5, 0.7);
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
@@ -141,6 +144,8 @@ const FRAGMENT = /* glsl */ `
   ${COMMON}
   uniform float uUp;
   uniform float uShut;
+  uniform float uSays;
+  flat varying vec3 vFrom;
   varying float vKind;
   varying vec3 vHead;
   varying vec3 vBody;
@@ -201,6 +206,7 @@ const FRAGMENT = /* glsl */ `
     int k = int(floor(vKind + 0.5));
     vec3 n = normalize(vN);
     float lit = in_(0.4 - dot(n, normalize(vec3(-0.5, 0.5, 0.7))));
+    if (k == ${K.FACE} && vHead.z > 0.0 && abs(vHead.x) < 0.06) lit = facelit(vHead.xy, vFrom);
     // The jaw's shade on the neck, the brow's and the hair's on the face.
     if (k == ${K.SKIN_BODY} && vPart == 1 && vBody.y > 1.5) lit *= 1.0 - in_(-0.03 + 0.5 * vHead.x - vHead.y);
     if (k == ${K.FACE}) lit *= 1.0 - in_(fringed(vHead.x, 0.163, 0.02, 21.0) - vHead.y);
@@ -211,7 +217,8 @@ const FRAGMENT = /* glsl */ `
     float px = max(fwidth(vFold.y), 1e-5);
     if (px < 0.3 && vFold.x > 0.05) col = mix(col, mix(shade * 0.55, ${INK}, 0.35), clamp(0.5 - (off - 0.03) / px, 0.0, 1.0));
     float glow = 0.3;
-    if (k == ${K.FACE} && vHead.z > 0.0) col = face(col, vHead.xy, lit, 1.0 - uShut);
+    vec3 bare = col;
+    if (k == ${K.FACE} && vHead.z > 0.0) col = mouth(face(col, vHead.xy, lit, 1.0 - uShut), vHead.xy - vec2(-0.005, 0.0395), uSays, 0.0165, bare);
     else if (k == ${K.SKIN_BODY} && vPart == 1 && vBody.z > 0.0) col = chest(col, vBody, lit);
     else if (k == ${K.SKIN_BODY} && vPart > 2) col = line_(col, min(abs(fract(vBody.y * 6.2 + vBody.x * 2.0) - 0.5) / 6.2 - 0.0009, 1.0) + step(0.0, abs(vBody.x) - 0.31) * 0.0);
     else if (k == ${K.HAIR}) {
@@ -286,7 +293,7 @@ export function* docFigure() {
 
 export function createDocFigure(scene, shared, { reduced = false } = {}) {
   const parts = LIMBS.map(() => new THREE.Matrix4());
-  const uniforms = { ...shared, uParts: { value: parts }, uUp: { value: 0 }, uShut: { value: 0 }, uScreen: { value: new THREE.Vector2(1440, 900) } };
+  const uniforms = { ...shared, uParts: { value: parts }, uUp: { value: 0 }, uShut: { value: 0 }, uSays: { value: 0 }, uScreen: { value: new THREE.Vector2(1440, 900) } };
   const drawn = new THREE.Mesh(standIn(BODIES), new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   const line = new THREE.Mesh(drawn.geometry, new THREE.ShaderMaterial({
     uniforms,
@@ -314,6 +321,8 @@ export function createDocFigure(scene, shared, { reduced = false } = {}) {
   const spot = new THREE.Matrix4().makeRotationY(DOC.faces).setPosition(...at);
   const turn = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
+  const talk = createTalk("doc");
+  const mouth = new THREE.Vector3(CHIN[0], CHIN[1] + 0.1, CHIN[2]).applyMatrix4(spot);
   let before = null;
   let look = 0;
   let up = 0;
@@ -331,6 +340,12 @@ export function createDocFigure(scene, shared, { reduced = false } = {}) {
     const turns = docAt(clock, look, up * up * (3 - 2 * up));
     uniforms.uUp.value = up;
     uniforms.uShut.value = turns.shut;
+    hears("doc", mouth.x, mouth.y, mouth.z, clock);
+    talk.step(clock, mouth.x, mouth.z, DOC.faces);
+    uniforms.uSays.value = talk.mouth;
+    turns.head = talk.head(turns.head, clock);
+    turns.torso = talk.torso(turns.torso, clock);
+    turns.right = talk.arm(turns.right, clock, 0.14);
     parts[0].copy(spot);
     for (const limb_ of LIMBS.slice(1)) {
       const [a, b, c] = JOINTS[limb_];

@@ -75,6 +75,7 @@ export const rogueOf = (rim, label) => ({
   from: { torso: "still", head: "torso", right: "still", left: "still" },
   joints: { torso: [0, 0.95, -0.03], head: [0, 1.5, -0.045], right: [-0.36, 1.17, -0.22], left: [0.36, 1.17, -0.2] },
   chin: CHIN,
+  mouth: [0.0015, 0.041, 0.0165],
   key: [0.5, 0.66, 0.56],
   edge: 0.18,
   rim,

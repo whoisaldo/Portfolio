@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { COMMON } from "../glsl.js";
 import { STROKES } from "../heroes.js";
 import { ball, head, limb, sheet } from "../heroes-model.js";
+import { mouthOf } from "../speech.js";
 import { BODIES, arrived, standIn } from "../stand-in.js";
 import { HELP, ink } from "./kit.js";
 import { TEACHER } from "./class-places.js";
@@ -26,7 +27,7 @@ function* teacherModel() {
 }
 
 export function createTeacher(scene, uniforms, { at }) {
-  const own = { ...uniforms, uLook: { value: new THREE.Vector2(0, 0) } };
+  const own = { ...uniforms, uLook: { value: new THREE.Vector2(0, 0) }, uSays: { value: 0 } };
   const mesh = new THREE.Mesh(standIn(BODIES), new THREE.ShaderMaterial({
     name: "class_teacher",
     uniforms: own,
@@ -64,6 +65,7 @@ export function createTeacher(scene, uniforms, { at }) {
       ${HELP.replace(/float in_\(.*\n/, "")}
       uniform float uClock;
       uniform float uCrash;
+      uniform float uSays;
       varying float vKind;
       varying vec3 vBody;
       varying vec3 vWorld;
@@ -98,6 +100,7 @@ export function createTeacher(scene, uniforms, { at }) {
           col = mix(col, ${ink("#3fb8d0")}, in_(stroke(m, vec2(0.013, 0.121), vec2(0.05, 0.1285), 0.0022)));
           col = mix(col, dark, in_(stroke(h, vec2(-0.017, 0.0395), vec2(0.017, 0.0395), 0.0013)));
           col = mix(col, ${ink("#7fe8f4")}, in_(oval(h - vec2(0.0, 0.0335), vec2(0.0125, 0.0036))));
+          if (uSays > 0.5) col = mix(col, ${ink("#0b5a74")}, in_(oval(h - vec2(0.0, 0.0375), vec2(0.0135, 0.0035 * uSays))));
           // Seams: it was assembled.
           col = mix(col, ${ink("#7fe8f4")}, in_(abs(m.x - 0.056 + 0.12 * abs(h.y - 0.09)) - 0.0007));
         }
@@ -131,6 +134,7 @@ export function createTeacher(scene, uniforms, { at }) {
     update(seen, dt, [x, z] = [0, 0]) {
       mesh.visible = made && seen;
       if (!mesh.visible) return;
+      own.uSays.value = mouthOf("teacher", uniforms.uTime.value);
       const far = z - TEACHER.at[2];
       const to = [Math.max(-0.75, Math.min(0.75, Math.atan2(x, far))), 0.16 + 0.42 / Math.max(far * 0.22, 0.8)];
       const ease = 1 - Math.exp(-dt * 1.6);

@@ -15,6 +15,7 @@ import { CAST, comesTo, stopOf } from "./people.js";
 import { gigOf } from "./jobs.js";
 import { CUTS } from "./rooftop.js";
 import { PLANS, inRoom } from "../../world/inside/plans.js";
+import { HIM } from "../../world/inside/himself-places.js";
 
 const CARD = 4.2; // seconds a chapter's name is up
 const DARK = 0.9; // seconds of black before anything is said in it
@@ -30,7 +31,8 @@ const NAMES = { ...VOICES, ...Object.fromEntries(CAST.map((c) => [c.id, c.name])
 export const nameOf = (who) => NAMES[who] ?? who;
 
 /** The set-ups a talk at a stop, or in a `room`, is seen by, one for each line:
- *  whoever says it, if there is a picture of them there; or everybody. */
+ *  whoever says it, if there is a picture of them there; or everybody. Every
+ *  second time it is them, right up to their face (`close`, rooftop.js). */
 export function setups(stop, lines, room = null, use = null) {
   const shots = room
     ? PLANS[room].shots.map((s) => ({ ...s, at: inRoom(room, s.at), to: inRoom(room, s.to) }))
@@ -40,13 +42,22 @@ export function setups(stop, lines, room = null, use = null) {
   // (Some of it is seen its own way: driving, or sat at the edge of the Moon.)
   const own = room && use ? shots.filter((s) => s.who === use) : [];
   const wide = shots.findLast((s) => s.who === null) ?? shots[0];
+  const him = HIM[room ?? stop];
+  const here = (p) => (room ? inRoom(room, p) : p);
+  const seen = {};
   return lines.map(([who], i) => {
-    const s = own.length ? own[i % own.length] : !room && stop === "roof" ? shots[i === 0 ? 0 : i === lines.length - 1 && i > 1 ? 2 : 1] : shots.find((q) => q.who === who) ?? wide;
+    const roof = !room && stop === "roof";
+    const s = own.length ? own[i % own.length]
+      : roof ? shots[i === 0 ? 0 : i === lines.length - 1 && i > 1 ? 2 : 1]
+      : who === "david" && him ? { at: here(him.cam), to: here(him.look ?? [him.at[0], him.at[1] + 1.55, him.at[2]]), fov: him.fov }
+      : shots.find((q) => q.who === who) ?? wide;
+    seen[who] = (seen[who] ?? 0) + 1;
+    const close = !own.length && s !== wide && (roof ? i > 1 && i < lines.length - 1 : seen[who] % 2 === 0) ? who : null;
     const [ax, , az] = s.at;
     const [bx, , bz] = s.to;
     const far = Math.hypot(bx - ax, bz - az) || 1;
     const by = Math.min(0.3, far * 0.07);
-    return { name: `${room ?? stop}-${i}`, at: s.at, to: s.to, fov: s.fov, over: 7, go: s.go ?? [((bx - ax) / far) * by, 0.01, ((bz - az) / far) * by] };
+    return { name: `${room ?? stop}-${i}`, at: s.at, to: s.to, fov: s.fov, close, over: 7, go: s.go ?? [((bx - ax) / far) * by, 0.01, ((bz - az) / far) * by] };
   });
 }
 
@@ -367,6 +378,12 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     },
     get dark() {
       return bd.story.on && step?.do === "black";
+    },
+    /** Where David is to be seen, talking with them (himself-places.js), or null. */
+    get with() {
+      if (!this.talking || step.use) return null;
+      const place = step.room ?? step.stop;
+      return HIM[place] && (step.lines.some(([who]) => who === "david") || HIM[place].when?.includes(bd.story.chapter)) ? place : null;
     },
     /** The stop that may be found just now, null for any, or "" for none. */
     get only() {

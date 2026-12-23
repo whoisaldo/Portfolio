@@ -69,6 +69,7 @@ export const emmerickOf = (rim) => ({
   from: { torso: "still", head: "torso", right: "torso", left: "torso" },
   joints: { torso: [0, 1.08, 0], head: [0, 1.78, 0.0], right: [-0.28, 1.53, 0], left: [0.28, 1.53, 0] },
   chin: CHIN,
+  mouth: [0, 0.0385, 0.021],
   key: [-0.74, 0.52, 0.42],
   edge: 0.22,
   rim,

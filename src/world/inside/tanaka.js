@@ -80,6 +80,7 @@ export const tanakaOf = (rim, { key = [-0.45, 0.5, 0.74] } = {}) => ({
   from: { torso: "still", head: "torso", right: "torso", left: "torso" },
   joints: { torso: [0, 1.02, 0], head: [0, 1.62, 0.005], right: [-0.262, 1.46, 0], left: [0.262, 1.46, 0] },
   chin: CHIN,
+  mouth: [0, 0.0395, 0.0195],
   key,
   edge: 0.2,
   rim,

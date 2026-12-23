@@ -9,7 +9,7 @@
 import { arm, crease, legs } from "../crew-model.js";
 import { ball, box, fingers, head, limb, wrap } from "../heroes-model.js";
 import { ink } from "./kit.js";
-import { blinks } from "./figure.js";
+import { TINTED, blinks } from "./figure.js";
 
 const CHIN = [0, 1.535, 0.045];
 const ROUND = 22;
@@ -77,6 +77,7 @@ export const falcoOf = (rim, { key = [-0.45, 0.5, 0.74], name = "falco", edge = 
   from: { torso: "still", head: "torso", right: "torso", left: "torso" },
   joints: { torso: [0, 1.0, 0], head: [0, 1.56, 0.005], right: [-0.19, 1.42, 0], left: [0.19, 1.42, 0] },
   chin: CHIN,
+  mouth: [0, 0.0385, 0.0165],
   key,
   edge,
   rim,
@@ -104,7 +105,7 @@ export const falcoOf = (rim, { key = [-0.45, 0.5, 0.74], name = "falco", edge = 
       col = line_(col, stroke(m, vec2(0.02, 0.07), vec2(0.036, 0.056), 0.0009));
       for (int i = 0; i < 2; i++) col = mix(col, shade, in_(stroke(m, vec2(0.052, 0.088 - 0.008 * float(i)), vec2(0.064, 0.09 - 0.012 * float(i)), 0.0008)));
     }
-    ${tint ? `if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.28) * vec3(${tint.map((c) => c.toFixed(3)).join(", ")});` : ""}
+    ${TINTED}${tint ? `if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.28) * vec3(${tint.map((c) => c.toFixed(3)).join(", ")});` : ""}
   `,
   pose(clock, { look, near, turn = 0, nod = 0 }) {
     const t = ((clock % ROUND) + ROUND) % ROUND;

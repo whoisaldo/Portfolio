@@ -19,8 +19,12 @@ export const PLAZA = { at: [95.5, 0.15, -191.9], faces: 0 };
  *  street meets the plaza's, before the petrol station: facing the road, half
  *  turned from the city. `road`: which way along z the crossing runs. */
 export const CROSSING = { at: [137.1, 0.15, 10.0], faces: 2.66, road: -1 };
-/** Where nobody walks or waits, so the two of them can be seen. */
-export const KEPT_CLEAR = { min: [130.5, 0, 9.05], max: [142.5, 2, 13.5] };
+/** Where nobody walks or waits, so they can be seen: before those two, and
+ *  before Maine's crew, out to the kerb. */
+export const KEPT_CLEAR = [
+  { min: [130.5, 0, 9.05], max: [142.5, 2, 13.5] },
+  { min: [-12.0, 0, -196.2], max: [-9.8, 2, -188.7] },
+];
 /** Maelstrom's: the island under the deck where the west street stops short,
  *  the Totentanz's sign over it on two pylons. Who stands where on it: along,
  *  toward the street, turned. */

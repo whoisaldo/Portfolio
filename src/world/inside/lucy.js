@@ -84,6 +84,7 @@ export const lucyOf = (rim, { key = [-0.45, 0.5, 0.74] } = {}) => ({
   from: { torso: "still", head: "torso", right: "torso", left: "torso" },
   joints: { torso: [0, 0.95, -0.01], head: [0, 1.44, 0.01], right: [-0.115, 1.32, 0], left: [0.115, 1.32, 0] },
   chin: CHIN,
+  mouth: [0, 0.0405, 0.0112],
   key,
   edge: 0.2,
   rim,
@@ -107,7 +108,8 @@ export const lucyOf = (rim, { key = [-0.45, 0.5, 0.74] } = {}) => ({
       head: [0.03 + 0.05 * (1 - near) + 0.01 * w(6, 0.2), look * 0.8 + idle, 0.09],
       right: [0.012 * w(6, 0.1), 0, 0],
       left: [0.02 * w(5, 0.3), 0, 0.01 * w(4)],
-      shut: blinks(t, [2.9, 8.8, 13.6, 14.1, 20.3]),
+      // (Her lids are never all the way up.)
+      shut: 0.2 + 0.8 * blinks(t, [2.9, 8.8, 13.6, 14.1, 20.3]),
     };
   },
 });

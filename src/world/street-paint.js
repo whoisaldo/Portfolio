@@ -244,8 +244,16 @@ export const PAINT_FRAGMENT = /* glsl */ `
     } else if (k == 9.0) {
       glow = 1.0;
     }
-    // By day and at dusk it stands in the sun, in its own colours.
     float sun = sunOut(vWorld);
+    // Behind Maine's crew, by night: the wall is violet, but where the long
+    // lamp in the kerb throws one hard-edged light up it.
+    if (sun < 1.0 && glow < 0.5 && abs(vWorld.x + 13.2) < 1.2 && abs(vWorld.z + 191.36) < 4.1 && vWorld.y < 4.2) {
+      vec2 at = vec2(vWorld.z + 192.0, vWorld.y - 0.3) / vec2(2.7 + 0.35 * vWorld.y, 2.05);
+      float in_ = step(length(vec2(at.x, max(at.y, 0.0))) + 0.22 * (torn(vWorld.zy * vec2(0.9, 1.3)) - 0.5), 1.0);
+      float grey = dot(col, vec3(0.35, 0.5, 0.15));
+      col = mix(col, mix(mix(col, vec3(grey), 0.75) * vec3(0.3, 0.2, 0.62), mix(col, vec3(grey), 0.5) * vec3(0.92, 0.56, 0.92), in_), 1.0 - sun);
+    }
+    // By day and at dusk it stands in the sun, in its own colours.
     if (sun > 0.0 && glow < 0.5) {
       vec3 paint = sunLift(col);
       // (Concrete is blue only because the night is.)

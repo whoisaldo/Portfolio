@@ -37,6 +37,7 @@ export const katsuoOf = (rim) => ({
   from: { head: "still" },
   joints: { head: NECK },
   chin: CHIN,
+  mouth: [0, 0.0395, 0.0155],
   key: [0.3, 0.72, -0.62],
   edge: 0.16,
   rim,

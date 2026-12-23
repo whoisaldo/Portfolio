@@ -53,6 +53,7 @@ export const psychoOf = (rim) => ({
   from: { torso: "still", head: "torso", right: "torso", left: "torso" },
   joints: { torso: [0, 1.0, 0], head: [0, 1.58, 0.05], right: [-0.2, 1.46, 0], left: [0.2, 1.46, 0] },
   chin: CHIN,
+  mouth: null, // (his own, below)
   key: [-0.72, 0.5, 0.45],
   edge: 0.24,
   rim,

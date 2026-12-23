@@ -376,7 +376,7 @@ export function createAfterlife(scene, shared, { at, reduced = false }) {
   ];
   const crew = createSome(scene, shared, {
     name: "afterlife_crew", who: Object.keys(CREW_STANDS), spot: { at: here(CREW_AT.at), faces: CREW_AT.faces }, stands: CREW_STANDS, reduced,
-    key: [0.1, 0.62, -0.78], sign: here([-0.9, 3.0, 6]), neon: "#8dff6a", room: [0.62, 1.2, 0.86, 0.72],
+    key: [0.1, 0.62, -0.78], sign: here([-0.9, 3.0, 6]), neon: "#8dff6a", room: [0.68, 1.08, 0.94, 0.4],
   });
   crew.group.visible = false;
   const making = afterlifeRoom(at);

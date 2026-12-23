@@ -60,6 +60,7 @@ export const claireOf = (rim) => ({
   from: { torso: "still", head: "torso", right: "torso", left: "torso" },
   joints: { torso: [0, 1.0, 0], head: [0, 1.5, 0.01], right: [-0.14, 1.36, 0], left: [0.14, 1.36, 0] },
   chin: CHIN,
+  mouth: [0.0015, 0.039, 0.0145],
   key: [-0.3, 0.7, 0.62],
   edge: 0.2,
   rim,

@@ -14,6 +14,7 @@ import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
 import { HEATED, heatTable } from "./body-heat.js";
 import { STROKES } from "./heroes.js";
+import { createTalk, hears } from "./speech.js";
 import { CORNER, CROSSING, GANG, PLAZA, STANDS, TURF } from "./crew-places.js";
 import { OFFICERS } from "./ncpd-places.js";
 import { NCPD_GLSL } from "./ncpd-letters.js";
@@ -61,6 +62,8 @@ const VERTEX = /* glsl */ `
   varying vec3 vN;
   varying vec2 vFold;
   flat varying int vPart;
+  flat varying vec3 vFrom;
+  uniform vec3 uKey;
   void main() {
     vPart = int(aPart + 0.5);
     vKind = aKind;
@@ -71,9 +74,13 @@ const VERTEX = /* glsl */ `
     vec4 w = m * vec4(position, 1.0);
     vWorld = w.xyz;
     vN = mat3(m) * normal;
+    vFrom = transpose(mat3(m)) * uKey;
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
+const FACES = KINDS.filter((k) => k.startsWith("FACE")).map((k) => `k == ${K[k]}`).join(" || ");
+// Where each one's mouth is: across, up from the chin, and how far it goes to a side.
+const MOUTHS = { maine: [0.004, 0.05, 0.03], dorio: [-0.001, 0.042, 0.0135], rebecca: [0, 0.041, 0.016], pilar: [0.004, 0.038, 0.027], faraday: [0, 0.04, 0.019], d: [0, 0.041, 0.016] };
 const FRAGMENT = /* glsl */ `
   ${COMMON}
   uniform vec3 uKey;
@@ -89,6 +96,9 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vN;
   varying vec2 vFold;
   flat varying int vPart;
+  flat varying vec3 vFrom;
+  uniform float uSays[${ALL.length}];
+  const vec3 MOUTHS[${ALL.length}] = vec3[](${ALL.map((n) => `vec3(${(MOUTHS[n] ?? [0, 0.041, 0.015]).map((v) => v.toFixed(4)).join(", ")})`).join(", ")});
   ${heatTable(KINDS)}
   const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
   const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][1])).join(", ")});
@@ -232,6 +242,8 @@ const FRAGMENT = /* glsl */ `
     vec3 n = normalize(vN);
     float sun = uRoom.w > 0.0 ? 0.0 : sunOut(vWorld);
     float lit = in_(0.06 - dot(n, sun > 0.5 ? uSunTo : uKey));
+    bool face_ = ${FACES};
+    if (face_ && vHead.z > 0.0 && abs(vHead.x) < 0.062 && sun < 0.5) lit = facelit(vHead.xy, vFrom);
     // The jaw's shade on the neck.
     if ((k == ${K.SKIN_M} || k == ${K.SKIN_O} || k == ${K.SKIN_P} || k == ${K.SKIN_R}) && vPart % 5 == 1) lit *= 1.0 - in_(-0.035 + 0.4 * vHead.x - vHead.y) ;
     float off = abs(fract(vFold.y) - 0.5);
@@ -249,6 +261,7 @@ const FRAGMENT = /* glsl */ `
     float px = max(fwidth(vFold.y), 1e-5);
     if (px < 0.3 && vFold.x > 0.03) col = mix(col, mix(shade * 0.55, ${INK}, 0.35), clamp(0.5 - (off - thick) / px, 0.0, 1.0) * min(thick * 2.0 / px, 1.0));
     float open = 1.0 - uShut[who];
+    vec3 bare = col;
     if (vHead.z > 0.0) {
       if (k == ${K.FACE_M}) col = maine(col, vHead.xy, lit);
       else if (k == ${K.FACE_O}) col = dorio(col, vHead.xy, open);
@@ -263,6 +276,7 @@ const FRAGMENT = /* glsl */ `
       else if (k == ${K.FACE_3}) col = officer(col, vHead.xy, open, 0.0, SHADE[k], ${ink("#8a5a38")});
     }
     vec2 h = vHead.xy;
+    if (face_ && vHead.z > 0.0 && k != ${K.FACE_K} && k != ${K.FACE_P} && k != ${K.FACE_T}) col = mouth(col, h - MOUTHS[who].xy, uSays[who], MOUTHS[who].z, bare);
     if (k == ${K.VISOR_M} && vHead.z > 0.03) {
       // Two lenses, the light caught in one of them.
       float lens = max(abs(abs(h.x) - 0.045) - 0.035 + 0.25 * abs(h.y - 0.122), abs(h.y - 0.122) - 0.0185);
@@ -275,6 +289,7 @@ const FRAGMENT = /* glsl */ `
       col = line_(col, grin - 0.003);
       col = mix(col, ${ink("#f2ead8")}, in_(grin));
       col = line_(col, max(abs(h.y - 0.031) - 0.001, grin));
+      col = mouth(col, h - MOUTHS[who].xy, uSays[who], MOUTHS[who].z, bare);
     } else if (k == ${K.MASK}) {
       col = h.x < 0.004 ? mix(${ink("#8a2f78")}, ${ink("#d26ab4")}, lit) : mix(${ink("#4a0c2c")}, ${ink("#94143c")}, lit);
       col = line_(col, abs(h.x - 0.004) - 0.0013);
@@ -527,6 +542,7 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
     uParts: { value: parts },
     uHeads: { value: ALL.map((n) => new THREE.Vector3(...HEADS[n])) },
     uShut: { value: new Array(ALL.length).fill(0) },
+    uSays: { value: new Array(ALL.length).fill(0) },
     uKey: { value: new THREE.Vector3(...key).normalize() },
     uSign: { value: new THREE.Vector3(...sign) },
     uNeon: { value: new THREE.Vector3(...pot(neon)) },
@@ -557,6 +573,7 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
   group.rotation.y = spot.faces;
   group.add(drawn, line);
   scene.add(group);
+  group.updateMatrixWorld(true);
   const places = Object.fromEntries(who.map((n) => {
     const [along, out, turned, up = 0] = stands[n];
     return [n, new THREE.Matrix4().makeRotationY(turned).setPosition(along, up, out)];
@@ -565,6 +582,8 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   const part = Object.fromEntries(PARTS.map((p, i) => [p, parts[i]]));
   let gone = []; // who is not here now
+  const talks = Object.fromEntries(who.map((n) => [n, createTalk(n)]));
+  const face = new THREE.Vector3();
   const pose = (clock) => {
     const { turns, shut } = poseOf(clock);
     // (Nobody's thumb is up either; and what Rebecca holds is pointed at him.)
@@ -575,6 +594,15 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
         continue;
       }
       part[`${n}_still`].copy(places[n]);
+      const talk = talks[n];
+      const [hx, hy, hz] = HEADS[n];
+      face.set(hx, hy + 0.1, hz).applyMatrix4(places[n]).applyMatrix4(group.matrixWorld);
+      hears(n, face.x, face.y, face.z, clock);
+      talk.step(clock, face.x, face.z, spot.faces + stands[n][2]);
+      uniforms.uSays.value[ALL.indexOf(n)] = talk.mouth;
+      turns[`${n}_head`] = talk.head(turns[`${n}_head`], clock);
+      turns[`${n}_torso`] = talk.torso(turns[`${n}_torso`], clock);
+      turns[`${n}_right`] = talk.arm(turns[`${n}_right`], clock, 0.12);
       for (const limb of ["torso", "head", "right", "left"]) {
         const [x, y, z] = JOINTS[n][limb];
         const m = part[`${n}_${limb}`].makeTranslation(x, y, z);
@@ -614,7 +642,7 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
 
 export const createCrew = (scene, shared, { reduced = false } = {}) => figures(scene, shared, {
   name: "crew", who: WHO, geometry: crewModel(), spot: CORNER, stands: STANDS, poseOf: crewAt, reduced,
-  key: [0.36, 0.46, 0.8], sign: [-13.6, 4.2, -191], neon: "#ff5f86",
+  key: [0.36, 0.46, 0.8], sign: [-14.2, 3.4, -189.4], neon: "#ff3f9a",
 });
 
 /** Some of the crew, somewhere else: `who`, at a `spot`, by its own light. */

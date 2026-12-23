@@ -83,10 +83,12 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
       through(async () => {
         const piece = pieceOf(id);
         while (!piece.make()) await new Promise((done) => setTimeout(done));
-        await Promise.all(piece.meshes.map((m) => warm(parts, m)));
+        while (!act.him.make(id)) await new Promise((done) => setTimeout(done));
+        const meshes = [...piece.meshes, ...act.him.meshes];
+        await Promise.all(meshes.map((m) => warm(parts, m)));
         now = room;
         plan = createPlan({ floors: room.floors.map((f) => ({ ...f, x0: f.x0 + room.at[0], x1: f.x1 + room.at[0], z0: f.z0 + room.at[2], z1: f.z1 + room.at[2] })), solids: room.solids.map((b) => moved(room, b)) });
-        world.inside(piece.meshes);
+        world.inside(meshes);
         sounds.enter(id);
         piece.enter?.();
         reached = null;

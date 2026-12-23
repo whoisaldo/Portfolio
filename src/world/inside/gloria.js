@@ -89,6 +89,7 @@ export const gloriaOf = (rim) => ({
   from: { torso: "still", head: "torso", arms: "torso" },
   joints: { torso: [0, 0.56, -0.12], head: [0, 1.06, -0.09], arms: [0, 0.94, -0.12] },
   chin: CHIN,
+  mouth: [0.001, 0.041, 0.0155],
   key: [0.35, 0.55, 0.76],
   edge: 0.3,
   rim,

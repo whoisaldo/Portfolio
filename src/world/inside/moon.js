@@ -397,12 +397,13 @@ export function createMoon(scene, shared, { at, reduced = false }) {
       uDrive.value = rides ? (uDrive.value + dt * 7.5) % 8000 || 0.001 : 0;
       const { x, z } = shared.uCam.value;
       if (last && Math.hypot(x - at[0], z - at[2] - RIM) < 3.4) since += dt;
+      pair.group.visible = rides || sits;
+      if (!pair.group.visible) return;
       if (rides) {
         const y = joltAt(uClock.value);
         pair.stand(seats(y));
       } else pair.stand(last ? alone : waits ? hers : rim);
       pair.update();
-      pair.group.visible = rides || sits;
     },
     dispose() {
       lucy.dispose();

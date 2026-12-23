@@ -12,7 +12,7 @@ import { createHeroes } from "../heroes.js";
 import { SEAT } from "../heroes-model.js";
 import { FACES, arrived, standIn } from "../stand-in.js";
 import { davidOf } from "./david.js";
-import { createFigure } from "./figure.js";
+import { TINTED, createFigure } from "./figure.js";
 import { jimmyOf } from "./jimmy.js";
 import { housed, ink, roomGlow, roomPaint } from "./kit.js";
 import { lucyOf } from "./lucy.js";
@@ -354,6 +354,7 @@ export function createStudio(scene, shared, { at, reduced = false }) {
     uniforms: { ...who.uniforms, uDark },
     helpers: (K_) => `uniform float uDark; ${who.helpers?.(K_) ?? ""}`,
     glsl: (K_, P_) => /* glsl */ `${who.glsl(K_, P_)}
+${TINTED}
       if (uDark > 0.5) {
         col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))), 0.3) * vec3(${tint.join(", ")});
         vec3 v = normalize(uCam - vWorld);

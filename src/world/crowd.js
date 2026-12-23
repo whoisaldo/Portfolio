@@ -646,8 +646,8 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
   for (const list of [ahead, standers]) {
     for (let i = 0; i + 4 < list.length; i += 5) {
       if (phone && hashAt(list[i], list[i + 2], 3) & 1) continue;
-      // (A stall is there, or the clinic's door.)
-      if (cel && (inMarket(list[i], list[i + 2]) || inClinic(list[i], list[i + 2]))) continue;
+      // (A stall is there, or the clinic's door, or somebody with a name.)
+      if (cel && (inMarket(list[i], list[i + 2]) || inClinic(list[i], list[i + 2]) || KEPT_CLEAR.some(({ min, max }) => list[i] > min[0] && list[i] < max[0] && list[i + 2] > min[2] && list[i + 2] < max[2]))) continue;
       spots.push({ x: list[i], y: list[i + 1], z: list[i + 2], yaw: list[i + 3], pose: Math.min(POSES.length - 1, Math.max(0, Math.round(list[i + 4]))) });
     }
   }
@@ -1231,6 +1231,8 @@ const HEAD = /* glsl */ `
   uniform vec3 uAvoidTo;
   // Something worth looking at: where, and from how far off (0: nothing).
   uniform vec3 uWatch;
+  // Where nobody is just now, and how far round it (0: nowhere).
+  uniform vec3 uClear;
   // How far someone at p gets out of the way of a car that is moving: to the
   // side of it they are on. (Moved along its way instead, whoever crossed
   // before it was drawn at its nose and, once it had gone by, at its boot, as
@@ -1453,6 +1455,7 @@ const HEAD = /* glsl */ `
     // on a pavement with no room) is gone before they fill it, whole, with
     // whatever they hold: a lens is never inside a head or an umbrella.
     fade *= step(${f(NEAREST)} + brolly, eye);
+    if (uClear.z > 0.0 && distance(at, uClear.xy) < uClear.z) fade = 0.0;
   }
 `;
 
@@ -2519,6 +2522,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     uAvoid: { value: new THREE.Vector4() },
     uAvoidTo: { value: new THREE.Vector3(0, 1, 0) },
     uWatch: { value: new THREE.Vector3() },
+    uClear: { value: new THREE.Vector3() },
   };
   if (cel) {
     const { lit, shade } = pots();
@@ -2782,7 +2786,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     const { data, count, rows, paves } = people;
     const solid = [...furniture];
     // (Maine's crew and the police, who are drawn elsewhere: crew.js.)
-    if (cel) for (const { min, max } of [...CREW_SOLIDS, KEPT_CLEAR, ...NCPD_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS, ...KABUKI_SOLIDS, ...DOC_SOLIDS]) solid.push({ x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, cos: 1, sin: 0, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2 });
+    if (cel) for (const { min, max } of [...CREW_SOLIDS, ...KEPT_CLEAR, ...NCPD_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS, ...KABUKI_SOLIDS, ...DOC_SOLIDS]) solid.push({ x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, cos: 1, sin: 0, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2 });
     for (let i = 0; i < Math.min(count, people.standing); i++) if (data[i * STRIDE + 10] > -0.5) solid.push({ x: data[i * STRIDE], z: data[i * STRIDE + 1], cos: 1, sin: 0, hx: 0.2, hz: 0.2 });
     base.uLanes.value?.dispose();
     const texels = layLanes(paves, rows + 1, solid);
@@ -2880,6 +2884,11 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     /** What those standing within `r` of (x, z) look at; nothing given, none. */
     watch(x = 0, z = 0, r = 0) {
       base.uWatch.value.set(x, z, r);
+    },
+    /** Nobody within `r` of (x, z): somebody is being introduced there, or
+     *  talked with. Nothing given, everybody is back. */
+    clear(x = 0, z = 0, r = 0) {
+      base.uClear.value.set(x, z, r);
     },
     /** The machines, benches and food stalls: [{ what, x, y, z, yaw, deep }]. */
     get things() {

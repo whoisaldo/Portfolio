@@ -100,6 +100,7 @@ export const jimmyOf = (rim, { key = [0, 0.3, 1], name = "jimmy", uDark = { valu
   from: { torso: "still", head: "torso", right: "torso", left: "torso" },
   joints: { torso: [0, 1.0, 0], head: [0, 1.66, 0.005], right: [-0.225, 1.455, -0.01], left: [0.225, 1.455, -0.01] },
   chin: CHIN,
+  mouth: [0, 0.0415, 0.0185],
   key,
   edge: 0.2,
   rim,
