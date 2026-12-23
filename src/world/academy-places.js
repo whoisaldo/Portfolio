@@ -25,7 +25,7 @@ export const LEGS = [-320.5, -339.75];
 /** Masts down the median; what each has written over the lanes, to whoever
  *  drives east and west. (Nothing on the two next to the gates: it would hide
  *  the school's name from down the road.) */
-export const MASTS = [[186.6], [264.6], [294, "KIROSHI", "MILITECH"], [315.5, "PETROCHEM", "NOKOTA"], [334, "ZETATECH", "KIROSHI"]];
+export const MASTS = [[186.6], [264.6], [294, "KIROSHI", "MILITECH"], [315.5, "PETROCHEM", "ZETATECH"], [334, "NOKOTA", "KIROSHI"]];
 /** Beds with a tree in them along the south kerb. */
 export const KERB = [186, 197, 258, 269, 300, 311, 333, 344];
 /** Pillars between them, and whose name is up each. */

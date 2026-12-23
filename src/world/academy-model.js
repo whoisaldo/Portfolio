@@ -86,8 +86,8 @@ function front(own) {
   block(-TOWER[0], TOWER[0], v1, 8.7, 0.6, 2.15, K.FRAME);
   wall(-TOWER[0], TOWER[0], v1 - 0.11, v1, 2.17, K.EDGE, false);
   put([[-9.7, v1 - 0.02, 1.35], [9.7, v1 - 0.02, 1.35], [9.7, v1 - 0.02, 1.6], [-9.7, v1 - 0.02, 1.6]].reverse(), K.LAMP, false);
-  picture("arasaka", "north", -6.45, 7.3, 2.19, 1.5, K.WORD);
-  picture("academy", "north", 6.45, 7.3, 2.19, 1.5, K.WORD);
+  picture("arasaka", "north", -6.2, 7.3, 2.19, 1.36, K.WORD);
+  picture("academy", "north", 6.2, 7.3, 2.19, 1.36, K.WORD);
   picture("mark", "north", 0, 7.3, 2.19, 2.3, K.MARK);
   // Over it: a bare slab, pale fins up it, the classroom's window across.
   wall(-TOWER[0], TOWER[0], 8.7, TOP, 1.3, K.SLAB, [false, false, true, false]);

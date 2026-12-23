@@ -98,7 +98,7 @@ const FRAGMENT = /* glsl */ `
     if (k == ${K.BLAZER}) {
       // Dark red down each flank from under the arm, wider as it falls, and
       // the same in two short cuts at the back's seams.
-      float red = b.z > 0.0 ? max(0.104 + (b.y - 0.86) * 0.05 - b.x, b.y - 1.2 - (b.x - 0.105) * 1.3) : max(0.122 + (b.y - 0.86) * 0.06 - b.x, b.y - 1.17);
+      float red = b.z > 0.0 ? max(0.104 + (b.y - 0.86) * 0.05 - b.x, b.y - 1.2 - (b.x - 0.105) * 1.3) : max(0.122 + (b.y - 0.86) * 0.06 - b.x, b.y - 1.2 - (b.x - 0.105) * 1.3);
       if (b.z < 0.0) red = min(red, stroke(b.xy, vec2(0.128, 1.18), vec2(0.108, 1.29), 0.011));
       float r = in_(red);
       light = mix(light, ${ink("#a32436")}, r);
@@ -118,9 +118,6 @@ const FRAGMENT = /* glsl */ `
         ink_ = min(ink_, length(vec2(vBody.x + 0.018, abs(b.y - 1.045) - 0.045)) - 0.0065);
         ink_ = min(ink_, max(abs(b.y - 0.955 - 0.1 * b.x) - 0.0013, abs(b.x - 0.1) - 0.042));
       } else ink_ = min(ink_, max(b.x - 0.0012, b.y - 1.36));
-    } else if (k == ${K.SLEEVE}) {
-      // Two buttons at the cuff.
-      ink_ = 1.0;
     } else if (k == ${K.SKIRT}) {
       float hem = in_(abs(b.y - 0.645) - 0.009);
       light = mix(light, ${ink("#a32436")}, hem);
@@ -136,6 +133,7 @@ const FRAGMENT = /* glsl */ `
     float thick = 0.03 * smoothstep(0.03, 0.16, wide);
     float px = max(fwidth(vFold.y), 1e-5);
     if (px < 0.3 && vFold.x > 0.03) col = mix(col, mix(shade * 0.55, ${INK}, 0.35), clamp(0.5 - (off - thick) / px, 0.0, 1.0) * min(thick * 2.0 / px, 1.0));
+    col = line_(col, ink_);
     if (k == ${K.BLAZER} && b.z > 0.0) {
       // The school's shield on the left breast, cream, the mark on it in red.
       vec2 q = vBody.xy - vec2(0.098, 1.262);
@@ -145,7 +143,6 @@ const FRAGMENT = /* glsl */ `
       float sign_ = min(abs(length(q - vec2(0.0, 0.004)) - 0.0145) - 0.0024, max(min(abs(q.x) - 0.0022, abs(abs(q.x) - 0.0075) - 0.0018), abs(q.y - 0.004) - 0.0085 + abs(q.x) * 0.4));
       col = mix(col, ${ink("#b01c30")}, in_(sign_));
     }
-    col = line_(col, ink_);
     float open = 1.0 - uShut[who];
     if (vHead.z > 0.0) {
       if (k == ${K.FACE_A}) col = face(col, vHead.xy, open, girl, dim, who == 0 ? ${ink("#6f8fb8")} : ${ink("#7f7a9c")});
