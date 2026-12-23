@@ -94,7 +94,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
         const by = back && room.uses.find((u) => u.enter === back);
         const [x, y, z] = local(room, by ? [by.at[0] + 0.75, 0, by.at[2] + 0.75] : room.spawn.at);
         act.stand(x, z, by ? -2.36 : room.spawn.yaw, y);
-        set({ room: { id, title: room.title, plays: room.plays ?? null, light: Boolean(room.pull) } });
+        set({ room: { id, title: room.title, plays: room.plays ?? null, light: Boolean(room.pull), quiet: Boolean(room.quiet) } });
         emit("room", { id, state: "in" });
       });
       return true;
@@ -103,7 +103,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
      *  meanwhile, and the car there too (`exit.out`, `exit.car`). */
     leave() {
       if (!now || going) return false;
-      if (!now.door) return this.enter(now.from, now.id);
+      if (!now.door) return now.from ? this.enter(now.from, now.id) : false;
       through(async () => {
         const room = now;
         this.away();
@@ -182,7 +182,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
         if (now) {
           // Whatever is within reach and most nearly looked at; the door last.
           let best = 0.95;
-          for (const u of [...now.uses, { id: "door", at: [now.exit.at[0], 1.2, now.exit.at[1]], r: now.exit.r ?? 1.5, what: now.exit.what, leave: true }]) {
+          for (const u of [...now.uses, ...(now.exit ? [{ id: "door", at: [now.exit.at[0], 1.2, now.exit.at[1]], r: now.exit.r ?? 1.5, what: now.exit.what, leave: true }] : [])]) {
             if (made.get(now.id).has?.(u.id) === false) continue;
             const [x, y, z] = local(now, u.at);
             const d = Math.hypot(x - who.x, z - who.z);

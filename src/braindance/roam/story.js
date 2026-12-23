@@ -72,6 +72,8 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
   const placeOf = (s) => {
     if (s.room) {
       const { door, from, exit, uses, at: [, floor] } = PLANS[s.room];
+      // (Where one only wakes up there is no way to.)
+      if (s.auto) return { stop: null };
       // (Gone into from another room: by what is in that one, or its door.)
       if (s.do === "enter" && !door) {
         if (room !== from) return placeOf({ do: "enter", room: from });
@@ -114,6 +116,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     if (step?.do === "light") act.light(step.to);
     if (step?.do === "gig" && !gigs.play(step.id)) fell = true;
     if (step?.do === "black") act.black(true);
+    if (step?.sound) chimes.play(step.sound);
     if (step?.do === "ending") set({ finale: true });
   };
   const open = () => {
@@ -322,7 +325,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     get only() {
       if (!bd.story.on) return null;
       if (detour) return detour;
-      const to = step?.do === "go" ? step.to : step?.do === "enter" ? (PLANS[step.room].door ?? PLANS[PLANS[step.room].from].door).stop : null;
+      const to = step?.do === "go" ? step.to : step?.do === "enter" && !step.auto ? (PLANS[step.room].door ?? PLANS[PLANS[step.room].from].door).stop : null;
       return typeof to === "string" ? to : "";
     },
     /** Whether anybody offers a job of their own meanwhile: not while the

@@ -80,6 +80,14 @@ export function createChimes(audio) {
       air(0.3, 2600, 500, 0.07, 0.2);
     },
     leap: () => air(0, 320, 1500, 0.5, 0.1),
+    // Tyres, and then all of it at once, and glass for a long time after.
+    crash: () => {
+      air(0, 1500, 900, 0.5, 0.3);
+      air(0.45, 2600, 90, 1.1, 1.1, "lowpass");
+      tone(0.45, "sawtooth", 96, 28, 1.0, 0.7);
+      for (const [f, at] of [[311, 0.46], [523, 0.5], [187, 0.62], [740, 0.78], [265, 1.05]]) tone(at, "square", f, f * 0.94, 0.3, 0.12);
+      for (let i = 0; i < 16; i++) tone(0.7 + i * 0.09 + (i % 3) * 0.03, "triangle", 2600 + ((i * 577) % 2400), 2400 + ((i * 577) % 2400), 0.09, 0.07 * (1 - i / 20));
+    },
     touch: () => {
       air(0, 2400, 900, 0.06, 0.18);
       tone(0.01, "triangle", 520, 480, 0.06, 0.08);

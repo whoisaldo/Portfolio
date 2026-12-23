@@ -27,7 +27,7 @@ import { ink } from "./kit.js";
 const INK = ink("#0a0a18");
 const f3 = (v) => `vec3(${v.map((q) => q.toFixed(4)).join(", ")})`;
 
-export function createFigure(scene, shared, who, { at, faces = 0, reduced = false }) {
+export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, reduced = false }) {
   const { kinds, limbs, paint } = who;
   const K = Object.fromEntries(kinds.map((k, i) => [k, i]));
   const P = Object.fromEntries(limbs.map((l, i) => [l, i]));
@@ -132,7 +132,8 @@ export function createFigure(scene, shared, who, { at, faces = 0, reduced = fals
     mesh.visible = false;
     scene.add(mesh);
   }
-  const spot = new THREE.Matrix4().makeRotationY(faces).setPosition(...at);
+  // (`roll`: laid over on their left side, so far.)
+  const spot = new THREE.Matrix4().makeRotationY(faces).multiply(new THREE.Matrix4().makeRotationZ(roll)).setPosition(...at);
   const turn = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   let before = null;

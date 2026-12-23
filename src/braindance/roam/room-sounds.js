@@ -7,6 +7,7 @@
 //   lucy, moon  the song, and next to nothing; on the Moon one's own breath
 //   class       one chord that breathes in and out as they are told to, and
 //               what is left of it when the class goes down
+//   wreck       fire, a ringing that goes, and what comes down out of the smoke
 //   totentanz   four bars of our own at 125 beats a minute, on the clock its
 //               lights keep (world/inside/totentanz-places.js), instead of
 //               the radio. M has it, like all music
@@ -21,7 +22,7 @@ const BEAT = 60 / BEATS;
 const LOOP = BAR * BEAT;
 const JOINTS = 0.62; // a second: the pillars going by (inside/ncart.js)
 // How much of the radio is left in each.
-const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3 };
+const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0 };
 
 function hiss(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, Math.round(ac.sampleRate * seconds), ac.sampleRate);
@@ -334,6 +335,41 @@ export function createRoomSounds(audio) {
         const on = wrong > 0.3 && Math.sin(Math.floor(clock * 14) * 7.7) > 0.1 ? wrong : 0;
         teeth.gain.setTargetAtTime(on, t, 0.004);
         buzz.frequency.setTargetAtTime(733 + 420 * Math.sin(Math.floor(clock * 14) * 3.1), t, 0.004);
+      } };
+    },
+    wreck(out) {
+      const roar = wash("lowpass", 340, 0.6, 0.3, out);
+      const hot = wash("bandpass", 1500, 0.4, 0.04, out);
+      const ring = ac.createGain();
+      ring.gain.value = 0.05;
+      ring.connect(out);
+      const high = hum("sine", 3150, 1, ring);
+      ring.gain.setTargetAtTime(0, ac.currentTime + 1.5, 2.6);
+      const jets = wash("bandpass", 230, 0.7, 0, out);
+      const turbine = ac.createGain();
+      turbine.gain.value = 0;
+      turbine.connect(out);
+      const blades = hum("triangle", 820, 0.05, turbine);
+      let next = 0;
+      return { stops: [roar, hot, high, jets, blades], frame(dt, { wrong = 0 }) {
+        const t = ac.currentTime;
+        roar.g.setTargetAtTime(0.24 + 0.09 * Math.random(), t, 0.09);
+        const near = Math.max(0, wrong - 0.25) / 0.75;
+        jets.g.setTargetAtTime(0.75 * near, t, 0.3);
+        jets.f.setTargetAtTime(150 + 190 * near, t, 0.4);
+        turbine.gain.setTargetAtTime(0.5 * near, t, 0.4);
+        blades.frequency.setTargetAtTime(620 + 260 * near, t, 0.6);
+        if ((next -= dt) > 0) return;
+        // A crack, a pop: a dozen a second and then none.
+        next = 0.02 + Math.random() ** 2 * 0.28;
+        const s = ac.createBufferSource();
+        s.buffer = noise;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.1 + 0.35 * Math.random() ** 3, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+        s.connect(through(ac, "bandpass", 900 + 2600 * Math.random(), 2.4)).connect(g).connect(out);
+        s.start(t, Math.random() * 2);
+        s.stop(t + 0.04);
       } };
     },
     // Nothing: and so, one's own breath.
