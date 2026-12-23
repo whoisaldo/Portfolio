@@ -134,7 +134,7 @@ export function createPlazaKoi(scene, shared, { reduced = false, reflectLayer = 
           for (int i = 0; i < 4; i++) work *= smoothstep(5.0, 18.0, distance(uCam, uQuiet[i]));
           vec3 col = c * c * uTint * 1.9 * facing * scan * flicker * near * work * (1.0 + 0.2 * uBass);
           col *= exp(-far * uFogDensity * 0.4);
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(greenedFar(col), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }

@@ -292,7 +292,7 @@ html[data-gated] [data-shell] > :not([data-intro-layer]) { visibility: hidden; }
 }
 .film-art .night-poster::after { background: none; }
 .night-film:not([data-cut="roof"]) .night-poster { visibility: hidden; }
-.night-film:not([data-cut="world"], [data-cut="lunge"]) .film-art { background: #030712; }
+.night-film:not([data-cut="world"], [data-cut="title"], [data-cut="crew"]) .film-art { background: #030712; }
 .film-credits {
   position: absolute;
   inset: auto var(--edge) 0;

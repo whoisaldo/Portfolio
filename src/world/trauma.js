@@ -753,11 +753,17 @@ export function createTrauma(scene, shared, { reduced = false, reflectLayer = 2 
   return {
     craft,
     jets,
+    /** The film has it where it wants it ({ x, y, z, yaw, pitch, roll, push }),
+     *  or null: it is its own again. */
+    held: null,
+    /** Not drawn within so many metres of the lens (the film's way out). */
+    clearOf: 0,
     update() {
       const clock = shared.uTime.value;
       // For a reader who asked for no motion it hangs beside the train.
-      const at = reduced ? traumaAt(-trainClock(0) - AFTER + 19, place) : traumaAt(clock, place);
+      const at = this.held ?? (reduced ? traumaAt(-trainClock(0) - AFTER + 19, place) : traumaAt(clock, place));
       craft.visible = Boolean(at);
+      if (at && this.clearOf && Math.hypot(at.x - shared.uCam.value.x, at.y - shared.uCam.value.y, at.z - shared.uCam.value.z) < this.clearOf) craft.visible = false;
       if (!at) return;
       const bob = reduced ? 0 : Math.min(1, at.push * 2);
       jets.visible = at.push > 0.02;

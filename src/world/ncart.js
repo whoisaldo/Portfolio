@@ -420,9 +420,11 @@ export function createNcart(scene, shared, { reduced = false, reflectLayer = 2 }
   return {
     train,
     line,
+    /** The film has it at { x, dir }, or null. */
+    held: null,
     update() {
       // Held over the avenue for a reader who asked for no motion.
-      const at = reduced ? place : trainAt(trainClock(shared.uTime.value), place);
+      const at = this.held ?? (reduced ? place : trainAt(trainClock(shared.uTime.value), place));
       train.visible = Boolean(at);
       if (!at) return;
       train.position.x = at.x;

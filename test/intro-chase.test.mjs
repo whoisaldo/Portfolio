@@ -81,37 +81,17 @@ function carRig() {
   };
 }
 
-test("the two S4 exposures register at frames 1428 and 1429 for every aperture", () => {
-  const sample = carRig();
-  const from = SONG_START + 1428.05 / 48,
-    to = from + 1 / 48;
-  for (const short of [false, true]) {
-    assert.equal(frameFor(from, { short }), "rush");
-    assert.equal(frameFor(to, { short }), "world");
-    assert.equal(frameFor(to, { short: false, illustrated: true }), "drift");
-  }
+test("the painted S4 behind the name of the place fills the picture for every aperture", () => {
+  // (It is torn away from the live one, and no longer has to line up with it.)
   for (const [w, height] of layouts) {
     const film = lens(w, height);
     const tall = tallRush(film.w, film.h);
     const photo = tall ? { naturalWidth: 852, naturalHeight: 1846 } : { naturalWidth: 1672, naturalHeight: 941 };
-    film.marks = sample(film, from);
-    const cel = rushFrame(film, photo, tall, (from - DROP) / (LIVE_S4 - DROP));
-    assert.ok(cel.left <= 0 && cel.left + cel.width >= w - 1e-6);
-    assert.ok(cel.top <= 0 && cel.top + cel.height >= film.h - 1e-6);
-    const marks = sample(film, to);
-    assert.ok(marks.eye.x > 0 && marks.eye.z > 0, "Camera must be on the same front quarter as the drawing");
-    const lamp = film.project(marks.lights[0]);
-    const wheel = film.project(marks.front.hub);
-    const errors = [
-      lamp[0] - cel.x / w,
-      lamp[1] - cel.y / film.h,
-      wheel[0] - (cel.left + cel.width * (tall ? 0.581 : 0.523)) / w,
-      wheel[1] - (cel.top + cel.height * (tall ? 0.595 : 0.685)) / film.h,
-    ];
-    assert.ok(
-      errors.every((e) => Math.abs(e) < 0.05),
-      w + "×" + height + " lamp and hub offsets " + errors,
-    );
+    for (const t of [0, 0.5, 1]) {
+      const cel = rushFrame(film, photo, tall, t);
+      assert.ok(cel.left <= 0 && cel.left + cel.width >= w - 1e-6);
+      assert.ok(cel.top <= 0 && cel.top + cel.height >= film.h - 1e-6);
+    }
   }
 });
 

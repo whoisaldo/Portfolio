@@ -5,7 +5,7 @@ import {
   ALIGN, CHROME, CITY_IN, DAVID, DIVE, DROP, EXTEND, GLANCE, HANDOFF, HERO_IN, IGNITION, KICK, LINK, LUCY, LUNGE,
   PLANT, PURSUIT, RAIL, REACH, RELAYS, REVEAL, SHARD, SHORT_START, SMILE, SONG_START, SPRINT, TOSS, TRAIL, WIPE_START, startOfCut,
 } from "../src/lib/cues.js";
-import { createIntroClock, frameFor, illustratedTime, impactAt } from "../src/lib/intro-clock.js";
+import { CREW, createIntroClock, frameFor, illustratedTime, impactAt } from "../src/lib/intro-clock.js";
 import { flightAt } from "../src/components/intro/fall.js";
 import { BEATS, CYCLE, strideAt, TRAVEL } from "../src/lib/intro-stride.js";
 import { createInkMarks, introCamera, runUp } from "../src/world/intro-camera.js";
@@ -30,7 +30,8 @@ const storyboard = [
   [SONG_START, "roof"], [RAIL, "rail"], [GLANCE, "glance"], [SMILE, "smile"], [TOSS, "toss"],
   [SHARD, "shard"], [DIVE, "dive"], [PURSUIT, "pursuit"], [REACH, "reach"], [LINK, "link"],
   [ALIGN, "align"], [LUCY, "lucy"], [PLANT, "plant"], [CHROME, "chrome"], [SPRINT, "sprint"],
-  [EXTEND, "extend"], [LUNGE, "lunge"], [CITY_IN, "world"], [DAVID, "david"], [DROP, "rush"], [DROP + 0.32, "world"],
+  [EXTEND, "extend"], [LUNGE, "lunge"], [CREW, "crew"], [CITY_IN, "world"], [DAVID, "david"], [DROP, "world"],
+  [KICK, "title"], [WIPE_START, "world"],
 ];
 
 test("the ink follows the four lamps and the near rear tyre through a change of camera side", () => {
@@ -65,10 +66,10 @@ test("the ink follows the four lamps and the near rear tyre through a change of 
 });
 
 test("the full film and the encore reach the same portfolio handoff", () => {
-  assert.equal(REVEAL - startOfCut("full"), 35);
-  assert.equal(REVEAL - startOfCut("short"), 6.75);
+  assert.ok(Math.abs(REVEAL - startOfCut("full") - 34.91) < 1e-9);
+  assert.ok(Math.abs(REVEAL - startOfCut("short") - 7.2) < 1e-9);
   assert.deepEqual(sequence(full), storyboard.map(([, shot]) => shot));
-  assert.deepEqual(sequence(encore), ["world", "david", "rush", "world"]);
+  assert.deepEqual(sequence(encore), ["world", "david", "world", "title", "world"]);
   assert.ok(HANDOFF < HERO_IN && HERO_IN < REVEAL);
   for (const [s, shot] of storyboard) assert.equal(frameFor(s, full), shot);
 });
@@ -76,11 +77,12 @@ test("the full film and the encore reach the same portfolio handoff", () => {
 test("without WebGL the full cut keeps the opening and draws the drive on the music cues", () => {
   const cut = { illustrated: true, short: false };
   const shots = storyboard.map(([, shot]) => shot);
-  shots.splice(-4, 4, "avenue", "david", "rush", "drift");
+  shots.splice(-5, 5, "avenue", "david", "rush", "title", "drift");
   assert.deepEqual(sequence(cut), shots);
   for (const t of [CITY_IN, IGNITION, SHORT_START]) assert.equal(frameFor(t, cut), "avenue");
   assert.equal(frameFor(DROP, cut), "rush");
-  assert.equal(frameFor(KICK, cut), "drift");
+  assert.equal(frameFor(KICK, cut), "title");
+  assert.equal(frameFor(WIPE_START, cut), "drift");
 });
 
 test("both dives use all four drawings in order as the phone camera turns", () => {
@@ -98,9 +100,9 @@ test("both dives use all four drawings in order as the phone camera turns", () =
   }
 });
 
-test("the five relays fire in order before the first stride", () => {
-  assert.equal(RELAYS.length, 5);
-  let previous = CHROME;
+test("the six relays fire in order before the first stride", () => {
+  assert.equal(RELAYS.length, 6);
+  let previous = CHROME - 0.001;
   for (const cue of RELAYS) {
     assert.ok(cue > previous && cue < SPRINT);
     assert.equal(frameFor(cue, full), "chrome");
@@ -178,10 +180,10 @@ test("the planted foot travels with the surface, then clears it on take-off", ()
 });
 
 test("the impact is short and bounded, and disappears before the car leaves", () => {
-  assert.equal(impactAt(KICK - 0.001), null);
-  assert.equal(impactAt(KICK).y, 9);
-  assert.ok(Math.abs(impactAt(KICK + 0.4).y) < 0.25);
-  assert.equal(impactAt(WIPE_START), null);
+  assert.equal(impactAt(WIPE_START - 0.001), null);
+  assert.equal(impactAt(WIPE_START).y, 9);
+  assert.ok(Math.abs(impactAt(WIPE_START + 0.4).y) < 0.25);
+  assert.equal(impactAt(HANDOFF), null);
 });
 
 test("the starter holds the car, then the wheel speed follows the actual displacement", () => {

@@ -85,7 +85,11 @@ function TitleScreen({ mode, onEnter }) {
     return () => {
       delete document.documentElement.dataset.gated;
       coverWorld("door", false);
-      if (!through.current) cels.current?.cancel?.();
+      if (!through.current) {
+        // (Not to be picked up again: development mounts this twice.)
+        cels.current?.cancel?.();
+        cels.current = null;
+      }
       if (!through.current || mode !== "full") releaseWorldBoot();
     };
     // Initial mode setup on title mount; toggling sound or live status updates separately.

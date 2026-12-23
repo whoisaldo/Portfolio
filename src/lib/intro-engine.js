@@ -10,7 +10,7 @@
 // was, and a crack out of the pipe at the far side of it. A tyre is rubber
 // that sticks and lets go, some hundreds of times a second and never evenly.
 //
-// Drawn once into buffers, on the page's own time and not the film's.
+// Drawn once, in a worker (intro-engine-worker.js), before it is wanted.
 
 const dice = (seed) => {
   let s = seed;
@@ -38,12 +38,10 @@ const FOUR = { cylinders: 4, pipes: [0.0029, 0.0034], uneven: [1, 0.86, 1.1, 0.9
  * An engine for as long as `points` run: [[seconds, rpm, throttle, level]...].
  * `bend` ([[seconds, times]...]) is how much its pitch is out as it goes by.
  */
-export function engineBuffer(ac, points, { bend = null, kind = V6, seed = 11 } = {}) {
-  const sr = ac.sampleRate;
+export function engineSamples(sr, points, { bend = null, kind = V6, seed = 11 } = {}) {
   const t0 = points[0][0];
   const n = Math.max(1, Math.floor((points.at(-1)[0] - t0) * sr));
-  const buffer = ac.createBuffer(1, n, sr);
-  const out = buffer.getChannelData(0);
+  const out = new Float32Array(n);
   const roll = dice(seed);
   const size = 2048;
   const pipes = kind.pipes.map((s) => ({ line: new Float32Array(size), long: Math.round(s * sr), low: 0 }));
@@ -122,18 +120,15 @@ export function engineBuffer(ac, points, { bend = null, kind = V6, seed = 11 } =
     out[i] *= i / edge;
     out[n - 1 - i] *= i / edge;
   }
-  return buffer;
+  return out;
 }
-export const bikeBuffer = (ac, points, seed, bend = null) => engineBuffer(ac, points, { kind: FOUR, seed, bend });
 
 /** Rubber sideways over a wet road for `long` seconds, `hard` along
  *  [[seconds, 0 to 1]...]: five places where it grips and lets go, each
  *  coming and going by itself, over the scrub and the water it throws. */
-export function tyreBuffer(ac, long, hard, seed = 23) {
-  const sr = ac.sampleRate;
+export function tyreSamples(sr, long, hard, seed = 23) {
   const n = Math.floor(long * sr);
-  const buffer = ac.createBuffer(1, n, sr);
-  const out = buffer.getChannelData(0);
+  const out = new Float32Array(n);
   const roll = dice(seed);
   // Each a narrow band of noise that wanders in pitch, and is not always there.
   const spots = [[610, 1], [790, 0.9], [1040, 0.75], [1390, 0.5], [2150, 0.3]].map(([hz, a]) => ({ hz, a, now: 0, to: roll() < 0.6 ? 1 : 0, bend: 0, y1: 0, y2: 0, c: 0, r: 0.9972 }));
@@ -165,5 +160,36 @@ export function tyreBuffer(ac, long, hard, seed = 23) {
     sprayB += (spray - sprayB) * 0.16;
     out[i] = Math.tanh((howl * 1.15 + (pink - pinkB) * 1.9 * wave_ + deep * 3.4 + (spray - sprayB) * 1.15 * (0.6 + 0.4 * wave_)) * k) * 0.8;
   }
-  return buffer;
+  return out;
+}
+
+/** Everything on wheels in the film: what is drawn for each, and the second
+ *  of the song it starts on. */
+export function vehicles(cut) {
+  const near = cut.roll + 0.62;
+  const shift = cut.beside + 0.42;
+  const c = cut.chased;
+  const [a, z] = [cut.slide - 0.12, cut.screens];
+  const long = z - cut.slide;
+  return {
+    // At the lens and past it.
+    near: { from: cut.roll - 0.35, points: [[cut.roll - 0.35, 3900, 1, 0.01], [cut.roll, 4300, 1, 0.12], [near - 0.16, 5300, 1, 0.42], [near, 5500, 1, 1], [near + 0.14, 5650, 1, 0.5], [cut.beside, 6100, 1, 0.13]], bend: [[cut.roll, 1.09], [near - 0.07, 1.08], [near + 0.09, 0.88], [cut.beside, 0.86]] },
+    // Beside it, on the change: nothing for a tenth of a second, and a crack.
+    beside: { from: cut.beside, points: [[cut.beside, 5200, 1, 0.8], [shift, 6700, 1, 1], [shift + 0.02, 6500, 0, 0.16], [shift + 0.1, 4850, 0, 0.12], [shift + 0.125, 4700, 1, 1], [c, 5700, 1, 0.9]] },
+    chased: { from: c, points: [[c, 5200, 1, 0.7], [cut.stop - 0.2, 6900, 1, 0.9], [cut.stop, 7050, 1, 0.9]] },
+    // The two who come after it.
+    tug: { from: c, bike: true, seed: 5, points: [[0, 7400, 1, 0.1], [0.2, 9800, 1, 1], [0.215, 9700, 0, 0.1], [0.27, 7600, 0, 0.1], [0.285, 7600, 1, 0.9], [0.62, 10400, 1, 0.4], [0.72, 10800, 1, 0]], bend: [[0, 1.08], [0.22, 1.03], [0.4, 0.9], [0.72, 0.88]] },
+    heron: { from: c + 0.44, bike: true, seed: 8, points: [[0, 11800, 1, 0], [0.16, 12200, 1, 0.8], [0.34, 12900, 1, 1], [0.44, 12800, 0.1, 0.5], [0.52, 9400, 0, 0.2]], bend: [[0, 1.1], [0.26, 1.08], [0.38, 0.9], [0.52, 0.88]] },
+    // A long way under water; and at the drop, slowed to a growl.
+    under: { from: cut.stop, points: [[cut.stop, 1700, 0.5, 1], [cut.drop - 0.05, 640, 0.2, 0.5], [cut.drop, 600, 0, 0]] },
+    slowed: { from: cut.drop, points: [[cut.drop, 1700, 1, 1], [cut.title, 1150, 1, 0.9]] },
+    // Sideways: on it, off it as the tail comes round, and on it again.
+    slide: { from: a, points: [[a, 4700, 1, 0.2], [cut.slide, 5400, 1, 1], [cut.slide + 0.26, 6500, 1, 1], [cut.slide + 0.275, 6400, 0, 0.3], [cut.slide + 0.4, 5300, 0, 0.35], [cut.slide + 0.415, 5300, 1, 1], [z, 6900, 1, 0.8]] },
+    tyres: { from: a, tyre: long + 0.3, hard: [[0, 0], [0.09, 1], [0.36, 0.72], [0.55, 1], [long + 0.02, 0.8], [long + 0.3, 0]] },
+    away: { from: z, points: [[z, 5100, 1, 0.8], [z + 0.42, 6700, 1, 0.42], [z + 0.43, 6600, 0, 0.05], [z + 0.51, 4900, 0, 0.05], [z + 0.52, 4900, 1, 0.34], [cut.roof - 0.04, 5900, 1, 0.1], [cut.roof + 0.1, 6000, 1, 0]], bend: [[z, 0.93], [cut.roof, 0.86]] },
+  };
+}
+export function samplesOf(sr, { points, bend = null, bike = false, seed, tyre, hard, from }) {
+  if (tyre) return tyreSamples(sr, tyre, hard);
+  return engineSamples(sr, points, { bend, kind: bike ? FOUR : V6, seed: seed ?? Math.round(from * 97) + 3 });
 }

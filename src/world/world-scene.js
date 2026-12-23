@@ -42,6 +42,9 @@ import { createCrew, createFaraday } from "./crew.js";
 import { createCrossing } from "./crossing.js";
 import { createMaelstrom } from "./maelstrom.js";
 import { createTakeover } from "./takeover.js";
+import { createBikers } from "./bikers.js";
+import { driveBikes, driveCar as filmCar, driveLens, driveShot, driveWorld, fallCast, fallLens, falling, roofLens } from "./intro-drive.js";
+import { CUT } from "../lib/intro-cut.js";
 import { createNcpd } from "./ncpd.js";
 import { createArasaka } from "./arasaka.js";
 import { createSmasher } from "./smasher.js";
@@ -2751,6 +2754,79 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     car?.prepareIntro()?.then((mesh) => {
       if (!disposed && mesh) compileFor([mesh], post.composer.inputBuffer);
     });
+    // The two who come after it.
+    if (!pursuers && car && tier === "high" && cel && !reduced) {
+      pursuers = createBikers(scene, shared, { reduced });
+      const { visible } = pursuers.group;
+      pursuers.group.visible = true;
+      compileFor([pursuers.group], post.composer.inputBuffer);
+      pursuers.group.visible = visible;
+    }
+  };
+  let pursuers = null;
+  // What the S4 would go through on its way up the avenue is put out of it for
+  // as long as that takes (traffic.js cars()).
+  let moved = [];
+  const clearRoad = (on) => {
+    for (const slot of moved) slot.shove = null;
+    moved = [];
+    if (!on || !traffic?.cars) return;
+    for (const slot of traffic.cars().slots) if (!slot.parked && !slot.shove) moved.push(slot);
+  };
+  const filmed = {};
+  let filmedAt = null;
+  /** The S4 flat out (intro-drive.js): it, the lens on it, and the bikes. Its
+   *  roll, or null where the film is somewhere else. */
+  const filmDrive = (s, dt) => {
+    const down = falling(s);
+    if (ncart && trauma) {
+      const cast = down ? fallCast(s) : null;
+      ncart.held = cast?.train ?? null;
+      trauma.held = cast?.flyer ?? null;
+    }
+    if (down) {
+      if (car) car.car.visible = false;
+      return fallLens(s, THREE.MathUtils.clamp((1.45 - aspect) / 0.95, 0, 1), want);
+    }
+    const shot = driveShot(s);
+    if (!shot || !car) {
+      if (filmedAt) {
+        filmedAt = null;
+        clearRoad(false);
+        if (pursuers) pursuers.group.visible = false;
+        car?.riders?.(0, null);
+        car?.endFree();
+        car?.beginDrift();
+      }
+      return null;
+    }
+    const cut = filmedAt !== shot;
+    if (!filmedAt) clearRoad(true);
+    filmedAt = shot;
+    filmCar(s, filmed);
+    car.free(dt, { ...filmed, ds: filmed.speed * dt, cut });
+    car.riders?.(cut ? 0 : dt, { heading: filmed.heading, v: filmed.speed });
+    // (Whoever is on the avenue near it stands in the next street.)
+    for (const slot of moved) slot.shove = { x: 400, z: 0, yaw: 0, brake: 0, hazard: 0 };
+    if (pursuers) {
+      const bikes = driveBikes(s);
+      pursuers.group.visible = bikes.length > 0;
+      pursuers.clock(s);
+      pursuers.road.begin();
+      for (const b of bikes) {
+        const beat = Math.sin(s * 41 + b.n * 2);
+        const [up, over] = [b.raise * (1 - b.swing), b.raise * b.swing];
+        pursuers.pose(b.n, { x: b.x, y: 0, z: b.z, heading: Math.PI, lean: b.lean, lift: 0.012 * beat }, {
+          torso: [0.05 + 0.02 * beat, 0, -b.lean * 0.22],
+          head: [0, (b.n ? 1 : -1) * 0.7 * b.look, b.lean * 0.35],
+          arm: b.n ? [-0.3 * up + 0.25 * over, 0, 0.32 * up - 0.75 * over] : [0.25 * up - 0.5 * over, 0, -1.75 * up - 1.02 * over],
+          fore: b.n ? [-0.12 * up, 0, 0.12 * up] : [0, 0, -0.35 * up],
+          loose: [0, 0.06 * Math.sin(s * 3.1), 0],
+        });
+      }
+      pursuers.road.end();
+    }
+    return driveLens(s, THREE.MathUtils.clamp((1.45 - aspect) / 0.95, 0, 1), want);
   };
   // Reset the pose on replay, including when returning from the garage.
   const beginIntro = () => {
@@ -2771,15 +2847,23 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (!city || disposed) return;
     const dt = cineLast === null ? 0 : clamp(s - cineLast, 0, 0.05);
     cineLast = s;
-    const roll = introCamera(s, aspect, want);
-    const e = easeInOut(clamp((s - HANDOFF) / (REVEAL - HANDOFF), 0, 1));
-    if (e > 0) {
+    const drive = filmDrive(s, dt);
+    let roll = drive ?? introCamera(s, aspect, want);
+    if (s >= HANDOFF) {
+      // The two on the roof, and back off them into the page's first picture;
+      // or, where the city has nobody up there (a phone's), from the street.
       shots.poseOf("hero", 0, aspect, heroTo);
-      want.position.lerp(heroTo.position, e);
-      want.target.lerp(heroTo.target, e);
-      want.fov += (heroTo.fov - want.fov) * e;
-      want.shift += (heroTo.shift - want.shift) * e;
+      if (heroes) roll = roofLens(s, THREE.MathUtils.clamp((1.45 - aspect) / 0.95, 0, 1), want, heroTo);
+      else {
+        const e = easeInOut(clamp((s - HANDOFF) / (REVEAL - HANDOFF), 0, 1));
+        want.position.lerp(heroTo.position, e);
+        want.target.lerp(heroTo.target, e);
+        want.fov += (heroTo.fov - want.fov) * e;
+        want.shift += (heroTo.shift - want.shift) * e;
+      }
     }
+    // (The lens comes back through where the flyer goes by.)
+    if (trauma) trauma.clearOf = heroes && s >= HANDOFF ? 30 : 0;
     copyPose(pose, want);
     applyPose(pose, false);
     if (roll) camera.rotateZ(roll);
@@ -2790,11 +2874,19 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }
     posed = true;
     lastPosition = stage.position;
-    car?.cinematic(s - DROP, s, dt, aspect, clamp(aspect / 1.6, 0.4, 1));
+    if (drive === null) car?.cinematic(s - DROP, s, dt, aspect, clamp(aspect / 1.6, 0.4, 1));
+    // The drop: all of it green, outward from the car, and next to stopped.
+    const { flow, green } = driveWorld(s);
+    shared.uGreen.value.set(car?.car.position.x ?? 0, car?.car.position.z ?? 0, green, green >= 0 ? 1 : 0);
+    // And the screens, once it has gone through the name of the place.
+    if (takeover) {
+      if (s >= CUT.screens && s < CUT.roof && !takeover.any) takeover.turn(car?.car.position.x ?? 0, car?.car.position.z ?? 0);
+      else if ((s < CUT.screens || s >= CUT.roof + 0.5) && takeover.any) takeover.clear();
+    }
     const ink = post.grade.uniforms.get("uInk");
     const { smoothstep } = THREE.MathUtils;
     ink.value = s < DROP
-      ? 0.4 + 0.52 * (1 - smoothstep(s, CITY_IN, IGNITION))
+      ? 0.4 + 0.52 * (1 - smoothstep(s, CITY_IN, IGNITION)) + (driveShot(s) ? 0.36 : 0)
       : 0.83 * (1 - smoothstep(s - DROP, 0.72, 2.11));
     const dose = post.grade.uniforms.get("uSandevistan");
     dose.value = s < DROP ? 0 : 1 - THREE.MathUtils.smoothstep(s - DROP, 1.56, 2.86);
@@ -2805,14 +2897,15 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     const visible = extras?.visible;
     if (extras) extras.visible = false;
     try {
-      draw(dt);
+      draw(dt, dt * flow);
     } finally {
       if (extras) extras.visible = visible;
+      shared.uGreen.value.w = 0;
       dose.value = 0;
       ink.value = 0;
       cineGlitch = -1;
     }
-    if (car && s >= IGNITION && s < HANDOFF) return car.inkMarks(camera, s - DROP);
+    if (car && drive === null && s >= DROP && s < HANDOFF) return car.inkMarks(camera, s - DROP);
   };
 
   /**
@@ -2910,6 +3003,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     crew?.dispose();
     faraday?.dispose();
     crossing?.dispose();
+    pursuers?.dispose();
     takeover?.dispose();
     maelstrom?.dispose();
     clearTimeout(sending);
@@ -3043,6 +3137,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     beginIntro,
     renderCinematic,
     endIntro() {
+      filmDrive(-1, 0);
+      if (trauma) trauma.clearOf = 0;
+      shared.uGreen.value.w = 0;
+      if (takeover?.any) takeover.clear();
       releaseFilm();
       // A skip or a deep link should land on the requested shot immediately.
       if (cineLast < REVEAL - 0.1 || stage.position > 0.01) posed = false;

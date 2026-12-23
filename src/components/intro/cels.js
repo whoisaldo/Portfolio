@@ -2,6 +2,12 @@
 // with automatic WebP fallback, and fetches in timeline waves so the opening
 // train starts immediately without choking audio or the 3D world.
 import { tallRush } from "./registration.js";
+import crewAvif from "../../assets/Intro/crew.avif";
+import crewWebp from "../../assets/Intro/crew.webp";
+import crewTwoAvif from "../../assets/Intro/crew-two.avif";
+import crewTwoWebp from "../../assets/Intro/crew-two.webp";
+import dAvif from "../../assets/Intro/d.avif";
+import dWebp from "../../assets/Intro/d.webp";
 import lettering from "../../assets/Intro/night-title.svg";
 import railsWebp from "../../assets/Intro/rails.webp";
 import railsAvif from "../../assets/Intro/rails.avif";
@@ -103,6 +109,12 @@ const sprint = {
   stride: [strideAvif, strideWebp],
   leap: [leapAvif, leapWebp],
 };
+// Everybody but the two of them (crew.js).
+const crew = {
+  crew: [crewAvif, crewWebp],
+  crewTwo: [crewTwoAvif, crewTwoWebp],
+  crewD: [dAvif, dWebp],
+};
 const finale = {
   david: [davidAvif, davidWebp],
   davidFace: [davidFaceAvif, davidFaceWebp],
@@ -201,6 +213,7 @@ export function loadCels() {
     } else if (act === 3) {
       startTrain();
       for (const [key, src] of Object.entries(sprint)) load(key, src, "low", true);
+      for (const [key, src] of Object.entries(crew)) load(key, src, "low", true);
       for (const [key, src] of Object.entries(finale)) load(key, src, "low", true);
       fit(tallRush(window.innerWidth, 0.84 * window.innerHeight), "low");
     }
@@ -255,7 +268,7 @@ export function loadCels() {
     }
   }
   function leaveSprint() {
-    for (const key of Object.keys(sprint)) {
+    for (const key of [...Object.keys(sprint), ...Object.keys(crew)]) {
       delete images[key];
       delete promises[key];
     }

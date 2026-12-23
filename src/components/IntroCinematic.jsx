@@ -8,11 +8,12 @@ import { runningContext, setSoundEnabled, unlockAudio } from "../lib/audio";
 import { getLevels, isTrackPlaying, setDuck, songTime, startAmbient, stopAmbient } from "../lib/ambient";
 import { cancelIntroSfx, scheduleIntroSfx } from "../lib/intro-sfx";
 import { createIntroClock, frameFor, illustratedTime, impactAt } from "../lib/intro-clock";
-import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, EYE_SLASH, EXTEND, HERO_IN, INTRO_GAIN, LUCY, REVEAL, TOSS, startOfCut } from "../lib/cues";
+import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, EYE_SLASH, EXTEND, HERO_IN, INTRO_GAIN, KICK, LUCY, REVEAL, TOSS, startOfCut } from "../lib/cues";
 import { getWorld, setStage, stage, subscribeStage } from "../world/stage";
 import { track } from "../lib/beacon";
 import NightPoster from "./intro/NightPoster";
 import { createManga } from "./intro/manga";
+import { TEARS } from "./intro/title";
 
 function Film({ run, close }) {
   const { world, withSound, illustrated, mode } = run;
@@ -190,11 +191,11 @@ function Film({ run, close }) {
           driftDrawn = true;
         } else if (
           (!streetDrawn && s >= EXTEND + 0.4 && s < CITY_IN) ||
-          (shot === "lunge" && s > EYE_SLASH && (held || !streetDrawn))
+          (shot === "crew" && s > EYE_SLASH && (held || !streetDrawn))
         ) {
           liveWorld.renderCinematic(CITY_IN);
           streetDrawn = true;
-        } else if (shot === "world" || (shot === "rush" && s >= DROP + 0.16)) {
+        } else if (shot === "world" || (shot === "title" && s >= KICK + TEARS - 0.06)) {
           marks = liveWorld.renderCinematic(s, { shake: impactAt(s) });
         }
       }
