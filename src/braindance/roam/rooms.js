@@ -128,6 +128,10 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
     yes() {
       if (going || !near) return false;
       const it = near;
+      if (it.up) {
+        act.up();
+        return true;
+      }
       if (it.enter) return this.enter(it.enter);
       if (it.leave) return this.leave();
       // (It may not be to be had just now: then that is what is said.)
@@ -150,7 +154,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
      * One frame of `dt`. `who`: where the player is and looks (x, y, z, yaw,
      * pitch), whether on foot, their pace, whether they are free to
      * (`free`), whether the implant is held (`slow`); `wants` what the story
-     * asks for ({ room, use }), told apart.
+     * asks for ({ room, use }, or { up } for the roof), told apart.
      */
     frame(dt, who, wants = null) {
       if (now) made.get(now.id).update(true, { wants: wants?.room === now.id ? wants.use : null, story: bd.story, slow: who.slow && dt > 0 });
@@ -204,7 +208,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
             const far = wants?.room === room.id ? d - 1000 : d;
             if (far > best) continue;
             best = far;
-            near = { enter: room.id, what: room.door.what };
+            near = wants?.up && room.door.stop === "roof" ? { up: true, what: "Go up on the roof" } : { enter: room.id, what: room.door.what };
           }
         }
       }

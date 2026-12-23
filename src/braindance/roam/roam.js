@@ -543,6 +543,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     reduced,
     act: {
       black: (is) => set({ dark: is }),
+      up: () => !roof.on && toggleRoof(),
       // (Left at one end of a ride, the S4 is at the other.)
       car(x, z, heading) {
         for (const d of [0, 5, -5, 10, -10, 16, -16, 24]) {

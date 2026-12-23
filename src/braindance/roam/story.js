@@ -337,14 +337,16 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     /** The room the step is in, and what of it it asks for ({ room, use }),
      *  or null. */
     get wants() {
+      // (Up on the roof: her door is under it, and leads there meanwhile.)
+      if (bd.story.on && !detour && step?.up) return { up: true };
       if (bd.story.on && step?.do === "enter" && PLANS[step.room].from) return { room: PLANS[step.room].from, use: PLANS[PLANS[step.room].from].uses.find((u) => u.enter === step.room).id };
       return bd.story.on && step?.room ? { room: step.room, use: step.do === "lift" ? "chips" : step.use ?? null } : null;
     },
     /** Whether David drives by himself: before he knows Lucy, and while she
-     *  is Arasaka's. */
+     *  is Arasaka's; and when she is up on her roof already. */
     get alone() {
       const { on: is, chapter: c, step: n } = bd.story;
-      return is && (c < 1 || (c === 1 && n < KNOWN) || (c === 7 && n >= CHAPTERS[7].steps.length - 1) || c === 8 || (c === 9 && n < 2));
+      return is && (c < 1 || (c === 1 && n < KNOWN) || (c === 7 && n >= CHAPTERS[7].steps.length - 1) || c === 8 || (c === 9 && n < 2) || (c !== 9 && Boolean(CHAPTERS[c]?.steps[n]?.up)));
     },
     /** Who of the crew is not in the street now. */
     get gone() {

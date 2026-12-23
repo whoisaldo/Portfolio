@@ -164,6 +164,22 @@ test("nobody offers a job of their own while Maine is dying, or Lucy is taken", 
   assert.deepEqual(CHAPTERS.map((_, i) => offersIn(i)), [false, false, false, false, true, false, true, true, false, false]);
 });
 
+test("sent up on the roof, her door leads there, and she is not in the car as well", () => {
+  let seen = 0;
+  CHAPTERS.forEach((c, chapter) => c.steps.forEach((s, step) => {
+    if (!s.up) return;
+    seen++;
+    set({ story: { script: SCRIPT, on: true, chapter, step, done: [] }, met: [], use: null });
+    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+    story.start();
+    assert.deepEqual(story.wants, { up: true });
+    // (In the last chapter he takes her up there himself.)
+    assert.equal(story.alone, chapter !== 9, c.title);
+    story.dispose();
+  }));
+  assert.equal(seen, 3);
+});
+
 test("whoever dies in it is not in the street after, and nobody gone has anything to say there", () => {
   const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
   const goneAt = (chapter, step) => { set({ story: { script: SCRIPT, on: true, chapter, step, done: [] } }); return story.gone; };
