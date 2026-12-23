@@ -2711,16 +2711,19 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         if (vForm.x > 5.5 && districts > 0.5) cells *= vec2(2.6 * (0.8 + 0.5 * vForm.z * 0.0731) * 3.2 / 4.5, 2.6 * (0.92 + 0.2 * vForm.z * 0.0317) * 3.4 / 4.8);
         // (As busy as the kit's busiest: more of its runs lit through.)
         vec3 winParams = districts > 0.5 ? vec3(max(params.x, 0.85), params.yz) : params;
-        vec4 win = windowsK(cells, winParams, vWorld, step(0.0, vCells.y) * (1.0 - parapet), vDress.y, districts, 1.0);
         // A tower seen close, from a street at the city's edge or a car in
         // the air, is not a navy face with a few window strips: the rooms
         // another run of its floors would have lit are lit as well (the same
         // windows, dealt again along the floor). Not one the page holds.
         // (Lit in strips it has its rooms already.)
         float close = (1.0 - smoothstep(90.0, 220.0, length(vWorld - uCam))) * (1.0 - held) * step(vHero.x, 0.5);
-        if (close > 0.001 && districts < 0.5) {
-          vec4 more = windowsS(vCells + vec2(37.0, 0.0), params, vWorld, step(0.0, vCells.y) * (1.0 - parapet), vDress.y, districts);
-          win = mix(win, more, step(win.a + 0.01, more.a) * close);
+        // (Asked for in a loop: written out twice, the windows were a fifth
+        // of what the graphics card needs before its first skyline.)
+        vec4 win = vec4(0.0);
+        int deals = close > 0.001 && districts < 0.5 ? 2 : 1;
+        for (int k = 0; k < deals; k++) {
+          vec4 more = windowsK(k == 0 ? cells : vCells + vec2(37.0, 0.0), k == 0 ? winParams : params, vWorld, step(0.0, vCells.y) * (1.0 - parapet), vDress.y, districts, k == 0 ? 1.0 : 0.0);
+          win = k == 0 ? more : mix(win, more, step(win.a + 0.01, more.a) * close);
         }
         // Lit glass in the zone's light, and brighter than a room is: an
         // office floor left on. (A tower lit in strips keeps its own two
@@ -2734,19 +2737,38 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         // dark blue plane, not a hole.
         vec3 roofCol = vec3(0.012, 0.012, 0.016) + (uHazeColor * 0.3 + uGlowColor * 0.16) * uHaze * mix(0.35, 0.72, fresh) * max(n.y, 0.25);
         vec3 col = mix(win.rgb, roofCol, vRoof);
+        // Its paint in the light it has, as far as anything below asks: by the
+        // street (wallC), up its face (solidWall), a megabuilding's frame
+        // (frameWall). (In a loop, as the windows are: this one call was four,
+        // and a third of what the first skyline waited for.)
+        float dressCode = mod(floor(vDress.x + 0.5), 512.0);
+        float pattern = floor(dressCode / 64.0);
+        dressCode = mod(dressCode, 64.0);
+        vec3 spill = spillAt(vWorld);
+        vec3 tintCol = wallTint(vDress.y);
+        bool upright = onWall > 0.5 && parapet < 0.5;
+        bool clad = fresh > 0.5 && upright;
+        bool faced = upright && vWorld.y > 4.6;
+        // A tower takes the street's light on its first floors only: up a tall
+        // dark wall it was a slab of the lamp's colour.
+        vec3 street = clad ? quarterLight(vDress.w, held) * exp(-max(vWorld.y, 0.0) * 0.05) * mix(1.0, 0.55 * exp(-max(vWorld.y, 0.0) * 0.09), step(vHero.x, 0.5)) : vec3(0.0);
+        vec3 wallC = vec3(0.0);
+        vec3 solidWall = vec3(0.0);
+        vec3 frameWall = vec3(0.0);
+        for (int k = 0; k < 3; k++) {
+          if (!(k == 0 ? clad : k == 1 ? faced && (pattern > 1.5 || (worn > 0.5 && zoneStart > 0.5)) : faced && pattern > 6.5)) continue;
+          vec3 lit = celLit(tintCol, mix(vec3(k == 2 ? 1.3 : 0.6), vec3(k == 2 ? 0.1 : 0.03), uCel) + spill * 3.2 + (k == 0 ? street * 1.6 : vec3(0.0)), vWorld);
+          if (k == 0) wallC = lit;
+          else if (k == 1) solidWall = lit;
+          else frameWall = lit;
+        }
         // A dressed wall: the street's light up its first floors, and close
         // to, what a wall is made of. A block has shops at its foot and, over
         // them, a string course every few floors, piers every few bays,
         // balconies under some windows of a block of homes and an air
         // conditioner under others. A tower has a lit lobby.
         float footLit = 0.0;
-        if (fresh > 0.5 && onWall > 0.5 && parapet < 0.5) {
-          vec3 spill = spillAt(vWorld);
-          // A tower takes it on its first floors only: up a tall dark wall
-          // it was a slab of the lamp's colour.
-          vec3 street = quarterLight(vDress.w, held) * exp(-max(vWorld.y, 0.0) * 0.05) * mix(1.0, 0.55 * exp(-max(vWorld.y, 0.0) * 0.09), step(vHero.x, 0.5));
-          vec3 tintCol = wallTint(vDress.y);
-          vec3 wallC = celLit(tintCol, mix(vec3(0.6), vec3(0.03), uCel) + spill * 3.2 + street * 1.6, vWorld);
+        if (clad) {
           col += tintCol * street * 1.6 * (1.0 - win.a) * (1.0 - uCel);
           float um = vHero.y * vHero.z;
           float near = 1.0 - smoothstep(0.1, 0.45, max(fwidth(vCells.x), fwidth(vCells.y)));
@@ -2839,7 +2861,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
           if (roofNew > 0.001) {
             // (For an eye above the roofs the sky's light on them is the
             // lit air's: a roof's covering and what is on it read.)
-            vec4 above = roofTop(vPlan.xy, vPlan.zw, vForm.z + vTier.x * 0.37, (vec3(0.4) + (uHazeColor * 0.3 + uGlowColor * 0.16) * uHaze * 24.0) * mix(1.0, 1.8, lift) + spillAt(vWorld) * 6.0);
+            vec4 above = roofTop(vPlan.xy, vPlan.zw, vForm.z + vTier.x * 0.37, (vec3(0.4) + (uHazeColor * 0.3 + uGlowColor * 0.16) * uHaze * 24.0) * mix(1.0, 1.8, lift) + spill * 6.0);
             col = mix(col, above.rgb, roofNew);
             roofLit = above.a * roofNew;
           }
@@ -2853,16 +2875,12 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         }
         // The parapet: coping-dark concrete taking the street's light and
         // the glow, with a hairline where the coping catches the sky.
-        vec3 band = vec3(0.018, 0.018, 0.022) + spillAt(vWorld) * 0.35 + (uHazeColor * 0.2 + uGlowColor * 0.1) * uHaze * 0.3;
+        vec3 band = vec3(0.018, 0.018, 0.022) + spill * 0.35 + (uHazeColor * 0.2 + uGlowColor * 0.1) * uHaze * 0.3;
         band += (uHazeColor * 0.5 + uGlowColor * 0.3) * uHaze * smoothstep(-0.2, 0.0, vWorld.y - vTier.x - 0.9) * 0.5;
         col = mix(col, band, parapet);
         // A tower's face, by its kind (see the dress code).
-        float dressCode = mod(floor(vDress.x + 0.5), 512.0);
-        float pattern = floor(dressCode / 64.0);
-        dressCode = mod(dressCode, 64.0);
         float faceLit = 0.0;
         if (pattern > 1.5 && vHero.x < 0.5 && onWall > 0.5 && parapet < 0.5 && vWorld.y > 4.6 && vForm.x < 4.5) {
-          vec3 solidWall = celLit(wallTint(vDress.y), mix(vec3(0.6), vec3(0.03), uCel) + spillAt(vWorld) * 3.2, vWorld);
           float bay = floor(vCells.x);
           float fx = fract(vCells.x);
           float storey = floor(vCells.y);
@@ -2918,7 +2936,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
           float up = fract(vWorld.y / 36.0) * 36.0;
           float px = max(fwidth(vWorld.y), 0.05);
           float member = max(1.0 - smoothstep(1.5, 1.5 + px, brace), step(up, 2.4));
-          col = mix(col, celLit(wallTint(vDress.y), mix(vec3(1.3), vec3(0.1), uCel) + spillAt(vWorld) * 3.2, vWorld) + uHazeColor * 0.2 * uHaze * (1.0 - held), member);
+          col = mix(col, frameWall + uHazeColor * 0.2 * uHaze * (1.0 - held), member);
           win.a *= 1.0 - member;
           faceLit *= 1.0 - member;
           float lip = step(up, 0.45) * mix(1.0, 0.3, smoothstep(0.4, 1.6, px)) * (1.0 - held);
@@ -2944,7 +2962,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
             // sixth bay.
             float far = smoothstep(0.1, 0.3, pxY);
             float slat = mix(0.45 + 0.55 * step(0.5, fract(vWorld.y * 2.6)), 0.72, far);
-            col = celLit(wallTint(vDress.y), mix(vec3(0.6), vec3(0.03), uCel) + spillAt(vWorld) * 3.2, vWorld) * 1.3 * slat;
+            col = solidWall * 1.3 * slat;
             win.a = 0.0;
             faceLit = 0.0;
             float lamp = step(mod(floor(vCells.x), 6.0), 0.5) * step(abs(fract(vCells.x) - 0.5), 0.1) * step(abs(fy - 0.75), 0.08) * (1.0 - far);

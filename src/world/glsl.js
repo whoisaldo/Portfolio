@@ -79,6 +79,7 @@ export function createSharedUniforms(THREE) {
     uAmber: { value: 0 },
     // The film's Sandevistan: from where (x, z), how far, and whether (GREEN).
     uGreen: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uGreens: { value: ["#010a02", "#04330f", "#0a6b32", "#1fcf6a", "#1ff3a8", "#7dffd8"].map((hex) => new THREE.Vector3(...pot(hex)).multiplyScalar(0.86)) },
     // 1 at the page's own first picture (the hero, world-scene.js), 0 away from
     // it and on any drive: its street steps back sooner (celAir).
     uHero: { value: 0 },
@@ -225,20 +226,14 @@ export const SUNLIGHT = /* glsl */ `
  *  comes from (x, z), how far it has got, and whether it is on. */
 export const GREEN = /* glsl */ `
   uniform vec4 uGreen;
-  // (Every surface in the city carries this: a choice of six and no blends, to
-  // be made quickly by whoever has to make a hundred programs of it.)
+  uniform vec3 uGreens[6];
+  // (Every surface in the city carries this, and a first visit waits for each
+  // to be made: so it is a look into a table, and no more than it must be.)
   vec3 greenOf(vec3 c) {
     float l = dot(min(c, 2.0), vec3(0.2126, 0.7152, 0.0722));
-    return l < ${(0.2 ** 2.2).toFixed(4)} ? ${pots("#010a02")} * 0.86 : l < ${(0.36 ** 2.2).toFixed(4)} ? ${pots("#04330f")} * 0.86 : l < ${(0.52 ** 2.2).toFixed(4)} ? ${pots("#0a6b32")} * 0.86 : l < ${(0.7 ** 2.2).toFixed(4)} ? ${pots("#1fcf6a")} * 0.86 : l < ${(0.9 ** 2.2).toFixed(4)} ? ${pots("#1ff3a8")} * 0.86 : ${pots("#7dffd8")} * 0.86;
+    return uGreens[int(dot(step(vec4(${[0.2, 0.36, 0.52, 0.7].map((v) => (v ** 2.2).toFixed(4)).join(", ")}), vec4(l)), vec4(1.0)) + step(${(0.9 ** 2.2).toFixed(4)}, l))];
   }
-  vec3 greened(vec3 c, vec3 p) {
-    if (uGreen.w <= 0.0) return c;
-    float in_ = uGreen.z - distance(p.xz, uGreen.xy);
-    if (in_ < 0.0) return c;
-    // (Its front, a bright band and a dark one behind, wider the further out.)
-    float w = 0.35 + uGreen.z * 0.012;
-    return in_ < w ? ${pots("#7dffd8")} * 0.86 : in_ < w * 1.7 ? ${pots("#010a02")} : greenOf(c);
-  }
+  vec3 greened(vec3 c, vec3 p) { return uGreen.w > 0.0 && distance(p.xz, uGreen.xy) < uGreen.z ? greenOf(c) : c; }
   /** The sky and what hangs in it: once the front is past the last house. */
   vec3 greenedFar(vec3 c) { return uGreen.w > 0.0 && uGreen.z > 210.0 ? greenOf(c) : c; }
 `;

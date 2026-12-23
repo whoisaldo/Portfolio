@@ -157,11 +157,19 @@ export const CEL_GROUND = /* glsl */ `
     float d = abs(fract(t) - 0.5) - 0.17 - 0.15 * hash12(vec2(floor(t), 3.0));
     return clamp(0.5 - d / max(fwidth(t), 1e-4), 0.0, 1.0);
   }
-  vec3 celFloor(vec3 albedo, vec3 light, vec3 world) {
-    if (uSun.x + uSun.y >= 1.0) return celLit(albedo, light, world);
+  // (In two halves, round the one celLit a shader has: every call of it is
+  // all of it written out again, a tenth of a second and more of what the
+  // graphics card needs before it can draw the first of them.)
+  vec3 celFloorLight(vec3 light, vec3 world) {
+    if (uSun.x + uSun.y >= 1.0) return light;
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
-    light *= mix(min(1.0, 0.7 / max(l, 1e-4)), 1.0, celGap(world.xz));
-    vec3 col = celLit(albedo, light, world);
-    return col * mix(min(1.0, 0.3 / max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-4)), 1.0, uSun.x + uSun.y);
+    return light * mix(min(1.0, 0.7 / max(l, 1e-4)), 1.0, celGap(world.xz));
+  }
+  float celFloorHold(vec3 col) {
+    return mix(min(1.0, 0.3 / max(dot(col, vec3(0.2126, 0.7152, 0.0722)), 1e-4)), 1.0, min(uSun.x + uSun.y, 1.0));
+  }
+  vec3 celFloor(vec3 albedo, vec3 light, vec3 world) {
+    vec3 col = celLit(albedo, celFloorLight(light, world), world);
+    return col * celFloorHold(col);
   }
 `;
