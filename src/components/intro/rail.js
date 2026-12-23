@@ -216,9 +216,16 @@ export function skyline(g, img, w, h, t, x, y, zoom) {
 function burst({ g, mark, scale, bleed }, s) {
   const t = ramp(CUT.open, CUT.open + 0.34, s);
   if (!mark || t >= 1 || !ready(mark.image)) return;
-  const { image } = mark;
   const w = mark.w * scale;
   const h = mark.h * scale;
+  if (!mark.drawn) {
+    // (A drawing of lines, made a picture once and not for every bar of it.)
+    mark.drawn = document.createElement("canvas");
+    mark.drawn.width = Math.round(w * 1.4);
+    mark.drawn.height = Math.round(h * 1.4);
+    mark.drawn.getContext("2d").drawImage(mark.image, 0, 0, mark.drawn.width, mark.drawn.height);
+  }
+  const image = mark.drawn;
   const bars = 14;
   g.save();
   g.translate(mark.x * scale + w / 2, mark.y * scale - bleed + h / 2);
@@ -228,7 +235,7 @@ function burst({ g, mark, scale, bleed }, s) {
     g.globalAlpha = (1 - smooth(ramp(0.45, 1, t))) * (ghost ? 0.34 * ramp(0, 0.2, t) : 1);
     for (let i = 0; i < bars; i++) {
       const apart = (seed(i * 7 + Math.floor(s * 24) * 3) - 0.5) * w * 0.5 * t * (1 + ghost);
-      g.drawImage(image, 0, (image.naturalHeight * i) / bars, image.naturalWidth, image.naturalHeight / bars, (-w / 2) * k + apart, (-h / 2 + (h * i) / bars) * k, w * k, (h / bars) * k + 0.6);
+      g.drawImage(image, 0, (image.height * i) / bars, image.width, image.height / bars, (-w / 2) * k + apart, (-h / 2 + (h * i) / bars) * k, w * k, (h / bars) * k + 0.6);
     }
   }
   g.restore();
