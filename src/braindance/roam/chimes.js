@@ -72,6 +72,17 @@ export function createChimes(audio) {
     },
     // The story's: a line of it, a call coming in, a chapter's name.
     line: () => tone(0, "triangle", 1180, 1240, 0.05, 0.07),
+    // A door, and something taken hold of.
+    door: () => {
+      air(0, 900, 240, 0.34, 0.22, "lowpass");
+      tone(0.02, "sine", 130, 58, 0.22, 0.4);
+      tone(0.3, "sine", 96, 50, 0.16, 0.34);
+      air(0.3, 2600, 500, 0.07, 0.2);
+    },
+    touch: () => {
+      air(0, 2400, 900, 0.06, 0.18);
+      tone(0.01, "triangle", 520, 480, 0.06, 0.08);
+    },
     ring: () => [0, 0.16].forEach((at) => { tone(at, "triangle", 1320, 1320, 0.11, 0.16); tone(at, "square", 660, 660, 0.1, 0.03); }),
     chapter: () => {
       tone(0, "sine", 92, 34, 1.5, 0.7);

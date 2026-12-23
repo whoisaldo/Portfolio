@@ -390,6 +390,43 @@ function david(m) {
   }
 }
 
+/** Lucy's head, on part `p`, her chin at (x, hy, hz): the small chin, the bob
+ *  cut straight over the brows, the long lock before each ear, the fringe. */
+export function lucyHead(m, K, p, [x, hy, hz]) {
+  // Her head: a small pointed chin.
+  head(m, K.FACE_L, p, [x, hy, hz], [[0, 0, 0, 0], [0.002, 0.015, 0.073, 0.008], [0.013, 0.03, 0.083, 0.028], [0.032, 0.048, 0.087, 0.05], [0.065, 0.069, 0.089, 0.078], [0.11, 0.079, 0.09, 0.096], [0.16, 0.08, 0.089, 0.098], [0.2, 0.068, 0.072, 0.082], [0.225, 0.034, 0.038, 0.042], [0.232, 0, 0, 0]], [0.06, 0.071, 0.11, 0.0175, 0.0092]);
+  // The bob: one smooth cap, cut straight over the brows, to the jaw at the
+  // sides and to the nape behind, its edge in points.
+  const n = 52;
+  const foot = (u) => {
+    const face = Math.sin(u); // 1 straight ahead
+    const open = Math.min(Math.max((face - 0.58) / 0.1, 0), 1);
+    return mix(0.004 + 0.014 * Math.max(-face, 0), 0.121, open * open * (3 - 2 * open));
+  };
+  const cap = (v, inn) => Array.from({ length: n }, (_, j) => {
+    const u = (-j / n) * Math.PI * 2;
+    const low = foot(-u + Math.PI * 2) + (v > 0.99 ? (Math.sin(-u) > 0.55 ? 0.002 : 0.011) * (j % 2 ? 1 : -1) : 0);
+    // Over the crown to its widest, then straight down and a little in.
+    const a = Math.min(v / 0.5, 1) * (Math.PI / 2);
+    const drop = Math.max((v - 0.5) / 0.5, 0);
+    const wide = Math.sin(a) * (1 + 0.05 * Math.sin(drop * Math.PI) - 0.1 * drop * drop);
+    const y = v <= 0.5 ? 0.142 + Math.cos(a) * 0.118 : mix(0.142, low, drop);
+    const f = Math.sin(-u);
+    return [x + Math.cos(-u) * wide * (0.104 - inn), hy + y - (v < 0.5 ? inn * Math.cos(a) : 0), hz - 0.004 + f * wide * ((f > 0 ? 0.108 : 0.116) - inn)];
+  });
+  const steps = [0.001, 0.1, 0.2, 0.3, 0.4, 0.5, 0.62, 0.74, 0.86, 1];
+  m.grid([...steps.map((v) => cap(v, 0)), ...[...steps].reverse().map((v) => cap(v, 0.013))], K.HAIR_L, p);
+  // A longer lock before each ear, past the jaw, where the colour is.
+  for (const s of [1, -1]) {
+    limb(m, K.HAIR_L, p, [[x + s * 0.064, hy + 0.2, hz + 0.036, 0.004, 0.006], [x + s * 0.08, hy + 0.158, hz + 0.05, 0.011, 0.018], [x + s * 0.091, hy + 0.09, hz + 0.06, 0.013, 0.022], [x + s * 0.092, hy + 0.02, hz + 0.066, 0.012, 0.021], [x + s * 0.084, hy - 0.045, hz + 0.065, 0.009, 0.015], [x + s * 0.072, hy - 0.1, hz + 0.058, 0.0045, 0.007], [x + s * 0.062, hy - 0.14, hz + 0.05, 0.0008, 0.001]], 10, false);
+  }
+  // The fringe breaks into five broad flat locks that grow out of the cap,
+  // the middle ones longest.
+  for (const [a, w, tip] of [[-0.066, 0.015, 0.108], [-0.039, 0.0195, 0.099], [-0.004, 0.0225, 0.094], [0.032, 0.0205, 0.1], [0.061, 0.016, 0.107]]) {
+    const z = (y) => hz + y - a * a * 9;
+    limb(m, K.HAIR_L, p, [[x + a * 0.9, hy + 0.186, z(0.078), w * 0.55, 0.006], [x + a, hy + 0.15, z(0.098), w, 0.009], [x + a * 1.01 - 0.002, hy + 0.126, z(0.1035), w * 0.92, 0.008], [x + a - 0.007, hy + tip, z(0.104), 0.0015, 0.001]], 12, false);
+  }
+}
 function lucy(m) {
   const x = L;
   // Black shorts, long dark leggings, ankle boots with a red edge.
@@ -442,40 +479,7 @@ function lucy(m) {
     }), 6);
   }
   limb(m, K.SKIN_L, P.torsoL, [[x, 0.51, 0.004, 0.038], [x, 0.63, 0.016, 0.037]]);
-  // Her head: a small pointed chin.
-  const [hy, hz] = HEAD.L;
-  head(m, K.FACE_L, P.headL, [x, hy, hz], [[0, 0, 0, 0], [0.002, 0.015, 0.073, 0.008], [0.013, 0.03, 0.083, 0.028], [0.032, 0.048, 0.087, 0.05], [0.065, 0.069, 0.089, 0.078], [0.11, 0.079, 0.09, 0.096], [0.16, 0.08, 0.089, 0.098], [0.2, 0.068, 0.072, 0.082], [0.225, 0.034, 0.038, 0.042], [0.232, 0, 0, 0]], [0.06, 0.071, 0.11, 0.0175, 0.0092]);
-  // The bob: one smooth cap, cut straight over the brows, to the jaw at the
-  // sides and to the nape behind, its edge in points.
-  const n = 52;
-  const foot = (u) => {
-    const face = Math.sin(u); // 1 straight ahead
-    const open = Math.min(Math.max((face - 0.58) / 0.1, 0), 1);
-    return mix(0.004 + 0.014 * Math.max(-face, 0), 0.121, open * open * (3 - 2 * open));
-  };
-  const cap = (v, inn) => Array.from({ length: n }, (_, j) => {
-    const u = (-j / n) * Math.PI * 2;
-    const low = foot(-u + Math.PI * 2) + (v > 0.99 ? (Math.sin(-u) > 0.55 ? 0.002 : 0.011) * (j % 2 ? 1 : -1) : 0);
-    // Over the crown to its widest, then straight down and a little in.
-    const a = Math.min(v / 0.5, 1) * (Math.PI / 2);
-    const drop = Math.max((v - 0.5) / 0.5, 0);
-    const wide = Math.sin(a) * (1 + 0.05 * Math.sin(drop * Math.PI) - 0.1 * drop * drop);
-    const y = v <= 0.5 ? 0.142 + Math.cos(a) * 0.118 : mix(0.142, low, drop);
-    const f = Math.sin(-u);
-    return [x + Math.cos(-u) * wide * (0.104 - inn), hy + y - (v < 0.5 ? inn * Math.cos(a) : 0), hz - 0.004 + f * wide * ((f > 0 ? 0.108 : 0.116) - inn)];
-  });
-  const steps = [0.001, 0.1, 0.2, 0.3, 0.4, 0.5, 0.62, 0.74, 0.86, 1];
-  m.grid([...steps.map((v) => cap(v, 0)), ...[...steps].reverse().map((v) => cap(v, 0.013))], K.HAIR_L, P.headL);
-  // A longer lock before each ear, past the jaw, where the colour is.
-  for (const s of [1, -1]) {
-    limb(m, K.HAIR_L, P.headL, [[x + s * 0.064, hy + 0.2, hz + 0.036, 0.004, 0.006], [x + s * 0.08, hy + 0.158, hz + 0.05, 0.011, 0.018], [x + s * 0.091, hy + 0.09, hz + 0.06, 0.013, 0.022], [x + s * 0.092, hy + 0.02, hz + 0.066, 0.012, 0.021], [x + s * 0.084, hy - 0.045, hz + 0.065, 0.009, 0.015], [x + s * 0.072, hy - 0.1, hz + 0.058, 0.0045, 0.007], [x + s * 0.062, hy - 0.14, hz + 0.05, 0.0008, 0.001]], 10, false);
-  }
-  // The fringe breaks into five broad flat locks that grow out of the cap,
-  // the middle ones longest.
-  for (const [a, w, tip] of [[-0.066, 0.015, 0.108], [-0.039, 0.0195, 0.099], [-0.004, 0.0225, 0.094], [0.032, 0.0205, 0.1], [0.061, 0.016, 0.107]]) {
-    const z = (y) => hz + y - a * a * 9;
-    limb(m, K.HAIR_L, P.headL, [[x + a * 0.9, hy + 0.186, z(0.078), w * 0.55, 0.006], [x + a, hy + 0.15, z(0.098), w, 0.009], [x + a * 1.01 - 0.002, hy + 0.126, z(0.1035), w * 0.92, 0.008], [x + a - 0.007, hy + tip, z(0.104), 0.0015, 0.001]], 12, false);
-  }
+  lucyHead(m, K, P.headL, [x, ...HEAD.L]);
 }
 
 export const mix = (a, b, t) => a + (b - a) * t;

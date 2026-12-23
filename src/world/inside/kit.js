@@ -176,7 +176,7 @@ export const HELP = /* glsl */ `
  * the neon it shows), `glow` (0 to 1). `p` is told in the room's own metres,
  * `vWorld` in the city's.
  */
-export function roomPaint({ kinds, paint, lamps, neons = [], glsl = "", uniforms, name }) {
+export function roomPaint({ kinds, paint, lamps, neons = [], glsl = "", head = "", uniforms, name }) {
   const list = (i) => kinds.map((k) => ink(paint[k][i] ?? paint[k][0])).join(", ");
   const material = new THREE.ShaderMaterial({
     name,
@@ -213,6 +213,7 @@ export function roomPaint({ kinds, paint, lamps, neons = [], glsl = "", uniforms
       const vec3 DAY[${kinds.length}] = vec3[](${list(2)});
       const float OUT[${kinds.length}] = float[](${kinds.map((k) => (paint[k][2] ? "1.0" : "0.0")).join(", ")});
       ${HELP}
+      ${head}
       vec3 pic(vec2 uv) { return pow(texture2D(uSheet, uv).rgb, vec3(2.2)); }
       float lamp(vec3 n, vec3 at, float reach) {
         vec3 v = at - vWorld;
@@ -238,7 +239,11 @@ export function roomPaint({ kinds, paint, lamps, neons = [], glsl = "", uniforms
         ${glsl}
         vec3 col = own ? lit : mix(dim, lit, on);
         if (!own) {
-          ${neons.map(({ at, reach, hex, most = 0.6 }) => `col = mix(col, max(col, ${ink(hex)} * mix(0.55, 1.0, on)), in_(0.34 - lamp(n, ${at3(at)}, ${f(reach)})) * ${f(most)} * caught);`).join("\n          ")}
+// (On a wall it is torn at its edge and weaker further out: two steps of
+          // it, or it is a spotlight.)
+          float torn = bare ? (noise(p * 1.5 + 3.0) - 0.5) * 0.5 + (noise(p * 5.0) - 0.5) * 0.16 : 0.0;
+          float near_;
+          ${neons.map(({ at, reach, hex, most = 0.6 }) => `near_ = lamp(n, ${at3(at)}, ${f(reach)}) + torn;\n          col = mix(col, max(col, ${ink(hex)} * mix(0.5, 1.0, on)), max(in_(0.62 - near_), in_(0.3 - near_) * 0.42) * ${f(most)} * caught);`).join("\n          ")}
         }
         if (sun > 0.0) {
           vec3 d = own ? mix(day, day * vec3(1.02, 0.88, 0.8), duskOf()) : sunKept(mix(day * vec3(0.52, 0.54, 0.66), day, on), vWorld);
@@ -257,6 +262,16 @@ export function roomPaint({ kinds, paint, lamps, neons = [], glsl = "", uniforms
   });
   return material;
 }
+
+/** What stands on a floor, for its shade on it: GLSL, how dark `p` is (0 to 1)
+ *  under and beside each of `boxes` ([x0, x1, z0, z1]), torn at the edge, longer
+ *  away from where the light hangs. */
+export const shadeOf = (boxes, [lx, lz]) => `max(0.0, max(${boxes.map(([x0, x1, z0, z1]) => {
+  const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const l = Math.hypot(cx - lx, cz - lz) || 1;
+  const [dx, dz] = [((cx - lx) / l) * 0.16, ((cz - lz) / l) * 0.16];
+  return `in_(rect(p, vec2(${f(cx + dx)}, ${f(cz + dz)}), vec2(${f((x1 - x0) / 2 + 0.07)}, ${f((z1 - z0) / 2 + 0.07)})) - 0.07 * noise(p * 5.0))`;
+}).reduce((a, b) => `${a}, max(${b}`)}, 0.0${")".repeat(boxes.length)})`;
 
 /** The light that lies on things and hangs in the air: flat shapes laid over
  *  what is there. `cards`: { pts, hex, most, shape }: "pool" (a torn round),

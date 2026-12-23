@@ -29,8 +29,9 @@ export default function Guide({ engineRef }) {
   const far = useRef(null);
   // (The story's card says what there is to do; without it, who to find.)
   const task = state.story.on ? state.task : null;
-  const stop = stopOf(task ? task.stop : state.goal);
-  const up = Boolean(stop || task) && state.roam !== "off" && state.guided;
+  const stop = stopOf(state.story.on ? task?.stop : state.goal);
+  // (In a room, only what is to be done in it.)
+  const up = Boolean(stop || task) && !(state.room && !task) && state.roam !== "off" && state.guided;
 
   useEffect(() => {
     if (!up) return undefined;
@@ -42,7 +43,7 @@ export default function Guide({ engineRef }) {
       const e = engineRef.current;
       const shown = lead.shown && lead.at && e;
       strip.current?.classList.toggle("is-shown", Boolean(shown || task));
-      way.current?.parentElement.classList.toggle("is-still", !shown);
+      way.current?.parentElement.classList.toggle("is-still", !shown || Boolean(bd.room));
       mark.current?.classList.toggle("is-shown", Boolean(shown));
       if (!shown) return;
       const camera = e.parts.camera;
@@ -115,7 +116,7 @@ export default function Guide({ engineRef }) {
         <span className="bd-tag-body">
           {/* (In a grab the mark is over a tap, and whoever's it is.) */}
           <Face id={grab ? gig.by : undefined} stop={stop?.id ?? null} size={38} />
-          <span className="bd-tag-far" ref={far} />
+          {!state.room && <span className="bd-tag-far" ref={far} />}
         </span>
         <svg className="bd-tag-point" viewBox="0 0 20 20">
           <path d="M10 0L19 16L10 12L1 16Z" />

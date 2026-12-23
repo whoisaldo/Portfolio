@@ -84,6 +84,10 @@ export function createAudio() {
   const city = ac.createGain();
   city.gain.value = 1;
   city.connect(murmur);
+  // Music that is played somewhere in it (roam/room-sounds.js): off with the
+  // radio, which is all M is.
+  const band = ac.createGain();
+  band.connect(murmur);
 
   let buffer = null;
   let backwards = null;
@@ -98,6 +102,7 @@ export function createAudio() {
   // city keeps its sounds.
   let radio = true;
   let layerGain = 1;
+  let behind = 1; // how much of the song is left where the player is
 
   const level = () => (muted ? 0 : getVolume() * 1.6);
 
@@ -117,6 +122,7 @@ export function createAudio() {
     context: ac,
     /** The bus the city's sounds connect to. */
     city,
+    band,
     /** The bus past the murmur, and the murmur: `on`, over how long. */
     over: master,
     setMurmur(on, seconds) {
@@ -189,12 +195,18 @@ export function createAudio() {
       const tone = layer === "audio" ? 650 : layer === "thermal" ? 5200 : 20000;
       layerGain = layer === "audio" ? 0.55 : 1;
       musicTone.frequency.setTargetAtTime(tone, now, 0.12);
-      music.gain.setTargetAtTime(radio ? layerGain : 0, now, 0.12);
+      music.gain.setTargetAtTime(radio ? layerGain * behind : 0, now, 0.12);
       city.gain.setTargetAtTime(layer === "audio" ? 1.8 : 1, now, 0.12);
     },
     setRadio(on) {
       radio = on;
-      music.gain.setTargetAtTime(on ? layerGain : 0, ac.currentTime, 0.15);
+      music.gain.setTargetAtTime(on ? layerGain * behind : 0, ac.currentTime, 0.15);
+      band.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.15);
+    },
+    /** The song, quieter behind a door (0 to 1). */
+    setBehind(k) {
+      behind = k;
+      music.gain.setTargetAtTime(radio ? layerGain * k : 0, ac.currentTime, 0.3);
     },
     setMuted(m) {
       muted = m;
@@ -210,6 +222,7 @@ export function createAudio() {
         musicTone.disconnect();
         music.disconnect();
         city.disconnect();
+        band.disconnect();
       }, 300);
     },
   };

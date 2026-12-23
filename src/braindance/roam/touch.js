@@ -4,8 +4,8 @@
 // own, and nothing about it stops anybody walking.
 //
 // The machines, carts and benches are the city's own props (crowd.js, things);
-// the stalls are Kabuki Market's. E is the story's first, then a gig's, and
-// only then this (roam.js, key; Touch.jsx).
+// the stalls are Kabuki Market's. E is the story's first, then a door's, a
+// gig's, and only then this (roam.js, key; Touch.jsx).
 //
 // Also here: what is said near by. Whoever is behind a counter says a word over
 // it, and a fight has a few people round it who have something to say.
@@ -132,7 +132,7 @@ export function createTouch({ things, feet, picture, audio = null, random = Math
       if (seat && (stride.ahead || stride.side)) seat = null;
     },
     /** After the walker has given the lens its `pose`. */
-    frame(dt, pose, { fight = null } = {}) {
+    frame(dt, pose, { fight = null, inside = false } = {}) {
       since += dt;
       if (bd.heard && since > SAID) set({ heard: null });
       if (fight) {
@@ -140,7 +140,7 @@ export function createTouch({ things, feet, picture, audio = null, random = Math
         if (has || seat) stop();
         offer(null);
         next -= dt;
-        if (next <= 0) {
+        if (next <= 0 && !inside) {
           say("fight");
           next = 4 + 3 * random();
         }
@@ -164,6 +164,8 @@ export function createTouch({ things, feet, picture, audio = null, random = Math
           held.show(null);
         }
       }
+      // (Taken somewhere else by the story, or through a door.)
+      if (seat && Math.hypot(feet().w.x - seat.s.x, feet().w.z - seat.s.z) > 3) seat = null;
       if (seat) {
         seat.down += (1 - seat.down) * (1 - Math.exp(-dt * 7));
         const { s, down } = seat;
@@ -184,7 +186,7 @@ export function createTouch({ things, feet, picture, audio = null, random = Math
         known = list;
         reach = reachOf(spotsOf(list ?? []));
       }
-      near = has || seat || bd.use || bd.gig ? null : reach(feet().w);
+      near = has || seat || bd.use || bd.near || bd.gig ? null : reach(feet().w);
       offer(near ? near.what : null);
     },
     dispose() {

@@ -14,29 +14,34 @@ import { TICKET } from "./ticket.js";
 import { CAST, comesTo, stopOf } from "./people.js";
 import { gigOf } from "./jobs.js";
 import { CUTS } from "./rooftop.js";
+import { PLANS, inRoom } from "../../world/inside/plans.js";
 
 const CARD = 4.2; // seconds a chapter's name is up
 const DARK = 0.9; // seconds of black before anything is said in it
 const WON = 4.6; // seconds a won gig's result is left up
 // (The step of the second chapter after which it is in him.)
 const BUILT = CHAPTERS[1].steps.findIndex((s) => s.do === "boost");
+// (And the one of the third after which Lucy rides along.)
+const KNOWN = CHAPTERS[2].steps.findIndex((s) => s.do === "leave");
 const NAMES = { ...VOICES, ...Object.fromEntries(CAST.map((c) => [c.id, c.name])), smasher: "Adam Smasher" };
 export const nameOf = (who) => NAMES[who] ?? who;
 
-/** The set-ups a talk at a stop is seen by, one for each line: whoever says
- *  it, if there is a picture of them there; or everybody. */
-export function setups(stop, lines) {
-  const shots = stop === "roof"
+/** The set-ups a talk at a stop, or in a `room`, is seen by, one for each line:
+ *  whoever says it, if there is a picture of them there; or everybody. */
+export function setups(stop, lines, room = null) {
+  const shots = room
+    ? PLANS[room].shots.map((s) => ({ ...s, at: inRoom(room, s.at), to: inRoom(room, s.to) }))
+    : stop === "roof"
     ? CUTS.slice(0, 3).map((c, i) => ({ ...c, who: [null, "pair", "along"][i] }))
     : stopOf(stop).shots;
   const wide = shots.findLast((s) => s.who === null) ?? shots[0];
   return lines.map(([who], i) => {
-    const s = stop === "roof" ? shots[i === 0 ? 0 : i === lines.length - 1 && i > 1 ? 2 : 1] : shots.find((q) => q.who === who) ?? wide;
+    const s = !room && stop === "roof" ? shots[i === 0 ? 0 : i === lines.length - 1 && i > 1 ? 2 : 1] : shots.find((q) => q.who === who) ?? wide;
     const [ax, , az] = s.at;
     const [bx, , bz] = s.to;
     const far = Math.hypot(bx - ax, bz - az) || 1;
     const by = Math.min(0.3, far * 0.07);
-    return { name: `${stop}-${i}`, at: s.at, to: s.to, fov: s.fov, over: 7, go: s.go ?? [((bx - ax) / far) * by, 0.01, ((bz - az) / far) * by] };
+    return { name: `${room ?? stop}-${i}`, at: s.at, to: s.to, fov: s.fov, over: 7, go: s.go ?? [((bx - ax) / far) * by, 0.01, ((bz - az) / far) * by] };
   });
 }
 
@@ -53,14 +58,22 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
   let detour = null; // a stop the player asked to be led to meanwhile
   let card = 0;
   let busy = false; // a gig was on a frame ago
+  let room = null; // the one the player was in a frame ago
   const heard = [];
-  const off = [on("gig", (e) => heard.push(["gig", e])), on("brawl", (e) => heard.push(["brawl", e]))];
+  const off = [on("gig", (e) => heard.push(["gig", e])), on("touch", (e) => heard.push(["touch", e])), on("brawl", (e) => heard.push(["brawl", e]))];
 
   const save = (patch) => keep({ story: { ...bd.story, ...patch } });
   const chapter = () => CHAPTERS[bd.story.chapter] ?? null;
   const said = (row, call) => set({ said: row && { who: row[0], name: nameOf(row[0]), text: row[1], call: Boolean(call), n: line } });
   /** Where a step is: a stop, or a place of its own. */
   const placeOf = (s) => {
+    if (s.room) {
+      const { door, exit, uses, at: [, floor] } = PLANS[s.room];
+      if (s.do === "enter") return { stop: stopOf(door.stop), at: door.at, high: 3.4, own: true };
+      if (s.do === "fight" || s.do === "lift") return { stop: null, at: [PLANS[s.room].at[0], PLANS[s.room].at[2]], high: floor + 1.7, own: true };
+      const at = inRoom(s.room, s.do === "touch" ? uses.find((u) => u.id === s.use).at : [exit.at[0], 1.7, exit.at[1]]);
+      return { stop: null, at: [at[0], at[2]], high: at[1] + (s.do === "touch" ? 0.3 : 0.2) + floor, own: true };
+    }
     const to = s.to ?? s.stop;
     if (typeof to === "string") return { stop: stopOf(to), at: s.at ?? stopOf(to).at, high: stopOf(to).high };
     return { stop: null, near: 14, high: 4, ...(to ?? { at: s.at }) };
@@ -68,13 +81,14 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
   const task = (s) => {
     if (!s?.goal) return set({ task: null });
     const p = s.do === "gig" ? { stop: stopOf(gigOf(s.id).stop) } : placeOf(s);
-    set({ task: { goal: s.goal, stop: p.stop?.id ?? null, face: s.face ?? null, key: `${bd.story.chapter}-${bd.story.step}` } });
+    set({ task: { goal: s.do === "lift" ? `${s.goal}: ${held} of ${s.count}` : s.goal, stop: p.stop?.id ?? null, face: s.face ?? null, key: `${bd.story.chapter}-${bd.story.step}`, hint: s.do === "lift" ? PLANS[s.room].hint : null } });
   };
   const lead = () => {
     if (!step || detour) return;
-    const p = step.do === "gig" ? placeOf({ to: gigOf(step.id).stop }) : step.goal ? placeOf(step) : null;
+    // (Out of the room first, if it is not in here.)
+    const p = !step.goal && step.do !== "gig" ? null : room && step.room !== room ? placeOf({ do: "leave", room }) : step.do === "gig" ? placeOf({ to: gigOf(step.id).stop }) : step.goal && step.do !== "lift" ? placeOf(step) : null;
     if (!p?.at) return leads.none();
-    if (p.stop && !step.at) leads.choose(p.stop.id);
+    if (p.stop && !step.at && !p.own) leads.choose(p.stop.id);
     else leads.mark(p.at, p.high);
   };
   const begin = () => {
@@ -142,7 +156,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       if (!who.cut) {
         // (Not while the picture is somebody else's.)
         if (who.busy && !(step.stop === "roof" && who.up)) return false;
-        act.cut({ cuts: setups(step.stop, step.lines), least: 0, at() { return this.cuts[Math.min(line, this.cuts.length - 1)]; } }, step.stop);
+        act.cut({ cuts: setups(step.stop, step.lines, step.room), least: 0, at() { return this.cuts[Math.min(line, this.cuts.length - 1)]; } }, step.stop);
       }
       const over = speak(dt, step.lines);
       if (over) act.uncut();
@@ -222,6 +236,26 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       offer(near && !who.busy && who.pace < 6, [step.what]);
       return shut;
     },
+    // (Through its door; something in it taken hold of; and out again.)
+    enter: (dt, who) => who.room === step.room && !who.busy,
+    leave: (dt, who) => !who.room && !who.busy,
+    touch: (dt, who) => {
+      for (const [kind, e] of heard) if (kind === "touch" && e.room === step.room && e.id === step.use) shut = true;
+      heard.length = 0;
+      return shut && !who.busy;
+    },
+    lift: (dt, who) => {
+      for (const [kind, e] of heard) if (kind === "touch" && e.room === step.room && e.id.startsWith("chip")) {
+        held += 1;
+        chimes.play("gate");
+        task(step);
+      }
+      heard.length = 0;
+      if (held < step.count || who.busy) return false;
+      keep({ eddies: bd.eddies + step.pays });
+      chimes.play("won");
+      return true;
+    },
     boost: (dt, who) => {
       if (who.fast) held += dt;
       return held >= step.for;
@@ -270,11 +304,16 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     get offers() {
       return !bd.story.on || (bd.story.chapter > 3 && step?.do === "go");
     },
+    /** The room the step is in, and what of it it asks for ({ room, use }),
+     *  or null. */
+    get wants() {
+      return bd.story.on && step?.room ? { room: step.room, use: step.do === "lift" ? "chips" : step.use ?? null } : null;
+    },
     /** Whether David drives by himself: before he knows Lucy, and while she
      *  is Arasaka's. */
     get alone() {
       const { on: is, chapter: c, step: n } = bd.story;
-      return is && (c < 2 || (c === 2 && n < 4) || c === 8 || (c === 9 && n < 3));
+      return is && (c < 2 || (c === 2 && n <= KNOWN) || c === 8 || (c === 9 && n < 3));
     },
     /** Whether Adam Smasher may come. */
     get smasher() {
@@ -316,7 +355,8 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     detour(id) {
       if (!bd.story.on) return;
       detour = id;
-      set({ task: null });
+      const { title } = stopOf(id);
+      set({ task: { goal: title, stop: id, face: null, key: `to-${id}` } });
     },
     /** Come to somebody that was: back to it. */
     found(id) {
@@ -379,8 +419,21 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       if (!bd.story.on || !step || detour || dt <= 0) return;
       t += dt;
       // (A gig leads its own way, and hands it back.)
-      if (busy && !gigs.busy) lead();
+      const now = who.room ?? null;
+      if ((busy && !gigs.busy) || room !== now) {
+        room = now;
+        lead();
+      }
       busy = gigs.busy;
+      // (Gone out of a room there was more to do in, or here again from
+      // another day: in at its door first.)
+      if (step.room && now !== step.room && !["enter", "leave"].includes(step.do) && !who.busy) {
+        const back = chapter().steps.findLastIndex((s, i) => i < bd.story.step && s.do === "enter" && s.room === step.room);
+        if (step.do === "talk") act.uncut();
+        save({ step: back });
+        begin();
+        return;
+      }
       if (STEPS[step.do](dt, who)) next();
     },
     dispose() {

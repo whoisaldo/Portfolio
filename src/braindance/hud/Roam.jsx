@@ -184,12 +184,13 @@ export default function Roam({ engineRef }) {
             {driving && (state.capri ? <Keys keys={["V"]} what={ROAM.capri} /> : <Keys keys={["B"]} what={ROAM.fight} />)}
           </>
         )}
-        {state.prompt && <Keys keys={[state.pad ? "B" : "F"]} what={{ in: ROAM.getIn, far: ROAM.getInFar, stop: ROAM.stopping, none: ROAM.noRoom }[state.prompt] ?? ROAM.getOut} />}
+        {state.room && <Keys keys={[state.pad ? "X" : "E"]} what={ROAM.hold} />}
+        {state.prompt && !state.room && <Keys keys={[state.pad ? "B" : "F"]} what={{ in: ROAM.getIn, far: ROAM.getInFar, stop: ROAM.stopping, none: ROAM.noRoom }[state.prompt] ?? ROAM.getOut} />}
         {/* (At the wheel the bar is one row: R is in the ? panel.) */}
-        {(!driving || state.pad) && <Keys keys={[state.pad ? "Y" : "R"]} what={ROAM.reset} />}
-        {!state.pad && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
+        {(!driving || state.pad) && !state.room && <Keys keys={[state.pad ? "Y" : "R"]} what={ROAM.reset} />}
+        {!state.pad && !state.room && <Keys keys={["L"]} what={ROAM.light[nextLight(state.light)]} />}
         {driving && <Keys keys={[state.pad ? "↑" : "C"]} what={ROAM.camera} />}
-        <Keys keys={[state.pad ? "↓" : "T"]} what={ROAM.roof} />
+        {!state.room && <Keys keys={[state.pad ? "↓" : "T"]} what={ROAM.roof} />}
         {!driving && !state.pad && <span className="bd-roam-key bd-dim">{state.locked ? ROAM.unlock : ROAM.look}</span>}
       </div>
       )}

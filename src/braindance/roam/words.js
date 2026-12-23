@@ -22,6 +22,8 @@ export const ROAM = {
   getInFar: "Get in, from beside the car",
   reset: "Back onto the road",
   camera: "Camera",
+  // In a room (rooms.js).
+  hold: "Take hold of what you look at",
   // V: Capri, who comes along (capri.js).
   capri: "Capri",
   // T: David and Lucy's roof, and back down from it.

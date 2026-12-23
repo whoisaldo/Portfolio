@@ -206,6 +206,8 @@ const FRAG = /* glsl */ `
   uniform float uInk;
   uniform float uNear;
   uniform float uHit; // 1 all lit, 2 white, 3 ink
+  uniform vec3 uAir[2]; // what the light round them does to a colour in it, and out of it
+  uniform vec3 uUnder; // and what comes up off the floor
   varying vec3 vN;
   varying float vKind;
   varying float vZ;
@@ -215,12 +217,30 @@ const FRAG = /* glsl */ `
     if (uInk <= 0.0) {
       int k = int(vKind + 0.5);
       float lit = step(0.05, dot(normalize(vN), normalize(vec3(-0.45, 0.75, 0.4))));
-      col = mix(uShade[k], uLit[k], max(lit, step(0.5, uHit)));
+      lit = max(lit, step(0.5, uHit));
+      col = mix(uShade[k], uLit[k], lit);
+      if (k != ${K.MARK}) col = max(col * mix(uAir[1], uAir[0], lit), uUnder * step(0.2, dot(normalize(vN), normalize(vec3(0.5, -0.75, 0.3)))));
       if (uHit > 2.5) col = uLine;
       else if (uHit > 1.5) col = vec3(1.0);
     } else if (uHit > 2.5) col = vec3(1.0);
     gl_FragColor = vec4(col, 1.0);
   }`;
+
+// The street's light is in their colours already. The Totentanz (its rooms.js
+// name) is red, and lit from under the floor.
+const STREET = { air: ["#ffffff", "#ffffff"], under: "#000000" };
+const LIGHTS = { totentanz: { air: ["#ff9c8c", "#d0404c"], under: "#b00e18" } };
+const air = { value: STREET.air.map((c) => new THREE.Color(c)) };
+const under = { value: new THREE.Color(STREET.under) };
+let litAs = null;
+/** The light of the room they are in (its id), or the street's. */
+export function lightOf(room) {
+  const is = LIGHTS[room] ?? STREET;
+  if (is === litAs) return;
+  litAs = is;
+  is.air.forEach((c, i) => air.value[i].set(c));
+  under.value.set(is.under);
+}
 
 export function painted(geometry, colours, picture, { near = false, order = 3, ink = 2.4 } = {}) {
   const parts = NAMES.map(() => new THREE.Matrix4());
@@ -232,6 +252,8 @@ export function painted(geometry, colours, picture, { near = false, order = 3, i
     uLine: { value: new THREE.Color(INK) },
     uNear: { value: near ? 1 : 0 },
     uHit: { value: 0 },
+    uAir: air,
+    uUnder: under,
   };
   const make = (line) => {
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ name: line ? "brawl_line" : "brawl", uniforms: { ...both, uInk: { value: line ? ink : 0 } }, vertexShader: VERT, fragmentShader: FRAG, blending: THREE.NoBlending, side: line ? THREE.BackSide : THREE.FrontSide }));

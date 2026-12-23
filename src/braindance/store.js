@@ -129,6 +129,10 @@ export const bd = {
   card: null,
   dark: false,
   finale: false,
+  // The room the player is in ({ id, title }), or null, and what E would do
+  // there or at a door ({ what }) (roam/rooms.js).
+  room: null,
+  near: null,
   // Whose name is across the picture just now: { name, line }, or null.
   cast: null,
   // The guide's own figures, written every frame without a render: how far is
@@ -236,6 +240,8 @@ export function resetBd() {
     card: null,
     dark: false,
     finale: false,
+    room: null,
+    near: null,
   });
   notify();
 }
