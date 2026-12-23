@@ -270,7 +270,7 @@ export function createEnd(scene, shared, { at, reduced = false }) {
       dorio.group.position.set(...here([PYRE.at[0] + 0.1, PYRE.high + 0.16, PYRE.at[1] + 0.5], far));
       dorio.group.rotation.set(-Math.PI / 2 + 0.05, 1.42, 0.42);
       dorio.group.translateY(-0.95);
-      lightBy(maine, there ? NOON : wants === "lost" ? LOST : DARK);
+      lightBy(maine, there ? NOON : wants === "lost" || wants === "alone" ? LOST : DARK);
       lightBy(dorio, there ? NOON : DARK);
       for (const p of [maine, dorio]) p.update(seen && !(last && p === dorio));
       const cut = wants === "sees" || wants === "lost";

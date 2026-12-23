@@ -105,7 +105,8 @@ export function createRooftop({ reduced = false } = {}) {
       const flat = Math.hypot(dx, dz);
       const far = Math.hypot(flat, dy);
       const yaw = Math.atan2(dx, dz) - look.yaw;
-      const pitch = clamp(Math.atan2(dy, flat) + look.pitch, -0.5, 0.9);
+      const own = Math.atan2(dy, flat);
+      const pitch = clamp(own + look.pitch, Math.min(-0.5, own), Math.max(0.9, own));
       pose.position.set(x, y, z);
       pose.target.set(x + Math.sin(yaw) * Math.cos(pitch) * far, y + Math.sin(pitch) * far, z + Math.cos(yaw) * Math.cos(pitch) * far);
       pose.fov = is ? Math.min(cut.fov, (2 * Math.atan(TIGHT * (1 - 0.06 * gone) / far) * 180) / Math.PI) : cut.fov;

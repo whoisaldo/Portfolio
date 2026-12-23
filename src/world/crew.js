@@ -20,7 +20,7 @@ import { OFFICERS } from "./ncpd-places.js";
 import { NCPD_GLSL } from "./ncpd-letters.js";
 import { MAELSTROM_FACES } from "./maelstrom-paint.js";
 import { maelstromModel } from "./maelstrom-model.js";
-import { ALL, HEADS, JOINTS, KINDS, MAELSTROM, PARTS, POLICE, RIDE, TOWER, WHO, crewModel, dModel, faradayModel, policeModel } from "./crew-model.js";
+import { ALL, HEADS, JOINTS, KINDS, MAELSTROM, PARTS, POLICE, RIDE, TOWER, WHO, crewModel, dModel, faradayModel, pistolModel, policeModel } from "./crew-model.js";
 
 const FAR = 130;
 const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
@@ -648,6 +648,11 @@ export const createCrew = (scene, shared, { reduced = false } = {}) => figures(s
 /** Some of the crew, somewhere else: `who`, at a `spot`, by its own light. */
 export const createSome = (scene, shared, { name, who, spot, stands, key, sign, neon, room, poseOf = crewAt, thumb = true, reduced = false }) => figures(scene, shared, {
   name, who, geometry: crewModel(who, { thumb }), spot, stands, poseOf, key, sign, neon, room, reduced,
+});
+
+/** Rebecca's pistol, where she is not. */
+export const createPistol = (scene, shared, { name, spot, key, sign, neon, room }) => figures(scene, shared, {
+  name, who: ["rebecca"], geometry: pistolModel(), spot, stands: { rebecca: [0, 0, 0] }, poseOf: () => crewAt(0), key, sign, neon, room, reduced: true,
 });
 
 /** Faraday, without his car, in a room (`turns` over his own bearing). */

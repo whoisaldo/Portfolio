@@ -9,6 +9,8 @@ export const DESK = { x0: -3.6, x1: -0.4, z: 2.62 };
 /** The low table, and the wreath on it. */
 export const TABLE = [0.35, 0.15];
 export const KITCHEN = { x: 3.55, z0: -3.2, z1: -0.7 };
+/** Maine, at the side of the bed. */
+export const MAINE_THERE = { at: [-1.35, 0, -0.62], faces: -Math.PI / 2 + 0.1 };
 export const LUCY_THERE = { at: [-0.75, 0, -2.12], faces: 0.45 };
 /** The slats in the roof the light comes down through: along z, by their x. */
 export const SLATS = [-1.9, -1.3, -0.7, -0.1, 0.5, 1.1, 1.7];

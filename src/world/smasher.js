@@ -488,6 +488,7 @@ export function createSmasher(scene, shared, { reduced = false, waits = false, r
   let since = waits ? null : 60; // seconds since he stepped off
   let before = null;
   let court = false;
+  let away = false;
   let [yaw, nod, aim] = [0, 0, 0];
   const mark = new THREE.Vector3(0, 1.6, 6);
   const back = new THREE.Matrix4();
@@ -517,7 +518,11 @@ export function createSmasher(scene, shared, { reduced = false, waits = false, r
     get ready() {
       return court;
     },
-    /** He comes, in `lead` seconds. Once. */
+    /** Not to be seen, whether he is there or not (inside/court.js has him). */
+    set away(is) {
+      away = is;
+    },
+    /** He comes, in `lead` seconds (under nothing: he already has). Once. */
     arrive(lead = 0) {
       if (since === null) since = reduced ? 60 : -lead;
     },
@@ -529,7 +534,7 @@ export function createSmasher(scene, shared, { reduced = false, waits = false, r
       const dt = before === null ? 0 : clamp(clock - before, 0, 0.1);
       before = clock;
       if (since !== null) since += dt;
-      group.visible = court && since !== null && since >= 0 && eye.distanceTo(feet) < FAR;
+      group.visible = court && !away && since !== null && since >= 0 && eye.distanceTo(feet) < FAR;
       if (!group.visible) return;
       // Whoever is looking at him, in his own frame.
       mark.copy(eye).applyMatrix4(back.copy(body.matrixWorld).invert());

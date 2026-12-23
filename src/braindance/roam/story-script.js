@@ -23,10 +23,14 @@
 //   shop   the workshop's counter, opened
 //   light  night, day or dusk
 //   black  a black picture and what is said over it; `to`: where one is after,
-//          `sound`: what is heard as it goes black (chimes.js)
+//          `sound`: what is heard as it goes black (chimes.js); `seen`: what is
+//          to be seen of it, if anything: a `room` or a `stop`, as it is when
+//          the story `wants` that of it, by whoever speaks or by its own `shots`
 //   pay    the ticket, bought
 //
 // What they say is ours, in their voices, and never a line of the show's.
+import { AFTER_C, BEFORE_C, TOWER_C } from "../../world/inside/court-places.js";
+import { place } from "../../world/inside/doc-places.js";
 import { MANY } from "../../world/inside/skeleton-places.js";
 import { MANY_T } from "../../world/inside/tower-places.js";
 
@@ -85,7 +89,7 @@ export const CHAPTERS = [
         ["teacher", "Close your eyes. Breathe in. And out. And out. And out. And out."],
         ["katsuo", "What is that? Get it off me. Get it OFF!"],
         ["teacher", "And out. And out. And out."]), use: "crash" },
-      { ...black(["academy", "Unlicensed software. A class is down. The damage is on his account, Mrs. Martinez."], ["gloria", "I will find the money. My son stays in this school."]), to: "academy" },
+      { ...black(["academy", "Unlicensed software. A class is down. The damage is on his account, Mrs. Martinez."], ["gloria", "I will find the money. My son stays in this school."]), to: "academy", seen: { room: "flat" } },
       say(["david", "Mom, I can quit. It's fine."], ["gloria", "Get in the car, David."]),
       light("dusk"),
       go({ at: [1.85, -250], high: 3, near: 16 }, "Ride home with Gloria", { beside: "gloria", ...over(
@@ -102,14 +106,16 @@ export const CHAPTERS = [
         ["trauma", "No policy. And no policy. Neither of these is a client."],
         ["david", "She drives an ambulance! She's one of you!"],
         ["trauma", "Leave them for the city. We are done here."]), use: "trauma" },
-      { ...black(["david", "Mom?"], ["david", "The clinic called at four in the morning. It was a recording."]), to: "h4" },
+      { ...black(["david", "Mom?"], ["david", "The clinic called at four in the morning. It was a recording."]), to: "h4", seen: { room: "flat" } },
       light("night"),
       enter("flat", "Go home"),
       touch("flat", "sofa", "Sit down"),
       say(["david", "It's so quiet in here."]),
       touch("flat", "bag", "Go through Gloria's things"),
       say(["david", "A spine. Military. Where did you get this, Mom?"]),
-      { ...black(["david", "The rent. The school. The hospital that did not save her."], ["david", "Everybody sent a bill. Nobody came."]), to: "academy" },
+      { ...black(["david", "The rent. The school. The hospital that did not save her."], ["david", "Everybody sent a bill. Nobody came."]), to: "academy", seen: { room: "flat", shots: [
+        { at: [2.0, 1.45, 1.1], to: [2.0, 1.4, 3.15], fov: 40 },
+        { at: [1.9, 1.65, 1.9], to: [-2.2, 0.95, -0.7], fov: 46 }] } },
       light("day"),
       say(["katsuo", "I heard about your mother. Arasaka sends its regrets."]),
       { do: "fight", who: "katsuo", count: 1, stop: "academy", goal: "Shut Katsuo up", lose: true },
@@ -124,7 +130,7 @@ export const CHAPTERS = [
         ["doc", "It eats people. When it's done with you, I take it back out. Deal?"],
         ["david", "Deal."]),
       press("doc", "Lie down in the chair", "Lie down"),
-      black(["doc", "Bite on this. It is going to hurt one of us."]),
+      { ...black(["doc", "Bite on this. It is going to hurt one of us."]), seen: { stop: "doc", shots: [{ at: place([-0.98, 1.2, -3.42]), to: place([0.12, 1.62, -2.84]), fov: 44 }] } },
     ],
   },
   {
@@ -133,7 +139,7 @@ export const CHAPTERS = [
       say(["doc", "Look at you. Still breathing. Go on. Try it."]),
       { do: "boost", for: 3, goal: "Hold Shift at the wheel" },
       say(["david", "Everything stopped. Everything but me."]),
-      { ...black(["david", "School starts at eight. I have not slept. I have never been so awake."]), to: "academy" },
+      { ...black(["david", "School starts at eight. I have not slept. I have never been so awake."]), to: "academy", seen: { room: "flat" } },
       light("day"),
       enter("class", "Katsuo is in class. Go in"),
       within("class",
@@ -158,7 +164,10 @@ export const CHAPTERS = [
         ["lucy", "Five. Not bad for a schoolboy."],
         ["david", "They never even looked at us."],
         ["lucy", "Your nose is bleeding. Hey. Look at me. Hey!"]),
-      { ...black(["lucy", "Do not die on my train."], ["doc", "Too long and too fast. One of these when it hums. Two when it screams."], ["lucy", "Can you walk? Good. I know somewhere with a view."]), to: "roof" },
+      { ...black(["lucy", "Do not die on my train."], ["doc", "Too long and too fast. One of these when it hums. Two when it screams."], ["lucy", "Can you walk? Good. I know somewhere with a view."]), to: "roof", seen: { room: "ncart", shots: [
+        { at: [0.2, 0.4, -5.75], to: [0.42, 1.5, -6.72], fov: 46 },
+        { at: [0.0, 0.5, -4.6], to: [0.05, 2.6, -2.2], fov: 62 },
+        { at: [0.3, 0.75, -6.0], to: [0.42, 1.5, -6.72], fov: 34 }] } },
       enter("lucy", "Go up to Lucy's"),
       within("lucy",
         ["lucy", "This is me. Nobody comes here."],
@@ -180,7 +189,7 @@ export const CHAPTERS = [
         ["david", "Then go. For real."],
         ["lucy", "One way is fifty thousand. I count it every night."],
         ["david", "I could help you count."]), use: "sit" },
-      { ...black(["maine", "Wake up, kid."], ["maine", "You have something of mine in your back."]), to: "crew" },
+      { ...black(["maine", "Wake up, kid."], ["maine", "You have something of mine in your back."]), to: "crew", seen: { room: "lucy", wants: "maine" } },
     ],
   },
   {
@@ -229,7 +238,7 @@ export const CHAPTERS = [
       enter("totentanz", "Go in after it"),
       { do: "fight", who: "maelstrom", count: 4, room: "totentanz", goal: "Get it back from Maelstrom" },
       leave("totentanz", "Get out of there"),
-      black(["pilar", "Drinks! All night! On Maine!"], ["maine", "They are not on Maine."]),
+      { ...black(["pilar", "Drinks! All night! On Maine!"], ["maine", "They are not on Maine."]), seen: { room: "afterlife" } },
       { ...enter("yard", "Walk with them"), auto: true },
       { ...within("yard",
         ["rebecca", "And then he fell over his own arm! His own ARM!"],
@@ -246,7 +255,7 @@ export const CHAPTERS = [
         ["maine", "Kid. It's done. He's done. Let go of him."],
         ["rebecca", "He was only talking to him. He's always only talking."],
         ["maine", "We bury him, and we work. That's all there is."]), use: "after" },
-      { ...black(["kiwi", "I'll tell the police something. Go home. All of you."]), to: "roof" },
+      { ...black(["kiwi", "I'll tell the police something. Go home. All of you."]), to: "roof", seen: { room: "yard", wants: "after" } },
       go("roof", "Lucy went up on her roof", { up: true }),
       talk("roof",
         ["lucy", "It was not a trick. The Moon. Everything else was."],
@@ -267,7 +276,7 @@ export const CHAPTERS = [
       go({ at: [120, -262], high: 4, near: 16 }, "JK wants to meet a fan", holo(
         ["jimmy", "You noticed the edit! Nobody notices the edit!"],
         ["jimmy", "Come alone. I want your face when you see the new one."])),
-      { ...black(["jimmy", "You came alone! Good. Sit. No, that one. It tilts."], ["david", "What's that in your ha..."]), sound: "shock" },
+      { ...black(["jimmy", "You came alone! Good. Sit. No, that one. It tilts."], ["david", "What's that in your ha..."]), sound: "shock", seen: { room: "studio", wants: "comes" } },
       { ...enter("studio", "Wake up"), auto: true },
       { ...within("studio",
         ["jimmy", "There he is! Sit still. The straps are only so that you sit still."],
@@ -295,7 +304,9 @@ export const CHAPTERS = [
         ["jimmy", "That spine is going to eat you, boy. They all think they are the special one."],
         ["jimmy", "I have them all on tape."]), use: "talks", sound: "power" },
       touch("studio", "tape", "Something on his shelf has your name on it"),
-      black(["lucy", "Footsteps. Behind the shelves, all of you."], ["jimmy", "Places, everybody! This one we keep."]),
+      { ...black(["lucy", "Footsteps. Behind the shelves, all of you."], ["jimmy", "Places, everybody! This one we keep."]), seen: { room: "studio", wants: "talks", shots: [
+        { at: [5.0, 1.45, 1.6], to: [3.6, 1.5, 1.0], fov: 34 },
+        { at: [5.3, 1.3, 2.0], to: [5.68, 1.78, -0.3], fov: 50 }] } },
       { ...within("studio",
         ["tanaka", "Kurosaki. You said that it was finished."],
         ["jimmy", "It is! My best! And the star of it is standing right behind you."],
@@ -308,7 +319,9 @@ export const CHAPTERS = [
         ["jimmy", "Don't... cut. Keep... rolling."],
         ["david", "He's smiling. Why is he smiling at me?"],
         ["maine", "His Trauma Team is three minutes out, and it isn't coming for us. Grab the suit. Move!"]), use: "dies" },
-      { ...black(["david", "It wasn't even meant for him."], ["david", "Thirty-two of us on his shelf, and he got the last shot after all."]), to: "kabuki" },
+      { ...black(["david", "It wasn't even meant for him."], ["david", "Thirty-two of us on his shelf, and he got the last shot after all."]), to: "kabuki", seen: { room: "studio", wants: "dies", shots: [
+        { at: [2.75, 1.5, 1.85], to: [4.15, 1.56, 2.35], fov: 32 },
+        { at: [-3.25, 1.5, -1.05], to: [-6.4, 1.62, -1.2], fov: 44 }] } },
       call(["maine", "We have Tanaka. Get back here, both of you."]),
     ],
   },
@@ -326,7 +339,7 @@ export const CHAPTERS = [
       go({ at: [300, 1], high: 4, near: 18 }, "Go back for Maine and Dorio", holo(
         ["dorio", "Maine, look at me. Look at ME. Baby. Put it down."],
         ["dorio", "Hold still. One more of these and you'll know me."])),
-      { ...black(["maine", "Dorio?"], ["maine", "Dorio. Get up."]), sound: "shots" },
+      { ...black(["maine", "Dorio?"], ["maine", "Dorio. Get up."]), sound: "shots", seen: { room: "end", wants: "alone" } },
       { ...enter("end", "Find them"), auto: true },
       touch("end", "maine", "Get to Maine"),
       { ...within("end",
@@ -401,7 +414,7 @@ export const CHAPTERS = [
         ["david", "Don't tell Lucy."],
         ["rebecca", "I won't. If you tell me when it gets bad. Not after. When."],
         ["david", "It's only one more job, Rebecca."]),
-      { ...black(["falco", "One truck. Six escorts. Nobody rides like that for scrap."], ["rebecca", "Then let's see what's in it!"]), sound: "shots" },
+      { ...black(["falco", "One truck. Six escorts. Nobody rides like that for scrap."], ["rebecca", "Then let's see what's in it!"]), sound: "shots", seen: { room: "truck", wants: "found" } },
       { ...enter("truck", "See what they were guarding"), auto: true },
       { ...within("truck",
         ["kiwi", "No lock. No driver. It was open before I touched it."],
@@ -414,7 +427,7 @@ export const CHAPTERS = [
         ["david", "Lucy? Where are you? How do you know what's in here?"],
         ["lucy", "Trust me. Put it on, David."]), use: "call", sound: "ring" },
       touch("truck", "wear", "Put the Cyberskeleton on"),
-      { ...black(["david", "It's cold. It's so heavy."], ["david", "And I can hear everything."]), sound: "needles" },
+      { ...black(["david", "It's cold. It's so heavy."], ["david", "And I can hear everything."]), sound: "needles", seen: { room: "truck", wants: "worn", use: "worn" } },
       { ...enter("badlands", "Get up"), auto: true },
       { ...within("badlands",
         ["militech", "Hold it there! What is that? What IS that?"],
@@ -431,7 +444,7 @@ export const CHAPTERS = [
         ["david", "Re... Rebecca."],
         ["rebecca", "Again."]), use: "after" },
       call(["faraday", "Splendid numbers, Mister Martinez. Miss Kushinada did not call you. I did, with her voice."], ["faraday", "She is on her way up Arasaka Tower. Kiwi sends her regrets."], ["david", "I'm coming for her."]),
-      { ...black(["falco", "It folds. Some. I'll have it in the back, right behind you."], ["rebecca", "And I'm coming. Don't say no."], ["david", "No."], ["rebecca", "I said don't!"]), to: "kangtao" },
+      { ...black(["falco", "It folds. Some. I'll have it in the back, right behind you."], ["rebecca", "And I'm coming. Don't say no."], ["david", "No."], ["rebecca", "I said don't!"]), to: "kangtao", seen: { room: "badlands", wants: "after" } },
       go({ at: [1.85, -430], high: 5, near: 18 }, "Arasaka's court", holo(
         ["david", "I can hear all of them. Every window."],
         ["rebecca", "Then listen to me. Only me. Left. Right. Breathe."])),
@@ -442,7 +455,7 @@ export const CHAPTERS = [
   {
     id: "moon", title: "My Moon My Man", line: "Get her out",
     steps: [
-      { ...black(["falco", "She's at the top. A hundred and twenty-four floors, and the lift is theirs."], ["david", "I'm not taking the lift."]), sound: "glass" },
+      { ...black(["falco", "She's at the top. A hundred and twenty-four floors, and the lift is theirs."], ["david", "I'm not taking the lift."]), sound: "glass", seen: { stop: "court", shots: TOWER_C } },
       { ...enter("tower", "Get to Lucy"), auto: true },
       { do: "crush", room: "tower", count: MANY_T, goal: "Get through to Lucy", past: [1, 5], ...over(
         ["lucy", "David! Behind the pillars! Both sides!"],
@@ -457,7 +470,7 @@ export const CHAPTERS = [
         ["faraday", "My leg! Shoot him! Why does nobody shoot him?"],
         ["smasher", "So that is who has my frame on. A boy. They built it for me, and I sent it back."],
         ["david", "Lucy. Hold on to me. Don't look down."]), use: "smasher", sound: "slam" },
-      { ...black(["lucy", "David, that's a WINDOW!"]), sound: "glass" },
+      { ...black(["lucy", "David, that's a WINDOW!"]), sound: "glass", seen: { room: "tower", wants: "smasher" } },
       { ...enter("fall", "Hold on"), auto: true },
       { ...within("fall",
         ["lucy", "David! We're falling! David, do something!"],
@@ -465,8 +478,8 @@ export const CHAPTERS = [
         ["lucy", "No. Come back. It's me. It's Lucy. Stay here with me."],
         ["david", "...Lucy. I only wanted to get you up there."],
         ["lucy", "I never needed the Moon, you idiot. I needed somebody to show it to."]), use: "fall" },
-      black(["falco", "He set it down like a cup of coffee. Get in! Both of you!"], ["rebecca", "I'm glad that you have her back. For you, I mean. Hey. What's that? Up there?"]),
-      { ...black(["lucy", "Becca? BECCA!"], ["falco", "Don't look. Get her in the car, David. Now."]), to: "court", sound: "boom" },
+      { ...black(["falco", "He set it down like a cup of coffee. Get in! Both of you!"], ["rebecca", "I'm glad that you have her back. For you, I mean."], ["rebecca", "Hey. What's that? Up there?"]), seen: { stop: "court", wants: "before", shots: BEFORE_C } },
+      { ...black(["lucy", "Becca? BECCA!"], ["falco", "Don't look. Get her in the car, David. Now."]), to: "court", sound: "boom", seen: { stop: "court", wants: "after", shots: AFTER_C } },
       go("court", "Adam Smasher is on the steps"),
       say(["smasher", "You broke my frame, boy. Now I break you."], ["lucy", "David! Don't stand there. Drive!"]),
       gig("smasher", "Get Lucy out alive"),
@@ -477,7 +490,9 @@ export const CHAPTERS = [
         ["lucy", "One ticket. You only bought one."],
         ["david", "It was always one. Go and see it for me."],
         ["lucy", "Sit with me. Just until it goes down."]),
-      black(["lucy", "Three days up. Nobody on board said very much."], ["lucy", "I had the window."]),
+      { ...black(["lucy", "Three days up. Nobody on board said very much."], ["lucy", "I had the window."]), seen: { room: "moon", shots: [
+        { at: [0, 3.2, 6], to: [-26, 17, -30], fov: 46 },
+        { at: [0, 3.2, 6], to: [-10, 16, -30], fov: 34 }] } },
       { ...enter("moon", "Walk to the edge"), auto: true },
       touch("moon", "him", "Walk to the edge"),
       { ...within("moon", ["lucy", "You were right. It is quiet."], ["lucy", "You should see this."]), use: "sit" },

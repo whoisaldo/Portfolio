@@ -9,6 +9,7 @@
 // somebody in it talks (`shots`). It is made the first time it is gone into,
 // behind the black of the door.
 import { bd, emit, set } from "../store.js";
+import { createCourt } from "../../world/inside/court.js";
 import { ROOMS } from "../../world/inside/index.js";
 import { createPlan } from "./plan.js";
 import { createRoomSounds } from "./room-sounds.js";
@@ -29,6 +30,9 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
   let saying = null; // what was just looked at says: { lines, n, t }
   let clear = false;
   let reached = null; // what was come to without a key
+  let showing = null; // one that is only looked into: { id, stop, wants, ready }
+  let drawn = null; // the one that was drawn last
+  let court = null; // who is before Arasaka's, once they are wanted
 
   const local = (room, [x, y, z]) => [room.at[0] + x, room.at[1] + y, room.at[2] + z];
   const moved = (room, b) => ({ min: local(room, b.min), max: local(room, b.max) });
@@ -39,6 +43,15 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
     }
     return made.get(id);
   };
+  /** Made, whoever is in it, and what the graphics card wants to know of it. */
+  const ready = async (id) => {
+    const piece = pieceOf(id);
+    while (!piece.make()) await new Promise((done) => setTimeout(done));
+    while (!act.him.make(id)) await new Promise((done) => setTimeout(done));
+    await Promise.all(meshesOf(id).map((m) => warm(parts, m)));
+    return piece;
+  };
+  const meshesOf = (id) => [...pieceOf(id).meshes, ...act.him.meshes];
   const prompt = (what) => {
     if ((bd.near?.what ?? null) === (what ?? null)) return;
     set({ near: what ? { what } : null });
@@ -81,14 +94,10 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
       const room = ROOMS[id];
       if (!room || going || now?.id === id) return false;
       through(async () => {
-        const piece = pieceOf(id);
-        while (!piece.make()) await new Promise((done) => setTimeout(done));
-        while (!act.him.make(id)) await new Promise((done) => setTimeout(done));
-        const meshes = [...piece.meshes, ...act.him.meshes];
-        await Promise.all(meshes.map((m) => warm(parts, m)));
+        const piece = await ready(id);
         now = room;
         plan = createPlan({ floors: room.floors.map((f) => ({ ...f, x0: f.x0 + room.at[0], x1: f.x1 + room.at[0], z0: f.z0 + room.at[2], z1: f.z1 + room.at[2] })), solids: room.solids.map((b) => moved(room, b)) });
-        world.inside(meshes);
+        world.inside(meshesOf(id));
         sounds.enter(id);
         piece.enter?.();
         reached = null;
@@ -115,6 +124,31 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
         emit("room", { id: room.id, state: "out" });
       });
       return true;
+    },
+    /** A look into a room from out of it (the story's): how the story `wants`
+     *  it; or at a `stop` in the city. */
+    async show({ room: id = null, stop = null, wants = null }) {
+      const mine = (showing = { id, stop, wants, ready: false });
+      if (id) await ready(id);
+      else if (stop === "court") {
+        court ??= createCourt(parts.scene, parts.shared, { reduced });
+        while (!court.make()) await new Promise((done) => setTimeout(done));
+        await Promise.all(court.meshes.map((m) => warm(parts, m)));
+      }
+      if (showing !== mine) return;
+      mine.ready = true;
+      world.inside(id && meshesOf(id));
+    },
+    get shows() {
+      return Boolean(showing?.ready);
+    },
+    /** And back to where one is. */
+    hide() {
+      if (!showing) return;
+      // (Down before the court, he is there from then on.)
+      if (showing.ready && showing.stop === "court" && showing.wants === "after") parts.smasher?.arrive(-60);
+      showing = null;
+      world.inside(now && meshesOf(now.id));
     },
     /** Out of it at once, wherever to (the car was sent for, the drive is over). */
     away() {
@@ -160,7 +194,15 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
      * is worn in there, if anything is (heavy.js).
      */
     frame(dt, who, wants = null, hands = null) {
-      if (now) made.get(now.id).update(true, { wants: wants?.room === now.id ? wants.use : null, story: bd.story, slow: who.slow && dt > 0, hands });
+      const looked = showing?.ready ? showing : null;
+      const id = looked ? looked.id : now?.id ?? null;
+      // (Whatever is not looked at any more is not drawn any more.)
+      if (drawn && drawn !== id) made.get(drawn).update(false, { story: bd.story });
+      drawn = id;
+      if (court && parts.smasher) parts.smasher.away = Boolean(looked?.stop === "court" && looked.wants);
+      court?.update(looked?.stop === "court" ? looked.wants : null);
+      if (looked && id) made.get(id).update(true, { wants: looked.wants, story: bd.story, slow: false });
+      else if (id) made.get(id).update(true, { wants: wants?.room === now.id ? wants.use : null, story: bd.story, slow: who.slow && dt > 0, hands });
       const come = now && made.get(now.id).reached;
       if (come && come !== reached) {
         reached = come;
@@ -221,6 +263,7 @@ export function createRooms({ parts, world, audio = null, chimes, act, reduced =
       this.away();
       sounds.dispose();
       for (const p of made.values()) p.dispose();
+      court?.dispose();
       made.clear();
     },
   };

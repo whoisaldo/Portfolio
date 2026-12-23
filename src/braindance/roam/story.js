@@ -31,19 +31,20 @@ const NAMES = { ...VOICES, ...Object.fromEntries(CAST.map((c) => [c.id, c.name])
 export const nameOf = (who) => NAMES[who] ?? who;
 
 /** The set-ups a talk at a stop, or in a `room`, is seen by, one for each line:
- *  whoever says it, if there is a picture of them there; or everybody. Every
+ *  whoever says it, if there is a picture of them there; or everybody; or as
+ *  it is `given` (in the room's own metres). Every
  *  second time it is them, right up to their face (`close`, rooftop.js). */
-export function setups(stop, lines, room = null, use = null) {
+export function setups(stop, lines, room = null, use = null, given = null) {
   const shots = room
     ? PLANS[room].shots.map((s) => ({ ...s, at: inRoom(room, s.at), to: inRoom(room, s.to) }))
     : stop === "roof"
     ? CUTS.slice(0, 3).map((c, i) => ({ ...c, who: [null, "pair", "along"][i] }))
     : stopOf(stop).shots;
   // (Some of it is seen its own way: driving, or sat at the edge of the Moon.)
-  const own = room && use ? shots.filter((s) => s.who === use) : [];
+  const here = (p) => (room ? inRoom(room, p) : p);
+  const own = given?.map((s) => ({ ...s, at: here(s.at), to: here(s.to) })) ?? (room && use ? shots.filter((s) => s.who === use) : []);
   const wide = shots.findLast((s) => s.who === null) ?? shots[0];
   const him = HIM[room ?? stop];
-  const here = (p) => (room ? inRoom(room, p) : p);
   const seen = {};
   return lines.map(([who], i) => {
     const roof = !room && stop === "roof";
@@ -52,7 +53,7 @@ export function setups(stop, lines, room = null, use = null) {
       : who === "david" && him ? { at: here(him.cam), to: here(him.look ?? [him.at[0], him.at[1] + 1.55, him.at[2]]), fov: him.fov }
       : shots.find((q) => q.who === who) ?? wide;
     seen[who] = (seen[who] ?? 0) + 1;
-    const close = !own.length && s !== wide && (roof ? i > 1 && i < lines.length - 1 : seen[who] % 2 === 0) ? who : null;
+    const close = s.close ? who : !own.length && s !== wide && (roof ? i > 1 && i < lines.length - 1 : seen[who] % 2 === 0) ? who : null;
     const [ax, , az] = s.at;
     const [bx, , bz] = s.to;
     const far = Math.hypot(bx - ax, bz - az) || 1;
@@ -67,6 +68,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
   let line = 0;
   let clock = 0; // seconds of this line
   let held = 0; // whatever else it counts
+  let shows = false; // there is a picture to what is said over black
   let fell = false; // a gig was lost, a fight was
   let falls = 0; // and how often
   let lost = 0; // seconds since
@@ -131,6 +133,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     if (step?.do === "light") act.light(step.to);
     if (step?.do === "gig" && !gigs.play(step.id)) fell = true;
     if (step?.do === "black") act.black(true);
+    if (step?.seen) act.see(step.seen);
     if (step?.sound) chimes.play(step.sound);
     if (step?.do === "ending") set({ finale: true });
   };
@@ -142,10 +145,17 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     chimes.play("chapter");
     begin();
   };
+  /** Whatever the story has the picture for, it is the player's again. */
+  const letGo = () => {
+    if (step?.do === "talk" || shows) act.uncut();
+    if (step?.do === "black" && !shows) act.black(false);
+    if (step?.seen) act.unsee();
+    shows = false;
+  };
   const next = () => {
     const c = chapter();
     if (step?.to && step.do === "black") act.put(step.to);
-    if (step?.do === "black") act.black(false);
+    letGo();
     said(null);
     if (bd.story.step + 1 < c.steps.length) {
       save({ step: bd.story.step + 1 });
@@ -191,11 +201,20 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
         if (who.busy && !(step.stop === "roof" && who.up)) return false;
         act.cut({ cuts: setups(step.stop, step.lines, step.room, step.use), least: 0, at() { return this.cuts[Math.min(line, this.cuts.length - 1)]; } }, step.stop);
       }
-      const over = speak(dt, step.lines);
-      if (over) act.uncut();
-      return over;
+      return speak(dt, step.lines);
     },
-    black: (dt) => t > DARK && speak(dt, step.lines),
+    // (Some of it has a picture: once there is one, it is not black.)
+    black: (dt) => {
+      if (t <= DARK) return false;
+      if (step.seen && !shows && clock !== Infinity) {
+        if (!act.sees()) return false;
+        const { stop = null, room: place = null, use = null, shots } = step.seen;
+        act.cut({ cuts: setups(stop, step.lines, place, use, shots), least: 0, at() { return this.cuts[Math.min(line, this.cuts.length - 1)]; } }, stop);
+        shows = true;
+        act.black(false);
+      }
+      return speak(dt, step.lines);
+    },
     go: (dt, who) => {
       if ((who.busy && !step.up) || gigs.busy) return false;
       // (What is said on the way, once under way.)
@@ -374,15 +393,16 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     },
     /** The picture is the story's: somebody is talking. */
     get talking() {
-      return bd.story.on && step?.do === "talk";
+      return bd.story.on && (step?.do === "talk" || shows);
     },
     get dark() {
-      return bd.story.on && step?.do === "black";
+      return bd.story.on && step?.do === "black" && !shows;
     },
     /** Where David is to be seen, talking with them (himself-places.js), or null. */
     get with() {
-      if (!this.talking || step.use) return null;
-      const place = step.room ?? step.stop;
+      const { use, room: in_, stop: by } = step?.seen ?? step ?? {};
+      if (!this.talking || use) return null;
+      const place = in_ ?? by;
       return HIM[place] && (step.lines.some(([who]) => who === "david") || HIM[place].when?.includes(bd.story.chapter)) ? place : null;
     },
     /** The stop that may be found just now, null for any, or "" for none. */
@@ -444,8 +464,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       detour = null;
       if (is) begin();
       else {
-        if (step?.do === "talk") act.uncut();
-        if (step?.do === "black") act.black(false);
+        letGo();
         step = null;
         said(null);
         set({ task: null, use: null, card: null });
@@ -454,8 +473,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     },
     /** A chapter, from its beginning. */
     play(n) {
-      if (step?.do === "talk") act.uncut();
-      if (step?.do === "black") act.black(false);
+      letGo();
       detour = null;
       save({ on: true, chapter: n, step: 0 });
       act.light(lightAt(n, 0));
@@ -478,7 +496,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     /** E, or whatever says yes. True if it was the story's to have. */
     yes() {
       if (!bd.story.on || detour) return false;
-      if (step?.do === "talk" || (step?.do === "black" && t > DARK)) {
+      if (step?.do === "talk" || (step?.do === "black" && t > DARK && (shows || !step.seen))) {
         // (The chapter's name first, if that is still up.)
         if (card > 0) card = 0.001;
         else clock = Infinity;
@@ -541,7 +559,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       // another day: in at its door first.)
       if (step.room && now !== step.room && !["enter", "leave"].includes(step.do) && !who.busy) {
         const back = chapter().steps.findLastIndex((s, i) => i < bd.story.step && s.do === "enter" && s.room === step.room);
-        if (step.do === "talk") act.uncut();
+        letGo();
         save({ step: back });
         begin();
         return;

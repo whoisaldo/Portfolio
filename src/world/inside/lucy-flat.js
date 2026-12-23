@@ -6,11 +6,12 @@
 // roof in long leaning sheets, white with a colour at each edge, and smoke
 // hangs in them. The window puts in what the city has.
 import * as THREE from "three";
+import { crewAt, createSome } from "../crew.js";
 import { FACES, arrived, standIn } from "../stand-in.js";
 import { createFigure } from "./figure.js";
 import { housed, ink, roomGlow, roomPaint, shadeOf } from "./kit.js";
 import { lucyOf } from "./lucy.js";
-import { BED, CHAIR, DESK, KITCHEN, LEDGE, LUCY_THERE, ROOM, SLATS, TABLE } from "./lucy-flat-places.js";
+import { BED, CHAIR, DESK, KITCHEN, LEDGE, LUCY_THERE, MAINE_THERE, ROOM, SLATS, TABLE } from "./lucy-flat-places.js";
 import { CUTS, drawLucyFlat } from "./lucy-flat-paint.js";
 import { isThere } from "./plans.js";
 import { K, KINDS, lucyFlatRoom } from "./lucy-flat-room.js";
@@ -156,10 +157,17 @@ export function createLucyFlat(scene, shared, { at, reduced = false }) {
   const glow = roomGlow([...sheets, ...wide, smoke], uniforms, "lucy_flat_glow");
   const off = housed(scene, [room, glow]);
   const lucy = createFigure(scene, shared, lucyOf({ at: here([-1.6, 2.0, -3.1]), hex: "#b06aff" }, { key: [0.72, 0.64, 0.26] }), { at: here(LUCY_THERE.at), faces: LUCY_THERE.faces, reduced });
+  // Maine, over whoever wakes up in her bed.
+  const over = (clock) => {
+    const { turns, shut } = crewAt(clock);
+    return { turns: { ...turns, maine_head: [0.36, 0.04 * Math.sin(clock * 0.8), 0] }, shut };
+  };
+  const maine = createSome(scene, shared, { name: "lucy_maine", who: ["maine"], spot: { at: here(MAINE_THERE.at), faces: MAINE_THERE.faces }, stands: { maine: [0, 0, 0] }, poseOf: over, thumb: false, reduced, key: [-0.5, 0.6, -0.62], room: [0.72, 0.6, 0.96, 0.7], neon: "#b06aff", sign: here([1.6, 2.2, 0.8]) });
+  maine.group.visible = false;
   const making = lucyFlatRoom(at);
   let made = false;
   return {
-    meshes: [room, glow, ...lucy.meshes],
+    meshes: [room, glow, maine.group, ...lucy.meshes],
     make() {
       if (made) return lucy.make();
       const step = making.next();
@@ -167,14 +175,16 @@ export function createLucyFlat(scene, shared, { at, reduced = false }) {
       made = Boolean(step.done);
       return false;
     },
-    update(is, { story = {} } = {}) {
+    update(is, { story = {}, wants = null } = {}) {
       for (const mesh of [room, glow]) mesh.visible = is && made;
       // (She is not here once Arasaka has her.)
-      lucy.update(is && isThere("lucy", "lucy", story));
+      lucy.update(is && wants !== "maine" && isThere("lucy", "lucy", story));
+      maine.update(is && wants === "maine");
       if (is && made && !reduced) uClock.value = shared.uTime.value % 3600;
     },
     dispose() {
       lucy.dispose();
+      maine.dispose();
       off();
       paint.dispose();
     },

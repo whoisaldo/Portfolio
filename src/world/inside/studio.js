@@ -453,10 +453,11 @@ ${TINTED}
       const seen = is && made;
       // (Whatever the story asks for says whether that has been done: it may
       // have been left, and come back to.)
-      if (wants === "chair" || wants === "wakes" || wants === "breaker") {
+      if (["chair", "wakes", "breaker", "comes"].includes(wants)) {
         if (wants !== "breaker") pulled = false;
       } else if (["talks", "tape", "tanaka", "needles", "dies"].includes(wants)) pulled = true;
       const deal = ["tanaka", "needles", "dies"].includes(wants);
+      const comes_ = wants === "comes"; // David, by himself, to meet him
       const now = shared.uTime.value;
       const dt = before === null || !is ? 0 : Math.min(Math.max(now - before, 0), 0.1);
       before = is ? now : null;
@@ -477,7 +478,7 @@ ${TINTED}
       lime.visible = seen;
       // Where each of them is; in the chair's pictures, by where that is seen from.
       const [ex, , ez] = [shared.uCam.value.x - at[0], 0, shared.uCam.value.z - at[2]];
-      const spot = deal ? "deal" : strapped ? (ex < -1.8 ? "shelves" : ex > 0.6 ? "beside" : "before") : wants === "wakes" || (wants === "breaker" && !pulled) ? null : "stairs";
+      const spot = deal ? "deal" : strapped ? (ex < -1.8 ? "shelves" : ex > 0.6 ? "beside" : "before") : wants === "wakes" || (wants === "breaker" && !pulled) ? null : comes_ ? "before" : "stairs";
       uDying.value = wants === "dies" ? 1 : 0;
       const j = deal ? DEAL[uDying.value ? "dead" : "jimmy"] : JK_AT[spot ?? "stairs"];
       jimmy.stand(here(j.at), j.faces, j.roll ?? 0);
@@ -485,7 +486,7 @@ ${TINTED}
       jimmy.update(seen && spot !== null && !(ez > 90), { arms: spot === "before" ? 0.9 : wants === "tanaka" ? 0.85 : wants === "dies" ? -0.25 : spot === "stairs" || wants === "needles" ? 0.5 : 0, lean: spot === "beside" ? 1 : 0, turn: spot === "beside" ? -0.1 : uDying.value ? 0.62 : 0 });
       const l = LUCY_AT[wants === "wakes" ? "chair" : spot === "stairs" ? "stairs" : "after"];
       lucy.stand(here(l.at), l.faces);
-      lucy.update(seen && !strapped && !deal);
+      lucy.update(seen && !strapped && !deal && !comes_);
       const d_ = deal ? DEAL.dorio : DORIO_AT;
       dorio.group.position.set(...here(d_.at));
       dorio.group.rotation.y = d_.faces;
@@ -495,7 +496,7 @@ ${TINTED}
       const asked = wants === "needles" || (wants === "tanaka" && shared.uCam.value.y - at[1] < 1.3 && ex > 0.3);
       palms += ((asked ? 1 : 0) - palms) * (1 - Math.exp(-dt * 7));
       tanaka.update(seen && deal && !(wants === "dies" && ex < 0.4), { palms, turn: wants === "tanaka" && ez > 1.2 && ex < 1 ? 0.12 : 0 });
-      boy.update(seen && deal);
+      boy.update(seen && (deal || comes_));
       maine.update(seen && deal && wants !== "tanaka");
       needles.visible = seen && wants === "needles";
       if (!seen) return;

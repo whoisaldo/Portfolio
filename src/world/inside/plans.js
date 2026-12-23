@@ -182,6 +182,7 @@ export const AFTERLIFE = {
     { who: "claire", at: [2.0, 1.62, -0.75], to: [1.36, 1.38, -3.0], fov: 34 },
     { who: "maine", at: [-0.15, 1.7, 1.75], to: [-0.43, 1.9, 3.8], fov: 36 },
     { who: "rebecca", at: [0.95, 1.7, 1.9], to: [0.58, 1.78, 3.5], fov: 34 },
+    { who: "pilar", at: [-1.85, 1.85, 1.55], to: [-2.3, 2.3, 3.6], fov: 36 },
     { who: "dorio", at: [-1.15, 1.75, 1.75], to: [-1.48, 1.92, 3.8], fov: 34 },
     { who: null, at: [5.9, 1.72, 2.3], to: [-3.4, 1.35, -0.6], fov: 66 },
   ],
@@ -219,6 +220,7 @@ export const LUCY = {
   shots: [
     { who: "lucy", at: [0.05, 1.45, -0.75], to: [LUCY_THERE.at[0], 1.42, LUCY_THERE.at[2]], fov: 36 },
     { who: "david", at: [1.5, 1.5, 1.35], to: [-0.95, 1.2, -2.3], fov: 48 },
+    { who: "maine", at: [-3.05, 0.86, -0.35], to: [-1.35, 1.72, -0.62], fov: 46 },
     { who: null, at: [3.0, 1.9, 2.3], to: [-1.6, 1.0, -1.2], fov: 64 },
   ],
 };
@@ -376,6 +378,7 @@ export const END = {
     { who: "lost", at: [0.3, 1.62, -2.1], to: [-0.16, 1.36, 0.55], fov: 42, go: [-0.05, 0, 0.12] },
     { who: "lost", at: [1.0, 1.05, 0.15], to: [MAINE_AT.at[0], 1.95, MAINE_AT.at[2]], fov: 46, go: [0.05, 0.02, -0.15] },
     { who: "lost", at: [0.12, 1.56, -1.0], to: [-0.12, 1.5, 0.55], fov: 36, go: [-0.03, 0, 0.1] },
+    { who: "maine", at: [0.15, 1.35, 1.9], to: [MAINE_AT.at[0] - 0.1, 1.85, MAINE_AT.at[2]], fov: 44, go: [0.05, 0.02, -0.2] },
     { who: "sees", at: [4.2, 5.4, 6.4 + ROAD_Z], to: [-0.4, 0.6, -2.4 + ROAD_Z], fov: 52, go: [-0.3, -0.1, -0.2] },
     { who: "sees", at: [4.2, 5.4, 4.7], to: [-0.4, 0.6, -2.4], fov: 58, go: [-0.3, -0.1, -0.1] },
     { who: "sees", at: [0.5, 1.35, 6.2 + ROAD_Z], to: [-0.1, 1.5, -4 + ROAD_Z], fov: 40, go: [0, 0.03, -0.3] },
@@ -434,6 +437,10 @@ export const STUDIO = {
     { who: "dies", at: [-1.0, 0.62, 2.35], to: [-1.24, 0.44, 1.5], fov: 34, go: [-0.02, -0.01, -0.06] },
     { who: "dies", at: [2.75, 1.5, 1.85], to: [4.15, 1.56, 2.35], fov: 32, go: [0.05, 0, 0.02] },
     { who: "dies", at: [0.75, 1.5, 2.6], to: [-0.7, 1.75, 3.5], fov: 44, go: [-0.04, 0.02, 0.02] },
+    // (And as he came in by himself; and as they hide.)
+    { who: "jimmy", at: [-0.5, 1.5, -0.95], to: [0, 1.6, 0.72], fov: 40 },
+    { who: "lucy", at: [5.0, 1.45, 1.6], to: [LUCY_AT.stairs.at[0], 1.5, LUCY_AT.stairs.at[2]], fov: 34 },
+    { who: "david", at: [2.75, 1.5, 1.85], to: [4.15, 1.56, 2.35], fov: 34 },
     { who: null, at: [3.4, 3.3, 4.6], to: [-1.2, 0.9, -2.2], fov: 60 },
   ],
 };
@@ -492,6 +499,10 @@ export const TRUCK = {
     { who: "call", at: [1.3, 2.1, -11.4], to: [-0.1, 1.8, CRADLE.at[2]], fov: 46, go: [-0.1, -0.02, -0.15] },
     { who: "call", at: [0.35, 1.42, -15.1], to: [DAVID_IN.at[0], 1.6, DAVID_IN.at[2]], fov: 38, go: [0.03, 0.01, 0.08] },
     { who: "call", at: [-0.6, 0.55, -15.4], to: [0.1, 2.5, CRADLE.at[2]], fov: 56, go: [0.05, 0.04, -0.1] },
+    { who: "falco", at: [0.35, 1.5, -5.6], to: [CREW_IN.falco.at[0], 1.56, CREW_IN.falco.at[2]], fov: 34 },
+    { who: "rebecca", at: [0.2, 1.05, -12.7], to: [CREW_IN.rebecca.at[0], 1.42, CREW_IN.rebecca.at[2]], fov: 38 },
+    { who: "worn", at: [-0.6, 0.55, -15.4], to: [0.1, 2.5, CRADLE.at[2]], fov: 50, go: [0.05, 0.04, -0.1] },
+    { who: "worn", at: [0.16, 2.35, CRADLE.at[2] + 2.0], to: [0.0, 2.72, CRADLE.at[2]], fov: 30, go: [0, 0.01, -0.06] },
     { who: null, at: [0.5, 3.7, 1.2], to: [0, 1.5, -12], fov: 56 },
   ],
 };
@@ -516,6 +527,9 @@ export const BADLANDS = {
     { who: "after", at: [STILL.at[0] + 0.1, 2.0, STILL.at[2] + 0.5], to: [NEAR_.rebecca.at[0] + 0.62, 2.06, NEAR_.rebecca.at[2] + 0.3], fov: 54, go: [-0.02, 0.01, -0.06] },
     { who: "after", at: [STILL.at[0] + 0.32, 2.62, STILL.at[2] + 1.35], to: [STILL.at[0] + 0.02, 2.62, STILL.at[2]], fov: 30, go: [-0.01, 0, -0.04] },
     { who: "after", at: [STILL.at[0] + 0.5, 2.2, STILL.at[2] + 0.6], to: [NEAR_.rebecca.at[0], 2.28, NEAR_.rebecca.at[2]], fov: 40, go: [0, 0.01, 0.04] },
+    { who: "falco", at: [STILL.at[0] + 0.9, 1.7, STILL.at[2] + 0.9], to: [NEAR_.falco.at[0], 1.62, NEAR_.falco.at[2]], fov: 36, go: [0, 0.01, 0.04] },
+    { who: "rebecca", at: [STILL.at[0] + 0.5, 2.2, STILL.at[2] + 0.6], to: [NEAR_.rebecca.at[0], 2.28, NEAR_.rebecca.at[2]], fov: 40, go: [0, 0.01, 0.04] },
+    { who: "david", at: [STILL.at[0] + 0.32, 2.62, STILL.at[2] + 1.35], to: [STILL.at[0] + 0.02, 2.62, STILL.at[2]], fov: 30, go: [-0.01, 0, -0.04] },
     { who: null, at: [6.3, 1.95, 6.3], to: [2.5, 2.2, -7], fov: 46 },
   ],
 };
@@ -540,6 +554,7 @@ export const TOWER = {
     { who: "smasher", at: [FARADAY_T.down[0] - 1.65, 0.6, FARADAY_T.down[2] - 0.6], to: [SMASHER_T.at[0] - 1.6, 1.85, SMASHER_T.at[2] + 0.2], fov: 52, go: [-0.04, 0.02, 0] },
     { who: "smasher", at: [SMASHER_T.at[0] - 3.3, 2.0, SMASHER_T.at[2] + 2.3], to: [SMASHER_T.at[0], 3.0, SMASHER_T.at[2]], fov: 42, go: [0.08, 0.02, -0.06] },
     { who: "smasher", at: [HERE_T.at[0] + 0.5, 2.1, HERE_T.at[2] - 1.9], to: [HERE_T.at[0], 2.55, HERE_T.at[2]], fov: 40, go: [-0.03, 0.03, 0.05] },
+    { who: "lucy", at: [LUCY_T.at[0] + 0.55, 1.5, LUCY_T.at[2] + 1.35], to: [LUCY_T.at[0], 1.5, LUCY_T.at[2]], fov: 34, go: [-0.02, 0, -0.05] },
     { who: null, at: [3.4, 3.4, 8.5], to: [-1.0, 1.8, -12], fov: 52 },
   ],
 };

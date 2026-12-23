@@ -533,6 +533,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         set({ roof: "talk" });
       },
       uncut: () => roof.on && toggleRoof(),
+      // (What is told over black, and has a picture somewhere.)
+      see: (what) => rooms.show(what),
+      sees: () => rooms.shows,
+      unsee: () => rooms.hide(),
       black(is) {
         if (is) vehicle.place(car.x, car.z, car.heading, car.y);
         set({ dark: is });
@@ -717,7 +721,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     if (him.here) {
       if (shown < 1 && him.since > FALL) {
         shown = 1;
-        jolt = reduced ? 0 : 0.5;
+        jolt = reduced || him.since > FALL + 1 ? 0 : 0.5;
       }
       if (shown < 2 && him.since > WAKES) {
         shown = 2;

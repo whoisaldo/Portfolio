@@ -60,7 +60,8 @@ test("played by somebody who goes where they are told, it ends", () => {
   const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
   const leads = { choose(id) { led = id; who.x = stopOf(id).at[0]; who.z = stopOf(id).at[1]; set({ met: [...new Set([...bd.met, id])] }); }, mark(at) { led = at; [who.x, who.z] = at; }, none() { led = null; }, next() {} };
   const did = [];
-  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { heavy: () => { assert.ok(!over, "won, it does not begin again"); did.push("heavy"); }, light: (l) => did.push(l), cut: () => { who.cut = true; }, uncut: () => { who.cut = false; }, black: (is) => did.push(is), put: (id) => did.push(id), into() {}, out() {} } });
+  const looked = [];
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { heavy: () => { assert.ok(!over, "won, it does not begin again"); did.push("heavy"); }, light: (l) => did.push(l), cut: () => { who.cut = true; }, uncut: () => { who.cut = false; }, black: (is) => did.push(is), put: (id) => did.push(id), into() {}, out() {}, see: (what) => looked.push(what), sees: () => looked.length > 0, unsee: () => looked.pop() } });
   story.start();
   let n = 0;
   for (; n < 60_000 && bd.story.on; n++) {
@@ -93,6 +94,7 @@ test("played by somebody who goes where they are told, it ends", () => {
   assert.equal(bd.story.done.length, 10);
   assert.ok(did.includes("day") && did.includes("dusk") && did.includes("night"));
   assert.equal(did.filter((d) => d === true).length, did.filter((d) => d === false).length, "every black picture comes back");
+  assert.equal(looked.length, 0, "and whatever was looked at is let go of");
   assert.ok(bd.said === null && led !== undefined);
   // About as long as it takes to say, for all of it.
   assert.ok(n * 0.1 > 240 && n * 0.1 < 1500, `${(n * 0.1).toFixed(0)} s of talk`);
@@ -104,7 +106,7 @@ test("nobody is sent away for want of money, and nobody is given more than the t
   for (const [had, lent, left] of [[TICKET + 1200, false, 1200], [31_400, true, 0]]) {
     set({ story: { script: SCRIPT, on: true, chapter: 9, step: at, done: [] }, met: [], use: null, eddies: had });
     const gigs = { busy: false, play() { return true; }, leave() {} };
-    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
     const who = { x: 0, z: 0, afoot: false, pace: 0, fast: false, up: false, cut: false, busy: false, room: null };
     story.start();
     const said = new Set();
@@ -124,7 +126,7 @@ test("what is said on the way stops nobody, and the goal stays up", () => {
   const n = CHAPTERS[0].steps.findIndex((s) => s.over);
   const step = CHAPTERS[0].steps[n];
   set({ story: { script: SCRIPT, on: true, chapter: 0, step: n, done: [] }, met: [step.to], use: null });
-  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
   const who = { x: 0, z: 0, afoot: false, pace: 20, fast: false, up: false, cut: false, busy: false, room: null };
   story.start();
   const said = new Set();
@@ -142,12 +144,44 @@ test("what is said on the way stops nobody, and the goal stays up", () => {
   story.dispose();
 });
 
+test("what is told over black has a picture, and a camera for every line of it", () => {
+  const blacks = CHAPTERS.flatMap((c) => c.steps.filter((s) => s.do === "black"));
+  // (Two are left dark: the crash, and the car after Maine.)
+  assert.deepEqual(blacks.filter((s) => !s.seen).map((s) => s.lines[0][0]), ["gloria", "david"]);
+  for (const { seen, lines } of blacks.filter((s) => s.seen)) {
+    const { stop = null, room = null, use = null, shots } = seen;
+    assert.ok(room ? PLANS[room] : stopOf(stop), `${room ?? stop} is somewhere`);
+    const cuts = setups(stop, lines, room, use, shots);
+    assert.equal(cuts.length, lines.length);
+    for (const c of cuts) assert.ok([...c.at, ...c.to, ...c.go, c.fov].every(Number.isFinite));
+  }
+});
+
+test("a picture that is not there yet can still be skipped", () => {
+  const step = CHAPTERS[0].steps.findIndex((s) => s.seen);
+  set({ story: { script: SCRIPT, on: true, chapter: 0, step, done: [] }, met: [], use: null });
+  let up = false;
+  const did = [];
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut: () => did.push("cut"), uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => up, unsee: () => did.push("unsee") } });
+  const who = { x: 0, z: 0, afoot: false, pace: 0, fast: false, up: false, cut: false, busy: false, room: null };
+  story.start();
+  for (let i = 0; i < 100; i++) story.frame(0.1, who);
+  assert.equal(bd.said, null, "nobody speaks before it is there");
+  assert.equal(story.yes(), false);
+  assert.ok(story.dark);
+  assert.ok(story.skip());
+  story.frame(0.1, who);
+  assert.equal(bd.story.step, step + 1);
+  assert.deepEqual(did, ["unsee"]);
+  story.dispose();
+});
+
 test("the way on is asked for in every room, and a room with no way out has none", () => {
   const marks = [];
   for (const [chapter, c] of CHAPTERS.entries()) c.steps.forEach((s, step) => {
     for (const room of [null, ...Object.keys(PLANS)]) {
       set({ story: { script: SCRIPT, on: true, chapter, step, done: [] }, met: [], use: null });
-      const story = createStory({ leads: { choose() {}, mark: (at) => marks.push(at), none() {}, next() {} }, gigs: { busy: true, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+      const story = createStory({ leads: { choose() {}, mark: (at) => marks.push(at), none() {}, next() {} }, gigs: { busy: true, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
       story.start();
       story.frame(0.01, { x: 0, y: 0, z: 0, yaw: 0, afoot: true, pace: 0, fast: false, up: false, cut: false, busy: true, room });
       story.dispose();
@@ -160,7 +194,7 @@ test("nobody offers a job of their own while Maine is dying, or Lucy is taken", 
   const offersIn = (chapter) => CHAPTERS[chapter].steps.some((s, step) => {
     if (s.do !== "go") return false;
     set({ story: { script: SCRIPT, on: true, chapter, step, done: [] }, met: [], use: null });
-    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
     story.start();
     for (let i = 0; i < 60; i++) story.frame(0.1, { x: 9999, y: 0, z: 9999, yaw: 0, afoot: false, pace: 9, fast: false, up: false, cut: false, busy: true, room: null });
     const is = story.offers;
@@ -176,7 +210,7 @@ test("sent up on the roof, her door leads there, and she is not in the car as we
     if (!s.up) return;
     seen++;
     set({ story: { script: SCRIPT, on: true, chapter, step, done: [] }, met: [], use: null });
-    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+    const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
     story.start();
     assert.deepEqual(story.wants, { up: true });
     // (In the last chapter he takes her up there himself.)
@@ -187,7 +221,7 @@ test("sent up on the roof, her door leads there, and she is not in the car as we
 });
 
 test("whoever dies in it is not in the street after, and nobody gone has anything to say there", () => {
-  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
   const goneAt = (chapter, step) => { set({ story: { script: SCRIPT, on: true, chapter, step, done: [] } }); return story.gone; };
   CHAPTERS.forEach((c, i) => c.steps.forEach((s, n) => {
     if (s.do === "talk" && s.stop === "crew") for (const [who] of s.lines) assert.ok(!goneAt(i, n).includes(who), `${who} talks in "${c.title}"`);
@@ -202,7 +236,7 @@ test("whoever dies in it is not in the street after, and nobody gone has anythin
 
 test("a story kept from before its steps were moved goes on from the top of its chapter", () => {
   set({ story: { on: true, chapter: 1, step: 400, done: ["down"] }, met: [], use: null, eddies: 4200 });
-  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
   story.start();
   assert.deepEqual([bd.story.chapter, bd.story.step, bd.story.done, bd.eddies], [1, 0, ["down"], 4200]);
   assert.equal(bd.card.title, CHAPTERS[1].title);
@@ -217,7 +251,7 @@ test("whatever is done in a room begins again at its door, if somebody walks out
   set({ story: { script: SCRIPT, on: true, chapter: 1, step: at, done: [] }, met: [], use: null });
   const gigs = { busy: false, play() { return true; }, leave() {} };
   const leads = { choose() {}, mark() {}, none() {}, next() {} };
-  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
   const who = { x: 0, z: 0, afoot: true, pace: 0, fast: false, up: false, cut: false, busy: false, room: null };
   story.start();
   story.frame(0.1, who);
@@ -230,7 +264,7 @@ test("a lost job can be had again from where it was lost, for a while, and then 
   set({ story: { script: SCRIPT, on: true, chapter: 5, step, done: [] }, met: ["crew"], use: null });
   let playing = null;
   const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
-  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
   const [x, z] = stopOf("crew").at;
   const far = { x: x + 400, z: z + 300, afoot: false, pace: 20, fast: false, up: false, cut: false, busy: false, room: null };
   story.start();
@@ -253,7 +287,7 @@ test("somebody who loses a job twice may go on without it", () => {
   let playing = null;
   const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
   const leads = { choose() {}, mark() {}, none() {}, next() {} };
-  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  const story = createStory({ leads, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
   const [x, z] = stopOf("crew").at;
   const who = { x, z, afoot: false, pace: 0, fast: false, up: false, cut: false, busy: false };
   story.start();
@@ -275,7 +309,7 @@ test("somebody who loses a job twice may go on without it", () => {
 test("Gloria rides home beside him, and nobody else ever sits in her place", () => {
   const n = CHAPTERS[0].steps.findIndex((s) => s.beside);
   assert.equal(CHAPTERS[0].steps[n].beside, "gloria");
-  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {}, see() {}, sees: () => true, unsee() {} } });
   set({ story: { script: SCRIPT, on: true, chapter: 0, step: n, done: [] } });
   story.start();
   assert.ok(story.beside === "gloria" && story.alone);

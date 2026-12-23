@@ -242,6 +242,18 @@ export function crewModel(who = WHO, { thumb = true } = {}) {
   return m.done();
 }
 
+/** What Rebecca holds, without her: stood in the ground on its end. */
+export function pistolModel() {
+  const m = sheet();
+  const piece = (k, a, b, wide = 0.052) => limb(m, k, P.rebecca_still, [[...a, wide, 0.034], [...b, wide, 0.034]], 4, false);
+  piece(K.CHROME, [0, -0.08, 0], [0.015, 0, 0]);
+  piece(K.GUN, [0.015, 0, 0], [0.1, 0.4, 0]);
+  piece(K.BLACK, [0.07, 0.36, 0], [0.235, 0.325, 0], 0.042);
+  piece(K.BLACK, [0.1, 0.4, 0], [0.108, 0.435, 0], 0.044);
+  limb(m, K.BLACK, P.rebecca_still, [[0.075, 0.245, 0, 0.009], [0.15, 0.225, 0, 0.009], [0.178, 0.3, 0, 0.009]], 6);
+  return m.done();
+}
+
 /** Where the middle of his car is from him, and the ringed tower. */
 export const RIDE = { at: [0.35, -1.78], long: 2.7, half: 1 };
 export const TOWER = { at: [-2.75, -4.75], r: 1.15, tall: 7.2 };

@@ -2,7 +2,7 @@
 // where that can be seen (crew.js, heroes.js, inside/figure.js): their mouth
 // goes, and the others look round at them. The braindance tells it what is on
 // the picture (roam.js); nothing here knows what is said.
-export const speech = { who: null, long: 0, fresh: false, from: 0, heads: new Map() };
+export const speech = { who: null, long: 0, loud: false, fresh: false, from: 0, heads: new Map() };
 
 const AIR = 0.35; // seconds after the last of it that they are still at it
 const FLAPS = 8; // drawings a second
@@ -13,6 +13,7 @@ export function tell(said) {
   speech.fresh = Boolean(who);
   speech.who = who;
   speech.long = who ? 0.5 + said.text.length * 0.05 : 0;
+  speech.loud = Boolean(who) && said.text.includes("!");
 }
 
 /** Whether `who` is saying it at `clock`, the city's own seconds. */
@@ -30,6 +31,7 @@ export function mouthOf(who, clock) {
   if (!speaks(who, clock) || clock - speech.from > speech.long) return 0;
   const n = Math.floor((clock - speech.from) * FLAPS);
   const r = Math.abs(Math.sin(n * 12.9898 + 1.3) * 43758.5453) % 1;
+  if (speech.loud) return n % 4 === 3 ? 1 : 2; // (shouting, it hardly shuts)
   // (Never the same drawing of it three times over.)
   return n % 3 === 2 ? 0 : r < 0.45 ? 1 : 2;
 }

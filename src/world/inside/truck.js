@@ -156,10 +156,13 @@ export function createTruck(scene, shared, { at, reduced = false }) {
   ], { ...shared, uClock }, "truck_glow");
   const off = housed(scene, [room, glow]);
   const cold = { at: here([0, 2.4, SZ]), hex: "#8ff0ff" };
+  const paint = { HULL: ["#4fa0bc", "#060d18"], HULL2: ["#6fc4d8", "#0a1826"], EDGE: ["#d8fbff", "#2f86a8"], JOINT: ["#3f8098", "#050a14"], STRAP: ["#ff7a4a", "#7a2a24"], MARK: ["#ff6a4a", "#d03a2a"], VENT: ["#8ff0ff", "#4fc8f0"], VIAL: ["#fff27a", "#d8c84a"] };
   const skeleton = createFigure(scene, shared, skeletonOf(cold, {
     name: "skeleton_empty", empty: true, key: [0, 0.35, -1], edge: 0.1, uCharge, glow: "#6fe4ff",
-    paint: { HULL: ["#4fa0bc", "#060d18"], HULL2: ["#6fc4d8", "#0a1826"], EDGE: ["#d8fbff", "#2f86a8"], JOINT: ["#3f8098", "#050a14"], STRAP: ["#ff7a4a", "#7a2a24"], MARK: ["#ff6a4a", "#d03a2a"], VENT: ["#8ff0ff", "#4fc8f0"], VIAL: ["#fff27a", "#d8c84a"] },
+    paint,
   }), { at: here(CRADLE.at), faces: CRADLE.faces, reduced });
+  // (And with him in it.)
+  const worn = createFigure(scene, shared, skeletonOf(cold, { name: "skeleton_worn", key: [0, 0.35, -1], edge: 0.1, uCharge, glow: "#6fe4ff", paint }), { at: here(CRADLE.at), faces: CRADLE.faces, reduced });
   const tint = [0.5, 0.82, 0.98];
   const falco = createFigure(scene, shared, falcoOf(cold, { name: "truck_falco", key: [-0.2, 0.4, -0.9], edge: 0.06, tint: [0.62, 0.9, 1.04] }), { at: here(CREW_IN.falco.at), faces: CREW_IN.falco.faces, reduced });
   const david = createFigure(scene, shared, davidOf(cold, { name: "truck_david", key: [-0.35, 0.35, -0.86], edge: 0.3, tint }), { at: here(DAVID_IN.at), faces: DAVID_IN.faces, reduced });
@@ -176,9 +179,9 @@ export function createTruck(scene, shared, { at, reduced = false }) {
   const making = truckModel(at);
   let made = false;
   return {
-    meshes: [room, glow, ...some.map((p) => p.group), ...skeleton.meshes, ...falco.meshes, ...david.meshes],
+    meshes: [room, glow, ...some.map((p) => p.group), ...skeleton.meshes, ...worn.meshes, ...falco.meshes, ...david.meshes],
     make() {
-      if (made) return [skeleton, falco, david].every((p) => p.make());
+      if (made) return [skeleton, worn, falco, david].every((p) => p.make());
       const step = making.next();
       if (step.done) arrived(step.value, room);
       made = Boolean(step.done);
@@ -193,12 +196,13 @@ export function createTruck(scene, shared, { at, reduced = false }) {
       const seen = is && made;
       room.visible = glow.visible = seen;
       // (Once they are on their way, they are on their way.)
-      uComes.value = wants === "call" || wants === "wear" ? 1 : 0;
+      uComes.value = ["call", "wear", "worn"].includes(wants) ? 1 : 0;
       const [z, x] = [shared.uCam.value.z - at[2], shared.uCam.value.x - at[0]];
       // (Close by it wakes up: every seam of it.)
       const near = Math.max(0, 1 - Math.hypot(x, z - SZ) / 11);
-      uCharge.value += ((wants === "wear" || wants === "call" ? 1 : near) * (0.55 + 0.45 * Math.sin(shared.uTime.value * 3.1)) - uCharge.value) * 0.12;
-      skeleton.update(seen, { pace: 0 });
+      uCharge.value += ((uComes.value ? 1 : near) * (0.55 + 0.45 * Math.sin(shared.uTime.value * 3.1)) - uCharge.value) * 0.12;
+      skeleton.update(seen && wants !== "worn", { pace: 0 });
+      worn.update(seen && wants === "worn", { pace: 0 });
       falco.stand(here(CREW_IN.falco.at), wants === "call" ? 0.5 : CREW_IN.falco.faces); // (at the door, once there is something out there)
       falco.update(seen);
       david.update(seen && (wants === "call" || wants === "found"));
@@ -206,7 +210,7 @@ export function createTruck(scene, shared, { at, reduced = false }) {
       if (seen) uClock.value = shared.uTime.value % 3600;
     },
     dispose() {
-      for (const p of [skeleton, falco, david, ...some]) p.dispose();
+      for (const p of [skeleton, worn, falco, david, ...some]) p.dispose();
       off();
     },
   };

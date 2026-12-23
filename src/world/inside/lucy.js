@@ -73,7 +73,8 @@ export const AFRAID = (K) => /* glsl */ `
   }
 `;
 
-export const lucyOf = (rim, { key = [-0.45, 0.5, 0.74] } = {}) => ({
+/** `lids`: how far down they are; under nothing, she stares. */
+export const lucyOf = (rim, { key = [-0.45, 0.5, 0.74], lids = 0.2 } = {}) => ({
   name: "lucy",
   kinds: ["SKIN_L", "FACE_L", "HAIR_L", "WHITE", "HOOD", "TOP", "LEG", "BAND_L", "RED"],
   paint: {
@@ -108,8 +109,8 @@ export const lucyOf = (rim, { key = [-0.45, 0.5, 0.74] } = {}) => ({
       head: [0.03 + 0.05 * (1 - near) + 0.01 * w(6, 0.2), look * 0.8 + idle, 0.09],
       right: [0.012 * w(6, 0.1), 0, 0],
       left: [0.02 * w(5, 0.3), 0, 0.01 * w(4)],
-      // (Her lids are never all the way up.)
-      shut: 0.2 + 0.8 * blinks(t, [2.9, 8.8, 13.6, 14.1, 20.3]),
+      // (Her lids are never all the way up; or hardly ever.)
+      shut: lids + (1 - lids) * blinks(t, [2.9, 8.8, 13.6, 14.1, 20.3]),
     };
   },
 });

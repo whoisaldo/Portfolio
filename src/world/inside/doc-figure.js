@@ -319,6 +319,7 @@ export function createDocFigure(scene, shared, { reduced = false } = {}) {
   }
   const at = place(DOC.at);
   const spot = new THREE.Matrix4().makeRotationY(DOC.faces).setPosition(...at);
+  let faces = DOC.faces;
   const turn = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   const talk = createTalk("doc");
@@ -329,10 +330,13 @@ export function createDocFigure(scene, shared, { reduced = false } = {}) {
   const pose = (clock) => {
     const dt = before === null ? 1 : Math.min(Math.max(clock - before, 0), 0.1);
     before = clock;
-    const { x, z } = shared.uCam.value;
+    const { x, y, z } = shared.uCam.value;
     const [dx, dz] = [x - at[0], z - at[2]];
     const far = Math.hypot(dx, dz);
-    const way = ((((Math.atan2(dx, dz) - DOC.faces) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    // (Whoever is that low, and in there with him, is in the chair.)
+    faces = far < 2.4 && dz < 0 && y - at[1] < 1.3 ? Math.atan2(dx, dz) : DOC.faces;
+    spot.makeRotationY(faces).setPosition(...at);
+    const way = ((((Math.atan2(dx, dz) - faces) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     look += ((far < 14 && Math.abs(way) < 1.7 ? Math.max(-0.9, Math.min(0.9, way)) : 0) - look) * (1 - Math.exp(-dt * 3.2));
     // Somebody has come right up to him: he takes a look with his own eyes.
     const near = far < 4.6 ? 1 : 0;
@@ -341,7 +345,7 @@ export function createDocFigure(scene, shared, { reduced = false } = {}) {
     uniforms.uUp.value = up;
     uniforms.uShut.value = turns.shut;
     hears("doc", mouth.x, mouth.y, mouth.z, clock);
-    talk.step(clock, mouth.x, mouth.z, DOC.faces);
+    talk.step(clock, mouth.x, mouth.z, faces);
     uniforms.uSays.value = talk.mouth;
     turns.head = talk.head(turns.head, clock);
     turns.torso = talk.torso(turns.torso, clock);
