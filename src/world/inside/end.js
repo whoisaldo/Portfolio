@@ -253,7 +253,8 @@ export function createEnd(scene, shared, { at, reduced = false }) {
     get slowed() {
       return uSoon.value;
     },
-    has: (id) => id !== "out",
+    // (Told to run, there is nothing else to be done in there.)
+    has: (id) => id !== "out" && !(since > 0),
     update(is, { wants = null } = {}) {
       room.visible = is && made;
       const seen = is && made;
@@ -284,7 +285,7 @@ export function createEnd(scene, shared, { at, reduced = false }) {
       if (wants === "out") {
         since += dt;
         const z = shared.uCam.value.z - at[2];
-        if (since > 1 && (z > WAY.z1 - 1.6 || since > FUSE_)) out = true;
+        if (since > 1 && (z > WAY.z1 - 4 || since > FUSE_)) out = true;
       }
       uSoon.value = Math.min(1, since / FUSE_);
       if (last) gone += dt;

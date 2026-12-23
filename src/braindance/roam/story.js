@@ -18,6 +18,7 @@ import { PLANS, inRoom } from "../../world/inside/plans.js";
 
 const CARD = 4.2; // seconds a chapter's name is up
 const DARK = 0.9; // seconds of black before anything is said in it
+const AGAIN = 30; // seconds a lost job can be had again from wherever one is
 const WON = 4.6; // seconds a won gig's result is left up
 // (The step of the second chapter after which it is in him.)
 const BUILT = CHAPTERS[1].steps.findIndex((s) => s.do === "boost");
@@ -55,6 +56,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
   let held = 0; // whatever else it counts
   let fell = false; // a gig was lost, a fight was
   let falls = 0; // and how often
+  let lost = 0; // seconds since
   let owed = 0; // what there was too little of for the ticket
   let shut = false; // `use` has been done, the shop opened
   let fresh = false; // whoever it goes to had not been met when it began
@@ -106,7 +108,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     step = chapter()?.steps[bd.story.step] ?? null;
     t = clock = held = line = 0;
     fell = shut = false;
-    falls = owed = 0;
+    falls = owed = lost = 0;
     fresh = typeof step?.to === "string" && !bd.met.includes(step.to);
     heard.length = 0;
     said(null);
@@ -198,6 +200,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
         else {
           fell = true;
           falls += 1;
+          lost = 0;
         }
       }
       heard.length = 0;
@@ -206,11 +209,14 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
         if (held > WON) gigs.leave();
         return held > WON && !gigs.busy;
       }
-      // Lost, or left: it starts again at whoever's it is.
+      // Lost, or left: again from wherever that was, for as long as it takes to
+      // want to (a job puts the car at its own start); after that at whoever's
+      // it is, so that E is for doors again meanwhile.
       if (fell && !gigs.busy && !who.busy) {
+        lost += dt;
         const p = placeOf({ to: gigOf(step.id).stop });
-        if (Math.hypot(p.at[0] - who.x, p.at[1] - who.z) < 30 && who.pace < 3) offer(true, ["again"]);
-        else offer(false);
+        const by = Math.hypot(p.at[0] - who.x, p.at[1] - who.z) < 30 && who.pace < 3;
+        offer(!who.room && (by || lost < AGAIN), ["again"]);
       } else if (!gigs.busy && !who.busy && t > 1) fell = true;
       return false;
     },

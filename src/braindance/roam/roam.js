@@ -956,7 +956,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         stance.frame(step, car, input.hand, bd.show ? 4 / 3 : 1);
         if (stopping && Math.abs(car.v) <= 0.6) toggleCar();
         // Slow before David's megabuilding: said once, that it can be gone into.
-        if (!told && !overhead.on && Math.abs(car.v) < 6 && Math.abs(car.x) < 16 && car.z < -690 && car.z > -745) {
+        // (In the story the guide says where to go, and E is at the door.)
+        if (!told && !story.on && !overhead.on && Math.abs(car.v) < 6 && Math.abs(car.x) < 16 && car.z < -690 && car.z > -745) {
           told = true;
           toast("hint", "Megabuilding H4", "David's block is open. F to get out, walk in through the passage, look up.", 7000);
         }

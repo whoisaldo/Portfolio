@@ -219,6 +219,29 @@ test("whatever is done in a room begins again at its door, if somebody walks out
   story.dispose();
 });
 
+test("a lost job can be had again from where it was lost, for a while, and then where it was given", () => {
+  const step = CHAPTERS[5].steps.findIndex((s) => s.id === "dorio");
+  set({ story: { script: SCRIPT, on: true, chapter: 5, step, done: [] }, met: ["crew"], use: null });
+  let playing = null;
+  const gigs = { get busy() { return Boolean(playing); }, play(id) { playing = id; return true; }, leave() { playing = null; } };
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  const [x, z] = stopOf("crew").at;
+  const far = { x: x + 400, z: z + 300, afoot: false, pace: 20, fast: false, up: false, cut: false, busy: false, room: null };
+  story.start();
+  emit("gig", { id: "dorio", won: false });
+  story.frame(0.1, far);
+  playing = null;
+  story.frame(0.1, far);
+  assert.equal(bd.use?.what, "again", "a long way off, and moving");
+  story.frame(0.1, { ...far, room: "flat" });
+  assert.equal(bd.use, null, "but not in a room: E is for what is there");
+  for (let i = 0; i < 320; i++) story.frame(0.1, far);
+  assert.equal(bd.use, null, "nor for ever");
+  story.frame(0.1, { ...far, x, z, pace: 0 });
+  assert.equal(bd.use?.what, "again", "by her, always");
+  story.dispose();
+});
+
 test("somebody who loses a job twice may go on without it", () => {
   set({ story: { script: SCRIPT, on: true, chapter: 2, step: CHAPTERS[2].steps.findIndex((s) => s.id === "maine"), done: [] }, met: ["crew"], use: null });
   let playing = null;
