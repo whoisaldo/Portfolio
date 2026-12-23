@@ -244,6 +244,7 @@ function Film({ run, close }) {
         now: () => s,
         levels: getLevels,
         ready: manga.ready,
+        relief: () => manga.preload.relief,
         path: () => (useIllustrated || !liveWorld ? "illustrated" : "world"),
         seek: (to, hold = false) => {
           const origin = performance.now();
@@ -261,6 +262,8 @@ function Film({ run, close }) {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
       liveWorld?.endIntro();
+      // (Not if it is to be picked up again: development mounts this twice.)
+      if (ended.current) manga.dispose();
       delete root.dataset.introWorld;
       delete root.dataset.intro;
       root.style.removeProperty("--intro-duration");

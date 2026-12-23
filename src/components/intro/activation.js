@@ -20,8 +20,10 @@ import {
   spray,
 } from "./ink.js";
 import { soundMark } from "./lettering.js";
+import { seen } from "./relief.js";
 
-export function footfall({ g, w, h, images }, s) {
+export function footfall(film, s) {
+  const { g, w, h, images } = film;
   if (!ready(images.plant)) return;
   const t = ramp(PLANT, CHROME, s);
   const down = out(ramp(0, 0.19, t));
@@ -30,7 +32,16 @@ export function footfall({ g, w, h, images }, s) {
   const zoom = 1.16 - 0.1 * down + 0.09 * t + 0.12 * lift;
   const ax = 0.49 + 0.2 * t;
   const y = h * (-0.091 * (1 - down) + 0.043 * landing);
-  const cel = place(g, images.plant, 0, y, w, h, ax, 0.72, zoom);
+  // The lens is on the road and comes up as the foot goes down; the neon is
+  // thrown up at the shoe off the water.
+  const slap = Math.exp(-5 * Math.max(t - 0.1, 0)) * ramp(0.06, 0.12, t);
+  const cel = place(g, film.cel("plant", {
+    move: [0.05 - 0.1 * t, 0.1 * (1 - down) - 0.03 * t, 0.12 * down + 0.12 * lift],
+    still: 0.31,
+    centre: [0.6, 0.74],
+    lamp: { at: [0.78, 0.9, 0.52], ink: "#ff5fb8", power: 0.45 + 0.55 * slap, step: 0.32, reach: 0.45 + 0.5 * slap },
+    shade: { ink: "#7a68c8", power: 0.3 },
+  }), 0, y, w, h, ax, 0.72, zoom);
   const { left, top, width, height } = cel;
   const toe = left + width * 0.75;
   const floor = top + height * 0.74;
@@ -61,13 +72,14 @@ export function footfall({ g, w, h, images }, s) {
 }
 
 // Coordinates traced along the five steel plates in the neck drawing.
-// Each tuple gives the slot, half-width, shoulder corner and outer edge.
+// Each tuple gives the slot, half-width, shoulder corner and outer edge, and
+// how near the slot and the corner are (assets/Intro/depth/chrome).
 const PLATES = [
-  [846, 775, 60, 1031, 711, 1165],
-  [845, 602, 46, 983, 559, 1073],
-  [845, 466, 35, 947, 432, 1014],
-  [844, 353, 28, 925, 325, 970],
-  [844, 254, 24, 910, 228, 940],
+  [846, 775, 60, 1031, 711, 1165, 0.73, 0.51],
+  [845, 602, 46, 983, 559, 1073, 0.6, 0.41],
+  [845, 466, 35, 947, 432, 1014, 0.49, 0.36],
+  [844, 353, 28, 925, 325, 970, 0.43, 0.3],
+  [844, 254, 24, 910, 228, 940, 0.36, 0.31],
 ];
 
 function discharge(g, x, y, strength, frame, side) {
@@ -100,14 +112,27 @@ function discharge(g, x, y, strength, frame, side) {
   g.restore();
 }
 
-export function activation({ g, w, h, images }, s) {
+export function activation(film, s) {
+  const { g, w, h, images } = film;
   if (!ready(images.chrome)) return;
   const t = ramp(CHROME, SPRINT, s);
   const overdrive = smooth(ramp(0.69, 0.99, t));
   const snap = Math.sin(t * 62) * Math.exp(-5 * t);
   const zoom = 1 + 0.25 * (1 - out(t)) + 0.035 * snap + 0.17 * overdrive;
   const y = 0.8 - 0.65 * smooth(t);
-  const { left, top, scale } = place(g, images.chrome, 0, 0, w, h, 0.505, y, zoom);
+  // Up along the spine, each plate throwing its light over the neck and the
+  // collar as it comes on.
+  const lit = Math.max(0, RELAYS.findLastIndex((at) => s >= at));
+  const [plateX, plateY] = PLATES[Math.min(lit, PLATES.length - 1)];
+  const since = s - RELAYS[lit];
+  const view = {
+    move: [0.035 * Math.sin(t * 3.4 - 0.6), 0.16 - 0.24 * smooth(t), 0.1 + 0.34 * smooth(t)],
+    still: 0.45,
+    centre: [0.505, 0.3],
+    lamp: { at: [plateX / 1672, lit > 4 ? 0.12 : plateY / 941, 0.52], ink: MINT, power: s < RELAYS[0] ? 0 : 0.45 + 0.55 * Math.exp(-5 * since), step: 0.24, reach: 0.24 + 0.05 * lit + 0.3 * Math.exp(-7 * since) },
+    shade: { ink: "#6c62b8", power: 0.4 },
+  };
+  const { left, top, scale } = place(g, film.cel("chrome", view), 0, 0, w, h, 0.505, y, zoom);
   g.save();
   g.translate(left, top);
   g.scale(scale, scale);
@@ -119,7 +144,14 @@ export function activation({ g, w, h, images }, s) {
   g.fillRect(0, 0, 1672, 941);
   g.globalAlpha = 1;
   for (let i = 0; i < PLATES.length; i++) {
-    const [x, y, k, elbow, edgeY, edge] = PLATES[i];
+    const [px, py, pk, pElbow, pEdgeY, pEdge, near, elbowNear] = PLATES[i];
+    // (Where they are in that view, if there is one.)
+    const flat = !film.relief();
+    const to = (a, b, z) => { const [u, v, k] = flat ? [a / 1672, b / 941, 1] : seen(view, [a / 1672, b / 941], z); return [u * 1672, v * 941, k]; };
+    const [x, y, grown] = to(px, py, near);
+    const k = pk * grown;
+    const [elbow, edgeY] = to(pElbow, pEdgeY, elbowNear);
+    const [edge] = to(pEdge, pEdgeY, elbowNear);
     const age = s - RELAYS[i];
     const power = out(ramp(0, 0.06, age));
     const strike = age < 0 ? 0 : Math.exp(-6 * age);

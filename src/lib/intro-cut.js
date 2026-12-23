@@ -29,16 +29,18 @@ export const CUT = {
   align: beat(30),
   /** The moon in her eye, the shoe in the rain, the spine. */
   eye: beat(32),
-  plant: beat(35),
-  spine: beat(36),
+  plant: beat(34),
+  spine: beat(35),
   /** The implant's lights, neck upward, on the half beats: they are counted. */
-  relays: [36, 36.5, 37, 37.5, 38, 38.5].map(beat),
+  relays: [35, 35.5, 36, 36.5, 37, 37.5].map(beat),
   /** He goes: one beat from the side, half of one stretched, half head on. */
-  run: beat(39),
-  stretch: beat(40),
-  lunge: beat(40.5),
-  /** The crew: a beat each, then half of one. */
-  crew: { maine: beat(41), dorio: beat(42), rebecca: beat(43), kiwi: beat(44), pilar: beat(45), faraday: beat(46), smasher: beat(46.5), talia: beat(47), d: beat(47.5) },
+  run: beat(38),
+  stretch: beat(39),
+  lunge: beat(39.5),
+  /** The crew, from the top of a phrase: a beat each, and the last four across
+   *  the beat, three quarters of one each. (Half of one was too quick to read
+   *  a name and see a face.) */
+  crew: { maine: beat(40), dorio: beat(41), rebecca: beat(42), kiwi: beat(43), pilar: beat(44), faraday: beat(45), smasher: beat(45.75), talia: beat(46.5), d: beat(47.25) },
   /** Down into the city past the Trauma Team, under the train. */
   city: beat(48),
   flyer: beat(49),

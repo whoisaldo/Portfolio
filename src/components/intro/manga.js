@@ -155,8 +155,13 @@ export function createManga(canvas, { mode, illustrated, cels }) {
           return Promise.all(Object.values(preload.images).map((img) => img.decode().catch(() => {})));
         }
       : undefined,
+    dispose: () => preload.leaveRelief(),
     draw(shot, s, marks, keepFallback = film.illustrated) {
       film.marks = marks;
+      preload.relief?.warm();
+      // `key`'s painting as it is seen from there (relief.js), or flat.
+      film.relief = () => Boolean(preload.relief?.has("chrome"));
+      film.cel = (key, view) => preload.relief?.draw(key, view) ?? preload.images[key];
       // The development player allows scrubbing back to any drawing.
       if (import.meta.env.PROD && full) {
         if (!leftTrain && s >= LUCY) {

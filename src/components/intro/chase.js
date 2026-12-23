@@ -16,6 +16,7 @@ import {
   out,
   place,
   poly,
+  put,
   ramp,
   ready,
   seed,
@@ -56,7 +57,15 @@ export function leap(film, s) {
     const a = (1 - strike * 0.88) * (i + 1);
     g.drawImage(expose(images.leap, i), -96 * a, -28 * a, 1536, 1024);
   }
-  g.drawImage(images.leap, 0, 0);
+  // He comes out of it at the lens: the fist most, his back least, and what
+  // his eyes throw is on his own face and sleeves.
+  put(g, film.cel("leap", {
+    move: [0.05 - 0.09 * strike, 0.03 * push, 0.12 + 0.5 * push],
+    still: 0.73,
+    centre: [0.47, 0.4],
+    lamp: { at: [0.47, 0.41, 0.6], ink: "#7dffa0", power: 0.75, step: 0.3, reach: 0.2 + 0.2 * strike },
+    shade: { ink: "#8a78c8", power: 0.3 },
+  }), 0, 0, 1536, 1024);
   const eyes = [
     [648, 413, -1],
     [792, 394, 1],

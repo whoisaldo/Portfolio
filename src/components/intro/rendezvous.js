@@ -123,9 +123,18 @@ export function orbit(film, s) {
 // A loose lock follows through, then the suspended bead of water rises.
 // Anchor everything to the original cel, including on a tall crop.
 export function promise(film, s) {
-  const { g, w, h, images } = film;
+  const { g, w, h } = film;
   const t = ramp(ALIGN, LUCY, s);
-  const cover = place(g, images.promise, 0, 0, w, h, 0.495, 0.43, 1 + Math.min(0.132, (w / h) * 0.138) * smooth(t));
+  // The lens goes round behind his shoulder, and what is between them lights
+  // them both.
+  const near = Math.sin(Math.PI * t);
+  const cover = place(g, film.cel("promise", {
+    move: [0.05 * (1 - 2 * smooth(t)), 0.012 * t, 0.12 * smooth(t)],
+    still: 0.47,
+    centre: [0.487, 0.5],
+    lamp: { at: [0.487, 0.535, 0.42], ink: "#a8f4ff", power: 0.25 + 0.6 * near, step: 0.34, reach: 0.34 + 0.4 * near },
+    shade: { ink: "#8286e0", power: 0.3 },
+  }), 0, 0, w, h, 0.495, 0.43, 1 + Math.min(0.132, (w / h) * 0.138) * smooth(t));
   g.save();
   g.translate(cover.left, cover.top);
   g.scale(cover.width / 1774, cover.height / 887);

@@ -39,8 +39,14 @@ export function place(g, img, x, y, w, h, ax = 0.5, ay = 0.5, zoom = 1) {
   const height = img.naturalHeight * scale;
   const left = x + (w - width) * ax;
   const top = y + (h - height) * ay;
-  g.drawImage(img, left, top, width, height);
+  put(g, img, left, top, width, height);
   return { left, top, scale, width, height };
+}
+
+// A painting, or what relief.js made of one.
+export function put(g, img, left, top, width, height) {
+  if (img.canvas) g.drawImage(img.canvas, 0, 0, img.sw, img.sh, left, top, width, height);
+  else g.drawImage(img, left, top, width, height);
 }
 
 export function glow(g, x, y, r, color, power = 1) {
