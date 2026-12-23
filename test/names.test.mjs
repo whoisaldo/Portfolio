@@ -17,6 +17,8 @@ const NAMES = {
   "src/world/d-art.js": ["D's face, as the city's screens show it"],
   "src/world/takeover.js": ["D, on every screen", "the amber rain"],
   "src/world/heroes-model.js": ["David and Lucy", "function david(m)", "function lucy(m)"],
+  "src/components/intro/crew.js": ['"MAINE"', '"DORIO"', '"REBECCA"', '"KIWI"', '"PILAR"', '"FARADAY"', '"SMASHER"', '"TALIA"', "D with Capri behind"],
+  "src/world/intro-drive.js": ["Trauma Team's flyer", "the NCART", "David and Lucy on their roof"],
   "src/world/heroes.js": ["vec3 davidFace(", "vec3 lucyFace("],
   "src/world/heroes-car.js": ["// David:", "// Lucy:"],
   "src/world/jacked.js": ["JACKED AND COKE"],

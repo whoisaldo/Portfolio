@@ -167,6 +167,11 @@ export function createTakeover(scene, shared, { reduced = false } = {}) {
       list.push({ x, z, r: reduced ? CITY : 0, to: CITY, speed: WAVE });
       falls = seconds;
     },
+    /** Every screen, outward from (x, z), and no rain: the intro's. */
+    turn(x, z) {
+      list.length = 0;
+      list.push({ x, z, r: 0, to: CITY, speed: WAVE });
+    },
     /** Give them back: each zone draws in to where it began. */
     free() {
       falls = 0;

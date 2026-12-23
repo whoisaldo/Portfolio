@@ -24,6 +24,7 @@
 // so they are hard at any size. They are fetched after the first frame is
 // up, at low priority, and only by this file: until they land there is the
 // sky without its clouds or its far rows.
+import { GREEN } from "./glsl.js";
 import * as THREE from "three";
 import { CLOUDS, INKS, STRIPS, worldPaintedSkyUrl } from "../data/world-sky.js";
 import { pot } from "./cel-paint.js";
@@ -95,6 +96,7 @@ const SKY_VERTEX = /* glsl */ `
 `;
 
 const SKY_FRAGMENT = /* glsl */ `
+  ${GREEN}
   uniform vec3 uCam;
   uniform vec3 uMoonTo;
   uniform float uMoonSize;
@@ -201,7 +203,7 @@ const SKY_FRAGMENT = /* glsl */ `
       ground = mix(ground, mix(mix(${ink("#8fd8d2")}, ${ink("#d5dcbf")}, street), mix(${ink("#6b4a48")}, ${ink("#3c3238")}, street), uSun.y / max(uSun.x + uSun.y, 1e-3)), sun);
       col = mix(col, ground, over(0.0, -dir.y));
     }
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(greenedFar(col), 1.0);
   }
 `;
 
@@ -253,6 +255,7 @@ const CARD_VERTEX = /* glsl */ `
 `;
 
 const CARD_FRAGMENT = /* glsl */ `
+  ${GREEN}
   uniform sampler2D uArt;
   uniform float uIn;
   uniform float uLit;
@@ -325,7 +328,7 @@ const CARD_FRAGMENT = /* glsl */ `
         col = mix(col, mix(day, eve, dusk), sun);
       }
     }
-    gl_FragColor = vec4(col, a);
+    gl_FragColor = vec4(greenedFar(col), a);
   }
 `;
 
@@ -424,7 +427,7 @@ export function createPaintedSky(scene, shared, { reduced = false, page = false,
   const places = Object.fromEntries(Object.entries(MOONS).map(([k, m]) => [k, new THREE.Vector3(Math.cos(m.azimuth), Math.tan(m.elevation), Math.sin(m.azimuth)).normalize()]));
   let place = "east";
   const domeUniforms = {
-    uCam: shared.uCam,
+    uGreen: shared.uGreen, uCam: shared.uCam,
     uMoonTo: { value: places.east.clone() },
     uPool: { value: 1 },
     uMoonSize: { value: Math.sin(MOON_RADIUS) },
@@ -444,7 +447,7 @@ export function createPaintedSky(scene, shared, { reduced = false, page = false,
 
   const { geometry, clouds } = layCards();
   const uniforms = {
-    uCam: shared.uCam,
+    uGreen: shared.uGreen, uCam: shared.uCam,
     uTime: shared.uTime,
     uMotion: { value: reduced ? 0 : 1 },
     uArt: { value: null },

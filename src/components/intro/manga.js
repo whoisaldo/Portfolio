@@ -1,12 +1,15 @@
 import {
   ALIGN,
+  CHROME,
   CITY_IN,
+  DROP,
   EYE_SLASH,
   EXTEND,
   HANDOFF,
   IGNITION,
   KICK,
   LUCY,
+  LUNGE,
   PURSUIT,
   RAIL,
   REACH,
@@ -18,10 +21,12 @@ import { exposures, ready } from "./ink.js";
 import { tallRush } from "./registration.js";
 import { loadCels } from "./cels.js";
 import { activation, footfall } from "./activation.js";
-import { leap, overStreet, rush } from "./chase.js";
+import { flatOut, leap, overStreet, rush } from "./chase.js";
 import { avenue, drift } from "./drive.js";
 import { portraits } from "./portraits.js";
-import { imprint, liveInk } from "./reflections.js";
+import { liveInk } from "./reflections.js";
+import { name } from "./title.js";
+import { cardAt, company, crew } from "./crew.js";
 import { freefall } from "./fall.js";
 import { orbit, promise } from "./rendezvous.js";
 import { spread } from "./spread.js";
@@ -55,6 +60,10 @@ function loaded(images, shot) {
       return ready(images.lucy) || ready(images.lucyFace);
     case "david":
       return ready(images.david) || ready(images.davidFace);
+    case "crew":
+      return ready(images.crew) && ready(images.crewTwo) && ready(images.crewD);
+    case "title":
+      return ready(images.lettering);
     case "rush":
       return ready(images.rush) || ready(images.rushTall);
     case "plant":
@@ -93,13 +102,16 @@ const panels = {
   sprint,
   extend: extension,
   lunge: leap,
+  crew,
   david: (film, s) => portraits(film, s, true),
   rush,
   avenue,
   drift,
+  title: name,
   world: (film, s) => {
     liveInk(film, s);
-    overStreet(film, s);
+    if (s < DROP) flatOut(film, s);
+    else overStreet(film, s);
   },
 };
 
@@ -162,7 +174,13 @@ export function createManga(canvas, { mode, illustrated, cels }) {
         film.cycle ??= runCycle(illustrated ? 720 : film.w);
         if (s < SPRINT) film.cycle.warm();
       } else film.cycle = null;
+      // The crew are cut out over the spine and the run, one to a frame.
+      if (mode === "full" && s >= CHROME && s < CITY_IN && loaded(film.images, "crew")) {
+        film.company ??= company(film);
+        if (s < LUNGE) film.company.warm();
+      } else film.company = null;
       if (s >= ALIGN) film.poses = null;
+      if (shot !== "title") film.torn = null;
       if (s >= TOSS) film.cast = null;
       if ((s >= PURSUIT && s < REACH) || (s >= SPRINT && s < CITY_IN) || shot === "drift") film.expose ??= exposures(TRAIL);
       else film.expose = null;
@@ -173,14 +191,13 @@ export function createManga(canvas, { mode, illustrated, cels }) {
       const frame = clean(shot, s) ? -1 : Math.floor(s * (illustrated ? 30 : 48));
       // An accent can fall between two drawing ticks. Let the first
       // glint, ignition and impact respond on the next display refresh.
-      const accent = shot === "lunge" ? s > EYE_SLASH : shot === "world" && s >= IGNITION ? (s >= KICK ? 2 : 1) : 0;
+      const accent = shot === "crew" ? cardAt(s) + (s > EYE_SLASH ? 1 : 0) : shot === "world" && s >= IGNITION ? (s >= KICK ? 2 : 1) : 0;
       if (visible === shot && last === frame && lastAccent === accent) return visible;
       lastAccent = accent;
       visible = shot;
       last = frame;
       g.clearRect(0, 0, film.w, film.h);
       if (frame >= 0) panels[shot](film, s);
-      if (shot === "world" || shot === "drift") imprint(film, s);
       return visible;
     },
   };

@@ -77,6 +77,8 @@ export function createSharedUniforms(THREE) {
     uDee: { value: null },
     uTakenClock: { value: 0 },
     uAmber: { value: 0 },
+    // The film's Sandevistan: from where (x, z), how far, and whether (GREEN).
+    uGreen: { value: new THREE.Vector4(0, 0, 0, 0) },
     // 1 at the page's own first picture (the hero, world-scene.js), 0 away from
     // it and on any drive: its street steps back sooner (celAir).
     uHero: { value: 0 },
@@ -215,7 +217,37 @@ export const SUNLIGHT = /* glsl */ `
   }
 `;
 
+/** The Sandevistan as the film has it: from the S4 outward, all there is goes
+ *  to one green in six flat values, but for what is not painted by the city's
+ *  own shaders: the car, and the cars it leaves. (At the wheel it is a pass
+ *  over the whole picture, braindance/roam/sandevistan.js; this is the page,
+ *  which has no such pass, and here it is no draw at all.) uGreen: where it
+ *  comes from (x, z), how far it has got, and whether it is on. */
+export const GREEN = /* glsl */ `
+  uniform vec4 uGreen;
+  vec3 greenOf(vec3 c) {
+    float l = pow(clamp(dot(min(c, 2.0), vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 0.4545);
+    vec3 g = ${pots("#010a02")};
+    g = mix(g, ${pots("#04330f")}, smoothstep(0.19, 0.21, l));
+    g = mix(g, ${pots("#0a6b32")}, smoothstep(0.35, 0.37, l));
+    g = mix(g, ${pots("#1fcf6a")}, smoothstep(0.51, 0.53, l));
+    g = mix(g, ${pots("#1ff3a8")}, smoothstep(0.69, 0.71, l));
+    return mix(g, ${pots("#7dffd8")}, smoothstep(0.89, 0.91, l)) * 0.86;
+  }
+  vec3 greened(vec3 c, vec3 p) {
+    if (uGreen.w <= 0.0) return c;
+    float in_ = uGreen.z - distance(p.xz, uGreen.xy);
+    if (in_ < 0.0) return c;
+    // (Its front, a bright band and a dark one behind, wider the further out.)
+    float w = 0.35 + uGreen.z * 0.012;
+    return in_ < w ? ${pots("#7dffd8")} * 0.86 : in_ < w * 1.7 ? ${pots("#010a02")} : greenOf(c);
+  }
+  /** The sky and what hangs in it: once the front is past the last house. */
+  vec3 greenedFar(vec3 c) { return uGreen.w > 0.0 && uGreen.z > 210.0 ? greenOf(c) : c; }
+`;
+
 export const COMMON = /* glsl */ `
+  ${GREEN}
   uniform float uTime;
   uniform float uBass;
   uniform float uLevel;
@@ -515,7 +547,7 @@ export const COMMON = /* glsl */ `
     }
     return mix(col, mix(vec3(0.0315, 0.0532, 0.0954), vec3(0.0900, 0.0520, 0.0308), celSodium(p.xz)), k * (1.0 - 0.35 * emissive));
   }
-  vec3 cityFog(vec3 col, vec3 p, float emissive) {
+  vec3 cityAir(vec3 col, vec3 p, float emissive) {
     vec3 d = p - uCam;
     float dist = length(d);
     if (uCel > 0.0) {
@@ -562,6 +594,9 @@ export const COMMON = /* glsl */ `
     }
     return c;
   }
+  // What every surface in the city ends in: the air before it, and, in the
+  // film's Sandevistan, the one green (GREEN, below).
+  vec3 cityFog(vec3 col, vec3 p, float emissive) { return greened(cityAir(col, p, emissive), p); }
 `;
 
 // The city's props (src/world/props.js) draw the same materials instanced:

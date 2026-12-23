@@ -6,65 +6,71 @@
 // and bass RMS at 10ms resolution, see the note at the bottom) and if the
 // track is ever replaced, every number here has to be measured again.
 //
+// Since 2026-12-22 the film is cut on the song's beats: the times are in
+// intro-cut.js, and what is here are the names the rest of the site has for
+// them.
+//
 // One file, all the numbers. The cinematic, the synthesised car sounds and
 // the volume duck all import from here, so moving a cue moves everything that
 // hangs off it.
 
+import { CUT } from "./intro-cut.js";
+
 // The first cut begins just before the opening swell. The encore joins
 // the last beat of the chase with time to look up before the drums.
-export const SONG_START = 0.65;
-export const SHORT_START = 28.9;
+export const SONG_START = CUT.open;
+export const SHORT_START = CUT.chased;
 export const startOfCut = (mode) => mode === "short" ? SHORT_START : SONG_START;
 
 // The two synth phrases start on the train and inside the shard.
 // The hands meet during the break, before the vocal comes in.
-export const RAIL = 1.25;
-export const GLANCE = 3.52;
-export const SMILE = 5.42;
-export const TOSS = 7.06;
-export const SHARD = 7.81;
-export const DIVE = 8.99;
-export const PURSUIT = 10.92;
-export const REACH = 12.87;
-export const LINK = 14.33;
-export const ALIGN = 15.94;
-export const LUCY = 17.05;
-export const PLANT = 18.28;
-export const CHROME = 19.02;
+export const RAIL = CUT.rail;
+export const GLANCE = CUT.david;
+export const SMILE = CUT.lucy;
+export const TOSS = CUT.toss;
+export const SHARD = CUT.shard;
+export const DIVE = CUT.dive;
+export const PURSUIT = CUT.pursuit;
+export const REACH = CUT.reach;
+export const LINK = CUT.link;
+export const ALIGN = CUT.align;
+export const LUCY = CUT.eye;
+export const PLANT = CUT.plant;
+export const CHROME = CUT.spine;
 // The implant fires from the base of the neck up, then the vocal
 // pickup releases the first stride. Each light has a matching relay.
-export const RELAYS = [19.28, 19.51, 19.72, 19.9, 20.06];
-export const SPRINT = 20.45;
+export const RELAYS = CUT.relays;
+export const SPRINT = CUT.run;
 // Read from the newest exposure to the oldest. Shared by the running
 // drawings, the impact cut and the instanced S4 in the live scene.
 export const TRAIL = ["#00fff2", "#49ff24", "#fff400", "#ff6815", "#ff0a76", "#7142ff"];
-export const EXTEND = 22.86;
-export const LUNGE = 23.76;
-export const CITY_IN = 24.6;
+export const EXTEND = CUT.stretch;
+export const LUNGE = CUT.lunge;
+export const CITY_IN = CUT.city;
 export const EYE_SLASH = CITY_IN - 0.15;
-export const IGNITION = 26.1;
-export const DAVID = 29.37;
+export const IGNITION = CUT.roll;
+export const DAVID = CUT.stop;
 
 /** The drums enter at 30.10s. The car launches on this frame. */
-export const DROP = 30.1;
+export const DROP = CUT.drop;
 export const LIVE_S4 = DROP + 0.32;
 
 /** The first kick lands at 30.85s: a light pulse and the hardest shake. */
-export const KICK = 30.85;
+export const KICK = CUT.title;
 
 /** The car reaches its apex and starts powering away. */
-export const WIPE_START = 31.5;
+export const WIPE_START = CUT.slide;
 
 /** Let the drift establish the street before any portfolio content enters. */
-export const HANDOFF = 33.8;
-export const HERO_IN = 33.9;
+export const HANDOFF = CUT.roof;
+export const HERO_IN = CUT.words;
 
 /** The S4 recedes toward its curb. End the Doppler effect here. */
-export const CAR_GONE = 35.1;
+export const CAR_GONE = CUT.words + 0.5;
 
 /** The same city is now the portfolio backdrop. Release the intro here,
  *  after the car has left and the page has finished arriving. */
-export const REVEAL = 35.65;
+export const REVEAL = CUT.end;
 
 /** The chorus, for anyone who wants to time something to it later. */
 export const CHORUS = 61.07;
