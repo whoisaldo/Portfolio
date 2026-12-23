@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { along, createRoads, OFF } from "../src/braindance/roam/guide.js";
-import { CAST, STOPS, nextStop, stopOf } from "../src/braindance/roam/people.js";
+import { CAST, STOPS, comesTo, nextStop, stopOf, tooFast } from "../src/braindance/roam/people.js";
+import { NEAR } from "../src/braindance/roam/smasher-cuts.js";
 import { rollcallOf } from "../src/braindance/roam/rollcall.js";
 
 const graph = JSON.parse(readFileSync(new URL("../public/scenes/world/road-graph.json", import.meta.url)));
@@ -79,4 +80,20 @@ test("a roll call shows each of them once, in order, and is over in a few second
     assert.equal(call.at(0), call.cuts[0]);
     assert.equal(call.at(call.ends + 5), call.cuts.at(-1));
   }
+});
+
+test("whoever the guide leads to is met however fast the S4 comes, and nobody else is by going past", () => {
+  const crew = stopOf("crew");
+  const near = crew.reach[0] - 1;
+  assert.ok(comesTo(crew, near, { pace: 60, led: true }));
+  assert.ok(!comesTo(crew, near, { pace: 60 }) && comesTo(crew, near, { pace: 8 }));
+  assert.ok(!comesTo(crew, crew.reach[0] + 1, { pace: 60, led: true }));
+  assert.ok(comesTo(crew, crew.reach[1] - 1, { afoot: true, pace: 0 }) && !comesTo(crew, near, { afoot: true, led: true }));
+  // Where the picture is not taken (reduced motion) they are come to slowly, and it is said in time to brake from 130.
+  assert.ok(tooFast(crew, crew.reach[0] + 36, { pace: 36 }) && !tooFast(crew, crew.reach[0] + 36, { pace: 8 }) && !tooFast(crew, near, { pace: 36, led: true }));
+  for (const s of STOPS.filter((q) => q.reach[0])) assert.ok(s.shots.length, `${s.id} is shown when it is come to`);
+  // The roof and the court have ways of their own.
+  for (const id of ["roof", "court"]) assert.ok(!comesTo(stopOf(id), 1, { led: true }) && !tooFast(stopOf(id), 1, { pace: 60 }));
+  // Smasher comes down for whoever is led to him, whichever lane they are in.
+  for (const x of [-8.5, 1.85, 8.5]) assert.ok(Math.abs(stopOf("court").at[0] - x) < NEAR.led - 2, `from the lane at ${x}`);
 });

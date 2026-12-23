@@ -72,7 +72,7 @@ export default function Guide({ engineRef }) {
         el.style.setProperty("--py", `${(-Math.cos(angle) * 38).toFixed(1)}px`);
       }
       const words = metres(lead.left);
-      const next = lead.behind ? (bd.pad ? ROAM.turnRoundPad : ROAM.turnRound) : lead.turn ? `${lead.turn.side} in ${metres(lead.turn.in)}` : bd.goal === "roof" && lead.left < 60 ? ROAM.goUp : ROAM.ahead;
+      const next = lead.slow ? (bd.pad ? ROAM.slowPad : ROAM.slow) : lead.behind ? (bd.pad ? ROAM.turnRoundPad : ROAM.turnRound) : lead.turn ? `${lead.turn.side} in ${metres(lead.turn.in)}` : bd.goal === "roof" && lead.left < 60 ? ROAM.goUp : ROAM.ahead;
       if (said !== words + next) {
         said = words + next;
         if (far.current) far.current.textContent = words;

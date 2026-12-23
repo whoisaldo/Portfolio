@@ -63,7 +63,7 @@ export const STOPS = [
     id: "workshop", title: "Ali's workshop", where: "Up the garage street from Afterlife",
     at: [450, -215], high: 6, drop: [440, -190], reach: [22, 12], place: true,
     cast: [],
-    shots: [],
+    shots: [{ who: null, title: ["Ali's workshop", "What the gigs pay is spent here"], at: [445, 1.1, -208.8], to: [453.6, 2.5, -218], fov: 57, for: 3 }],
   },
   {
     id: "crossing", title: "D and Capri", where: "At the crossing by the petrol station",
@@ -106,3 +106,19 @@ export function nextStop(found, after = null) {
   }
   return null;
 }
+
+const SLOW = 11; // m/s: at the wheel, slow enough to have come to see them
+const WARNS = 40; // metres before that, that it says to slow down
+
+/**
+ * Whether the player, `far` from a stop and going at `pace`, has come to it.
+ * Past at speed is not come to see them, but for whoever the guide leads to
+ * (`led`): the picture cuts to them however fast the S4 comes, and it is
+ * standing there when it cuts back.
+ */
+export function comesTo(stop, far, { afoot = false, pace = 0, led = false } = {}) {
+  const reach = stop.reach[afoot ? 1 : 0];
+  return reach > 0 && far < reach && (afoot || pace <= SLOW || (led && stop.shots.length > 0));
+}
+/** Or is about to go past one that is only met slowly. */
+export const tooFast = (stop, far, { afoot = false, pace = 0, led = false } = {}) => !afoot && pace > SLOW && stop.reach[0] > 0 && far < stop.reach[0] + WARNS && !(led && stop.shots.length > 0);
