@@ -2037,8 +2037,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let filming = false;
   const releaseFilm = () => {
     filming = false;
-    behindFilm = false;
-    clearTimeout(behindTimer);
     if (waiting.length && !slotArmed) arm();
   };
   // The loading room gets the next upload when approaching or inside it; if
@@ -3343,6 +3341,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       if (trauma) trauma.clearOf = 0;
       shared.uGreen.value.w = 0;
       if (takeover?.any) takeover.clear();
+      behindFilm = false;
+      clearTimeout(behindTimer);
       releaseFilm();
       // A skip or a deep link should land on the requested shot immediately.
       if (cineLast < REVEAL - 0.1 || stage.position > 0.01) posed = false;
