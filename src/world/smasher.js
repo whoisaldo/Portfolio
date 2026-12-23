@@ -423,9 +423,10 @@ const LIGHT_FRAGMENT = /* glsl */ `
 `;
 
 /** `waits`: he is not there until `arrive`; or he has always been. */
-export function createSmasher(scene, shared, { reduced = false, waits = false, reflectLayer = 2 } = {}) {
+/** (`spot`: somewhere else than at the head of Arasaka's steps: { at, faces }.) */
+export function createSmasher(scene, shared, { reduced = false, waits = false, reflectLayer = 2, spot = SMASHER } = {}) {
   const parts = PARTS.map(() => new THREE.Matrix4());
-  const feet = new THREE.Vector3(...SMASHER.at);
+  const feet = new THREE.Vector3(...spot.at);
   const eyeAt = [new THREE.Vector3(), new THREE.Vector3()];
   const uniforms = {
     ...shared,
@@ -476,7 +477,7 @@ export function createSmasher(scene, shared, { reduced = false, waits = false, r
   const body = new THREE.Group();
   body.name = "smasher_body";
   body.position.copy(feet);
-  body.rotation.y = SMASHER.faces;
+  body.rotation.y = spot.faces;
   body.add(drawn, line);
   const group = new THREE.Group();
   group.name = "smasher_spot";
@@ -504,7 +505,7 @@ export function createSmasher(scene, shared, { reduced = false, waits = false, r
   pose();
   return {
     group,
-    at: SMASHER.at,
+    at: spot.at,
     /** Whether he is there, and how long since he stepped off the tower. */
     get here() {
       return since !== null;

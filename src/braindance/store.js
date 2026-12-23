@@ -144,6 +144,10 @@ export const bd = {
   // near them just now (roam/touch.js).
   touch: null,
   heard: null,
+  // The Cyberskeleton, worn: { slips, short }, or null; and how much of what he
+  // can take is on him, written every frame without a render (roam/heavy.js).
+  worn: null,
+  wornNow: { strain: 0 },
   brawl: null,
   brawlNow: { hp: 100, slow: 1, foes: [] },
   // Whether a controller was the last thing used, for the bar's key hints.
@@ -231,6 +235,7 @@ export function resetBd() {
     cast: null,
     gig: null,
     brawl: null,
+    worn: null,
     touch: null,
     heard: null,
     pad: false,

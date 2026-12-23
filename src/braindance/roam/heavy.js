@@ -6,9 +6,10 @@
 // heavy-rules.js is what that does; this is the hand on it, the lens and the
 // noise. world/inside/badlands.js draws it from `hands`.
 //
-//   heavy.start(waves), heavy.stop(), heavy.on
+//   heavy.start(plan.heavy, where), heavy.stop(), heavy.on
 //   emit("crush", { down, of, done })   each time any of them go down
-import { emit } from "../store.js";
+//   bd.worn { slips, short }, bd.wornNow { strain }   hud/Worn.jsx has it seen
+import { bd, emit, set } from "../store.js";
 import { createPull, falls, wide } from "./heavy-rules.js";
 import { ASIDE, BACK, OVER } from "../../world/inside/skeleton-places.js";
 
@@ -20,6 +21,8 @@ export function createHeavy({ feet, chimes, reduced = false }) {
   let at = [0, 0]; // where its room is in the city: the rules are told in the room's own metres
   let shake = 0;
   let turned = 0;
+  let shorts = 0; // pulls in a row that were too short
+  let told = 0; // seconds that is still said
   const hands = { him: [0, 0], faces: 0, you: null, foes: null, blows: [], slam: 0, walk: 0, pace: 0, wide: wide(0) };
 
   const mouse = (event) => {
@@ -56,18 +59,23 @@ export function createHeavy({ feet, chimes, reduced = false }) {
     get hands() {
       return hands.foes ? hands : null;
     },
-    start(waves, where) {
+    start({ waves, keep = null }, where) {
       if (pull) return;
-      pull = createPull(waves);
+      pull = createPull(waves, { keep });
       at = where;
       held = false;
       Object.assign(hands, { you: pull.you, foes: pull.foes, blows: [], slam: 0 });
       turned = feet().w.yaw;
+      shorts = told = 0;
+      set({ worn: { slips: false, short: false } });
       listen(true);
     },
     /** `clear`: and nothing is left of it (another room, another time). */
     stop(clear = false) {
-      if (pull) listen(false);
+      if (pull) {
+        listen(false);
+        set({ worn: null });
+      }
       pull = null;
       held = false;
       if (hands.you) hands.you.held = false;
@@ -111,12 +119,17 @@ export function createHeavy({ feet, chimes, reduced = false }) {
       const l = Math.hypot(...ray) || 1;
       const events = pull.step(dt, { eye: [p.x - at[0], p.y, p.z - at[1]], ray: ray.map((c) => c / l), held, him: hands.him });
       hands.wide = wide(pull.you.charge);
+      bd.wornNow.strain = pull.you.strain;
+      told = Math.max(0, told - dt);
       for (const e of events) {
         if (e.what === "slam") {
           hands.blows.push(e);
           hands.slam = 1;
           shake = 0.05 + 0.16 * e.charge;
           chimes.play(e.down.some((f) => f.kind !== "man") ? "boom" : "slam");
+          shorts = e.short ? shorts + 1 : e.down.length ? 0 : shorts;
+          if (e.short && shorts > 1) told = 2.6;
+          if (e.down.length) told = 0;
           if (e.down.length) emit("crush", { down: pull.you.down, of: pull.foes.length, done: false });
         } else if (e.what === "slips") {
           shake = 0.12;
@@ -128,6 +141,8 @@ export function createHeavy({ feet, chimes, reduced = false }) {
           return;
         }
       }
+      const [slips, short] = [pull.you.slips > 0, told > 0];
+      if (bd.worn?.slips !== slips || bd.worn?.short !== short) set({ worn: { slips, short } });
     },
     dispose() {
       this.stop(true);

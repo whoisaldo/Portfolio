@@ -75,6 +75,9 @@ export const STORY = {
   does: { again: "Try again", out: "Get out of the car", shop: "Open the counter", ticket: "Buy one ticket to the Moon" },
 };
 
+/** The Cyberskeleton (heavy.js, hud/Worn.jsx). */
+export const WORN = { him: "David", slips: "Slipping", short: "Hold longer", breathe: "Let him breathe" };
+
 /** The money, and what it is for (ticket.js, hud/Moon.jsx). */
 export const MOON = { of: "Moon ticket", long: "Lucy's ticket to the Moon is", full: "Enough for the Moon" };
 

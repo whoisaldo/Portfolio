@@ -9,11 +9,12 @@
 import * as THREE from "three";
 import { crewAt, createSome } from "../crew.js";
 import { FACES, arrived, standIn } from "../stand-in.js";
-import { K, KINDS, SLAMS, badlandsModel, createHeave } from "./badlands-model.js";
+import { K, KINDS, badlandsModel } from "./badlands-model.js";
 import { falcoOf } from "./falco.js";
 import { createFigure } from "./figure.js";
 import { housed, ink, roomPaint } from "./kit.js";
 import { basiliskModel, createMen, manticoreModel } from "./militech.js";
+import { LOOK, MARKS, createHeave, createMarks, marks } from "./pull-marks.js";
 import { NEAR_, ROAD_B, SEES, STILL, SUN_B, WAVES } from "./skeleton-places.js";
 import { skeletonOf } from "./skeleton.js";
 
@@ -21,7 +22,7 @@ const PAINT = {
   SKY: ["#ffffff", "#ffffff"], SAND: ["#ffffff", "#ffffff"], TUFT: ["#ffffff", "#ffffff"], TREE: ["#c88a48", "#4a2c26"], CRATE: ["#5c3428", "#241416"], STRIPE: ["#ff4a24", "#ff4a24"], IRON: ["#8a5638", "#2a181a"], OLIVE: ["#b88a48", "#4a3024"], LAMP: ["#fff2a0", "#fff2a0"], PANE: ["#ffd890", "#5a2c28"], JET: ["#fff0b0", "#fff0b0"], FIRE_: ["#fff6c8", "#fff6c8"],
   ROCK: ["#c8864a", "#5a3026"], BURN: ["#ffffff", "#ffffff"], TYRE: ["#5a3a30", "#1c1014"],
 };
-const HOLES = 14; // how many places it has been are still to be seen
+const MACHINES = WAVES.flat().filter(([kind]) => kind !== "man").length;
 const f = (v) => v.toFixed(4);
 const f3 = (v) => `vec3(${v.map(f).join(", ")})`;
 const unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
@@ -113,26 +114,7 @@ const GLSL = (at) => /* glsl */ `
     tar = mix(tar, ${ink("#ffe8a8")}, (in_(abs(abs(r) - 3.9) - 0.09) + in_(abs(r) - 0.09) * step(0.4, fract(p.y / 7.0))) * worn);
     lit = mix(lit, tar, in_(edge));
     lit = mix(lit, ${ink("#ffe09a")}, smoothstep(26.0, 190.0, far) * 0.9);
-    // Where he has been.
-    for (int i = 0; i < ${HOLES}; i++) {
-      vec3 h = uHoles[i];
-      if (h.z < 0.1) continue;
-      vec2 q = p - h.xy;
-      float l = length(q);
-      if (l > h.z * 1.7) continue;
-      float a_ = atan(q.y, q.x);
-      float jag = 0.16 * h.z * (noise(vec2(a_ * 3.0, float(i))) - 0.5);
-      float in_h = in_(l - h.z * 0.92 + jag);
-      vec3 b = mix(${ink("#7a4028")}, ${ink("#4a241e")}, step(0.0, dot(q, vec2(${f(-AX)}, ${f(-AZ)})) - h.z * 0.12 + jag));
-      // Plates of it, broken, and what is between them.
-      float spoke = abs(fract(a_ * 1.75 + 0.3 * noise(q * 0.9)) - 0.5) / 1.75 * l;
-      float round_ = abs(fract(l / h.z * 3.0 + 0.3 * noise(q * 1.1)) - 0.5) / 3.0 * h.z;
-      b = mix(b, ${ink("#24100f")}, in_(min(spoke, round_) - 0.05));
-      lit = mix(lit, b, in_h);
-      lit = mix(lit, ${ink("#ffd890")}, in_(abs(l - h.z * 0.95 + jag) - 0.09) * step(0.0, dot(q, vec2(${f(AX)}, ${f(AZ)}))));
-      float crack = abs(fract(a_ * 1.1 + 0.12 * sin(l * 3.0) + float(i) * 0.37) - 0.5) / 1.1 * l;
-      lit = mix(lit, ${ink("#5a2c1e")}, in_(crack - 0.07 * (1.0 - (l - h.z) / (h.z * 0.7))) * (1.0 - in_h));
-    }
+    ${marks({ way: [AX, AZ], low: "#4a241e", lit: "#7a4028", gap: "#24100f", edge: "#ffd890", crack: "#5a2c1e" })}
     // What stands on it lies on it, five times as long.
     vec2 w_ = vec2(${f(AX)}, ${f(AZ)});
     vec2 t_ = vec2(-w_.y, w_.x);
@@ -147,7 +129,7 @@ const GLSL = (at) => /* glsl */ `
       sh = min(sh, max(abs(abs(e_.x) - 1.45) - 0.95 + 0.012 * pow(abs(e_.y - 18.5), 1.6), abs(e_.y - 18.5) - 5.4));
       sh = min(sh, max(abs(e_.x) - 0.42, abs(e_.y - 14.0) - 5.0)) + wv;
     }
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < ${MACHINES}; i++) {
       vec4 h = uMachines[i];
       if (h.w < 0.5) continue;
       vec2 r_ = p - h.xy;
@@ -158,20 +140,7 @@ const GLSL = (at) => /* glsl */ `
     }
     { vec2 r_ = p - vec2(12.2, 7.4); vec2 v_ = vec2(dot(r_, t_), dot(r_, w_)); sh = min(sh, max(abs(v_.x) - 6.4, abs(v_.y - 9.0) - 11.0) + 0.3 * (noise(p * 2.0) - 0.5)); }
     lit = mix(lit, mix(${ink("#8a4a30")}, ${ink("#74382a")}, step(0.5, noise(p * 2.2))), in_(sh) * 0.92 * (1.0 - smoothstep(60.0, 120.0, far)));
-    // Where he looks: a ring; and, pulled at, all of it goes dark and lets go.
-    vec2 m_ = p - uPull.xy;
-    float l_ = length(m_);
-    if (uPull.z > 0.1) {
-      float c_ = uPull.w;
-      float turn_ = atan(m_.y, m_.x) + uClock * (0.5 + 5.0 * c_);
-      float wb = max(0.05, px);
-      lit = mix(lit, mix(lit * vec3(0.42, 0.34, 0.62), ${ink("#1c0f24")}, 0.55 * c_), in_(l_ - uPull.z) * (0.18 + 0.82 * smoothstep(0.0, 0.2, c_)));
-      float ring_ = abs(l_ - uPull.z) - wb * (0.7 + 1.5 * c_);
-      float dash_ = step(0.5 - 0.5 * step(0.05, c_), fract(turn_ * 2.5465));
-      lit = mix(lit, mix(${ink("#fffbe8")}, ${ink("#d8c8ff")}, c_), in_(ring_) * dash_);
-      float inner = abs(l_ - uPull.z * (1.0 - fract(uClock * 2.2)) ) - wb * 0.7;
-      lit = mix(lit, ${ink("#b8a0ff")}, in_(inner) * step(0.05, c_) * 0.8);
-    }
+    ${LOOK}
     lit *= toRed;
   } else if (k == ${K.BURN}) {
     // Fire, three flat colours of it, on twos.
@@ -246,12 +215,11 @@ export function createBadlands(scene, shared, { at, reduced = false }) {
   const value = (v) => ({ value: v });
   const [uClock, uStrain, uGone, uFires, uWild, uCharge] = [0, 0, 0, 0, 0, 0].map(value);
   const uHim = value(new THREE.Vector3());
-  const uPull = value(new THREE.Vector4());
-  const uSlams = value(Array.from({ length: SLAMS }, () => new THREE.Vector4(0, 0, 1, 99)));
-  const uHoles = value(Array.from({ length: HOLES }, () => new THREE.Vector3()));
-  const uMachines = value(Array.from({ length: 5 }, () => new THREE.Vector4()));
+  const field = createMarks();
+  const { uPull, uSlams, uHoles } = field.uniforms;
+  const uMachines = value(Array.from({ length: MACHINES }, () => new THREE.Vector4()));
   const uniforms = { ...shared, uSheet: value(null), uClock, uStrain, uGone, uFires, uHim, uPull, uHoles, uMachines };
-  const material = roomPaint({ name: "badlands", kinds: KINDS, paint: PAINT, uniforms, glsl: GLSL(at), head: `uniform float uStrain; uniform float uGone; uniform float uFires; uniform vec3 uHim; uniform vec4 uPull; uniform vec3 uHoles[${HOLES}]; uniform vec4 uMachines[5];`, lamps: [] });
+  const material = roomPaint({ name: "badlands", kinds: KINDS, paint: PAINT, uniforms, glsl: GLSL(at), head: `uniform float uStrain; uniform float uGone; uniform float uFires; uniform vec3 uHim; uniform vec4 uMachines[${MACHINES}]; ${MARKS}`, lamps: [] });
   material.fragmentShader = material.fragmentShader.replace("col = cityFog(col, vWorld, glow);", "");
   material.side = THREE.DoubleSide;
   const plain = new THREE.Mesh(standIn(FACES), material);
@@ -284,8 +252,6 @@ export function createBadlands(scene, shared, { at, reduced = false }) {
 
   const making = badlandsModel(at);
   let stage = 0;
-  let last = 0; // the last blow that was drawn
-  let hole = 0;
   let before = null;
   const pos = new THREE.Vector3();
   const size = new THREE.Vector3();
@@ -319,9 +285,7 @@ export function createBadlands(scene, shared, { at, reduced = false }) {
     },
     enter() {
       before = null;
-      last = hole = 0;
-      for (const s of uSlams.value) s.w = 99;
-      for (const h of uHoles.value) h.set(0, 0, 0);
+      field.clear();
     },
     /** What it sounds of (room-sounds.js): how hard it pulls, and how far gone
      *  he is. */
@@ -367,15 +331,7 @@ export function createBadlands(scene, shared, { at, reduced = false }) {
       // (Close to, first as he was, and then as he is: the two of plans.js.)
       uWild.value = you || wants === "on" || (after && (!near || ex > 0.62)) ? 1 : 0;
       skeleton.update(true, its ? { lift: you.slips > 0 ? 0 : you.held ? 0.35 + 0.65 * you.charge : 0, slam: hands.slam, walk: hands.walk, pace: hands.pace, look: you.slips > 0 ? 0.5 : 0 } : { lift: 0, look: after ? 0.32 : 0.1 });
-      if (you) uPull.value.set(you.aim[0], you.aim[2], you.on ? 0 : hands.wide, you.charge); // (nothing on the ground, for one in the air)
-      else uPull.value.set(0, 0, 0, 0);
-      // ---- what it has done
-      for (const s of uSlams.value) s.w = Math.min(99, s.w + dt);
-      if (hands) for (const b of hands.blows.slice(last)) {
-        uSlams.value[last % SLAMS].set(b.at[0], b.at[1], b.r, 0);
-        uHoles.value[hole++ % HOLES].set(b.at[0], b.at[1], b.r);
-        last += 1;
-      }
+      field.update(dt, hands, you);
       // ---- them
       const foes = hands?.foes ?? null;
       const list = foes ? foes.filter((f_) => f_.kind === "man").map((f_) => ({ ...f_, there: f_.wave <= hands.you.wave && f_.state !== "waits" })) : FIRST.map(([x, z, yaw]) => ({ ...none, x, z, yaw, there: wants === "on" }));

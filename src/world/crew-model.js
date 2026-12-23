@@ -246,7 +246,7 @@ export function crewModel(who = WHO, { thumb = true } = {}) {
 export const RIDE = { at: [0.35, -1.78], long: 2.7, half: 1 };
 export const TOWER = { at: [-2.75, -4.75], r: 1.15, tall: 7.2 };
 
-function faraday(m) {
+function faraday(m, alone = false) {
   const [still, torso, top, right, left] = LIMBS.map((l) => P[`faraday_${l}`]);
   legs(m, still, { hip: 1.0, knee: 0.52, out: 0.13, r: 0.082, cloth: K.BLACK, boot: K.BLACK, sole: K.BLACK, high: 0.2 });
   // The coat: broad, square, buttoned over, to the knee.
@@ -282,6 +282,7 @@ function faraday(m) {
   for (const [a, dx, long] of [[-0.052, 0.3, 0.036], [-0.026, 0.25, 0.05], [0, 0, 0.056], [0.028, -0.2, 0.046], [0.054, -0.3, 0.034]]) spike(m, K.GREY_HAIR, top, [a, hy + 0.216, hz + 0.074 - a * a * 6], [dx, -1, 0.55], long, 0.02, 0);
   for (const s of [1, -1]) ball(m, K.SKIN_F, top, [s * 0.082, hy + 0.095, hz - 0.01], [0.012, 0.028, 0.019], 10);
 
+  if (alone) return;
   // The car: long, low and black, its tail to the left as he faces.
   const [cx, cz] = RIDE.at;
   const line = [[-2.7, 0.42, 0.94], [-2.62, 0.74, 0.95], [-1.45, 0.88, 0.98], [-0.62, 0.95, 0.96], [0.22, 1.36, 0.76], [1.3, 1.4, 0.76], [2.12, 1.06, 0.9], [2.62, 0.98, 0.94], [2.7, 0.52, 0.94], [2.56, 0.26, 0.92], [-2.5, 0.24, 0.92]].map(([x, y, w]) => [-x + cx, y, w]);
@@ -404,9 +405,9 @@ export function policeModel() {
   return m.done();
 }
 
-export function faradayModel() {
+export function faradayModel({ alone = false } = {}) {
   const m = sheet();
-  faraday(m);
+  faraday(m, alone);
   return m.done();
 }
 

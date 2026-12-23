@@ -20,7 +20,8 @@ import { CHAIR_, HALL_, MAINE_AT, PYRE, ROAD_Z, TUB, WAY } from "./end-places.js
 import { RIDERS } from "./ncart-places.js";
 import { GALENA, GLORIA_LIES, OTHER } from "./wreck-places.js";
 import { BREAKER, CHAIR as CHAIR_JK, DESK as DESK_JK, END_, FRAMES, HALL as STUDIO_, JK_AT, LAST, LUCY_AT, REEL, STAIRS, TAPE } from "./studio-places.js";
-import { CELL, CRADLE, CREW_IN, DAVID_IN, FIELD, HAULER, NEAR_, STILL, TUBE } from "./skeleton-places.js";
+import { CELL, CRADLE, CREW_IN, DAVID_IN, FIELD, HAULER, NEAR_, STILL, TUBE, WAVES } from "./skeleton-places.js";
+import { DOUGLAS_T, FARADAY_T, GUARDS, HALL_T, HERE_T, LUCY_T, SMASHER_T } from "./tower-places.js";
 import { FELL, LUCY_WALKS, STEPS_, WALKERS, YARD } from "./yard-places.js";
 import { BENCHES, DANCERS } from "./totentanz-places.js";
 
@@ -484,10 +485,11 @@ export const TRUCK = {
 };
 
 /** The Badlands, once the Cyberskeleton is on (`heavy`: roam/heavy.js has the
- *  picture over its shoulder, and what a click does). */
+ *  picture over its shoulder, and what a click does; `waves` of whom, and round
+ *  what it does not: `keep`). */
 export const BADLANDS = {
-  id: "badlands", title: "The Badlands", quiet: true, heavy: true, at: [1400, 0, 5400], door: null, from: null,
-  hint: [["Click", "Look at them, hold, let go"], ["Shift", "Faster"]],
+  id: "badlands", title: "The Badlands", quiet: true, heavy: { waves: WAVES }, at: [1400, 0, 5400], door: null, from: null,
+  hint: [["Click", "Look at them, hold, let go"], ["W A S D", "Walk"]],
   spawn: { at: [0, 0, 0], yaw: Math.PI },
   exit: null,
   floors: [{ x0: -FIELD.x, x1: FIELD.x, z0: FIELD.z0, z1: FIELD.z1, y: 0 }],
@@ -506,7 +508,49 @@ export const BADLANDS = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK, yard: YARD_, end: END, studio: STUDIO, reel: REEL_, truck: TRUCK, badlands: BADLANDS };
+/** The top floor of Arasaka Tower, the Cyberskeleton on; Lucy at the far end of
+ *  it, whom it is never pointed at. */
+export const TOWER = {
+  id: "tower", title: "Arasaka Tower", quiet: true, heavy: { waves: GUARDS, keep: [LUCY_T.at[0], LUCY_T.at[2], 7.2] }, at: [1400, 0, 6200], door: null, from: null,
+  hint: [["Click", "Look at them, hold, let go"], ["W A S D", "Walk"]],
+  spawn: { at: [0, 0, 11], yaw: Math.PI },
+  exit: null,
+  floors: [{ x0: -HALL_T.x, x1: HALL_T.x, z0: HALL_T.z0, z1: HALL_T.z1, y: 0 }],
+  solids: [...walls(-HALL_T.x + 1.2, HALL_T.x - 1.6, -4.2, 14.5, 9), box(-11, -4.4, 4, 6.8, 1.5)],
+  uses: [],
+  shots: [
+    // (Over its shoulder at the two of them; Faraday; Lucy; Douglas; him.)
+    { who: "faraday", at: [1.5, 2.05, -6.3], to: [-1.3, 1.75, -12.8], fov: 27, go: [-0.12, -0.02, -0.25] },
+    { who: "faraday", at: [DOUGLAS_T.at[0] - 2.4, 2.2, DOUGLAS_T.at[2] + 2.1], to: [DOUGLAS_T.at[0], 2.42, DOUGLAS_T.at[2]], fov: 34, go: [0.05, 0, -0.05] },
+    { who: "faraday", at: [FARADAY_T.at[0] - 0.75, 1.62, FARADAY_T.at[2] + 1.5], to: [FARADAY_T.at[0] + 0.25, 1.62, FARADAY_T.at[2]], fov: 40, go: [0.03, 0, -0.06] },
+    { who: "faraday", at: [LUCY_T.at[0] + 0.55, 1.5, LUCY_T.at[2] + 1.35], to: [LUCY_T.at[0], 1.5, LUCY_T.at[2]], fov: 36, go: [-0.02, 0, -0.05] },
+    { who: "faraday", at: [HERE_T.at[0] + 0.5, 2.1, HERE_T.at[2] - 1.9], to: [HERE_T.at[0], 2.55, HERE_T.at[2]], fov: 44, go: [-0.03, 0.03, 0.05] },
+    { who: "smasher", at: [FARADAY_T.down[0] - 1.65, 0.6, FARADAY_T.down[2] - 0.6], to: [SMASHER_T.at[0] - 1.6, 1.85, SMASHER_T.at[2] + 0.2], fov: 52, go: [-0.04, 0.02, 0] },
+    { who: "smasher", at: [SMASHER_T.at[0] - 3.3, 2.0, SMASHER_T.at[2] + 2.3], to: [SMASHER_T.at[0], 3.0, SMASHER_T.at[2]], fov: 42, go: [0.08, 0.02, -0.06] },
+    { who: "smasher", at: [HERE_T.at[0] + 0.5, 2.1, HERE_T.at[2] - 1.9], to: [HERE_T.at[0], 2.55, HERE_T.at[2]], fov: 40, go: [-0.03, 0.03, 0.05] },
+    { who: null, at: [3.4, 3.4, 8.5], to: [-1.0, 1.8, -12], fov: 52 },
+  ],
+};
+
+/** Out of its window, the two of them. One only ever passes through (`passing`). */
+export const FALL = {
+  id: "fall", title: "The way down", quiet: true, passing: true, at: [1400, 0, 7000], door: null, from: null,
+  spawn: { at: [2.6, 0, 6.5], yaw: Math.PI + 0.36 },
+  exit: null,
+  floors: [{ x0: 0, x1: 5, z0: 4, z1: 9, y: 0 }],
+  solids: walls(0, 5, 4, 9),
+  uses: [],
+  shots: [
+    { who: "fall", at: [-0.4, -0.4, 11.2], to: [0.5, 2.7, 0], fov: 42, go: [-0.1, 0.3, -0.5] },
+    { who: "fall", at: [1.62, 2.4, 1.85], to: [0.12, 2.58, 0.3], fov: 27, go: [-0.04, 0, -0.04] },
+    { who: "fall", at: [-0.75, 2.62, 0.42], to: [0.5, 2.46, 0.52], fov: 30, go: [0.08, 0, 0] },
+    { who: "fall", at: [0.95, 2.5, 1.85], to: [0.2, 2.56, 0.5], fov: 19, go: [-0.02, 0.01, -0.03] },
+    { who: "fall", at: [-0.2, 0.7, 7.6], to: [0.5, 2.75, 0], fov: 36, go: [0.02, 0.1, 0.5] },
+    { who: null, at: [-0.4, -0.4, 11.2], to: [0.5, 2.7, 0], fov: 42 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK, yard: YARD_, end: END, studio: STUDIO, reel: REEL_, truck: TRUCK, badlands: BADLANDS, tower: TOWER, fall: FALL };
 /** Whether `who` is in a room now: always, with the story put down. */
 export const isThere = (id, who, { on = false, chapter = 0 } = {}) => !on || (PLANS[id].when?.[who]?.includes(chapter) ?? true);
 /** A place in a room, in the city's metres. */

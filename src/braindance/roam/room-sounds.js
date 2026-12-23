@@ -17,6 +17,8 @@
 //   truck       what goes into it, along the walls and up; it knows one is near
 //   badlands    wind and fire, guns while there are any; under it the pull, and
 //               his own heart the worse he is
+//   tower       the same, over a room, an alarm and the wind in a broken window
+//   fall        air; and then his heart, because she is talking to him
 //   totentanz   four bars of our own at 125 beats a minute, on the clock its
 //               lights keep (world/inside/totentanz-places.js), instead of
 //               the radio. M has it, like all music
@@ -31,7 +33,7 @@ const BEAT = 60 / BEATS;
 const LOOP = BAR * BEAT;
 const JOINTS = 0.62; // a second: the pillars going by (inside/ncart.js)
 // How much of the radio is left in each.
-const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0, yard: 0, end: 0, studio: 0, reel: 0, truck: 0, badlands: 0 };
+const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0, yard: 0, end: 0, studio: 0, reel: 0, truck: 0, badlands: 0, tower: 0, fall: 0 };
 
 function hiss(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, Math.round(ac.sampleRate * seconds), ac.sampleRate);
@@ -291,6 +293,32 @@ export function createRoomSounds(audio) {
     } };
   };
 
+  /** The Cyberskeleton, on: its pull, the guns there are, his heart; over `bed`,
+   *  what is there without it. */
+  const worn = (out, bed) => {
+    const guns = wash("lowpass", 1700, 0.8, 0, out);
+    const pull = ac.createGain();
+    pull.gain.value = 0;
+    pull.connect(out);
+    const lift = [hum("sine", 44, 0.7, pull), hum("sawtooth", 66, 0.16, through_(pull, 420))];
+    let t = 0;
+    let beat = 0;
+    return { stops: [...bed.stops, guns, ...lift], frame(dt, { slowed: charge = 0, wrong: gone = 0, many = 0 }) {
+      if (dt <= 0) return;
+      t += dt;
+      const now_ = ac.currentTime;
+      bed.frame(t, now_);
+      pull.gain.setTargetAtTime(charge > 0 ? 0.12 + 0.5 * charge : 0, now_, charge > 0 ? 0.05 : 0.02);
+      lift[0].frequency.setTargetAtTime(44 + 70 * charge, now_, 0.04);
+      lift[1].frequency.setTargetAtTime(66 + 130 * charge, now_, 0.04);
+      // (As many of them as are shooting: no two rounds together.)
+      guns.g.setTargetAtTime(many > 0 && Math.sin(t * 61) + Math.sin(t * 47.3) > 1.1 - 0.22 * Math.min(many, 6) ? 0.16 + 0.07 * Math.min(many, 6) : 0, now_, 0.005);
+      const was = beat;
+      beat += dt * (1.2 + 1.3 * gone);
+      if (gone > 0.15) for (const at of [0, 0.28]) if (Math.floor(was - at) !== Math.floor(beat - at)) blip(out, at ? 58 : 72, 34, 0.22, 0.6 * gone);
+    } };
+  };
+
   const ROOMS = {
     flat(out) {
       const [a, b] = [hum("sine", 100, 0.03, out), hum("triangle", 201, 0.008, out)];
@@ -519,27 +547,40 @@ export function createRoomSounds(audio) {
     badlands(out) {
       const wind = wash("bandpass", 380, 0.6, 0.12, out);
       const fire = wash("bandpass", 900, 0.7, 0.03, out);
-      const guns = wash("lowpass", 1700, 0.8, 0, out);
-      const pull = ac.createGain();
-      pull.gain.value = 0;
-      pull.connect(out);
-      const lift = [hum("sine", 44, 0.7, pull), hum("sawtooth", 66, 0.16, through_(pull, 420))];
+      return worn(out, { stops: [wind, fire], frame(t, now_) {
+        wind.g.setTargetAtTime(0.09 + 0.06 * Math.sin(t * 0.5) * Math.sin(t * 0.21), now_, 0.3);
+        fire.g.setTargetAtTime(0.02 + 0.03 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 3.1)), now_, 0.05);
+      } });
+    },
+    // (The window he left open is a long way up.)
+    tower(out) {
+      const wind = wash("bandpass", 640, 1.6, 0.08, out);
+      const room = [hum("sine", 60, 0.05, out), hum("triangle", 121, 0.01, out)];
+      const bell = ac.createGain();
+      bell.gain.value = 0;
+      bell.connect(through_(out, 1400));
+      const alarm = hum("square", 466, 0.05, bell);
+      return worn(out, { stops: [wind, ...room, alarm], frame(t, now_) {
+        wind.g.setTargetAtTime(0.06 + 0.05 * Math.sin(t * 0.7) * Math.sin(t * 0.31), now_, 0.2);
+        wind.f.setTargetAtTime(640 + 220 * Math.sin(t * 0.43), now_, 0.2);
+        bell.gain.setTargetAtTime(t % 1.6 < 0.32 ? 0.5 : 0, now_, 0.01);
+      } });
+    },
+    fall(out) {
+      const [low, high] = [wash("lowpass", 420, 0.6, 0.5, out), wash("bandpass", 1500, 0.7, 0.12, out)];
       let t = 0;
       let beat = 0;
-      return { stops: [wind, fire, guns, ...lift], frame(dt, { slowed: charge = 0, wrong: gone = 0, many = 0 }) {
+      return { stops: [low, high], frame(dt) {
         if (dt <= 0) return;
         t += dt;
         const now_ = ac.currentTime;
-        wind.g.setTargetAtTime(0.09 + 0.06 * Math.sin(t * 0.5) * Math.sin(t * 0.21), now_, 0.3);
-        fire.g.setTargetAtTime(0.02 + 0.03 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 3.1)), now_, 0.05);
-        pull.gain.setTargetAtTime(charge > 0 ? 0.12 + 0.5 * charge : 0, now_, charge > 0 ? 0.05 : 0.02);
-        lift[0].frequency.setTargetAtTime(44 + 70 * charge, now_, 0.04);
-        lift[1].frequency.setTargetAtTime(66 + 130 * charge, now_, 0.04);
-        // (As many of them as are shooting: no two rounds together.)
-        guns.g.setTargetAtTime(many > 0 && Math.sin(t * 61) + Math.sin(t * 47.3) > 1.1 - 0.22 * Math.min(many, 6) ? 0.16 + 0.07 * Math.min(many, 6) : 0, now_, 0.005);
+        // (Loud; and then, as she talks to him, a long way off.)
+        const near = Math.min(1, Math.max(0, (t - 3) / 5));
+        low.g.setTargetAtTime((0.5 + 0.12 * Math.sin(t * 5.1)) * (1 - 0.72 * near), now_, 0.1);
+        high.g.setTargetAtTime((0.13 + 0.05 * Math.sin(t * 3.3)) * (1 - 0.85 * near), now_, 0.1);
         const was = beat;
-        beat += dt * (1.2 + 1.3 * gone);
-        if (gone > 0.15) for (const at of [0, 0.28]) if (Math.floor(was - at) !== Math.floor(beat - at)) blip(out, at ? 58 : 72, 34, 0.22, 0.6 * gone);
+        beat += dt * 1.15;
+        if (near > 0.05) for (const at of [0, 0.28]) if (Math.floor(was - at) !== Math.floor(beat - at)) blip(out, at ? 58 : 72, 34, 0.24, 0.5 * near);
       } };
     },
     // Nothing: and so, one's own breath.

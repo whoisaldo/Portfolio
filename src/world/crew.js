@@ -622,6 +622,11 @@ export const createSome = (scene, shared, { name, who, spot, stands, key, sign, 
   name, who, geometry: crewModel(who, { thumb }), spot, stands, poseOf, key, sign, neon, room, reduced,
 });
 
+/** Faraday, without his car, in a room (`turns` over his own bearing). */
+export const createFaradayIn = (scene, shared, { name, spot, key, sign, neon, room, poseOf = faradayAt, reduced = false }) => figures(scene, shared, {
+  name, who: ["faraday"], geometry: faradayModel({ alone: true }), spot, stands: { faraday: [0, 0, 0] }, poseOf, key, sign, neon, room, reduced,
+});
+
 /** Faraday, at the plaza's edge by his car, lit pink on one side by the ringed
  *  tower and gold on the other. */
 export const createFaraday = (scene, shared, { reduced = false } = {}) => figures(scene, shared, {

@@ -51,7 +51,7 @@ for (const [id, room] of Object.entries(PLANS)) {
     }
     assert.equal(new Set(room.uses.map((u) => u.id)).size, room.uses.length);
     // (Or something in front of it: what is worn there has its own hands.)
-    assert.ok(room.uses.length >= 5 || room.heavy, "there is something in it");
+    assert.ok(room.uses.length >= 5 || room.heavy || room.passing, "there is something in it");
     for (const u of room.uses) for (const [who, text] of u.says ?? []) assert.ok(known(who) && text.length <= 110, `${id} ${u.id}: ${text}`);
     assert.ok(room.shots.some((s) => s.who === null) && room.shots.every((s) => [...s.at, ...s.to, s.fov].every(Number.isFinite)));
     // Far off from the city, and from each other.

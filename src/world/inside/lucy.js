@@ -57,6 +57,22 @@ function* model(m, K, P) {
   lucyHead(m, K, top, CHIN);
 }
 
+/** Lucy, afraid for somebody: what is over the smile of heroes.js (LUCY), and what
+ *  has run from her eye. GLSL, after lucyOf's own (tower.js, fall.js). */
+export const AFRAID = (K) => /* glsl */ `
+  if (k == ${K.FACE_L} && vHead.z > 0.0) {
+    vec2 q_ = vHead.xy - vec2(0.0, 0.04);
+    col = mix(col, mix(shade, LIT[k], lit), in_(max(abs(q_.x) - 0.022, abs(q_.y) - 0.0125)));
+    float o_ = length(q_ / vec2(0.0125 - 0.18 * q_.y, 0.0088)) - 1.0;
+    col = line_(col, (o_ - 0.12) * 0.009);
+    col = mix(col, ${ink("#7c1f3c")}, in_(o_ * 0.009));
+    col = mix(col, ${ink("#f4f0fa")}, in_(max(o_ * 0.009, 0.0036 - q_.y)));
+    vec2 e_ = vec2(-vHead.x, vHead.y);
+    float t_ = min(stroke(e_, vec2(0.036, 0.0965), vec2(0.039, 0.074), 0.0022), stroke(e_, vec2(0.039, 0.074), vec2(0.035, 0.05), 0.0012));
+    col = mix(col, ${ink("#f0486a")}, in_(t_));
+  }
+`;
+
 export const lucyOf = (rim, { key = [-0.45, 0.5, 0.74] } = {}) => ({
   name: "lucy",
   kinds: ["SKIN_L", "FACE_L", "HAIR_L", "WHITE", "HOOD", "TOP", "LEG", "BAND_L", "RED"],

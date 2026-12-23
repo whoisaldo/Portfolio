@@ -7,7 +7,8 @@
 //
 // At the origin, facing +z, the left hand at +x, in metres; 3.8 to its shoulders.
 // `say`: `lift` 0 to 1, both arms up, `slam` 0 to 1, both of them down, `walk`
-// how far it has gone and `pace` 0 to 1, `turn` his head. `empty`: nobody is in it
+// how far it has gone and `pace` 0 to 1, `turn` his head, `trail` 0 to 1 the arms
+// as they are when it falls. `empty`: nobody is in it
 // (the truck); `uWild` his eyes, white; `uCharge` its seams, lit.
 import * as THREE from "three";
 import { DAVID } from "../heroes.js";
@@ -212,14 +213,15 @@ export const skeletonOf = (rim, { key = [-0.45, 0.5, 0.74], name = "skeleton", e
     }
     ${tint ? `if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.25) * vec3(${tint.map((c) => c.toFixed(3)).join(", ")});` : ""}
   `,
-  pose(clock, { lift = 0, slam = 0, walk = 0, pace = 0, turn = 0, look: nod = 0 }) {
+  pose(clock, { lift = 0, slam = 0, walk = 0, pace = 0, turn = 0, look: nod = 0, trail = 0, away = null }) {
     const w = (f, off = 0) => Math.sin(clock * f + off);
     const step = Math.sin(walk * 1.15);
     const up = lift * (1 - slam);
     // (None of it is heavy to itself: it hangs in the air a little, and breathes.)
     const float = 0.012 * w(1.3);
-    const swing = (s) => [-0.62 * up + 0.24 * slam + 0.05 * step * s * pace, 0, s * (0.3 * up + 0.012 * w(0.9, s))];
-    const fore = (s) => [-0.95 * up + 0.12 * slam - 0.1 * step * s * pace + 0.02 * w(1.1, s * 2), 0, s * (0.16 * up - 0.05 * slam)];
+    // (`trail`: falling, they are above him, and out.)
+    const swing = (s) => [-0.62 * up + 0.24 * slam + 0.05 * step * s * pace, 0, s * (0.3 * up + 0.62 * trail + (0.012 + 0.04 * trail) * w(0.9 + 1.6 * trail, s))];
+    const fore = (s) => [-0.95 * up + 0.12 * slam - 0.1 * step * s * pace + 0.02 * w(1.1, s * 2), 0, s * (0.16 * up - 0.05 * slam + 0.5 * trail)];
     return {
       legL: [0.42 * step * pace + 0.12 * slam, 0, 0.03 * slam],
       legR: [-0.42 * step * pace + 0.12 * slam, 0, -0.03 * slam],
@@ -229,6 +231,7 @@ export const skeletonOf = (rim, { key = [-0.45, 0.5, 0.74], name = "skeleton", e
       shR: swing(-1),
       arL: fore(1),
       arR: fore(-1),
+      away,
       shut: empty ? 0 : blinks(clock % 7, [2.2, 5.1]),
     };
   },

@@ -18,7 +18,7 @@ const PAINT = { PLATE: ["#c08a4a", "#4a2c24"], CLOTH: ["#8a6038", "#2e1c1e"], VI
 
 /** One of them, his rifle at his cheek. Parts: 0 what is over his belt, 1 and 2
  *  his legs, 3 what comes out of the gun, 4 his shadow. */
-function man(m, sun) {
+function man(m, sun, long) {
   for (const s of [1, -1]) {
     const p = s > 0 ? 1 : 2;
     const [h, k, a] = [[s * 0.09, 0.94, 0], [s * 0.15, 0.52, 0.1 * (s > 0 ? 1 : -0.4)], [s * 0.17, 0.12, s > 0 ? 0.08 : -0.16]];
@@ -56,7 +56,7 @@ function man(m, sun) {
   // As long again as he is, and again, away from the sun.
   const l = Math.hypot(sun[0], sun[2]);
   const [ax, az] = [-sun[0] / l, -sun[2] / l];
-  const at = (u, w) => [ax * u - az * w, 0.02, az * u + ax * w];
+  const at = (u, w) => [ax * u * long - az * w, 0.02, az * u * long + ax * w];
   m.flat([at(-0.1, 0.17), at(3.4, 0.24), at(3.4, -0.24), at(-0.1, -0.17)], K.SHADE, 4);
   m.flat([at(3.4, 0.26), at(4.8, 0.2), at(4.8, -0.2), at(3.4, -0.26)], K.SHADE, 4);
   m.flat([at(4.8, 0.12), at(5.4, 0.1), at(5.4, -0.1), at(4.8, -0.12)], K.SHADE, 4);
@@ -116,7 +116,10 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-export function createMen(scene, shared, { many, at, sun, uClock }) {
+/** `paint` and `rim` for somebody else's (Arasaka's, tower.js); `long`: how far
+ *  their shadows go. */
+export function createMen(scene, shared, { many, at, sun, uClock, name = "militech", paint = {}, rim = "#ffe28a", long = 1 }) {
+  const worn = { ...PAINT, ...paint };
   const iAt = new THREE.InstancedBufferAttribute(new Float32Array(many * 4), 4);
   const iHow = new THREE.InstancedBufferAttribute(new Float32Array(many * 4), 4);
   const iFar = new THREE.InstancedBufferAttribute(new Float32Array(many), 1);
@@ -125,7 +128,7 @@ export function createMen(scene, shared, { many, at, sun, uClock }) {
   const L = Math.hypot(...sun);
   const key = `vec3(${sun.map((c, i) => (i === 1 ? Math.max(c / L, 0.35) : c / L).toFixed(3)).join(", ")})`;
   const drawn = new THREE.Mesh(standIn(BODIES), new THREE.ShaderMaterial({
-    name: "militech",
+    name,
     uniforms,
     side: THREE.DoubleSide,
     vertexShader: `${VERTEX}
@@ -149,8 +152,8 @@ export function createMen(scene, shared, { many, at, sun, uClock }) {
       varying vec3 vN;
       varying float vFlat;
       ${heatTable(KINDS)}
-      const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
-      const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][1])).join(", ")});
+      const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(worn[k][0])).join(", ")});
+      const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(worn[k][1])).join(", ")});
       ${STROKES}
       void main() {
         int k = int(floor(vKind + 0.5));
@@ -162,7 +165,7 @@ export function createMen(scene, shared, { many, at, sun, uClock }) {
         vec3 v = normalize(uCam - vWorld);
         if (glow < 0.5 && k != ${K.SHADE}) {
           float d = 0.5 + dot(n, v) - max(dot(n, normalize(${key})), 0.0) * 1.1;
-          col = mix(col, ${ink("#ffe28a")}, in_(d) * (1.0 - smoothstep(0.2, 0.4, fwidth(d))));
+          col = mix(col, ${ink(rim)}, in_(d) * (1.0 - smoothstep(0.2, 0.4, fwidth(d))));
         }
         if (vFlat > 0.5 && k != ${K.SHADE}) { col = mix(${ink("#4a0c10")}, ${ink("#1c0a0e")}, step(0.5, fract(vBody.x * 6.0 + vBody.y * 3.0))); glow = 0.3; }
         col = cityFog(col, vWorld, glow);
@@ -172,7 +175,7 @@ export function createMen(scene, shared, { many, at, sun, uClock }) {
       }`,
   }));
   const line = new THREE.Mesh(drawn.geometry, new THREE.ShaderMaterial({
-    name: "militech_line",
+    name: `${name}_line`,
     uniforms,
     side: THREE.BackSide,
     polygonOffset: true,
@@ -212,7 +215,7 @@ export function createMen(scene, shared, { many, at, sun, uClock }) {
     make() {
       if (made) return true;
       const m = sheet();
-      man(m, sun);
+      man(m, sun, long);
       const one = m.done();
       const g = new THREE.InstancedBufferGeometry();
       for (const [name, a] of Object.entries(one.attributes)) g.setAttribute(name, a);

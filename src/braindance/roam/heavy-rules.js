@@ -2,16 +2,21 @@
 // front of it, as rules: no picture, no sound (heavy.js has those).
 //
 // It looks at a place. Held, it lets go of whatever is there: that comes off the
-// ground, higher the longer. Let go, all of it weighs what a house does. A man
-// takes any of that, a Basilisk a whole one; a Manticore is looked at in the air
-// and comes down. Every pull costs: at the end of what David can take he slips,
-// and for two seconds nobody is at the controls. Nothing they have can stop it.
+// ground, higher the longer. Let go, all of it weighs what a house does: held long
+// enough (NEEDS), or it only sets them down again. A Manticore is looked at in the
+// air and comes down. Every pull costs: at the end of what David can take he
+// slips, and for three seconds nobody is at the controls; whoever lets him breathe
+// between two is through sooner (the loop's four players, evidence/087-chapter9).
+// Nothing they have can stop it.
 export const FULL = 0.62; // seconds to a whole pull
 const REST = 0.3; // between two
 const REACH = [4.5, 46]; // metres it can be pointed at
 export const wide = (charge) => 2.7 + 3.3 * charge; // metres round it
 const PACE = { man: 4.6, tank: 8.5, bird: 13 };
-const TOUGH = { man: 1, tank: 2, bird: 2 };
+export const NEEDS = { man: 0.4, tank: 0.8, bird: 0.8 }; // of a whole pull, to bring one down
+const EASES = 0.22; // of what he can take, a second, with nothing in hand
+export const SLIPS = 3; // seconds
+const AFTER = 0.5; // what is on him still when he is back
 const HIGH = 9.5; // a Manticore's
 const FALLS = 0.13; // seconds, from up there to flat
 const LATE = 24; // seconds, and the next come, whoever is left
@@ -22,8 +27,9 @@ export function falls(f, dt) {
 }
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createPull(waves) {
-  const foes = waves.flatMap((wave, w) => wave.map(([kind, x, z, tx, tz], i) => ({ kind, wave: w, x, y: kind === "bird" ? HIGH : 0, z, to: [tx, tz], yaw: 0, state: "waits", hp: TOUGH[kind], up: 0, flat: 0, t: -0.22 * i, walk: 0, fires: false })));
+/** `keep`: a place it will not be pointed at, whatever is asked: [x, z, how far]. */
+export function createPull(waves, { keep = null } = {}) {
+  const foes = waves.flatMap((wave, w) => wave.map(([kind, x, z, tx, tz], i) => ({ kind, wave: w, x, y: kind === "bird" ? HIGH : 0, z, to: [tx, tz], yaw: 0, state: "waits", up: 0, flat: 0, t: -0.22 * i, walk: 0, fires: false })));
   const you = { aim: [0, 0, -14], on: null, charge: 0, held: false, rest: 0, strain: 0, slips: 0, wave: -1, down: 0 };
   let since = 0;
   let clock = 0;
@@ -93,14 +99,19 @@ export function createPull(waves) {
     }
     if (you.on) you.aim = [you.on.x, you.on.y, you.on.z];
     else if (!you.held || you.charge < 0.12) you.aim = [eye[0] + ray[0] * reach, 0, eye[2] + ray[2] * reach];
+    if (keep && !you.on) {
+      const [dx, dz] = [you.aim[0] - keep[0], you.aim[2] - keep[1]];
+      const l = Math.hypot(dx, dz);
+      if (l < keep[2]) you.aim = [keep[0] + (l > 0.01 ? dx / l : 0) * keep[2], 0, keep[1] + (l > 0.01 ? dz / l : 1) * keep[2]];
+    }
     // ---- and what it does there
-    you.strain = Math.max(0, you.strain - dt * (you.held ? 0 : 0.1));
+    you.strain = Math.max(0, you.strain - dt * (you.held ? 0 : EASES));
     you.rest = Math.max(0, you.rest - dt);
     if (you.slips > 0) {
       you.slips -= dt;
       if (you.slips <= 0) {
         you.slips = 0;
-        you.strain = 0.3;
+        you.strain = AFTER;
         events.push({ what: "back" });
       }
     }
@@ -123,12 +134,14 @@ export function createPull(waves) {
     if (you.held && !held) {
       you.held = false;
       you.rest = REST;
-      const hard = you.charge > 0.8 ? 2 : 1;
       const down = [];
+      let short = false; // somebody was in it, and not long enough
       for (const f of left) {
         if (!within(f) || f.state === "waits") continue;
-        f.hp -= hard;
-        if (f.hp > 0) continue;
+        if (you.charge < NEEDS[f.kind]) {
+          short = true;
+          continue;
+        }
         f.state = "down";
         f.fires = false;
         f.t = 0;
@@ -136,11 +149,11 @@ export function createPull(waves) {
         down.push(f);
       }
       you.strain += 0.13 + 0.13 * you.charge;
-      events.push({ what: "slam", at: [you.aim[0], you.aim[2]], r, charge: you.charge, down });
+      events.push({ what: "slam", at: [you.aim[0], you.aim[2]], r, charge: you.charge, down, short: short && !down.length });
       you.charge = 0;
       if (you.strain >= 1) {
         you.strain = 1;
-        you.slips = 2;
+        you.slips = SLIPS;
         events.push({ what: "slips" });
       }
       if (you.down === foes.length) events.push({ what: "done" });

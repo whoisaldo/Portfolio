@@ -44,7 +44,6 @@ import { createStory } from "./story.js";
 import { createChimes } from "./chimes.js";
 import { createRooms } from "./rooms.js";
 import { LEAP } from "../../world/inside/moon-places.js";
-import { WAVES } from "../../world/inside/skeleton-places.js";
 import { createUnderglow } from "./underglow.js";
 import { trade, wearing } from "./wares.js";
 import { keep } from "../journal.js";
@@ -536,7 +535,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         if (spot) putAt(spot.x, spot.z, spot.heading);
       },
       into: (id) => rooms.enter(id),
-      heavy: () => heavy.start(WAVES, [rooms.now.at[0], rooms.now.at[2]]),
+      heavy: () => heavy.start(rooms.now.heavy, [rooms.now.at[0], rooms.now.at[2]]),
     },
   });
   heavy = createHeavy({ feet: () => feet, chimes: says, reduced });

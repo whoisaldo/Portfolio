@@ -54,29 +54,36 @@ test("looked at, held and let go, all of Militech comes down", () => {
   assert.ok(all.filter((e) => e.what === "slam").length < MANY * 1.4);
 });
 
-test("a touch does for a man, and not for a Basilisk; twice does", () => {
-  const { pull } = play({ hold: 0.12, rest: 1.4 });
-  assert.equal(pull.you.down, MANY);
-  const one = createPull([[["tank", 0, -20, 0, -20]]]);
-  const go = (n, held) => { let e = []; for (let i = 0; i < n; i++) e = e.concat(one.step(1 / 60, { eye: EYE, ray: ray([0, 0, -20]), held, him })); return e; };
-  go(30, false);
-  go(8, true);
-  assert.equal(go(1, false)[0].what, "slam");
-  assert.equal(one.you.down, 0);
-  go(40, false);
-  go(60, true);
-  assert.ok(one.foes[0].up > 0.6, "it is off the ground");
-  assert.ok(go(1, false).some((e) => e.what === "done"));
-  go(20, false);
-  assert.ok(one.foes[0].flat === 1 && one.foes[0].y === 0);
+test("too short a pull only sets them down again, and that is said; a Basilisk wants a whole one", () => {
+  const go = (one, to, n, held) => { let e = []; for (let i = 0; i < n; i++) e = e.concat(one.step(1 / 60, { eye: EYE, ray: ray(to), held, him })); return e; };
+  for (const [kind, short, long] of [["man", 0.2, 0.32], ["tank", 0.42, 0.56]]) {
+    const one = createPull([[[kind, 0, -20, 0, -20]]]);
+    go(one, [0, 0, -20], 30, false);
+    go(one, [0, 0, -20], Math.round(short * 60), true);
+    const [slam] = go(one, [0, 0, -20], 1, false);
+    assert.ok(slam.what === "slam" && slam.short && !slam.down.length, `${kind}, ${short} s`);
+    go(one, [0, 0, -20], 60, false);
+    assert.equal(one.foes[0].y, 0);
+    go(one, [0, 0, -20], Math.round(long * 60), true);
+    assert.ok(one.foes[0].up > 0.3, "it is off the ground");
+    assert.ok(go(one, [0, 0, -20], 1, false).some((e) => e.what === "done"), `${kind}, ${long} s`);
+  }
+  // (Nobody there at all is not a pull that was too short.)
+  const none = createPull([[["man", 0, -20, 0, -20]]]);
+  go(none, [20, 0, 0], 30, false);
+  go(none, [20, 0, 0], 8, true);
+  assert.equal(go(none, [20, 0, 0], 1, false)[0].short, false);
 });
 
-test("one after another without a breath, and he slips; then he is back", () => {
-  const { all, pull } = play({ rest: 0.31 });
-  const slips = all.filter((e) => e.what === "slips").length;
+test("one after another without a breath, and he slips; whoever lets him breathe is not slower", () => {
+  const hasty = play({ rest: 0.31 });
+  const slips = hasty.all.filter((e) => e.what === "slips").length;
   assert.ok(slips > 0, "it costs him something");
-  assert.ok(all.filter((e) => e.what === "back").length >= slips - 1);
-  assert.equal(pull.you.down, MANY);
+  assert.ok(hasty.all.filter((e) => e.what === "back").length >= slips - 1);
+  assert.equal(hasty.pull.you.down, MANY);
+  const calm = play({ rest: 1.2 });
+  assert.equal(calm.all.filter((e) => e.what === "slips").length, 0);
+  assert.ok(calm.t < hasty.t + 8, `${calm.t.toFixed(0)} s against ${hasty.t.toFixed(0)}`);
 });
 
 test("nobody is left where it cannot reach, whatever is not done", () => {
@@ -97,4 +104,12 @@ test("nobody is introduced to somebody who has died", async () => {
   const left = rollcallOf(stopOf("crew"), ["pilar", "maine", "dorio", "kiwi"]).cuts;
   assert.ok(all.some((c) => c.who === "maine") && left.length > 0);
   assert.ok(left.every((c) => !["pilar", "maine", "dorio", "kiwi"].includes(c.who)) && left[0].from === 0);
+});
+
+test("it is never pointed at whoever it is there for", () => {
+  const pull = createPull([[["man", 0, -9, 0, -9]]], { keep: [0, -12, 6] });
+  for (const to of [[0, 0, -12], [0.4, 0, -11], [3, 0, -14]]) {
+    pull.step(1 / 60, { eye: EYE, ray: ray(to), held: false, him });
+    assert.ok(Math.hypot(pull.you.aim[0], pull.you.aim[2] + 12) > 5.99, String(pull.you.aim));
+  }
 });

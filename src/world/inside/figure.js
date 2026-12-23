@@ -14,7 +14,8 @@
 //   key       which way the light comes from; `edge` 0 to 1, how much is dark
 //   rim       { at, hex }: the neon that catches their edge, where it hangs
 //   uniforms  its own, to be declared in helpers
-//   pose(clock, { look, near })   an angle [x, y, z] for each limb, and `shut`
+//   pose(clock, { look, near })   an angle [x, y, z] for each limb, and `shut`;
+//             `away`: limbs that are not to be seen now (a close picture's)
 // They look round at whoever comes within `sees` metres; `near` goes to 1 while
 // somebody is within `close`.
 import * as THREE from "three";
@@ -160,11 +161,13 @@ export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, redu
     uniforms.uShut.value = turns.shut ?? 0;
     uniforms.uNear.value = near;
     parts[0].copy(spot);
+    if (turns.away?.includes(limbs[0])) parts[0].makeScale(0, 0, 0);
     for (const l of limbs.slice(1)) {
       const [a, b, c] = who.joints[l];
       const m = parts[P[l]].makeTranslation(a, b, c);
       m.multiply(turn.makeRotationFromEuler(euler.set(...(turns[l] ?? [0, 0, 0]))));
       m.multiply(turn.makeTranslation(-a, -b, -c)).premultiply(parts[P[who.from[l]]]);
+      if (turns.away?.includes(l)) m.makeScale(0, 0, 0);
     }
   };
   pose(0);

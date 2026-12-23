@@ -127,6 +127,13 @@ export function createChimes(audio) {
       tone(0, "sine", 96, 24, 0.7, 1.1);
       for (let i = 0; i < 7; i++) air(0.16 + i * 0.07, 1300 - i * 90, 500, 0.05, 0.22);
     },
+    // A window as high as a house, and somebody through it.
+    glass: () => {
+      air(0, 6800, 900, 0.5, 1.2, "highpass");
+      air(0, 1400, 60, 0.9, 1.0, "lowpass");
+      tone(0, "sine", 88, 26, 0.6, 0.8);
+      for (let i = 0; i < 30; i++) tone(0.08 + i * 0.055 + (i % 4) * 0.02, "triangle", 2300 + ((i * 733) % 3400), 2100 + ((i * 733) % 3400), 0.11, 0.09 * (1 - i / 36));
+    },
     // Nobody at the controls.
     slips: () => {
       for (let i = 0; i < 9; i++) tone(i * 0.07, "square", 1900 / (i + 1), 90, 0.06, 0.16);

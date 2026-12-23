@@ -24,6 +24,8 @@ const WON = 4.6; // seconds a won gig's result is left up
 const BUILT = CHAPTERS[1].steps.findIndex((s) => s.do === "boost");
 // (And the one of the same at which Lucy has him home.)
 const KNOWN = CHAPTERS[1].steps.findIndex((s) => s.do === "enter" && s.room === "lucy");
+// (And in the last, the one from which she is beside him again.)
+const SAFE = CHAPTERS[9].steps.findIndex((s) => s.do === "go" && s.to === "court");
 const NAMES = { ...VOICES, ...Object.fromEntries(CAST.map((c) => [c.id, c.name])), smasher: "Adam Smasher" };
 export const nameOf = (who) => NAMES[who] ?? who;
 
@@ -386,7 +388,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
      *  is Arasaka's; and when she is up on her roof already. */
     get alone() {
       const { on: is, chapter: c, step: n } = bd.story;
-      return is && (c < 1 || (c === 1 && n < KNOWN) || (c === 7 && n >= CHAPTERS[7].steps.length - 1) || c === 8 || (c === 9 && n < 2) || (c !== 9 && Boolean(CHAPTERS[c]?.steps[n]?.up)));
+      return is && (c < 1 || (c === 1 && n < KNOWN) || (c === 7 && n >= CHAPTERS[7].steps.length - 1) || c === 8 || (c === 9 && n < SAFE) || (c !== 9 && Boolean(CHAPTERS[c]?.steps[n]?.up)));
     },
     /** Who of the crew is not in the street now. */
     get gone() {

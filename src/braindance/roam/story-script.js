@@ -27,6 +27,7 @@
 //
 // What they say is ours, in their voices, and never a line of the show's.
 import { MANY } from "../../world/inside/skeleton-places.js";
+import { MANY_T } from "../../world/inside/tower-places.js";
 
 const say = (...lines) => ({ do: "say", lines });
 const call = (...lines) => ({ do: "say", call: true, lines });
@@ -51,7 +52,7 @@ export const GONE = [["pilar", 3], ["maine", 5], ["dorio", 5], ["kiwi", 8, true]
 
 /** Which writing of it this is. One more whenever steps move: whoever was in
  *  the middle of a chapter then begins that chapter again (story.js). */
-export const SCRIPT = 8;
+export const SCRIPT = 9;
 
 export const CHAPTERS = [
   {
@@ -404,7 +405,7 @@ export const CHAPTERS = [
       { ...within("badlands",
         ["militech", "Hold it there! What is that? What IS that?"],
         ["david", "Heavy."]), use: "on" },
-      { do: "crush", room: "badlands", count: MANY, goal: "Crush Militech", past: [1, 7, 12, 17], ...over(
+      { do: "crush", room: "badlands", count: MANY, goal: "Crush Militech", past: [1, 7, 14, 21], ...over(
         ["rebecca", "Did you SEE that? Falco! He only looked at them!"],
         ["falco", "Tanks. A whole pull for those, son. Don't let go early."],
         ["rebecca", "David? You're laughing. Why are you laughing?"],
@@ -417,7 +418,7 @@ export const CHAPTERS = [
         ["rebecca", "Again."]), use: "after" },
       call(["faraday", "Splendid numbers, Mister Martinez. Miss Kushinada did not call you. I did, with her voice."], ["faraday", "She is on her way up Arasaka Tower. Kiwi sends her regrets."], ["david", "I'm coming for her."]),
       { ...black(["falco", "It folds. Some. I'll have it in the back, right behind you."], ["rebecca", "And I'm coming. Don't say no."], ["david", "No."], ["rebecca", "I said don't!"]), to: "kangtao" },
-      go({ at: [1.85, -430], high: 5, near: 18 }, "Arasaka's court", over(
+      go({ at: [1.85, -430], high: 5, near: 18 }, "Arasaka's court", holo(
         ["david", "I can hear all of them. Every window."],
         ["rebecca", "Then listen to me. Only me. Left. Right. Breathe."])),
       { do: "fight", who: "arasaka", count: 4, at: [6, -455], goal: "Get through Arasaka's guards" },
@@ -427,7 +428,32 @@ export const CHAPTERS = [
   {
     id: "moon", title: "My Moon My Man", line: "Get her out",
     steps: [
-      go("court", "The top of the steps"),
+      { ...black(["falco", "She's at the top. A hundred and twenty-four floors, and the lift is theirs."], ["david", "I'm not taking the lift."]), sound: "glass" },
+      { ...enter("tower", "Get to Lucy"), auto: true },
+      { do: "crush", room: "tower", count: MANY_T, goal: "Get through to Lucy", past: [1, 5], ...over(
+        ["lucy", "David! Behind the pillars! Both sides!"],
+        ["faraday", "Do be careful, Mister Martinez. She is not paid for yet."]) },
+      { ...within("tower",
+        ["faraday", "One netrunner. One prototype, tested. I believe that we agreed on a seat at the table."],
+        ["douglas", "We agreed on data. You bring us a girl and a broken window. There is no seat."],
+        ["faraday", "Do you know what she COST me? I have waited eleven years for that chair!"],
+        ["lucy", "David. Not them. Look at me. Do you know who I am?"],
+        ["david", "You're Lucy. You're the one who's going to the Moon."]), use: "faraday" },
+      { ...within("tower",
+        ["faraday", "My leg! Shoot him! Why does nobody shoot him?"],
+        ["smasher", "So that is who has my frame on. A boy. They built it for me, and I sent it back."],
+        ["david", "Lucy. Hold on to me. Don't look down."]), use: "smasher", sound: "slam" },
+      { ...black(["lucy", "David, that's a WINDOW!"]), sound: "glass" },
+      { ...enter("fall", "Hold on"), auto: true },
+      { ...within("fall",
+        ["lucy", "David! We're falling! David, do something!"],
+        ["david", "Mom? Look. I'm on top of it. I got all the way to the top."],
+        ["lucy", "No. Come back. It's me. It's Lucy. Stay here with me."],
+        ["david", "...Lucy. I only wanted to get you up there."],
+        ["lucy", "I never needed the Moon, you idiot. I needed somebody to show it to."]), use: "fall" },
+      black(["falco", "He set it down like a cup of coffee. Get in! Both of you!"], ["rebecca", "I'm glad that you have her back. For you, I mean. Hey. What's that? Up there?"]),
+      { ...black(["lucy", "Becca? BECCA!"], ["falco", "Don't look. Get her in the car, David. Now."]), to: "court", sound: "boom" },
+      go("court", "Adam Smasher is on the steps"),
       say(["smasher", "Another one. You are all so soft."], ["lucy", "David! Don't stand there. Drive!"]),
       gig("smasher", "Get Lucy out alive"),
       say(["lucy", "Slow down. Nobody's behind us. David. Slow down."], ["david", "I promised you something."]),
@@ -449,7 +475,7 @@ export const CHAPTERS = [
 /** Who speaks that is not somewhere to be found (people.js has the rest). */
 export const VOICES = {
   gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team", psycho: "The man up there", suit: "Somebody in a suit",
-  teacher: "The teacher", falco: "Falco", jimmy: "Jimmy Kurosaki", tanaka: "Tanaka", militech: "Militech", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
+  teacher: "The teacher", falco: "Falco", jimmy: "Jimmy Kurosaki", tanaka: "Tanaka", militech: "Militech", douglas: "Douglas", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
 };
 /** Whoever comes to buy the ticket `short` of what it costs is not sent away. */
 export const lent = (short) => [
