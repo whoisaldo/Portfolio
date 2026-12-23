@@ -21,7 +21,7 @@
 // nav.js's floor() and fits() are.
 import { bd, emit, set } from "../store.js";
 import { createFists, createRoadworks, createStar } from "../../world/brawlers.js";
-import { createArasaka, createKatsuo, createMaelstrom } from "../../world/brawlers-cast.js";
+import { createArasaka, createKatsuo, createMaelstrom, createPsycho } from "../../world/brawlers-cast.js";
 import { PUNCHES, createFight } from "./brawl-rules.js";
 import { createBrawlSounds } from "./brawl-sounds.js";
 import { WALK } from "./nav.js";
@@ -56,6 +56,7 @@ export function createBrawl({ nav, feet, picture, shouts, smoke = null, audio = 
   cast("roadworks", { name: "Roadworks", tough: 9, make: createRoadworks });
   cast("katsuo", { name: "Katsuo Tanaka", tough: 10, make: createKatsuo });
   cast("maelstrom", { name: "Maelstrom", tough: 8, make: createMaelstrom });
+  cast("psycho", { name: "Cyberpsycho", tough: 16, make: createPsycho });
   cast("arasaka", { name: "Arasaka", tough: 9, make: createArasaka });
   const troupeOf = (id) => {
     if (!troupes.has(id)) troupes.set(id, casts.get(id).make(picture, { reduced }));

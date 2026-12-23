@@ -8,6 +8,7 @@
 //   class       one chord that breathes in and out as they are told to, and
 //               what is left of it when the class goes down
 //   wreck       fire, a ringing that goes, and what comes down out of the smoke
+//   yard        a lamp that hums, wind in the wires; after it, one's own ears
 //   totentanz   four bars of our own at 125 beats a minute, on the clock its
 //               lights keep (world/inside/totentanz-places.js), instead of
 //               the radio. M has it, like all music
@@ -22,7 +23,7 @@ const BEAT = 60 / BEATS;
 const LOOP = BAR * BEAT;
 const JOINTS = 0.62; // a second: the pillars going by (inside/ncart.js)
 // How much of the radio is left in each.
-const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0 };
+const RADIO = { flat: 0.45, ncart: 0.7, totentanz: 0, afterlife: 0, lucy: 0.75, moon: 1, class: 0.3, wreck: 0, yard: 0 };
 
 function hiss(ac, seconds = 2) {
   const buffer = ac.createBuffer(1, Math.round(ac.sampleRate * seconds), ac.sampleRate);
@@ -370,6 +371,23 @@ export function createRoomSounds(audio) {
         s.connect(through(ac, "bandpass", 900 + 2600 * Math.random(), 2.4)).connect(g).connect(out);
         s.start(t, Math.random() * 2);
         s.stop(t + 0.04);
+      } };
+    },
+    yard(out) {
+      const wind = wash("bandpass", 420, 0.8, 0.05, out);
+      const far = wash("lowpass", 150, 0.6, 0.2, out);
+      const lamp = [hum("sawtooth", 100, 0.012, out), hum("square", 200, 0.004, out)];
+      const ears = ac.createGain();
+      ears.gain.value = 0;
+      ears.connect(out);
+      const ring = [hum("sine", 2960, 0.09, ears), hum("sine", 3015, 0.06, ears)];
+      let t = 0;
+      return { stops: [wind, far, ...lamp, ...ring], frame(dt, { wrong = 0 }) {
+        t += dt;
+        const now_ = ac.currentTime;
+        ears.gain.setTargetAtTime(wrong, now_, 0.05);
+        wind.g.setTargetAtTime((0.04 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.43) * Math.sin(t * 0.17))) * (1 - 0.8 * wrong), now_, 0.3);
+        far.g.setTargetAtTime(0.2 * (1 - 0.85 * wrong), now_, 0.1);
       } };
     },
     // Nothing: and so, one's own breath.

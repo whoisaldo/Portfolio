@@ -7,18 +7,17 @@ import { heavyDrawn, stage } from "../src/world/stage.js";
 const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 
 test("the door waits for the heaviest draws under way, and never longer than it is told", async () => {
-  let from = performance.now();
-  await heavyDrawn(2000);
-  assert.ok(performance.now() - from < 25, "nothing under way: no wait");
+  // (Which comes first, and not how long by the clock: a busy machine is late
+  // with both.)
+  const before = (ms, wait) => Promise.race([wait.then(() => true), new Promise((done) => { setTimeout(() => done(false), ms); })]);
+  assert.ok(await before(25, heavyDrawn(2000)), "nothing under way: no wait");
   stage.heavy = "drawing";
-  setTimeout(() => { stage.heavy = null; }, 120);
-  from = performance.now();
-  await heavyDrawn(2000);
-  assert.ok(performance.now() - from >= 110 && performance.now() - from < 400);
+  let drawn = false;
+  setTimeout(() => { drawn = true; stage.heavy = null; }, 120);
+  assert.ok(await before(400, heavyDrawn(2000)), "let go of soon after it is drawn");
+  assert.ok(drawn, "and not before");
   stage.heavy = "drawing";
-  from = performance.now();
-  await heavyDrawn(150);
-  assert.ok(performance.now() - from < 450);
+  assert.ok(await before(450, heavyDrawn(150)), "or when it has waited as long as it was told");
   stage.heavy = null;
 });
 

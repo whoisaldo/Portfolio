@@ -46,7 +46,7 @@ export const GONE = [["pilar", 3], ["maine", 5], ["dorio", 5], ["kiwi", 8, true]
 
 /** Which writing of it this is. One more whenever steps move: whoever was in
  *  the middle of a chapter then begins that chapter again (story.js). */
-export const SCRIPT = 4;
+export const SCRIPT = 5;
 
 export const CHAPTERS = [
   {
@@ -222,9 +222,24 @@ export const CHAPTERS = [
       enter("totentanz", "Go in after it"),
       { do: "fight", who: "maelstrom", count: 4, room: "totentanz", goal: "Get it back from Maelstrom" },
       leave("totentanz", "Get out of there"),
-      say(["pilar", "Hey, big man, sleeping on the street! Nice arms. Who did them?"]),
-      black(["rebecca", "He was only talking to him. He was only talking."], ["rebecca", "Get up, Pilar."]),
-      say(["maine", "We bury him, and we work. That's all there is."]),
+      black(["pilar", "Drinks! All night! On Maine!"], ["maine", "They are not on Maine."]),
+      { ...enter("yard", "Walk with them"), auto: true },
+      { ...within("yard",
+        ["rebecca", "And then he fell over his own arm! His own ARM!"],
+        ["kiwi", "You are all very loud."],
+        ["pilar", "Hey! You, up there! Kabuki has toilets! They have doors and everything!"],
+        ["maine", "Leave him, Pilar. That one's not well."],
+        ["pilar", "Look at that thing! Who built your arm, friend? Your mother?"],
+        ["psycho", "Say. That. Again."]), use: "taunt" },
+      { ...within("yard",
+        ["rebecca", "Pilar?"],
+        ["rebecca", "Get up. It isn't funny. Pilar. Get UP!"]), use: "shot", sound: "shot" },
+      { do: "fight", who: "psycho", count: 1, room: "yard", use: "fight", goal: "He is going for Lucy. Stop him" },
+      { ...within("yard",
+        ["maine", "Kid. It's done. He's done. Let go of him."],
+        ["rebecca", "He was only talking to him. He's always only talking."],
+        ["maine", "We bury him, and we work. That's all there is."]), use: "after" },
+      { ...black(["kiwi", "I'll tell the police something. Go home. All of you."]), to: "roof" },
       go("roof", "Lucy went up on her roof", { up: true }),
       talk("roof",
         ["lucy", "It was not a trick. The Moon. Everything else was."],
@@ -353,7 +368,7 @@ export const CHAPTERS = [
 
 /** Who speaks that is not somewhere to be found (people.js has the rest). */
 export const VOICES = {
-  gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team", suit: "Somebody in a suit",
+  gloria: "Gloria", katsuo: "Katsuo", academy: "Arasaka Academy", trauma: "Trauma Team", psycho: "The man up there", suit: "Somebody in a suit",
   teacher: "The teacher", falco: "Falco", jimmy: "Jimmy Kurosaki", claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson", merc: "A merc",
 };
 /** Whoever comes to buy the ticket `short` of what it costs is not sent away. */

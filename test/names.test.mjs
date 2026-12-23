@@ -37,6 +37,8 @@ const NAMES = {
   "src/world/inside/wreck.js": ["the evening Gloria Martinez drove David", "Trauma Team comes down out of the smoke", "export function createWreck"],
   "src/world/inside/wreck-model.js": ["Thorton Galena on its roof", "function galena("],
   "src/world/inside/medic.js": ["one of Trauma Team", "export const medicOf"],
+  "src/world/inside/yard.js": ["Maine, Dorio,", "Kiwi, Rebecca, Pilar, Lucy and David Martinez, back through a container yard in", "export function createYard"],
+  "src/world/inside/psycho.js": ["When Pilar is funny at him", "export const psychoOf"],
   "src/world/inside/katsuo.js": ["Katsuo Tanaka in his seat at Arasaka Academy", "export const katsuoOf"],
   "src/world/academy-paint.js": ["The Academy's own mark: a tree of three round crowns", "export function drawTree"],
   "src/braindance/roam/story-script.js": ['title: "Let You Down"', 'title: "Like a Boy"', 'title: "Smooth Criminal"', 'title: "Lucky You"', 'title: "All Eyez on Me"', 'title: "Girl on Fire"', 'title: "Stronger"', 'title: "Stay"', 'title: "Humanity"', 'title: "My Moon My Man"', 'gloria: "Gloria", katsuo: "Katsuo"', 'claire: "Claire Russell", rogue: "Rogue Amendiares", emmerick: "Emmerick Bronson"', 'falco: "Falco", jimmy: "Jimmy Kurosaki"'],

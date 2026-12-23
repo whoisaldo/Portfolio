@@ -139,6 +139,7 @@ export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, redu
   let before = null;
   let look = 0;
   let near = 0;
+  let told = {}; // what the room says of them (update)
   const pose = (clock) => {
     const dt = before === null ? 1 : Math.min(Math.max(clock - before, 0), 0.1);
     before = clock;
@@ -149,7 +150,7 @@ export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, redu
     look += ((far < (who.sees ?? 9) && Math.abs(way) < 1.7 ? Math.max(-0.9, Math.min(0.9, way)) : 0) - look) * (1 - Math.exp(-dt * 3.2));
     const is = far < (who.close ?? 3.4) ? 1 : 0;
     near += Math.sign(is - near) * Math.min(Math.abs(is - near), dt * 2.4);
-    const turns = who.pose(clock, { look, near });
+    const turns = who.pose(clock, { look, near, ...told });
     uniforms.uShut.value = turns.shut ?? 0;
     uniforms.uNear.value = near;
     parts[0].copy(spot);
@@ -177,7 +178,8 @@ export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, redu
       made = Boolean(step.done);
       return made;
     },
-    update(seen = true) {
+    update(seen = true, say = null) {
+      if (say) told = say;
       drawn.visible = line.visible = made && seen;
       if (made && seen && !reduced) pose(shared.uTime.value);
     },

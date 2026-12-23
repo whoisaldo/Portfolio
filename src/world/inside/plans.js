@@ -18,6 +18,7 @@ import { BOULDERS, FLAG, LANDER, PARKED, PLAIN, PULL, RIM, SIT, WAITS, WALK_ } f
 import { DAVIDS, HALL, KATSUOS, SEATS } from "./class-places.js";
 import { RIDERS } from "./ncart-places.js";
 import { GALENA, GLORIA_LIES, OTHER } from "./wreck-places.js";
+import { FELL, LUCY_WALKS, STEPS_, WALKERS, YARD } from "./yard-places.js";
 import { BENCHES, DANCERS } from "./totentanz-places.js";
 
 const box = (x0, x1, z0, z1, tall, low = 0) => ({ min: [Math.min(x0, x1), low, Math.min(z0, z1)], max: [Math.max(x0, x1), tall, Math.max(z0, z1)] });
@@ -308,7 +309,41 @@ export const WRECK = {
   ],
 };
 
-export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK };
+/** The container yard in Watson, the night Pilar was funny at the wrong man. One
+ *  wakes up in it, among them, walking. */
+export const YARD_ = {
+  id: "yard", title: "Watson", quiet: true, at: [1400, 0, 1900], door: null, from: null,
+  spawn: { at: [0.5, 0, 5.3], yaw: Math.PI },
+  exit: null,
+  floors: [{ x0: -YARD.x, x1: YARD.x, z0: YARD.z0, z1: YARD.z1, y: 0 }],
+  solids: [
+    ...walls(-YARD.x, YARD.x, YARD.z0, YARD.z1, 3),
+    ...Object.values(STEPS_).filter((s) => s !== STEPS_.pilar).map(([a, o]) => box(-a - 0.34, -a + 0.34, WALKERS.at[2] - o - 0.34, WALKERS.at[2] - o + 0.34, 2)),
+    box(LUCY_WALKS.at[0] - 0.28, LUCY_WALKS.at[0] + 0.28, LUCY_WALKS.at[2] - 0.28, LUCY_WALKS.at[2] + 0.28, 1.7),
+    box(-7.7, -6.3, -2.7, -1.3, 0.6), box(6.4, 7.5, 1.7, 2.7, 0.8), // pallets, tyres
+  ],
+  uses: [
+    { id: "pilar", at: [FELL[0], 0.8, FELL[1]], r: 1.8, what: "Go to him", says: [["rebecca", "Don't touch him! Nobody touch him!"]] },
+    { id: "lucy", at: [LUCY_WALKS.at[0], 1.4, LUCY_WALKS.at[2]], r: 1.6, what: "Lucy", says: [["lucy", "I'm not hurt. David. Look at me. I'm not hurt."]] },
+    { id: "barrel", at: [1.05, 0.9, -3.3], r: 1.5, what: "Look in the barrel", says: [["david", "It smells like it sounds."]] },
+    { id: "tyres", at: [6.9, 0.6, 2.2], r: 1.6, what: "Sit down a moment", says: [["david", "My hands won't stop."]] },
+    { id: "gate", at: [0, 1.2, 6.4], r: 1.5, what: "Look back", says: [["david", "We came in that way. We were singing."]] },
+  ],
+  shots: [
+    { who: "rebecca", at: [0.95, 0.98, -1.0], to: [0.6, 0.94, 0.9], fov: 40 },
+    { who: "kiwi", at: [2.5, 1.4, -0.9], to: [2.0, 1.52, 1.3], fov: 34 },
+    { who: "maine", at: [-1.25, 1.55, -1.6], to: [-1.62, 1.8, 1.2], fov: 40 },
+    { who: "pilar", at: [-1.35, 1.45, -2.6], to: [-0.3, 1.72, -0.4], fov: 44, go: [0.12, 0, 0.1] },
+    { who: "psycho", at: [0.05, 1.25, -1.5], to: [0.85, 4.05, -5.0], fov: 46, go: [0.05, 0.02, -0.25] },
+    { who: "lucy", at: [2.5, 1.4, -1.3], to: [3.25, 1.45, 0.4], fov: 36 },
+    { who: "shot", at: [-2.5, 1.5, -2.0], to: [0.5, 1.62, 0.9], fov: 48, go: [0.3, 0.0, 0.12] },
+    { who: "shot", at: [-0.2, 0.5, -2.3], to: [-0.1, 0.42, 0.2], fov: 52, go: [0, 0.02, 0.12] },
+    { who: "after", at: [-0.45, 0.62, -3.1], to: [-0.1, 0.72, 0.9], fov: 54, go: [0.1, 0.02, 0.05] },
+    { who: null, at: [-6.4, 2.7, -2.7], to: [0.6, 1.5, 0.4], fov: 56 },
+  ],
+};
+
+export const PLANS = { flat: FLAT, totentanz: TOTENTANZ, ncart: NCART, afterlife: AFTERLIFE, lucy: LUCY, moon: MOON, class: CLASS, wreck: WRECK, yard: YARD_ };
 /** Whether `who` is in a room now: always, with the story put down. */
 export const isThere = (id, who, { on = false, chapter = 0 } = {}) => !on || (PLANS[id].when?.[who]?.includes(chapter) ?? true);
 /** A place in a room, in the city's metres. */

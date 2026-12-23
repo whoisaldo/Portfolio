@@ -130,6 +130,26 @@ function arasaka(i) {
   return m.done();
 }
 
+/** The man off the container, of "Lucky You": bones in a long coat, a hole in his
+ *  chest with a light in it, and for a right arm the thing that killed Pilar. */
+function psycho() {
+  const m = sheet();
+  body(m, { wide: 0.86, thick: 0.8, coat: 0.34, arm: [K.COAT, K.COAT], hand: [K.HEAD, K.TRIM], belt: K.DARK });
+  m.piece([[0, 1.06, 0.112, 0.05, 0.03], [0, 1.28, 0.112, 0.074, 0.04], [0, 1.46, 0.07, 0.062, 0.04]], K.HEAD, chest, 8);
+  m.piece([[0, 1.15, 0.142, 0.012, 0.014], [0, 1.26, 0.15, 0.034, 0.014], [0, 1.38, 0.142, 0.014, 0.014]], K.DARK, chest, 6);
+  for (const y of [1.2, 1.25, 1.3, 1.345]) for (const s of [1, -1]) m.piece([[s * 0.011, y - 0.011, 0.162, 0.008, 0.006], [s * 0.011, y + 0.011, 0.162, 0.008, 0.006]], K.MARK, chest, 4);
+  face(m, { eyes: K.CLOTH, scowl: 0.06 });
+  m.piece([[0, 1.525, 0.088, 0.024, 0.01], [0, 1.556, 0.09, 0.026, 0.01]], K.DARK, head, 5);
+  for (const [z, y, r] of [[0.04, 1.79, 0.05], [-0.01, 1.8, 0.07], [-0.055, 1.775, 0.05]]) m.piece([[0, y - 0.02, z, 0.016, 0.022], [0.006, y + r, z - 0.012, 0.003, 0.004]], K.HAIR, head, 4);
+  for (const s of [1, -1]) m.piece([[s * 0.075, 1.4, -0.05, 0.005, 0.01], [s * 0.082, 1.56, -0.04, 0.014, 0.03], [s * 0.076, 1.7, -0.03, 0.014, 0.034]], K.HAIR, head, 4);
+  // From the elbow down: a barrel, four leaves of it, a light in its mouth.
+  const x = -0.24;
+  m.piece([[x, 1.1, 0.004, 0.056, 0.058], [x, 0.94, 0.006, 0.07, 0.072], [x, 0.78, 0.01, 0.062, 0.064], [x, 0.7, 0.012, 0.072, 0.074]], K.TRIM, foreR, 8);
+  m.piece([[x, 0.71, 0.012, 0.05, 0.05], [x, 0.695, 0.012, 0.05, 0.05]], K.MARK, foreR, 8);
+  for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m.piece([[x + u * 0.06, 1.0, v * 0.06, 0.014], [x + u * 0.11, 0.86, v * 0.11, 0.018], [x + u * 0.1, 0.7, v * 0.1, 0.006]], K.TRIM, foreR, 4);
+  return m.done();
+}
+
 const PALE = ["#e9cdb4", "#8a6a86"];
 const CHROME = ["#c4cede", "#5b6684"];
 const RED = ["#ff3148", "#ff3148"];
@@ -148,6 +168,9 @@ const ARASAKA = [
   { name: "Arasaka", tall: 1.02, wide: 1, COAT: ["#3c3f58", "#181a2e"], TRIM: ["#b8263c", "#5c1024"], LEGS: ["#33364a", "#15162a"], BOOT: ["#1c1a26", "#0b0a12"], GLOVE: ["#1c1a26", "#0b0a12"], HEAD: ["#d8b096", "#74506a"], MARK: ["#d8263c", "#6c1024"], HAIR: ["#2a2632", "#110f18"], CLOTH: ["#eef2f6", "#9aa6c0"] },
 ];
 
+const PSYCHO = [{ name: "", tall: 1.1, wide: 0.92, COAT: ["#6a5f48", "#241f26"], TRIM: ["#a8b0b0", "#3c4450"], LEGS: ["#4a4438", "#1a181e"], BOOT: ["#33302c", "#121116"], GLOVE: ["#c8b8a0", "#4a4450"], HEAD: ["#c8b8a0", "#4a4450"], MARK: ["#8affb0", "#8affb0"], HAIR: ["#9a9488", "#3a3640"], CLOTH: ["#f0ecd8", "#b8b4a0"] }];
+
+export const createPsycho = (picture, options) => createTroupe(picture, PSYCHO, psycho, options);
 export const createKatsuo = (picture, options) => createTroupe(picture, KATSUO, katsuo, options);
 export const createMaelstrom = (picture, options) => createTroupe(picture, MAELSTROM, maelstrom, options);
 export const createArasaka = (picture, options) => createTroupe(picture, ARASAKA, arasaka, options);

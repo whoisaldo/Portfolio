@@ -194,7 +194,8 @@ export function createClass(scene, shared, { at, reduced = false }) {
     update(is, { wants = null } = {}) {
       for (const mesh of [room, glow]) mesh.visible = is && made;
       if (wants === "fight") up = true;
-      katsuo.update(is && !up);
+      // (Up, and then thrown back into it.)
+      katsuo.update(is && (!up || wants !== "fight"));
       folk.update(is);
       const now = shared.uTime.value;
       const dt = before === null || !is ? 0 : Math.min(Math.max(now - before, 0), 0.1);

@@ -73,7 +73,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     if (s.room) {
       const { door, from, exit, uses, at: [, floor] } = PLANS[s.room];
       // (Where one only wakes up there is no way to.)
-      if (s.auto) return { stop: null };
+      if (s.auto || (s.do === "leave" && !exit)) return { stop: null };
       // (Gone into from another room: by what is in that one, or its door.)
       if (s.do === "enter" && !door) {
         if (room !== from) return placeOf({ do: "enter", room: from });
@@ -331,7 +331,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     /** Whether anybody offers a job of their own meanwhile: not while the
      *  player is still finding out what this is, nor once Lucy is taken. */
     get offers() {
-      return !bd.story.on || (bd.story.chapter > 3 && bd.story.chapter < 8 && step?.do === "go");
+      return !bd.story.on || (card <= 0 && bd.story.chapter > 3 && bd.story.chapter < 8 && step?.do === "go");
     },
     /** The room the step is in, and what of it it asks for ({ room, use }),
      *  or null. */
@@ -343,7 +343,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
      *  is Arasaka's. */
     get alone() {
       const { on: is, chapter: c, step: n } = bd.story;
-      return is && (c < 1 || (c === 1 && n < KNOWN) || c === 8 || (c === 9 && n < 2));
+      return is && (c < 1 || (c === 1 && n < KNOWN) || (c === 7 && n >= CHAPTERS[7].steps.length - 1) || c === 8 || (c === 9 && n < 2));
     },
     /** Who of the crew is not in the street now. */
     get gone() {

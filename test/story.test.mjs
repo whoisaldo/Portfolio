@@ -136,6 +136,20 @@ test("what is said on the way stops nobody, and the goal stays up", () => {
   story.dispose();
 });
 
+test("the way on is asked for in every room, and a room with no way out has none", () => {
+  const marks = [];
+  for (const [chapter, c] of CHAPTERS.entries()) c.steps.forEach((s, step) => {
+    for (const room of [null, ...Object.keys(PLANS)]) {
+      set({ story: { script: SCRIPT, on: true, chapter, step, done: [] }, met: [], use: null });
+      const story = createStory({ leads: { choose() {}, mark: (at) => marks.push(at), none() {}, next() {} }, gigs: { busy: true, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+      story.start();
+      story.frame(0.01, { x: 0, y: 0, z: 0, yaw: 0, afoot: true, pace: 0, fast: false, up: false, cut: false, busy: true, room });
+      story.dispose();
+    }
+  });
+  assert.ok(marks.length > 100 && marks.every((at) => at.every(Number.isFinite)));
+});
+
 test("whoever dies in it is not in the street after, and nobody gone has anything to say there", () => {
   const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
   const goneAt = (chapter, step) => { set({ story: { script: SCRIPT, on: true, chapter, step, done: [] } }); return story.gone; };

@@ -80,6 +80,12 @@ export function createChimes(audio) {
       air(0.3, 2600, 500, 0.07, 0.2);
     },
     leap: () => air(0, 320, 1500, 0.5, 0.1),
+    // One, and then nothing at all.
+    shot: () => {
+      air(0, 5200, 60, 1.3, 1.3, "lowpass");
+      tone(0, "sawtooth", 150, 24, 0.9, 0.9);
+      tone(0, "square", 1900, 160, 0.12, 0.4);
+    },
     // Tyres, and then all of it at once, and glass for a long time after.
     crash: () => {
       air(0, 1500, 900, 0.5, 0.3);

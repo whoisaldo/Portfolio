@@ -80,6 +80,7 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uSign;
   uniform float uShut[${ALL.length}];
   uniform vec3 uNeon;
+  uniform float uGrim; // nobody is smiling now
   uniform vec4 uRoom; // the light of a room they are in, and how much of it
   varying float vKind;
   varying vec3 vHead;
@@ -97,6 +98,12 @@ const FRAGMENT = /* glsl */ `
   // Maine: under the visor, a wide grin, a line down each cheek.
   vec3 maine(vec3 col, vec2 p, float lit) {
     vec2 m = vec2(abs(p.x), p.y);
+    if (uGrim > 0.5) {
+      col = line_(col, stroke(m, vec2(0.0, 0.047), vec2(0.024, 0.044), 0.0021));
+      col = line_(col, stroke(m, vec2(0.024, 0.044), vec2(0.034, 0.036), 0.0017));
+      col = line_(col, stroke(m, vec2(0.036, 0.078), vec2(0.05, 0.05), 0.0014));
+      return line_(col, stroke(m, vec2(0.012, 0.158), vec2(0.048, 0.17), 0.003));
+    }
     float grin = max(oval(p - vec2(0.004, 0.052), vec2(0.046, 0.021)), p.y - 0.054 - 2.2 * p.x * p.x);
     col = line_(col, grin - 0.0035);
     col = mix(col, ${ink("#eef0f4")}, in_(grin));
@@ -111,7 +118,7 @@ const FRAGMENT = /* glsl */ `
     vec2 m = vec2(abs(p.x), p.y);
     col = eye(col, vec2(m.x - 0.035, p.y - 0.108), vec2(0.0185, 0.0104), 0.14, open, 0.0026, ${ink("#7fa7a0")}, ${ink("#f4f6f8")}, ${ink("#b4b3cd")});
     col = line_(col, stroke(m, vec2(0.016, 0.124), vec2(0.056, 0.131), 0.0021));
-    col = line_(col, min(stroke(p, vec2(-0.017, 0.043), vec2(0.012, 0.0415), 0.0013), stroke(p, vec2(0.012, 0.0415), vec2(0.022, 0.046), 0.0011)));
+    col = line_(col, uGrim > 0.5 ? min(stroke(m, vec2(0.0, 0.0425), vec2(0.013, 0.0415), 0.0014), stroke(m, vec2(0.013, 0.0415), vec2(0.02, 0.0375), 0.0011)) : min(stroke(p, vec2(-0.017, 0.043), vec2(0.012, 0.0415), 0.0013), stroke(p, vec2(0.012, 0.0415), vec2(0.022, 0.046), 0.0011)));
     return line_(col, min(stroke(p, vec2(-0.052, 0.088), vec2(-0.058, 0.076), 0.0011), stroke(p, vec2(-0.058, 0.076), vec2(-0.053, 0.068), 0.0011)));
   }
   // Rebecca: eyes half her face, red round green round red; a cat's grin; a
@@ -128,6 +135,16 @@ const FRAGMENT = /* glsl */ `
     col = mix(col, e, in_(d) * step(0.3, open));
     col = line_(col, max(abs(d) - 0.0024, 0.082 + 0.014 * step(open, 0.3) - p.y));
     col = mix(col, ${ink("#5f9fa8")}, in_(stroke(m, vec2(0.024, 0.129), vec2(0.056, 0.134), 0.0014)));
+    if (uGrim > 0.5) {
+      // All of it red; the brows down; the mouth as wide open as it goes.
+      col = mix(col, ${ink("#ff3a30")}, in_(oval(q, vec2(0.0185, 0.021))) * 0.75);
+      col = mix(col, ${ink("#7a0c18")}, in_(oval(q, vec2(0.006, 0.0068))));
+      col = line_(col, stroke(m, vec2(0.012, 0.112), vec2(0.06, 0.131), 0.0042));
+      float yell = oval(p - vec2(0.0, 0.033), vec2(0.0165, 0.0195));
+      col = line_(col, yell - 0.0018);
+      col = mix(col, ${ink("#8a1c34")}, in_(yell));
+      return mix(col, ${ink("#ffffff")}, in_(max(yell, 0.0435 - p.y)));
+    }
     float smile = max(oval(p - vec2(0.0, 0.042), vec2(0.021, 0.015)), p.y - 0.043);
     col = line_(col, smile - 0.0016);
     col = mix(col, ${ink("#e0708c")}, in_(smile));
@@ -513,6 +530,7 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
     uKey: { value: new THREE.Vector3(...key).normalize() },
     uSign: { value: new THREE.Vector3(...sign) },
     uNeon: { value: new THREE.Vector3(...pot(neon)) },
+    uGrim: { value: 0 },
     uRoom: { value: new THREE.Vector4(...room) },
     uScreen: { value: new THREE.Vector2(1440, 900) },
   };
@@ -549,6 +567,8 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
   let gone = []; // who is not here now
   const pose = (clock) => {
     const { turns, shut } = poseOf(clock);
+    // (Nobody's thumb is up either; and what Rebecca holds is pointed at him.)
+    if (uniforms.uGrim.value) Object.assign(turns, { dorio_right: [1.05, 0, 0], maine_head: [0.02, -0.1, 0], dorio_head: [0.1, 0.1, 0], kiwi_head: [0.05, 0, 0], rebecca_head: [-0.12, 0, 0], rebecca_right: [1.15, 0, 0] });
     for (const n of who) {
       if (gone.includes(n)) {
         for (const limb of ["still", "torso", "head", "right", "left"]) part[`${n}_${limb}`].makeScale(0, 0, 0);
@@ -569,6 +589,10 @@ function figures(scene, shared, { name, who, geometry, spot, stands, poseOf, key
   return {
     group,
     uniforms,
+    /** Something has happened to one of them (inside/yard.js). */
+    grim(is) {
+      uniforms.uGrim.value = is ? 1 : 0;
+    },
     /** Without these of them (the story: some of them do not come back). */
     without(names) {
       if (names.join() === gone.join()) return;
