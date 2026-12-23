@@ -11,6 +11,8 @@ const NAMES = {
   "src/world/crew-model.js": ["Maine, Dorio, Rebecca, Kiwi and Pilar", "function maine(m)", "function dorio(m)", "function rebecca(m)", "function kiwi(m)", "function pilar(m)", "function faraday(m)", "D: long and thin", "function dee(m)"],
   "src/world/maelstrom-model.js": ["Maelstrom, before the Totentanz: Talia Yang", "function talia(m)"],
   "src/world/maelstrom.js": ["Maelstrom's turf: the Totentanz", '"TOTENTANZ"', '"MAELSTROM"', "export function createMaelstrom"],
+  "src/world/kang-tao.js": ["Kang Tao's tower, at the end of the corporate", "This is Kang Tao. This is intelligence.", "export function createKangTao"],
+  "src/world/kang-tao-paint.js": ["康陶 Kang Tao as its mark has it"],
   "src/world/academy.js": ["Arasaka Academy, the school David Martinez goes to", "export function createAcademy"],
   "src/world/maelstrom-paint.js": ["Talia Yang", "vec3 taliaFace("],
   "src/world/crew.js": ["Maine's crew, outside Jacked and Coke", "export const createFaraday", "vec3 faraday(vec3 col", "D at the crossing", "export function createD"],
@@ -43,7 +45,7 @@ const NAMES = {
   "src/world/arasaka.js": ['letter(c, "ARASAKA"', "export function createArasaka"],
   "src/data/world.js": ['"KIROSHI"', '"NICOLA"', '"ARASAKA"', '"MILITECH"', '"AFTERLIFE"', '"AFTERLIFE AUTO"'],
 };
-const HOOKS = ["createSmasher(scene", "createNcpd(scene", "createArasaka(scene", "createCrew(scene", "createFaraday(scene", "createCrossing(scene", "createMaelstrom(scene", "createAcademy(scene", "createTakeover(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
+const HOOKS = ["createKangTao(scene", "createSmasher(scene", "createNcpd(scene", "createArasaka(scene", "createCrew(scene", "createFaraday(scene", "createCrossing(scene", "createMaelstrom(scene", "createAcademy(scene", "createTakeover(scene", "createMegabuilding(scene", "createNcart(scene", "createTrauma(scene", "createHeroes(scene", "createStreetScreens(scene"];
 
 for (const [file, names] of Object.entries(NAMES)) {
   test(`${file} keeps its names`, async () => {

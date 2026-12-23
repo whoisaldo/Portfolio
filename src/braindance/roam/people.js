@@ -1,7 +1,7 @@
 // src/braindance/roam/people.js: everybody and everywhere there is to find in
 // free roam, in the order the guide takes a player round them: up the avenue
 // to Maine's crew, across to Faraday, up to Arasaka's court, on to David's
-// block, down the boulevard to Arasaka Academy, over to Afterlife and the workshop, back by D at the crossing,
+// block, down the boulevard to Arasaka Academy and Kang Tao, over to Afterlife and the workshop, back by D at the crossing,
 // across to Maelstrom under the end of the deck, and the roof.
 //
 // Plain data. `at` is where each is (x, z), `high` how far up their mark
@@ -60,6 +60,15 @@ export const STOPS = [
     shots: [
       { who: null, title: ["Arasaka Academy", "David Martinez was a student here"], at: [217.5, 1.5, -331.5], to: [231, 6.2, -317], fov: 66, for: 2.4 },
       { who: null, title: ["Arasaka Academy", "David Martinez was a student here"], at: [219.6, 1.7, -321.4], to: [224.2, 1.55, -317.2], fov: 46, for: 2 },
+    ],
+  },
+  {
+    id: "kangtao", title: "Kang Tao", where: "The orange tower at the end of the corporate boulevard",
+    at: [451, -330], high: 12, drop: [385, -326], reach: [30, 13], place: true,
+    cast: [],
+    shots: [
+      { who: null, title: ["Kang Tao", "This is intelligence"], at: [426, 1.4, -335.5], to: [451, 27, -329.6], fov: 74, for: 2.6 },
+      { who: null, title: ["Kang Tao", "Smart guns. They do not need you to aim"], at: [446.4, 1.55, -328.7], to: [450.6, 1.5, -325.4], fov: 50, for: 2.2 },
     ],
   },
   {

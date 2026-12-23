@@ -14,6 +14,7 @@ import { pot } from "./cel-paint.js";
 import { CLASS, K, KINDS, MOUTH, academyModel } from "./academy-model.js";
 import { CUTS, SHEET, drawAcademy } from "./academy-paint.js";
 import { ACADEMY, GATES, LANDING, MASTS, KERB, CARS, seenFrom } from "./academy-places.js";
+import { FACES, arrived, standIn } from "./stand-in.js";
 import { createStudents } from "./students.js";
 
 // By night in the light and out of it; by day.
@@ -395,7 +396,7 @@ export function createAcademy(scene, shared, { reduced = false, reflectLayer = 2
   paint.anisotropy = 8;
   paint.minFilter = THREE.LinearMipmapLinearFilter;
   const material = new THREE.ShaderMaterial({ uniforms: { ...shared, uSheet: { value: paint }, uMotion: motion }, vertexShader: VERTEX, fragmentShader: FRAGMENT });
-  const front = new THREE.Mesh(undefined, material);
+  const front = new THREE.Mesh(standIn(FACES), material);
   front.name = material.name = "academy";
   const glow = glowMesh({ ...shared });
   const meshes = [front, glow];
@@ -417,7 +418,7 @@ export function createAcademy(scene, shared, { reduced = false, reflectLayer = 2
       // (A step of it a frame, once there is a street to stand it on.)
       if (here && !made) {
         const step = making.next();
-        if (step.done) made = front.geometry = step.value;
+        if (step.done) arrived(made = step.value, front);
       } else if (here) students.make();
       const seen = near && Boolean(made);
       front.visible = glow.visible = seen;

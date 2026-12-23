@@ -7,6 +7,7 @@ import { COMMON } from "./glsl.js";
 import { pot } from "./cel-paint.js";
 import { HEATED, heatTable } from "./body-heat.js";
 import { STROKES } from "./heroes.js";
+import { BODIES, arrived, standIn } from "./stand-in.js";
 import { HEADS, JOINTS, K, KINDS, LIMBS, STUDENTS, WHO, studentsModel } from "./students-model.js";
 import { ACADEMY, PEOPLE, place } from "./academy-places.js";
 
@@ -230,8 +231,8 @@ export function createStudents(scene, shared, { reduced = false } = {}) {
     uShut: { value: new Array(WHO.length).fill(0) },
     uScreen: { value: new THREE.Vector2(1440, 900) },
   };
-  const drawn = new THREE.Mesh(undefined, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
-  const line = new THREE.Mesh(undefined, new THREE.ShaderMaterial({
+  const drawn = new THREE.Mesh(standIn(BODIES), new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
+  const line = new THREE.Mesh(drawn.geometry, new THREE.ShaderMaterial({
     uniforms,
     side: THREE.BackSide,
     polygonOffset: true,
@@ -298,7 +299,7 @@ export function createStudents(scene, shared, { reduced = false } = {}) {
     make() {
       if (made) return true;
       const step = making.next();
-      if (step.done) drawn.geometry = line.geometry = step.value;
+      if (step.done) arrived(step.value, drawn, line);
       made = Boolean(step.done);
       return made;
     },

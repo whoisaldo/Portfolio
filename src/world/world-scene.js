@@ -44,6 +44,7 @@ import { createCrossing } from "./crossing.js";
 import { createMaelstrom } from "./maelstrom.js";
 import { createWorks } from "./works.js";
 import { createAcademy } from "./academy.js";
+import { createKangTao } from "./kang-tao.js";
 import { createTakeover } from "./takeover.js";
 import { createBikers } from "./bikers.js";
 import { driveBikes, driveCar as filmCar, driveLens, driveShot, driveWorld, fallCast, fallLens, falling, roofLens } from "./intro-drive.js";
@@ -337,6 +338,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let maelstrom = null;
   let works = null;
   let academy = null;
+  let kangTao = null;
   let takeover = null;
   let ncpd = null;
   let arasaka = null;
@@ -548,6 +550,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (tier === "high" && cel) works = createWorks(scene, shared, { reduced });
     // Arasaka Academy, on the corporate boulevard.
     if (tier === "high" && cel) academy = createAcademy(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // Kang Tao's tower, at the far end of it.
+    if (tier === "high" && cel) kangTao = createKangTao(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // The NCPD, at the foot of Arasaka's court.
     if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And Arasaka's name over the court's doors, and the tower's face.
@@ -1213,6 +1217,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     works?.update(packsIn.includes("santo"));
     // (Not in the recording: its cameras were set before the school was.)
     academy?.update(packsIn.includes("corpo") && directed?.free !== false);
+    kangTao?.update(packsIn.includes("corpo") && packsIn.includes("afterlife") && directed?.free !== false);
     // (Once the court they stand in is: before that it is a hole.)
     ncpd?.update(packsIn.includes("canyon"));
     arasaka?.update(packsIn.includes("canyon"));
@@ -3206,6 +3211,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     maelstrom?.dispose();
     works?.dispose();
     academy?.dispose();
+    kangTao?.dispose();
     clearTimeout(sending);
     ncpd?.dispose();
     arasaka?.dispose();

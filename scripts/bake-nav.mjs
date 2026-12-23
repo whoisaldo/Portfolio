@@ -31,6 +31,7 @@ import { NCPD_SOLIDS } from "../src/world/ncpd-places.js";
 import { SMASHER_SOLIDS } from "../src/world/smasher-places.js";
 import { WORKS_SOLIDS } from "../src/world/works-places.js";
 import { ACADEMY_SOLIDS } from "../src/world/academy-places.js";
+import { KANG_TAO_SOLIDS } from "../src/world/kang-tao-places.js";
 
 const WORLD = "public/scenes/world";
 export const NAV_FILE = `${WORLD}/nav.bin.gz`;
@@ -127,7 +128,7 @@ function solidBoxes(file, solids) {
     seen.add(String(box));
   }
   // And what the page builds itself: the screens under the deck, the corner bar.
-  boxes.push(...[...SCREEN_SOLIDS, ...JACKED_SOLIDS, ...CREW_SOLIDS, ...NCPD_SOLIDS, ...SMASHER_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS].map(flat));
+  boxes.push(...[...SCREEN_SOLIDS, ...JACKED_SOLIDS, ...CREW_SOLIDS, ...NCPD_SOLIDS, ...SMASHER_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS].map(flat));
   return { boxes: Float32Array.from([...boxes, S6].flat()), seals: Float32Array.from(file.boxes.filter((b) => b.kind === "building").flatMap(flat)) };
 }
 
