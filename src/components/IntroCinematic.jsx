@@ -9,11 +9,19 @@ import { getLevels, isTrackPlaying, setDuck, songTime, startAmbient, stopAmbient
 import { cancelIntroSfx, scheduleIntroSfx } from "../lib/intro-sfx";
 import { createIntroClock, frameFor, illustratedTime, impactAt } from "../lib/intro-clock";
 import { CITY_IN, CRUISE_GAIN, DAVID, DROP, DUCK_SECONDS, EYE_SLASH, EXTEND, HERO_IN, INTRO_GAIN, KICK, LUCY, REVEAL, TOSS, startOfCut } from "../lib/cues";
+import { CUT } from "../lib/intro-cut";
 import { getWorld, setStage, stage, subscribeStage } from "../world/stage";
 import { track } from "../lib/beacon";
 import NightPoster from "./intro/NightPoster";
 import { createManga } from "./intro/manga";
 import { TEARS } from "./intro/title";
+
+// What the live city is shown from later on. On a first visit the graphics card
+// has none of it ready, and each view asks for programs of its own: up to half
+// a second at a cut. So each is drawn once, unseen, behind the two paintings
+// that hardly move (the faces, and the moon in her eye), a few frames apart.
+const REHEARSAL = [CUT.city + 0.02, CUT.flyer + 0.2, CUT.under + 0.1, CUT.roll + 0.55, CUT.beside + 0.3, CUT.chased + 0.5, CUT.drop + 0.25, CUT.slide + 0.2, CUT.roof + 0.1];
+const REHEARSES = [CUT.align + 0.3, CUT.spine]; // seconds of the song it may in
 
 function Film({ run, close }) {
   const { world, withSound, illustrated, mode } = run;
@@ -89,6 +97,8 @@ function Film({ run, close }) {
     let revealed = false;
     let streetDrawn = false;
     let driftDrawn = false;
+    let rehearsed = 0;
+    let rehearseAt = REHEARSES[0];
     let liveWorld = world;
     let useIllustrated = illustrated;
     let act2Started = false;
@@ -185,12 +195,16 @@ function Film({ run, close }) {
       // Hold the first aerial frame behind the opaque launch drawing.
       // The moving ink exposes it over seven frames. A manual seek has
       // to redraw the WebGL buffer in the same task as its capture.
+      if (liveWorld && mode === "full" && rehearsed < REHEARSAL.length && s >= rehearseAt && s < REHEARSES[1]) {
+        liveWorld.renderCinematic(REHEARSAL[rehearsed++]);
+        rehearseAt = s + 0.17;
+      }
       if (liveWorld) {
         if (!driftDrawn && shot === "david" && s >= DAVID + 0.32) {
           liveWorld.renderCinematic(DROP);
           driftDrawn = true;
         } else if (
-          (!streetDrawn && s >= EXTEND + 0.4 && s < CITY_IN) ||
+          (!streetDrawn && !rehearsed && s >= EXTEND + 0.4 && s < CITY_IN) ||
           (shot === "crew" && s > EYE_SLASH && (held || !streetDrawn))
         ) {
           liveWorld.renderCinematic(CITY_IN);

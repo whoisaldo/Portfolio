@@ -1595,7 +1595,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       for (const k of Object.keys(m)) add(m[k]);
       for (const u of Object.values(m.uniforms ?? {})) add(u?.value);
     }
-    const t0 = performance.now();
+    let t0 = performance.now();
     let next = 0;
     return new Promise((resolve) => {
       const tick = () => {
@@ -1609,7 +1609,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           if (playing && performance.now() - t > budget) break;
         }
         let uploaded = 0;
-        for (const p of pictures) {
+        // (Nor these: see sendPictures. Their own time starts when it can.)
+        const busy = next < programs.length || !programsMade();
+        if (busy) t0 = performance.now();
+        for (const p of busy ? [] : pictures) {
           if (performance.now() - t > budget) break;
           if (playing && uploaded >= 1) break;
           if (!p.image || p.version === 0) continue;
@@ -1647,6 +1650,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // 80 to 100 ms. Behind the title, and under the film's own opening, they are
   // sent as they come in, one at a time.
   let sending = null;
+  /** Whether every program asked for so far has been made. (Asking is free.) */
+  const programsMade = () => renderer.info.programs.every((p) => p.program === undefined || p.isReady());
   const sendPictures = () => {
     const until = performance.now() + 60000;
     let found = [];
@@ -1664,6 +1669,13 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     const next = () => {
       sending = null;
       if (disposed || postIntroStarted || performance.now() > until) return;
+      // Not while the graphics card has programs to make: what is sent then
+      // waits for all of them, and the page with it (five to seven seconds of
+      // a first visit).
+      if (!programsMade()) {
+        sending = setTimeout(next, 150);
+        return;
+      }
       if (!found.length) found = look();
       const picture = found.pop();
       if (picture) renderer.initTexture(picture);
