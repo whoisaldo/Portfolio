@@ -293,6 +293,9 @@ html[data-gated] [data-shell] > :not([data-intro-layer]) { visibility: hidden; }
   top: var(--bar);
   height: calc(100% - 2 * var(--bar));
 }
+/* (The title's painting, its light and its rain keep the whole screen, bars or
+   not: they are where they were before the click.) */
+.film-art .night-poster canvas { top: 0; height: 100%; }
 .film-art .night-poster::after { background: none; }
 .night-film:not([data-cut="roof"]) .night-poster { visibility: hidden; }
 .night-film:not([data-cut="world"], [data-cut="title"], [data-cut="crew"]) .film-art { background: #030712; }
