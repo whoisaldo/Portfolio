@@ -42,6 +42,7 @@ import { createHeroes } from "./heroes.js";
 import { createCrew, createFaraday } from "./crew.js";
 import { createCrossing } from "./crossing.js";
 import { createMaelstrom } from "./maelstrom.js";
+import { createAcademy } from "./academy.js";
 import { createTakeover } from "./takeover.js";
 import { createBikers } from "./bikers.js";
 import { driveBikes, driveCar as filmCar, driveLens, driveShot, driveWorld, fallCast, fallLens, falling, roofLens } from "./intro-drive.js";
@@ -333,6 +334,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let faraday = null;
   let crossing = null;
   let maelstrom = null;
+  let academy = null;
   let takeover = null;
   let ncpd = null;
   let arasaka = null;
@@ -540,6 +542,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }
     // Maelstrom, before the Totentanz, under the end of the deck.
     if (tier === "high" && cel) maelstrom = createMaelstrom(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // Arasaka Academy, on the corporate boulevard.
+    if (tier === "high" && cel) academy = createAcademy(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // The NCPD, at the foot of Arasaka's court.
     if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // And Arasaka's name over the court's doors, and the tower's face.
@@ -1202,6 +1206,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     faraday?.update();
     crossing?.update(packsIn.includes("santo"));
     maelstrom?.update(packsIn.includes("japantown") && packsIn.includes("deck"));
+    // (Not in the recording: its cameras were set before the school was.)
+    academy?.update(packsIn.includes("corpo") && directed?.free !== false);
     // (Once the court they stand in is: before that it is a hole.)
     ncpd?.update(packsIn.includes("canyon"));
     arasaka?.update(packsIn.includes("canyon"));
@@ -3165,6 +3171,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     pursuers?.dispose();
     takeover?.dispose();
     maelstrom?.dispose();
+    academy?.dispose();
     clearTimeout(sending);
     ncpd?.dispose();
     arasaka?.dispose();
