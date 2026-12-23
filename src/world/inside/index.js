@@ -2,7 +2,8 @@
 // make(scene, shared, { at, reduced }) gives { meshes, make() (a step of making
 // it, true when it is made), update(here, { wants, story }), touch(id), dispose() }.
 import { PLANS } from "./plans.js";
+import { createBell } from "./bell.js";
 import { createFlat } from "./flat.js";
 
-const MAKERS = { flat: createFlat };
+const MAKERS = { flat: createFlat, bell: createBell };
 export const ROOMS = Object.fromEntries(Object.entries(PLANS).map(([id, plan]) => [id, { ...plan, make: MAKERS[id] }]));
