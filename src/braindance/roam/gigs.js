@@ -3,7 +3,7 @@
 // drawn in the city gig-marks.js's, and on the picture hud/Gig.jsx's.
 import { bd, emit, set } from "../store";
 import { bank, keep } from "../journal";
-import { COUNT, GIGS, createJob, gigOf } from "./jobs";
+import { COUNT, GIGS, createJob, gigOf, mayOffer } from "./jobs";
 import { createGigMarks } from "./gig-marks";
 import { createChimes } from "./chimes";
 import { stopOf } from "./people";
@@ -165,15 +165,16 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
      * the workshop's counter is (`open`). And for the streets' own pay: how
      * many cars it has all but touched so far (`shaved`), whether the player
      * is at the wheel of it (`drives`), and the city slowed (`slowed`).
+     * `without`: whoever of them is not there any more, and offers nothing.
      */
-    frame(dt, { car, velocity, count, shaved = 0, drives = false, slowed = false, x, z, free, open = free }) {
+    frame(dt, { car, velocity, count, shaved = 0, drives = false, slowed = false, x, z, free, open = free, without = [] }) {
       if (!job) paves(dt, { car, velocity, shaved, drives, slowed });
       gone = gone.filter((g) => (g.age += dt) < 0.45);
       if (!job) {
         marks.frame(null, { gone });
         // Whoever is near, found, and has something not yet done; or, all
         // done, the first they have.
-        const theirs = free ? GIGS.filter((g) => bd.met.includes(g.stop) && Math.hypot(stopOf(g.stop).at[0] - x, stopOf(g.stop).at[1] - z) < NEAR) : [];
+        const theirs = free ? GIGS.filter((g) => mayOffer(g, bd.met, without) && Math.hypot(stopOf(g.stop).at[0] - x, stopOf(g.stop).at[1] - z) < NEAR) : [];
         // (The counter is open right up to the workshop's door, where nothing
         // else is offered.)
         const counts = open && counter(x, z);
