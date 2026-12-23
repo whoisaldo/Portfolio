@@ -20,6 +20,7 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { pot, shadowOf } from "./cel-paint.js";
+import { HEATED, heatTable } from "./body-heat.js";
 import { MOONS } from "./painted-sky.js";
 import { HEAD, JOINTS, K, KINDS, LIFT, P, PART_COUNT, SEAT, SETTING, heroesModel } from "./heroes-model.js";
 
@@ -143,6 +144,7 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vFold;
   varying vec3 vBody;
   flat varying int vPart;
+  ${heatTable(KINDS)}
   const vec3 LIT[${KINDS.length}] = vec3[](${KINDS.map((k) => ink(PAINT[k][0])).join(", ")});
   const vec3 SHADE[${KINDS.length}] = vec3[](${KINDS.map((k) => (PAINT[k][1] ? ink(PAINT[k][1]) : vec(pot(shadowOf(PAINT[k][0]))))).join(", ")});
 
@@ -304,7 +306,7 @@ const FRAGMENT = /* glsl */ `
       col = mix(col, theirs ? neon : ${ink("#ffb45e")}, rim * (theirs ? (k == ${K.HAIR_D} ? 0.0 : 1.0) : 0.25));
     }
     col = cityFog(col, vWorld, k == ${K.BULB} ? 1.0 : 0.3);
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, ${HEATED});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
