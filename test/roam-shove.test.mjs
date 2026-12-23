@@ -304,6 +304,21 @@ test("held fast, it saves up no speed", () => {
   });
 });
 
+test("nose on a wall with a car behind it, S has that car give and lets it out", () => {
+  for (const kind of ["parked", "moving"]) {
+    // A dead end: walls ahead and on both sides, a car against its tail.
+    const s = street({ walls: [[-9, 9, NOSE + 0.3, 8], [-9, -1.5, -30, 8], [1.7, 9, -30, 8]], [kind]: [{ x: 0.3, z: -NOSE - HL - 0.3, v: 0 }] });
+    s.run(1, { throttle: 1 });
+    const z = s.car.z;
+    s.run(3, { brake: 1 });
+    assert.ok(z - s.car.z > 1.5, `${kind}: back ${(z - s.car.z).toFixed(2)} m`);
+    assert.ok(cut(s) < 0.35, `${kind}: ${cut(s).toFixed(2)} m into it`);
+    const at = s.where(0).z;
+    s.run(1);
+    assert.ok(Math.abs(s.where(0).z - at) < 0.6 && Math.abs(s.car.v) < 0.5, `${kind}: both stop when it lets go`);
+  }
+});
+
 test("one the S4 bears down on swerves out of its way, from behind and head on, and goes home after", () => {
   for (const v of [0, 8]) for (const x of [0, 0.7, -0.7]) {
     const s = street({ moving: [{ x, z: 60, v }] });

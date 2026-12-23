@@ -183,6 +183,7 @@ const CUT = 0.3; // of the drive, meanwhile
 const GIVES = 1.5; // m/s forward at which it is giving
 const SPUN = 10; // m/s the tyres turn at
 const SWINGS = 2.4; // rad/s its nose comes round along a wall it is held to,
+const LATE = 40 * DEG; // and with less than this to go the wheel does not change its mind
 const CLEARS = 1.6; // m/s off it meanwhile (its corners need the room)
 const DIP = 7; // m/s2 of braking its nose goes down as if for
 
@@ -243,6 +244,7 @@ export function createVehicle(nav) {
     // Seconds the throttle has been held against something ahead of it, and
     // how much the tyres are spinning for it, 0..1.
     press: 0,
+    leans: 1, // with its nose, or -1 backing up, with its tail
     spin: 0,
     // What a slide has wound up, 0..1; the shove it gave, 1 as it begins to 0;
     // how big a one began this frame; and what a close pass has just given.
@@ -637,9 +639,9 @@ export function createVehicle(nav) {
         braking = true;
       } else if (back) a = v > -BACK_TOP ? -BACK * input.brake : 0;
       // (Off the throttle in the middle of a shove, both stop.)
-      if (forward || v <= 0) letGo = false;
+      if (forward || (back && v < 0) || Math.abs(v) < 0.05) letGo = false;
       if (letGo) {
-        a = -GRIP;
+        a = -Math.sign(v) * GRIP;
         braking = true;
       }
       if (hand) {
@@ -758,6 +760,8 @@ export function createVehicle(nav) {
 
       // The street. Each circle at the height of the ground under it.
       ahead = false;
+      const end = back && !forward && v <= 0.4 ? -1 : 1;
+      if (end !== car.leans) Object.assign(car, { leans: end, press: 0 });
       for (let pass = 0; pass < 2; pass++) {
         let any = false;
         for (const [d, side, radius] of CIRCLES) {
@@ -775,8 +779,8 @@ export function createVehicle(nav) {
             // Another car: clear of it, and what each was carrying shared.
             car.x += p.x - px;
             car.z += p.z - pz;
-            ahead ||= p.body.nx * fx + p.body.nz * fz < -0.15;
-            const hit = nav.strike(p.body, p.x, p.z, vx, vz, car.heading);
+            ahead ||= (p.body.nx * fx + p.body.nz * fz) * end < -0.15;
+            const hit = nav.strike(p.body, p.x, p.z, vx, vz, end > 0 ? car.heading : car.heading + Math.PI);
             rubbed(p.x - p.body.nx * radius, p.z - p.body.nz * radius, p.body.nx, p.body.nz);
             if (!hit) continue;
             vx += hit.nx * hit.off;
@@ -807,7 +811,7 @@ export function createVehicle(nav) {
           const nx = mx / len;
           const nz = mz / len;
           const into = vx * nx + vz * nz;
-          ahead ||= nx * fx + nz * fz < -0.7;
+          ahead ||= end > 0 && nx * fx + nz * fz < -0.7;
           if (nx * fx + nz * fz < -0.25) [wallX, wallZ] = [nx, nz];
           if (into < 0) {
             const off = offWall(-into, Math.hypot(vx, vz));
@@ -841,12 +845,22 @@ export function createVehicle(nav) {
       if ((wallX || wallZ) && !along && !about && pulling && Math.hypot(vx, vz) < 3) {
         const out = Math.atan2(wallX, wallZ);
         const turns = [1, -1].map((k) => wrap(out + k * (Math.PI / 2 - 10 * DEG) - car.heading));
-        const pick = Math.abs(wheel) > 0.3 ? turns.find((t) => t * wheel > 0) : null;
-        along = { to: car.heading + (pick ?? turns.sort((p, q) => Math.abs(p) - Math.abs(q))[0]), x: wallX, z: wallZ, left: 1.6 };
+        const by = Math.abs(input.steer) > 0.3 ? input.steer : wheel;
+        const pick = Math.abs(by) > 0.3 ? turns.find((t) => t * by > 0) : null;
+        along = { to: car.heading + (pick ?? turns.sort((p, q) => Math.abs(p) - Math.abs(q))[0]), x: wallX, z: wallZ, left: 1.6, ends: turns.map((t) => car.heading + t), asked: pick != null };
       }
       wallX = wallZ = 0;
       if (along) {
-        const off = wrap(along.to - car.heading);
+        let off = wrap(along.to - car.heading);
+        // (The wheel turned against it early on has it come round the other
+        // way: once, or it would rock there with its nose in the wall.)
+        if (!along.other && Math.abs(input.steer) > ASKS && off * input.steer < 0 && Math.abs(off) > LATE) {
+          const other = along.ends.find((to) => wrap(to - car.heading) * input.steer > 0);
+          if (other !== undefined) {
+            Object.assign(along, { to: other, other: along.asked, asked: true, left: 1.6 });
+            off = wrap(other - car.heading);
+          }
+        }
         along.left -= h;
         if (!pulling || Math.abs(off) < 3 * DEG || along.left <= 0) along = null;
         else {
@@ -876,9 +890,10 @@ export function createVehicle(nav) {
       // Leaning on it, and then for as long as one it shoves is in its way.
       apart = ahead ? 0 : apart + h;
       const shoving = nav.shoving?.();
-      if (forward && !hand && !input.above && (shoving || (apart < 0.15 && vx * fx + vz * fz < GIVES))) car.press += h;
+      const pushes = end > 0 ? forward : back;
+      if (pushes && !hand && !input.above && (shoving || (apart < 0.15 && (vx * fx + vz * fz) * end < GIVES))) car.press += h;
       else {
-        letGo ||= shoving && !forward;
+        letGo ||= shoving && !pushes;
         car.press = 0;
       }
       car.spin += ((car.press > LEAN ? 1 : 0) - car.spin) * (1 - Math.exp(-h * 10));
@@ -908,7 +923,7 @@ export function createVehicle(nav) {
     car.y += ((fl + fr + rl + rr) / 4 - car.y) * k;
     car.across = leaning;
     // (Its nose goes down onto what it leans on.)
-    car.surge = surge + (-DIP - surge) * car.spin;
+    car.surge = surge + (-DIP * car.leans - surge) * car.spin;
     car.nod = -Math.exp(-bob * 7) * Math.sin(bob * 19) * 0.016;
     const slope = -Math.atan2((fl + fr - rl - rr) / 2, WHEELBASE);
     const camber = Math.atan2((fl + rl - fr - rr) / 2, TRACK);

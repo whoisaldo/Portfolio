@@ -290,14 +290,16 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       touch.z += velocity.z * step;
     }
     // (Shoving one aside, a little, off the corner of the nose it is leaving
-    // by: where they meet is behind the S4.)
+    // by, or of the tail backing up: where they meet is behind the S4.)
     const shoving = yielding?.shoving() ?? 0;
     if (shoving) {
-      const nx = Math.cos(car.heading) * shoving;
-      const nz = -Math.sin(car.heading) * shoving;
+      const sx = Math.sin(car.heading) * car.leans;
+      const sz = Math.cos(car.heading) * car.leans;
+      const nx = sz * shoving;
+      const nz = -sx * shoving;
       rubbed = 0;
       rub = Math.max(rub, 0.12);
-      Object.assign(touch, { x: car.x + Math.sin(car.heading) * 2.2 + nx * 0.85, y: car.y + 0.5, z: car.z + Math.cos(car.heading) * 2.2 + nz * 0.85, nx, nz });
+      Object.assign(touch, { x: car.x + sx * 2.2 + nx * 0.85, y: car.y + 0.5, z: car.z + sz * 2.2 + nz * 0.85, nx, nz });
     }
     const scraping = rubbed < 0.18 && (shoving || Math.hypot(velocity.x, velocity.z) > 3.5);
     if (!scraping) rub = 0;
