@@ -1,66 +1,124 @@
-// src/front/parts.jsx: the pieces the homepage and the blog share.
-import React from "react";
+// src/front/parts.jsx: the pieces the homepage, the blog and the project
+// pages share. The look is teardown.css's; pages.css has what only the pages
+// after the homepage use.
+import React, { Fragment } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { profile, links } from "../data/profile";
+import { playgroundCard } from "../data/home";
 import { PLAYGROUND } from "../data/site";
+import carsWide from "../assets/front/teardown/end-wide.webp";
+import carsTall from "../assets/front/teardown/end-tall.webp";
 import { formatDate } from "./posts";
-import { COLUMN, WIDE, handle } from "./lib";
+import { handle } from "./lib";
 import { BrandIcon } from "./icons";
+import { piecesOf, sizeOf } from "./letters";
+import { AY, TILE } from "./mark";
+import "./teardown.css";
+import "./pages.css";
 
-// One face for everything that is not a heading: Barlow, the body face, in
-// sentence case. No spaced-out uppercase mono anywhere in this shell: it
-// read as generated, and Ali asked for it gone. Code in a post is the one
-// place mono stays.
-const navLink = "text-sm font-medium text-dim transition-colors duration-150 hover:text-volt";
+export const resume = `${import.meta.env.BASE_URL}resume.pdf`;
 
-/** `wide` sets it to the project pages' frame instead of the reading
- *  column, so the name lines up with everything under it. */
-export function FrontHeader({ wide = false }) {
+export function FrontHeader() {
   return (
-    <header className={`${wide ? WIDE : COLUMN} flex items-center justify-between gap-3 pt-5 sm:pt-7`}>
-      <Link to="/" aria-label={profile.name} className="flex items-center gap-3 font-display font-semibold text-bone transition-colors duration-150 hover:text-volt">
-        <img src="/favicon.svg?v=4" alt="" width="32" height="32" />
-        <span className="hidden sm:inline">{profile.name}</span>
+    <header className="td-header">
+      <Link to="/" aria-label={profile.name} className="td-mark">
+        {/* In the ink of the ground it is over, its letters cut through. */}
+        <svg viewBox="0 0 512 512" width="36" height="36" aria-hidden="true"><path d={TILE + AY} fill="currentColor" fillRule="evenodd" /></svg>
       </Link>
-      <nav aria-label="Main" className="flex items-center gap-3.5 min-[380px]:gap-5 sm:gap-7">
-        <Link to="/#built" className={navLink}>Projects</Link>
-        <Link to="/#career" className={`${navLink} hidden sm:inline`}>Experience</Link>
-        <NavLink to="/blog" className={({ isActive }) => `${navLink} ${isActive ? "text-bone" : ""}`}>
-          Writing
-        </NavLink>
-        <Link to="/#bay" className={navLink}>Garage</Link>
-        <Link to={PLAYGROUND} state={{ door: true }} className="inline-flex items-center gap-1 text-sm font-medium text-volt transition-colors duration-150 hover:text-bone">
-          Playground
-        </Link>
+      <nav aria-label="Main">
+        <Link to="/#career">Experience</Link>
+        <Link to="/#built">Projects</Link>
+        <NavLink to="/blog">Writing</NavLink>
+        <a href={resume} target="_blank" rel="noreferrer">Résumé</a>
+        <Link to={PLAYGROUND} state={{ door: true }}>Playground</Link>
       </nav>
     </header>
   );
 }
 
-export function FrontFooter({ wide = false }) {
+/** A page after the homepage: the header on the ground of its first screen,
+ *  the page, and the two cars at the end of it. */
+export function Page({ ground, children }) {
   return (
-    <footer className={`${wide ? WIDE : COLUMN} pb-10`}>
-      <div className="flex flex-col-reverse gap-4 border-t border-ink-line pt-8 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-dim">
-          {profile.name} · {new Date().getFullYear()}
-        </p>
-        <nav aria-label="Footer" className="flex items-center gap-5">
-          <a href={links.x} target="_blank" rel="noreferrer" aria-label="X" className={navLink}>
-            <BrandIcon name="x" />
-          </a>
-          <a href={links.github} target="_blank" rel="noreferrer" aria-label="GitHub" className={navLink}>
-            <BrandIcon name="github" />
-          </a>
-          <a href={links.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn" className={navLink}>
-            <BrandIcon name="linkedin" />
-          </a>
-          <a href={links.email} aria-label="Email" className={navLink}>
-            <Mail className="size-4" aria-hidden="true" />
-          </a>
-        </nav>
+    <div className="td pg" data-ground={ground}>
+      <FrontHeader />
+      <main>{children}</main>
+      <PageEnd />
+    </div>
+  );
+}
+
+/**
+ * A name set in capitals from one edge of the page to the other, like Ali's
+ * on the homepage; on a phone, one word to a line. Its size comes from its
+ * letters' own widths (letters.js), so nothing is measured or moved after
+ * it is drawn. A short name stops at a fifth of the page's width.
+ */
+export function GiantName({ as: Tag = "h1", children, className = "", ...rest }) {
+  return (
+    <Tag className={`pg-name ${className}`} style={sizeOf(children)} {...rest}>
+      {piecesOf(children).map(({ text, space }, i) => (
+        <Fragment key={i}>{space && " "}<span>{text}</span></Fragment>
+      ))}
+    </Tag>
+  );
+}
+
+/** Where to find him, over the end of every page. */
+export function Contact() {
+  return (
+    <div>
+      <h2 id="contact" className="td-sub">Get in touch</h2>
+      <a href={links.email} className="td-email"><span className="sr-only">Email </span>{links.email.replace("mailto:", "")}</a>
+      <div className="td-actions mt-5">
+        <a href={links.x} target="_blank" rel="noreferrer" className="td-link">X</a>
+        <a href={links.github} target="_blank" rel="noreferrer" className="td-link">GitHub</a>
+        <a href={links.linkedin} target="_blank" rel="noreferrer" className="td-link">LinkedIn</a>
+        <a href={resume} target="_blank" rel="noreferrer" className="td-link">Résumé</a>
+      </div>
+    </div>
+  );
+}
+
+/** The way into the playground. `on` is for the homepage, whose cars answer. */
+export function PlaygroundLink(on) {
+  return (
+    <Link to={PLAYGROUND} state={{ door: true }} className="td-play" {...on}>
+      <strong>{playgroundCard.title}</strong>
+      <span>{playgroundCard.cta} <ArrowRight className="size-4" aria-hidden="true" /></span>
+    </Link>
+  );
+}
+
+/** The end of every page but the homepage, which ends on the same two cars,
+ *  live. Here they are their picture. */
+export function PageEnd() {
+  return (
+    <footer className="td" data-ground="ink">
+      <div className="td-chapter pg-end" data-ground="ink">
+        <p className="td-name" aria-hidden="true"><span>{profile.first}</span> <span>{profile.last}</span></p>
+        <picture>
+          <source media="(max-width: 767px)" srcSet={carsTall} width="1170" height="1017" />
+          <img src={carsWide} width="2230" height="826" alt="Ali's Audi S4 and S6 at night, headlights on." loading="lazy" decoding="async" />
+        </picture>
+        <div className="pg-end-words td-wrap">
+          <Contact />
+          <PlaygroundLink />
+        </div>
       </div>
     </footer>
+  );
+}
+
+/** Under a project that ships under Sideband (`sideband: true` in
+ *  projects.js), the same words everywhere: it is his, and it is the
+ *  studio's. */
+export function StudioLine({ className = "" }) {
+  return (
+    <p className={`td-small ${className}`}>
+      Built by me, shipped under <Link to="/work/sideband" className="td-link">Sideband</Link>, the studio I co-founded.
+    </p>
   );
 }
 
@@ -78,67 +136,28 @@ export function SectionLabel({ id, children, action }) {
   );
 }
 
-/** Under a project that ships under Sideband (`sideband: true` in
- *  projects.js), the same words everywhere: it is his, and it is the
- *  studio's. */
-export function StudioLine({ className = "" }) {
+/** The way to X. Filled, because it is the one thing on the page to press. */
+export function FollowOnX() {
   return (
-    <p className={`text-pretty text-sm text-dim ${className}`}>
-      Built by me, shipped under{" "}
-      <Link to="/work/sideband" className="font-medium text-muted transition-colors duration-150 hover:text-volt">
-        Sideband
-      </Link>, the studio I co-founded.
-    </p>
-  );
-}
-
-/** The way to X. Filled, because it is the one thing on the page to press.
- *  The cut is on the inner span: on the link it clipped away the link's own
- *  focus ring, so a keyboard reader could not see it was focused. */
-export function FollowOnX({ label = "Follow" }) {
-  return (
-    <a href={links.x} target="_blank" rel="noreferrer" className="group inline-flex">
-      <span className="chamfer chamfer-sm inline-flex items-center gap-2.5 bg-volt px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 group-hover:bg-bone">
-        <BrandIcon name="x" className="size-3.5" />
-        <span>
-          {label} <span className="font-medium text-ink/70">{handle}</span>
-        </span>
-      </span>
+    <a href={links.x} target="_blank" rel="noreferrer" className="td-button">
+      <BrandIcon name="x" className="size-4" /> Follow {handle}
     </a>
   );
 }
 
-/** Each post a panel of its own. As a plain list the writing read like one
- *  more section of rows between Experience and the projects, and it was the
- *  part of the page that was easiest to miss. The private blog lists its
- *  drafts with it too, under its own address. */
+/** The posts, one to a row, the whole row the link. The private blog lists
+ *  its drafts with it too, under its own address. */
 export function PostList({ posts, base = "/blog" }) {
   return (
-    <ul className="space-y-3">
+    <ul>
       {posts.map((post) => (
-        <li key={post.slug}>
-          {/* The panel inside the link carries the cut, so the link's focus
-              ring is not clipped away. */}
-          <Link to={`${base}/${post.slug}`} className="group block">
-            <div className="chamfer bg-ink-raised p-5 transition-colors duration-150 group-hover:bg-ink-line/60 sm:p-6">
-              {post.slug === "night-city-final" && base === "/blog" && (
-                <div className="-mx-5 -mt-5 mb-5 overflow-hidden sm:-mx-6 sm:-mt-6">
-                  <img className="aspect-[3/1] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
-                    alt="" src="/blog/night-city-final/poster.jpg" loading="lazy" />
-                </div>
-              )}
-              <h3 className="font-display text-xl font-semibold leading-snug text-bone text-balance transition-colors duration-150 group-hover:text-volt">
-                {post.title}
-              </h3>
-              <p className="mt-1.5 text-sm tabular-nums text-dim">
-                <time dateTime={post.date}>{formatDate(post.date)}</time> · {post.minutes} min read
-              </p>
-              <p className="mt-3 text-pretty text-muted">{post.summary}</p>
-              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-volt" data-nosnippet="">
-                Read
-                <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-              </span>
-            </div>
+        <li key={post.slug} data-rise="">
+          <Link to={`${base}/${post.slug}`}>
+            <h3>{post.title}</h3>
+            <p className="td-when">
+              <time dateTime={post.date}>{formatDate(post.date)}</time>, {post.minutes} min read
+            </p>
+            <p className="td-body">{post.summary}</p>
           </Link>
         </li>
       ))}

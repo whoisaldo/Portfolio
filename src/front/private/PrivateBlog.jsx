@@ -3,9 +3,9 @@
 //
 // Signed out, every address here is a login form. Signed in, /privateblog
 // lists the drafts the way /blog lists posts, and /privateblog/<slug> shows
-// one exactly as the published post will look, through the same component
-// (PostPage in ../BlogPost.jsx), with a marker that it is a draft and no
-// "Share this post". Ali, signed into the dashboard, is signed in here as
+// one with its text drawn as the published post's will be (DraftPage in
+// ../BlogPost.jsx), with a marker that it is a draft and no "Share this
+// post". Ali, signed into the dashboard, is signed in here as
 // himself.
 //
 // The repository is public, so none of a draft is in it or in this chunk:
@@ -33,8 +33,8 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams } from "react-
 import { ArrowLeft, LockKeyhole, PencilLine } from "lucide-react";
 import { profile } from "../../data/profile";
 import { COLUMN, useTitle } from "../lib";
-import { FrontFooter, FrontHeader, PostList } from "../parts";
-import { PostPage } from "../BlogPost";
+import { FrontHeader, PageEnd, PostList } from "../parts";
+import { DraftPage } from "../BlogPost";
 import { API, ApiError, mediaUrl, request } from "./api";
 import DraftComments from "./DraftComments";
 import { clearUnsaved, keepAnchors, newerThan, readAnchors, readUnsaved } from "./unsaved";
@@ -174,9 +174,9 @@ export default function PrivateBlog() {
 function Shell({ children }) {
   return (
     <>
-      <FrontHeader />
-      <main className={`${COLUMN} pb-24 pt-16 sm:pt-24`}>{children}</main>
-      <FrontFooter />
+      <div className="td pg" data-ground="ink"><FrontHeader /></div>
+      <main className={`${COLUMN} pb-24 pt-10 sm:pt-14`}>{children}</main>
+      <PageEnd />
     </>
   );
 }
@@ -349,7 +349,11 @@ function Index({ session }) {
           </p>
         )}
         {state.status === "ready" && state.drafts.length === 0 && <p className="text-sm text-dim">No drafts right now.</p>}
-        {state.status === "ready" && state.drafts.length > 0 && <PostList posts={state.drafts} base="/privateblog" />}
+        {state.status === "ready" && state.drafts.length > 0 && (
+          <div className="td td-chapter td-writing pg-drafts" data-ground="ink">
+            <PostList posts={state.drafts} base="/privateblog" />
+          </div>
+        )}
       </div>
     </Shell>
   );
@@ -599,7 +603,7 @@ function Draft({ session }) {
 
   const Editor = editing?.Editor;
   return (
-    <PostPage
+    <DraftPage
       post={draft}
       back={{ to: "/privateblog", label: "Private drafts" }}
       rewrite={rewrite}

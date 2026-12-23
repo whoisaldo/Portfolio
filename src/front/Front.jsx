@@ -17,7 +17,6 @@ import FrontHome from "./FrontHome";
 import BlogIndex from "./BlogIndex";
 import "./front.css";
 import "./home.css";
-import "./projects.css";
 
 const BlogPost = lazy(() => import("./BlogPost"));
 const ReadPost = lazy(() => import("./ReadPost"));

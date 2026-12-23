@@ -1,491 +1,509 @@
 // src/front/FrontHome.jsx: aliyounes.dev.
 //
-// The pictures in the margins can be picked up, moved and opened full size.
-import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+// The page is Ali's two cars. Scrolling takes the S4, the build, apart, and
+// the S6, the daily, drives in and out of it. Each section is a
+// chapter with one flat ground (yellow, bone or black); between the grounds
+// and the words is one canvas over the whole window, where the cars are. What
+// they do in each chapter is story.js, how that is wired to the scroll is
+// useStory.js, and drawing it is src/three/teardown/. The layout, and what
+// the page is without the car, is teardown.css.
+//
+// A chapter's words are in `td-front`, over the canvas; its giant type is in
+// `td-back`, under it, so the car stands in front of the letters. `data-slot`
+// marks where in the chapter the car goes and `data-screen` the picture one
+// of its panels lands on.
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Mail, Star } from "lucide-react";
+import { ArrowRight, Star } from "lucide-react";
 import ProjectImage from "../components/projects/ProjectImage";
 import { featuredProjects, frontProjects } from "../data/projects";
 import { profile, links } from "../data/profile";
-import { headline, intro, photos, playgroundCard, timeline } from "../data/home";
+import { built, headline, intro, timeline } from "../data/home";
+import { mods, priceLabel, views as s4Views } from "../data/garage";
+import { car as daily, mods as dailyMods, views as s6Views } from "../data/garage-s6";
+import { operator, portrait, teardown, workPhotos } from "../data/life";
 import { PLAYGROUND } from "../data/site";
-import portrait from "../assets/Photos/portrait-seattle-640.webp";
-import driving from "../assets/Photos/portrait-drive-640.webp";
-import playgroundFrame from "../assets/Intro/rush.webp";
 import github from "../data/github.json";
-import { formatDate, posts } from "./posts";
-import { COLUMN, useTitle } from "./lib";
+import s6Night from "../assets/front/photos/large/s6-night.webp";
+import boston from "../assets/front/photos/large/boston.webp";
+import { posts } from "./posts";
+import { handle, useTitle } from "./lib";
 import { BrandIcon } from "./icons";
-import { FollowOnX, FrontFooter, FrontHeader, PostList, SectionLabel } from "./parts";
-import NightShift from "./NightShift";
-import Lightbox from "./Lightbox";
-import GithubYear from "./GithubYear";
 import { formatCount, readCalendar } from "./github-year";
-import { Sticker } from "./Stickers";
 import { Movable, PickupBoard } from "./Pickup";
-import Cities from "./Cities";
-import Projects from "./Projects";
-import StickerSection from "./StickerSection";
-import Garage from "./Garage";
-import { FIRST, kindLabel, shortDate, splitTitle } from "./pull-title";
-import { hello } from "./hello";
+import { Sticker } from "./Stickers";
 import AskBox from "./AskBox";
-
-const LATEST = 5;
-const resume = `${import.meta.env.BASE_URL}resume.pdf`;
+import Cities from "./Cities";
+import Clip from "./Clip";
+import GithubYear from "./GithubYear";
+import Lightbox from "./Lightbox";
+import OpenSource from "./OpenSource";
+import { Contact, FrontHeader, PlaygroundLink, PostList } from "./parts";
+import StickerSection from "./StickerSection";
+import { hello } from "./hello";
+import { CHAPTERS } from "./story";
+import { setRide, useStory } from "./useStory";
+import "./teardown.css";
 
 // The deployed site shares a service for Ask and the sticker wall.
 const SITE_API = (import.meta.env.VITE_SITE_API || "").replace(/\/+$/, "");
 
-/** The work history, one entry a company, laid out the way hadisalman.com
- *  lays out its journey: a dot on a line, the logo, the dates, the company,
- *  what it is, and each role there with its own dates. A filled dot is one
- *  still going, or about to start. A company or role with a page of its own
- *  is a link to it. */
-function Timeline({ items }) {
-  return (
-    <ol className="mt-6">
-      {items.map((item, i) => (
-        <li key={item.org} className="relative grid grid-cols-[2.5rem_1fr] gap-x-4 pb-9 pl-7 last:pb-0 sm:grid-cols-[3rem_1fr] sm:gap-x-5">
-          {i < items.length - 1 && <span className="absolute -bottom-1 left-[5px] top-5 w-px bg-bone/15" aria-hidden="true" />}
-          <span
-            className={`absolute left-0 top-1.5 size-[11px] rounded-full border-2 ${item.current ? "border-volt bg-volt" : "border-bone/40 bg-ink"}`}
-            aria-hidden="true"
-          />
-          {/* On the dark tile every logo shares; all were checked against it. */}
-          <div className="chamfer chamfer-sm flex size-10 items-center justify-center bg-ink-raised p-1.5 sm:size-12 sm:p-2">
-            <img src={item.logo} alt="" loading="lazy" decoding="async" className="size-full object-contain" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm tabular-nums text-dim">{item.when}</p>
-            <h3 className="mt-0.5 font-display text-lg font-semibold leading-snug text-bone text-balance">
-              {item.slug ? <WorkLink slug={item.slug}>{item.org}</WorkLink> : item.org}
-            </h3>
-            {item.role && <p className="text-muted">{item.role}</p>}
-            {item.note && <p className="mt-1 text-pretty text-sm text-dim">{item.note}</p>}
-            {item.roles && (
-              <ul className="mt-3 space-y-3">
-                {item.roles.map((role) => (
-                  <li key={role.title} className="relative pl-4">
-                    <span className="absolute left-0 top-2.5 size-1 rounded-full bg-volt" aria-hidden="true" />
-                    <p className="font-medium text-bone">
-                      {role.slug ? <WorkLink slug={role.slug}>{role.title}</WorkLink> : role.title}
-                      {role.incoming && <span className="ml-2 text-sm font-semibold text-volt">Incoming</span>}
-                    </p>
-                    <p className="text-sm tabular-nums text-dim">{role.when}</p>
-                    {role.note && <p className="mt-0.5 text-pretty text-sm text-dim">{role.note}</p>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function WorkLink({ slug, children }) {
-  return (
-    <Link to={`/work/${slug}`} className="transition-colors duration-150 hover:text-volt">
-      {children}
-    </Link>
-  );
-}
-
-// Every photo on the page, in the order they appear, for the full-size view
-// to step through, and each one's name, to tell a moved one apart.
-const portraitPhotos = [
-  { src: portrait, alt: "Ali in Seattle wearing headphones." },
-  { src: driving, alt: "Ali wearing sunglasses in his car." },
-];
-const gallery = [...Object.values(photos), ...portraitPhotos];
-const photoName = new Map(Object.entries(photos).map(([name, photo]) => [photo, name]));
-const OpenPhoto = createContext(() => {});
-
-// The tilted ones straighten, lift and grow a little under the pointer. The
-// Boston band is the width of the page and stays where it is.
-const lift =
-  "transition-transform duration-200 ease-out hover:z-10 hover:-translate-y-1.5 hover:rotate-0 hover:scale-105 focus-visible:rotate-0 motion-reduce:transition-none";
-
-/** One photo, no caption. Size and tilt are set where it is placed. Pointed
- *  at, it straightens and lifts; pressed, it opens full size. */
-function Photo({ photo, wide = false, className = "" }) {
-  const open = useContext(OpenPhoto);
-  return (
-    <span className={`relative block ${wide ? "w-full" : lift} ${className}`}>
-      {/* Focused first, so the viewer gives the focus back to this button
-          when it closes; a mouse press does not focus it. */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.currentTarget.focus({ preventScroll: true });
-          open(photo);
-        }}
-        className="block w-full cursor-zoom-in"
-      >
-        <img
-          src={photo.src}
-          alt={photo.alt}
-          width={wide ? 1120 : 480}
-          height={wide ? 630 : 640}
-          loading="lazy"
-          decoding="async"
-          className={`chamfer chamfer-sm block w-full bg-ink-raised object-cover ${wide ? "aspect-video" : "aspect-[3/4]"}`}
-        />
-      </button>
-    </span>
-  );
-}
-
-/** A thing in the margin that drifts toward the cursor, and can be picked
- *  up. --px and --py run -1 to 1 across the window (set on <main> below);
- *  `depth` is how many pixels that is at the edge, so nearer things move
- *  further. The drift is `translate` rather than `transform`, so it adds to
- *  a photo's own tilt and lift instead of replacing them; once an item has
- *  been moved, its place is the translate instead. */
-function Float({ className = "", ...props }) {
-  return <Movable {...props} className={`absolute hidden hover:z-10 xl:block ${className}`} />;
-}
-
-// Where each section's photos and stickers go. From xl up the page has room
-// either side of the column, so they hang in the margins beside the section,
-// tilted a little either way, and drift with the cursor (`depth`: stickers
-// more than photos, and not two the same). Below xl the photos sit in the
-// column as a tilted row, except the ones marked `inline: false`, which a
-// phone has no room for; the stickers are margin-only.
-//
-// A photo's `place` is Tailwind. A sticker's `at` is [side, x, y, tilt]:
-// the left or right margin, pixels out from the column, pixels down from the
-// section's top, degrees. Set by hand to look thrown on rather than laid
-// out, and checked at 1280 and 1440 wide so none lands on a photo or off
-// the screen. The S4 and S6 badges sit by their engine bays.
-const SCATTER = {
-  intro: [
-    { photo: photos.aws, tilt: "rotate-[5deg]", place: "left-full top-44 ml-14 w-44", depth: 10 },
-    { photo: photos.amazon, tilt: "-rotate-[6deg]", place: "right-full top-72 mr-14 w-40", depth: 12 },
-    { sticker: "claude", at: ["l", 138, 84, -14], depth: 24 },
-    { sticker: "kiro", at: ["r", 164, 55, 11], depth: 18 },
-    { sticker: "openai", at: ["r", 26, 464, 8], depth: 22 },
-    { sticker: "aws", at: ["l", 20, 548, -9], depth: 16 },
-  ],
-  writing: [
-    { photo: photos.seattle, tilt: "-rotate-2", place: "right-full top-0 mr-14 w-44", depth: 12 },
-    { photo: photos.needle, tilt: "rotate-3", place: "left-full top-36 ml-16 w-36", depth: 10 },
-    { sticker: "philips", at: ["r", 168, 4, 13], depth: 20 },
-    { sticker: "jett", at: ["l", 150, 282, -21], depth: 26 },
-    { sticker: "eddies", at: ["r", 32, 404, -11], depth: 17 },
-  ],
-  experience: [
-    { photo: photos.s4Engine, tilt: "-rotate-2", place: "right-full top-12 mr-14 w-40", depth: 10, inline: false },
-    { sticker: "s4", at: ["l", 112, 282, -8], depth: 15 },
-    { photo: photos.s6Engine, tilt: "rotate-2", place: "left-full top-12 ml-14 w-40", depth: 12, inline: false },
-    { sticker: "s6", at: ["r", 84, 284, 7], depth: 19 },
-    { sticker: "jackal", at: ["r", 188, 372, 14], depth: 23 },
-    { sticker: "ie", at: ["l", 38, 392, -6], depth: 18 },
-    { sticker: "daggers", at: ["l", 168, 528, 17], depth: 25 },
-    { sticker: "pinnatec", at: ["r", 34, 566, -12], depth: 16 },
-    { sticker: "porsche", at: ["l", 62, 812, -10], depth: 21 },
-  ],
-  built: [
-    { photo: photos.wrestling, tilt: "-rotate-2", place: "right-full top-6 mr-14 w-44", depth: 10 },
-    { photo: photos.robot, tilt: "rotate-2", place: "left-full top-2 ml-14 w-40", depth: 12, inline: false },
-    { sticker: "nvidia", at: ["r", 186, 252, -9], depth: 22 },
-    { sticker: "amd", at: ["l", 26, 300, 6], depth: 18 },
-  ],
-  // The two cars, both outside the Boston Public Library, beside the way
-  // into the garage they are parked in.
-  playground: [
-    { photo: photos.s4, tilt: "rotate-2", place: "right-full top-6 mr-14 w-44", depth: 10 },
-    { photo: photos.s6, tilt: "-rotate-2", place: "left-full top-24 ml-14 w-44", depth: 12 },
-    { sticker: "gourd", at: ["l", 156, 300, -8], depth: 24 },
-    { sticker: "audi", at: ["r", 96, 360, -5], depth: 17 },
-  ],
-};
-
-/** A sticker's spot, from its `at`. */
-function spot([side, x, y]) {
-  return { top: y, [side === "l" ? "right" : "left"]: `calc(100% + ${x}px)` };
-}
-
-function Scatter({ items, className = "" }) {
-  const open = useContext(OpenPhoto);
-  const inline = items.filter((item) => item.photo && item.inline !== false);
-  return (
-    <>
-      {inline.length > 0 && (
-        <div className={`flex items-end justify-center gap-5 xl:hidden ${className}`}>
-          {inline.map((item) => (
-            <Movable
-              key={item.photo.src}
-              id={`row:${photoName.get(item.photo)}`}
-              kind="photo"
-              onOpen={() => open(item.photo)}
-              className="w-36 sm:w-44"
-            >
-              <Photo photo={item.photo} className={item.tilt} />
-            </Movable>
-          ))}
-        </div>
-      )}
-      {items.map((item) =>
-        item.photo ? (
-          <Float
-            key={item.photo.src}
-            id={`photo:${photoName.get(item.photo)}`}
-            kind="photo"
-            depth={item.depth}
-            onOpen={() => open(item.photo)}
-            className={item.place}
-          >
-            <Photo photo={item.photo} className={item.tilt} />
-          </Float>
-        ) : (
-          <Float key={item.sticker} id={`sticker:${item.sticker}`} kind="sticker" depth={item.depth} style={spot(item.at)}>
-            <span className="block" style={{ rotate: `${item.at[3]}deg` }} data-sticker={item.sticker}>
-              <Sticker name={item.sticker} />
-            </span>
-          </Float>
-        ),
-      )}
-    </>
-  );
-}
-
-const textLink =
-  "inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt";
-
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-// Each contributed repository's owner's avatar, saved next to the snapshot
-// by scripts/github-snapshot.mjs, so no picture comes from another host.
-// Keyed by the owner's name in lower case. A row without one shows the
-// owner's initial instead.
-const avatars = Object.fromEntries(
-  Object.entries(import.meta.glob("../assets/front/avatars/*.{png,jpg}", { eager: true, import: "default" })).map(([file, url]) => [
-    file.split("/").pop().replace(/\.\w+$/, ""),
-    url,
-  ]),
+// The chapters as pictures, for a page without the car (`npm run
+// teardown:posters`), and the first one while the car loads.
+const posters = Object.fromEntries(
+  Object.entries(import.meta.glob("../assets/front/teardown/*.webp", { eager: true, import: "default" })).map(([file, url]) => [file.split("/").pop().replace(".webp", ""), url]),
 );
 
-const row = "grid grid-cols-[2.5rem_1fr_auto] items-start gap-x-4 px-3 py-5 sm:grid-cols-[3rem_1fr_auto] sm:items-center sm:gap-x-5";
-const rowHover = "transition-colors duration-150 hover:bg-ink-raised active:bg-ink-line/60";
-// The picture's slot: one cut tile for a logo or an avatar alike, so a logo
-// whose own dark plate would vanish into the page still has an edge.
-const tile = "chamfer chamfer-sm flex size-10 items-center justify-center bg-ink-raised p-1 sm:size-12 sm:p-1.5";
-const rowName = "font-display text-lg font-semibold leading-snug text-bone transition-colors duration-150 sm:text-xl";
-
-/** A count of stars, with what it counts for a screen reader. The star is
- *  filled gold, the one place the page uses it, so the count is the first
- *  thing the eye finds at the end of a row; volt stays the colour of links. */
-function Stars({ n, className = "" }) {
+/** Where the car goes in a chapter, and its picture for when there is none. */
+function Slot({ name, alt = "", eager = false, className = "", onClick }) {
+  // Clicking a car blinks its lights. A nicety: nothing depends on it.
   return (
-    <span className={`inline-flex items-center gap-1.5 text-base font-semibold tabular-nums text-bone ${className}`}>
-      <Star className="size-[1.125rem] fill-current text-[#f2b632]" aria-hidden="true" />
-      <span className="sr-only">GitHub stars: </span>
-      {compact.format(n)}
-    </span>
-  );
-}
-
-/** A repository's owner, as their avatar, or their initial when there is no
- *  saved avatar. The avatar fills the tile, so one with its own dark plate
- *  is that plate, cut like every other tile, rather than a box in a box. */
-function OwnerMark({ owner }) {
-  const src = avatars[owner.toLowerCase()];
-  return (
-    <span className={`${src ? tileFull : tile} font-display font-semibold uppercase text-dim`} aria-hidden="true">
-      {src ? <img src={src} alt="" width="48" height="48" loading="lazy" decoding="async" className="size-full object-cover" /> : owner[0]}
-    </span>
-  );
-}
-
-const tileFull = "chamfer chamfer-sm flex size-10 items-center justify-center overflow-hidden bg-ink-raised sm:size-12";
-
-/** One merged pull request on one line: its number, its words, its kind
- *  (the title's prefix: fix · web, CW-17b) and the day it merged. The lines
- *  share their columns (the list is the grid, each line a subgrid). The
- *  number's column is the same width in every list, room for a six-figure
- *  "#200878", so every title starts at one edge down the whole section; the kind's column is as wide as the
- *  longest kind in its list, its words set to the right, and a phone leaves
- *  it out. The whole line opens the pull request. A title is one line with
- *  an ellipsis where a pointer can show the rest, and up to two lines on a
- *  phone, which has no hover. */
-function PullLine({ pull, now }) {
-  const parts = splitTitle(pull.title);
-  const kind = kindLabel(parts);
-  return (
-    <li className="col-span-full grid grid-cols-subgrid [&+&]:border-t [&+&]:border-ink-line/70">
-      <a
-        href={pull.url}
-        target="_blank"
-        rel="noreferrer"
-        title={pull.title}
-        aria-label={`${pull.title}, pull request ${pull.number}, merged ${formatDate(pull.merged)}`}
-        className="group/pull col-span-full grid min-h-10 grid-cols-subgrid items-center transition-[background-color,box-shadow] duration-150 hover:bg-ink-raised hover:shadow-[-12px_0_#131316,12px_0_#131316] focus-visible:bg-ink-raised active:bg-ink-line/60"
-      >
-        <span className="text-sm tabular-nums text-dim">#{pull.number}</span>
-        <span className="min-w-0 text-[15px] text-muted transition-colors duration-150 group-hover/pull:text-bone group-focus-visible/pull:text-bone max-sm:py-2 max-sm:leading-snug">
-          {/* The clamp is on a span of its own: as the grid's item it would
-              be made a block and never clamp. */}
-          <span className="block max-sm:line-clamp-2 sm:truncate">{parts.text}</span>
-        </span>
-        {/* Empty, it takes no room, so a list with no kinds gives its titles
-            the width. */}
-        <span className={`hidden max-w-[10.5rem] truncate text-right text-sm text-dim sm:block ${kind ? "pl-4" : ""}`}>{kind}</span>
-        <time dateTime={pull.merged} className="pl-4 text-right text-sm tabular-nums text-dim">
-          {shortDate(pull.merged, now)}
-        </time>
-      </a>
-    </li>
-  );
-}
-
-/** A repository's pull requests, from the name's column, or on a phone from
- *  the row's own edge, so the titles have the width: the newest five, then
- *  all of them on request, and back. "Show all" hands the focus to the first
- *  pull request it brought; "Show fewer" keeps it, and keeps itself in view
- *  as the list shrinks above it. */
-function PullList({ id, pulls, hidden }) {
-  const [all, setAll] = useState(false);
-  const list = useRef(null);
-  const more = useRef(null);
-  const after = useRef(null);
-  const now = new Date();
-  const shown = all ? pulls : pulls.slice(0, FIRST);
-  useLayoutEffect(() => {
-    const what = after.current;
-    after.current = null;
-    if (what === "all") list.current?.children[FIRST]?.querySelector("a")?.focus();
-    else if (what === "fewer") more.current?.scrollIntoView({ block: "nearest" });
-  }, [all]);
-  const toggle = () => {
-    after.current = all ? "fewer" : "all";
-    setAll(!all);
-  };
-  return (
-    <div id={id} hidden={hidden} className="pb-5 sm:pl-[4.25rem]">
-      <ol ref={list} className="grid grid-cols-[3.75rem_minmax(0,1fr)_auto] sm:grid-cols-[3.75rem_minmax(0,1fr)_auto_auto]">
-        {shown.map((pull) => (
-          <PullLine key={pull.number} pull={pull} now={now} />
-        ))}
-      </ol>
-      {pulls.length > FIRST && (
-        <button
-          ref={more}
-          type="button"
-          onClick={toggle}
-          className="-mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-dim transition-colors duration-150 hover:text-volt"
-        >
-          {all ? "Show fewer" : `Show all ${pulls.length}`}
-          <ChevronDown className={`size-3.5 transition-[rotate] duration-150 motion-reduce:transition-none ${all ? "rotate-180" : ""}`} aria-hidden="true" />
-        </button>
+    <div data-slot="" className={`td-slot ${className}`} onClick={onClick}>
+      {posters[`${name}-wide`] && (
+        <picture>
+          <source media="(max-width: 767px)" srcSet={posters[`${name}-tall`]} />
+          <img className="td-poster" src={posters[`${name}-wide`]} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" />
+        </picture>
       )}
     </div>
   );
 }
 
-/** One repository: its owner's avatar; its name, the way to it on GitHub;
- *  how many of his pull requests it merged; its stars; and the button that
- *  lists them. A click anywhere else on the row toggles the list too, for a
- *  pointer's sake; the button is the control for a keyboard and a screen
- *  reader. */
-function Repo({ group }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const [owner, name] = group.repo.split("/");
-  const toggle = (e) => {
-    if (!e.target.closest("a, button")) setOpen((o) => !o);
-  };
+const social = [
+  { name: "github", label: "GitHub", href: links.github },
+  { name: "linkedin", label: "LinkedIn", href: links.linkedin },
+];
+
+function Hero({ onFlash }) {
   return (
-    <li className="border-b border-ink-line last:border-b-0">
-      <div onClick={toggle} className={`group/row -mx-3 cursor-pointer ${row} ${rowHover}`}>
-        <OwnerMark owner={owner} />
-        <span className="min-w-0">
-          <a
-            href={group.url}
-            target="_blank"
-            rel="noreferrer"
-            className={`group/name -my-[10px] inline-block break-words py-[10px] ${rowName} hover:text-volt focus-visible:text-volt`}
-          >
-            <span className="text-dim transition-colors duration-150 group-hover/name:text-volt group-focus-visible/name:text-volt">{owner}/</span>
-            {/* A narrow screen wraps after the slash, keeping the repo name intact. */}
-            <wbr />
-            <span className="whitespace-nowrap">
-              {name}
-            </span>
-          </a>
-          <span className="mt-2 block tabular-nums text-muted">{plural(group.merged, "merged pull request", "merged pull requests")}</span>
-          <Stars n={group.stars} className="mt-2 sm:hidden" />
-        </span>
-        <span className="flex items-center gap-2">
-          <Stars n={group.stars} className="hidden w-[5.5rem] justify-end sm:inline-flex" />
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={id}
-            aria-label={`${open ? "Hide" : "Show"} merged pull requests in ${group.repo}`}
-            onClick={() => setOpen((o) => !o)}
-            className="-my-3 -mr-3.5 flex size-11 items-center justify-center text-dim transition-colors duration-150 hover:text-volt group-hover/row:text-volt"
-          >
-            <ChevronDown className={`size-4 transition-[rotate] duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-          </button>
-        </span>
+    <section id="top" data-chapter="hero" data-ground="volt" aria-labelledby="intro" className="td-chapter td-hero">
+      <div className="td-back">
+        <h1 id="intro" className="td-name">
+          <span>{profile.first}</span> <span>{profile.last}</span>
+        </h1>
       </div>
-      <PullList id={id} pulls={group.pulls} hidden={!open} />
-    </li>
+      <div className="td-front">
+        <Slot name="hero" onClick={onFlash} alt="Ali's two cars, a grey 2013 Audi S4 and a grey 2013 Audi S6, seen from the front." eager />
+        <div className="td-hero-words">
+          <div>
+            <p className="td-statement"><span>{headline[0]}</span> <span>{headline[1]}</span></p>
+            <p className="td-body mt-2">I open things up and put something better in.</p>
+          </div>
+          <div className="td-actions">
+            <a href={links.x} target="_blank" rel="noreferrer" className="td-button">
+              <BrandIcon name="x" className="size-4" /> Follow {handle}
+            </a>
+            {social.map(({ name, label, href }) => (
+              <a key={name} href={href} target="_blank" rel="noreferrer" className="td-link">{label}</a>
+            ))}
+            <a href={links.email} className="td-link">Email</a>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
-const myProjects = [...featuredProjects, ...frontProjects].filter(
-  (p) => (p.slug === "eternal-monitor" || p.slug === "clawtrate") && p.github && Number.isInteger(p.stars),
+// The parts named on the car as it comes apart: a line of the build list
+// (src/data/garage.js), the piece it is on, and where on that piece, in
+// metres from its middle.
+const NAMED = [
+  { id: "tune", piece: "v6_cover", at: "0,0.06,0" },
+  { id: "intake", piece: "airbox", at: "-0.1,0.02,0.1" },
+  { id: "front-bumper", piece: "bumper_f", at: "0.5,-0.1,0.1" },
+  { id: "brakes", piece: "disc_fl", at: "0,-0.05,0" },
+  { id: "wheels", piece: "rim_fl", at: "0.1,-0.3,0" },
+  { id: "spoiler", piece: "spoiler", at: "0.3,0.02,0" },
+  { id: "exhaust", piece: "tips", at: "0.55,0,-0.1" },
+];
+
+function Parts() {
+  return (
+    <section id="bay" data-chapter="parts" data-ground="volt" aria-labelledby="parts" className="td-chapter td-hold td-parts">
+      <div className="td-back">
+        <h2 id="parts" className="td-giant">
+          <span>Nothing <i>stays</i></span> <span>stock</span>
+        </h2>
+      </div>
+      <div className="td-front">
+        <Slot name="parts" alt="The S4 with every panel, wheel and engine part lifted away from it." />
+        <ul className="td-labels" data-labels="parts" aria-label="On the S4">
+          {NAMED.map(({ id, piece, at }) => {
+            const mod = mods.find((m) => m.id === id);
+            const price = priceLabel(mod, { short: true });
+            return (
+              <li key={id} data-piece={piece} data-nudge={at}>
+                <span>
+                  {mod.name}
+                  {price && <b>{price}</b>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="td-parts-words">
+          <p className="td-body">The S4 is my build. I tuned it to 540 whp myself because I knew that engine had more in it.</p>
+          <p className="td-body mt-3 font-semibold">Software gets the same treatment.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// Photographs lifted off their backgrounds, with how far away each point of
+// them is (scripts/cutouts/), by name.
+const cutouts = Object.fromEntries(
+  Object.entries(import.meta.glob("../assets/front/cutouts/*.webp", { eager: true, import: "default" })).map(([file, url]) => [file.split("/").pop().replace(".webp", ""), url]),
 );
 
-function ProjectRepo({ project }) {
+/** A thing out of a photograph, which turns (src/three/teardown/relief.js),
+ *  and is the flat cutout until it does. */
+function Thing({ name, alt, deep, shadow, className = "" }) {
   return (
-    <li>
-      <a href={project.github} target="_blank" rel="noreferrer" className="group block h-full">
-        <span className="chamfer grid h-full grid-cols-[3rem_1fr_auto] items-center gap-x-4 gap-y-1.5 bg-ink-raised p-5 transition-colors duration-150 group-hover:bg-ink-line/60">
-          <span className="row-span-2">
-            <ProjectImage image={project.logo} sizes="48px" alt="" loading="lazy" className="size-12 object-contain" />
-          </span>
-          <span className="font-display text-lg font-semibold leading-snug group-hover:text-volt group-focus-visible:text-volt">
-            {project.title}
-          </span>
-          <ArrowUpRight aria-hidden="true" className="size-4 text-dim group-hover:text-volt group-focus-visible:text-volt" />
-          <span className="col-span-2 flex items-center gap-2">
-            <Star aria-hidden="true" className="size-5 shrink-0 fill-current text-[#f2b632]" />
-            <span className="work-value tabular-nums">{formatCount(project.stars)}</span>{" "}
-            <span className="text-sm text-muted">GitHub {project.stars === 1 ? "star" : "stars"}</span>
-          </span>
-        </span>
-      </a>
+    <div data-thing={name} data-src={cutouts[name]} data-depth={cutouts[`${name}-depth`]} data-deep={deep} data-shadow={shadow} className={`td-thing ${className}`}>
+      <img src={cutouts[name]} alt={alt} loading="lazy" decoding="async" />
+    </div>
+  );
+}
+
+function Intro() {
+  const [hi, ...rest] = intro.lede.split(/(?<=Aldo\.) /);
+  return (
+    <section data-chapter="intro" data-ground="bone" aria-labelledby="hi" className="td-chapter td-intro">
+      <div className="td-front td-wrap">
+        <Thing name="ali" alt="Ali in sunglasses, an AWS shirt and a backpack." deep="0.2" shadow="0.34" className="td-me" />
+        <div className="td-intro-words">
+          <h2 id="hi" data-rise="" className="td-title">{hi}</h2>
+          <p data-rise="" className="td-statement mt-8">{rest.join(" ")}</p>
+          <p data-rise="" className="td-statement mt-5">{intro.line}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function WorkLink({ slug, children }) {
+  return slug ? <Link to={`/work/${slug}`}>{children}</Link> : children;
+}
+
+function Work() {
+  return (
+    <section id="career" data-chapter="work" data-ground="bone" aria-labelledby="experience" className="td-chapter td-work">
+      <div className="td-front td-wrap">
+        <div className="td-work-car">
+          <Slot name="work" alt="The engine bay of Ali's Audi S6 from above: twin turbos in gold heat wrap." />
+          <ul className="td-labels" data-labels="work" aria-label="Under the S6’s hood">
+            <li data-piece="s6" data-nudge="0.3,0.98,1.3"><span>{daily.engine}</span></li>
+            <li data-piece="s6" data-nudge="0.12,0.9,1.92"><span>{dailyMods.find((m) => m.id === "ie-ecu-tune").name}</span></li>
+          </ul>
+        </div>
+        <div className="td-work-list">
+          <h2 id="experience" className="td-title">Experience</h2>
+          <ol>
+            {timeline.map((item) => (
+              <li key={item.org} data-rise="">
+                <img src={item.logo} alt="" loading="lazy" decoding="async" />
+                <div>
+                  <h3><WorkLink slug={item.slug}>{item.org}</WorkLink></h3>
+                  <p className="td-when">{item.when}</p>
+                  {item.role && <p className="td-body mt-1.5">{item.role}</p>}
+                  {item.note && <p className="td-small mt-1">{item.note}</p>}
+                  {item.roles && (
+                    <ul>
+                      {item.roles.map((role) => (
+                        <li key={role.title}>
+                          <p className="td-body font-semibold"><WorkLink slug={role.slug}>{role.title}</WorkLink></p>
+                          <p className="td-when">{role.when}</p>
+                          {role.note && <p className="td-small mt-1">{role.note}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// The three products, by the panel each arrives on: the windscreen, the hood
+// and the back window.
+const pool = [...frontProjects, ...featuredProjects];
+const PANELS = ["eternal-monitor", "clawtrate", "eternal-rich-presence"];
+const products = PANELS.map((slug) => ({ ...pool.find((p) => p.slug === slug), line: built.find((b) => b.slug === slug).line }));
+const others = pool.filter((p) => !PANELS.includes(p.slug));
+
+function Product({ project, first }) {
+  return (
+    <li id={first ? "built" : undefined} data-chapter={project.slug} data-ground={CHAPTERS[project.slug].ground} className="td-chapter td-hold td-product">
+      <div className="td-front">
+        <div className="td-wrap">
+          <div className="td-product-words">
+            <ProjectImage image={project.logo} alt="" sizes="64px" loading="lazy" className="td-logo" />
+            <h3 className="td-title">{project.title}</h3>
+            <p className="td-statement mt-5">{project.line}</p>
+            <div className="td-actions mt-8">
+              <Link to={`/work/${project.slug}`} className="td-button">
+                View project<span className="sr-only">: {project.title}</span>
+              </Link>
+              {project.live && <a href={project.live} target="_blank" rel="noreferrer" className="td-link">Website</a>}
+              {project.github && (
+                <a href={project.github} target="_blank" rel="noreferrer" className="td-link">
+                  GitHub
+                  {project.stars != null && (
+                    <span className="td-stars">
+                      <Star className="size-4 fill-current" aria-hidden="true" /> {formatCount(project.stars)}
+                    </span>
+                  )}
+                </a>
+              )}
+            </div>
+          </div>
+          <div data-screen="" data-slot="" data-product={project.slug} className="td-screen">
+            <Clip video={project.film} alt={project.film.alt} title={project.film.title} sizes="(max-width: 767px) 92vw, 60vw" />
+          </div>
+        </div>
+      </div>
     </li>
   );
 }
 
-function OpenSource({ groups }) {
-  if (!myProjects.length && !groups.length) return null;
+function Projects() {
   return (
-    <section aria-labelledby="open-source" className="relative mt-16 xl:mt-20">
-      <SectionLabel id="open-source">Open source</SectionLabel>
-      {myProjects.length > 0 && (
-        <>
-          <h3 className="mt-5 font-sans font-medium tracking-normal text-muted">My projects at Sideband</h3>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {myProjects.map((project) => <ProjectRepo key={project.slug} project={project} />)}
-          </ul>
-        </>
-      )}
-      {groups.length > 0 && (
-        <>
-          <h3 className="mt-8 font-sans font-medium tracking-normal text-muted">Projects I’ve contributed to</h3>
+    <section aria-labelledby="portfolio-work">
+      <h2 id="portfolio-work" className="sr-only">Things I’ve built</h2>
+      <ul>
+        {products.map((project, i) => <Product key={project.slug} project={project} first={i === 0} />)}
+      </ul>
+      <div data-chapter="more" data-ground="ink" className="td-chapter td-more">
+        <div className="td-front td-wrap">
+          <div className="td-more-top">
+            <h3 className="td-title">I also built</h3>
+            <Slot name="more" />
+          </div>
           <ul>
-            {groups.map((group) => <Repo key={group.repo} group={group} />)}
+            {others.map((p) => (
+              <li key={p.slug} data-rise="">
+                <Link to={`/work/${p.slug}`}>
+                  <strong>{p.title}</strong>
+                  <span>{p.tagline}</span>
+                </Link>
+              </li>
+            ))}
           </ul>
-        </>
-      )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function VirtualLink({ ride, onRide }) {
+  return (
+    <section data-chapter="link" data-ground="volt" aria-labelledby="virtual-link" className="td-chapter td-hold td-link-chapter">
+      <div className="td-back">
+        <h2 id="virtual-link" className="td-giant"><i>Virtual</i> <i>Link</i></h2>
+      </div>
+      <div className="td-front">
+        <Slot name="link" alt="Ali's grey Audi S6 from the side." />
+        <div className="td-link-words">
+          <p className="td-body">
+            The S6 is my daily. It sits a little lower thanks to Virtual Link, the suspension module I’m lead engineer on at Pinnatec.{" "}
+            <Link to="/work/pinnatec-auto" className="td-link whitespace-nowrap">How it works</Link>
+          </p>
+          <div className="td-ride">
+            <label htmlFor="ride">Ride height</label>
+            <input
+              id="ride"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              defaultValue="0"
+              aria-valuetext="Normal"
+              ref={(input) => {
+                ride.current.input = input;
+              }}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                setRide(e.target, value);
+                Object.assign(ride.current, { to: value / 100, own: true });
+                onRide();
+              }}
+            />
+            <span aria-hidden="true">Normal</span>
+            <span aria-hidden="true">Lowered</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const inShop = (slug) => teardown.photos.find((p) => p.slug === slug);
+
+// The real thing, after all those renders: the photographs of both cars, of
+// Ali, and of where they were taken, flown through in this order. `at` is how
+// far from the middle each hangs, as a share of the window. The last, both
+// cars together, comes up until it fills the page.
+const s4View = (id, caption) => ({ ...s4Views.find((v) => v.id === id), caption });
+const s6View = (id, caption) => ({ ...s6Views.find((v) => v.id === id), caption });
+const ROLL = [
+  { ...s4View("front", "The S4, Boston Public Library"), at: [-0.31, -0.03] },
+  { ...s6View("front", "The S6"), at: [0.31, 0.06] },
+  { ...operator, at: [-0.37, 0.17], wide: true },
+  { ...s4View("rear", "The S4, February 2026"), at: [0.31, -0.12] },
+  { image: { src: s6Night, width: 960, height: 1280 }, alt: "Ali's grey Audi S6 at night in front of the Boston Public Library, headlights on.", caption: "The S6, same spot", at: [-0.31, 0.02] },
+  { ...workPhotos["Amazon Web Services"][0], caption: "Kiro launch event, July 2026", at: [0.31, 0.1] },
+  { ...s6View("bay", "The S6’s twin turbos"), at: [-0.37, -0.2], wide: true },
+  { ...workPhotos["Amazon Web Services"][1], caption: "First day at Amazon", at: [0.31, 0.02] },
+  { ...s4View("bay", "The S4’s supercharged V6"), at: [-0.37, 0.18], wide: true },
+  { ...portrait, caption: "Seattle, July 2026", at: [0.31, -0.08] },
+  { ...inShop("bmw-carplay-retrofit"), caption: "CarPlay in a friend’s 328xi", at: [-0.31, 0.04] },
+  { image: { src: boston, width: 960, height: 1280 }, alt: "Boston at night from high up.", caption: "Boston", at: [0.31, 0.08] },
+  { ...s4View("wheel", "R8 wheel, October 2024"), at: [-0.37, -0.14], wide: true },
+  { ...s6View("rear", "Both of them"), at: [0, 0], wide: true },
+];
+
+function Real({ onOpen }) {
+  return (
+    <section data-chapter="real" data-ground="ink" aria-labelledby="real" className="td-chapter td-hold td-real">
+      <div className="td-back">
+        <h2 id="real" className="td-giant"><i>Not a</i> <i>render</i></h2>
+      </div>
+      <div className="td-front">
+        <ul className="td-roll">
+          {ROLL.map(({ image, alt, caption, at, wide }, i) => (
+            <li key={alt} data-photo={at.join(",")} data-wide={wide} style={{ zIndex: ROLL.length - i }}>
+              <button
+                type="button"
+                aria-label={`Open the photo: ${caption ?? alt}`}
+                onClick={(e) => {
+                  e.currentTarget.focus({ preventScroll: true });
+                  onOpen(i);
+                }}
+              >
+                <ProjectImage image={image} alt={alt} sizes="(max-width: 767px) 90vw, 60vw" loading="lazy" />
+              </button>
+              {caption && <p>{caption}</p>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+// What is on the bench: the photograph each came out of, and the thing.
+const BENCH = [
+  { ...inShop("sumo-robot"), thing: "robot", deep: "0.3" },
+  { ...inShop("iphone-teardown"), thing: "phone", deep: "0.3" },
+  { ...inShop("rubiks-cube"), thing: "cube" },
+  { ...inShop("bmw-tuning-module"), body: "Loading a custom tune onto a friend’s 328xi through this module.", thing: "module", deep: "0.26" },
+  { ...inShop("wrestling"), thing: "wrestling", deep: "0.22" },
+];
+
+// The stickers, thrown down beside the shop's title: [name, left and top as
+// a share of the space, tilt]. The Claude and OpenAI ones know each other.
+const STUCK = [
+  ["s4", 2, 16, -8], ["claude", 22, 4, -14], ["jackal", 41, 20, 8], ["porsche", 62, 2, -7], ["kiro", 82, 14, 11],
+  ["philips", 9, 48, 12], ["aws", 28, 42, -9], ["jett", 49, 46, 18], ["openai", 67, 44, 8], ["ie", 86, 52, -6],
+  ["nvidia", 1, 78, -9], ["daggers", 19, 72, 15], ["s6", 38, 84, 6], ["gourd", 57, 76, -8], ["pinnatec", 70, 80, -12], ["audi", 82, 86, -5],
+];
+
+function Shop({ onOpen }) {
+  return (
+    <section data-chapter="shop" data-ground="bone" aria-labelledby="shop" className="td-chapter td-shop">
+      <div className="td-front">
+        <div className="td-wrap td-shop-top">
+          <div>
+            <h2 id="shop" data-rise="" className="td-title">{teardown.title}</h2>
+            <p data-rise="" className="td-statement mt-5">{teardown.lede}</p>
+          </div>
+          <div className="td-stickers">
+            {STUCK.map(([name, left, top, tilt]) => (
+              <Movable key={name} id={`sticker:${name}`} kind="sticker" className="absolute" style={{ left: `${left}%`, top: `${top}%` }}>
+                <span className="block" style={{ rotate: `${tilt}deg` }}><Sticker name={name} /></span>
+              </Movable>
+            ))}
+          </div>
+        </div>
+        <ul className="td-wrap td-bench">
+          {BENCH.map(({ slug, thing, deep, title, body, alt, image }, i) => (
+            <li key={slug} data-item={thing}>
+              <button type="button" aria-label={`${title}: open the photo`} onClick={() => onOpen(ROLL.length + i)}>
+                {thing === "cube" ? (
+                  // Built, not photographed: the picture is only for a page
+                  // without it.
+                  <span data-thing="cube" className="td-thing">
+                    <ProjectImage image={image} alt={alt} sizes="40vw" loading="lazy" />
+                  </span>
+                ) : (
+                  <Thing name={thing} alt={alt} deep={deep} />
+                )}
+              </button>
+              <h3 data-rise="">{title}</h3>
+              <p data-rise="" className="td-body">{body}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Writing() {
+  return (
+    <section data-chapter="writing" data-ground="bone" aria-labelledby="writing" className="td-chapter td-writing">
+      <div className="td-front td-wrap">
+        <h2 id="writing" className="td-title">Writing</h2>
+        <PostList posts={posts.slice(0, 5)} />
+      </div>
+    </section>
+  );
+}
+
+function Open() {
+  return (
+    <section data-chapter="open" data-ground="ink" aria-labelledby="open-source" className="td-chapter td-open">
+      <div className="td-front td-wrap">
+        <h2 id="open-source" className="td-title">Open source</h2>
+        <div className="td-open-grid">
+          <div data-rise=""><OpenSource groups={github.contributions} /></div>
+          <div data-rise="">
+            {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} starTotal={github.starTotal} profile={links.github} linkClass="td-link" />}
+            <section aria-labelledby="ask" className="td-ask" data-nosnippet="">
+              <h2 id="ask" className="td-sub">Ask AI</h2>
+              <AskBox api={SITE_API || "/_portfolio"} />
+            </section>
+          </div>
+        </div>
+        {SITE_API && <div className="td-lid"><StickerSection api={SITE_API} /></div>}
+      </div>
+    </section>
+  );
+}
+
+function End({ onPlay }) {
+  return (
+    <section data-chapter="end" data-ground="ink" aria-labelledby="contact" className="td-chapter td-hold td-end">
+      <div className="td-back">
+        <p className="td-name" aria-hidden="true">
+          <span>{profile.first}</span> <span>{profile.last}</span>
+        </p>
+      </div>
+      <div className="td-front">
+        <Slot name="end" onClick={onPlay} alt="The S4 whole again beside the S6, at night, headlights on." />
+        <footer className="td-end-words">
+          <Contact />
+          <div className="td-end-side">
+            <PlaygroundLink onPointerEnter={onPlay} onFocus={onPlay} />
+            <Cities />
+          </div>
+        </footer>
+      </div>
     </section>
   );
 }
@@ -493,10 +511,18 @@ function OpenSource({ groups }) {
 // The console's greeting, once a page load.
 let greeted = false;
 
+const gallery = [
+  ...ROLL.map(({ image, alt, caption }) => ({ src: image.src, alt, title: caption })),
+  ...BENCH.map(({ image, alt, title, body }) => ({ src: image.src, alt, title, caption: body })),
+];
+
 export default function FrontHome() {
   useTitle(`${profile.name} · Software Engineer`);
+  const root = useRef(null);
+  const canvas = useRef(null);
+  const ride = useRef({ to: 0, own: false, input: null });
   const [shown, setShown] = useState(null);
-  const openPhoto = (photo) => setShown(gallery.indexOf(photo));
+  const [stage, scene] = useStory(root, canvas, ride);
 
   useEffect(() => {
     if (greeted) return;
@@ -504,201 +530,28 @@ export default function FrontHome() {
     console.log(...hello());
   }, []);
 
-  // The cursor's place in the window, -1 to 1 on each axis, as --px and
-  // --py on <main>, for the margin's Floats. Once a frame at most, and only
-  // for a mouse or trackpad and a reader who has not asked for less motion.
-  const stage = useRef(null);
-  useEffect(() => {
-    const el = stage.current;
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let frame = 0;
-    let x = 0;
-    let y = 0;
-    const apply = () => {
-      frame = 0;
-      el.style.setProperty("--px", x.toFixed(3));
-      el.style.setProperty("--py", y.toFixed(3));
-    };
-    const move = (e) => {
-      x = (e.clientX / window.innerWidth) * 2 - 1;
-      y = (e.clientY / window.innerHeight) * 2 - 1;
-      if (!frame) frame = requestAnimationFrame(apply);
-    };
-    window.addEventListener("pointermove", move, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", move);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-
   return (
-    <OpenPhoto.Provider value={openPhoto}>
-      <PickupBoard>
+    <PickupBoard>
+      <div ref={root} className="td" data-stage={stage} data-ground="volt">
         <FrontHeader />
-
+        <canvas ref={canvas} className="td-canvas" aria-hidden="true" />
         {/* Focusable from script only, for "Put them back" to hand the focus
             back to when it goes. */}
-        <main ref={stage} tabIndex={-1} className={`${COLUMN} pb-24 focus-visible:shadow-none`}>
-          <section aria-labelledby="intro" className="profile relative pt-6 sm:pt-8">
-            <NightShift />
-            <div className="identity relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 sm:gap-x-5">
-              <button type="button" className="portrait row-span-2 size-[76px] sm:size-[108px]"
-                aria-label="Open photos of Ali"
-                onClick={(e) => openPhoto(portraitPhotos[e.detail && matchMedia("(hover: hover)").matches ? 1 : 0])}>
-                <img src={portrait} alt="" width="108" height="108" className="chamfer size-full object-cover" />
-                <img src={driving} alt="" width="108" height="108" className="chamfer absolute inset-0 size-full object-cover" />
-              </button>
-              <div className="min-w-0 self-end">
-                <h1 id="intro" className="font-display text-4xl font-semibold leading-none text-bone text-balance sm:text-5xl">
-                  {profile.name}
-                </h1>
-                {/* The two halves wrap as wholes on a narrow screen. */}
-                <p className="mt-1.5 text-sm text-muted sm:text-base">
-                  {headline.map((part, i) => (
-                    <React.Fragment key={part}>
-                      {i > 0 && " "}
-                      <span className="inline-block">{part}</span>
-                    </React.Fragment>
-                  ))}
-                </p>
-              </div>
-              <Cities className="col-start-2 mt-1.5 self-start" />
-            </div>
-
-            <p className="prose-lede mt-6 text-pretty">{intro.lede}</p>
-            <p className="prose-dark mt-3 text-pretty">{intro.line}</p>
-
-            <div className="socials mt-6 flex flex-wrap items-center gap-5 sm:gap-6">
-              <FollowOnX />
-              <div className="flex flex-wrap gap-x-6 gap-y-3">
-                <a href={links.github} target="_blank" rel="noreferrer" className={textLink}>
-                  <BrandIcon name="github" /> GitHub
-                </a>
-                <a href={links.linkedin} target="_blank" rel="noreferrer" className={textLink}>
-                  <BrandIcon name="linkedin" /> LinkedIn
-                </a>
-                <a href={resume} target="_blank" rel="noreferrer" className={textLink}>
-                  <FileText className="size-4" aria-hidden="true" /> Résumé
-                </a>
-                <a href={links.email} className={textLink}>
-                  <Mail className="size-4" aria-hidden="true" /> Email
-                </a>
-              </div>
-            </div>
-
-            <section aria-labelledby="ask" className="ask-area mt-9 sm:mt-10" data-nosnippet="">
-              <SectionLabel id="ask">Ask AI</SectionLabel>
-              <AskBox api={SITE_API || "/_portfolio"} />
-            </section>
-            <Scatter items={SCATTER.intro} className="snapshots mt-10" />
-          </section>
-
-          <div className="relative mt-14 sm:mt-20">
-            <Projects />
-            <Scatter items={SCATTER.built} className="snapshots mt-10" />
-          </div>
-
-          <section aria-labelledby="writing" className="relative mt-16 xl:mt-20">
-            <SectionLabel
-              id="writing"
-              action={
-                <Link to="/blog" className={textLink}>
-                  All posts <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              }
-            >
-              Writing
-            </SectionLabel>
-            <div className="mt-5">
-              <PostList posts={posts.slice(0, LATEST)} />
-            </div>
-            <Scatter items={SCATTER.writing} className="mt-12" />
-          </section>
-
-          <section id="career" aria-labelledby="experience" className="relative mt-16 xl:mt-20">
-            <Scatter items={SCATTER.experience} />
-            <SectionLabel id="experience">Experience</SectionLabel>
-            <Timeline items={timeline} />
-          </section>
-
-          <Photo photo={photos.boston} wide className="mt-16" />
-
-          <OpenSource groups={github.contributions} />
-
-          {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} starTotal={github.starTotal} profile={links.github} linkClass={textLink} />}
-
-          {/* The two cars, live, on the page itself (src/front/Garage.jsx).
-              The link is to the playground's door, as the header's is: a
-              link to its garage would not hold once the city's intro ends. */}
-          <section id="bay" aria-labelledby="garage" className="relative mt-16 xl:mt-20">
-            <SectionLabel
-              id="garage"
-              action={
-                <Link to={PLAYGROUND} state={{ door: true }} className={textLink}>
-                  In the playground <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              }
-            >
-              Garage
-            </SectionLabel>
-            <Garage />
-            <p className="mt-4 text-sm text-dim">
-              My 2013 S4 and S6. <span className="garage-hint">Tap either car to flash its lights. <span className="[@media(pointer:coarse)]:hidden">Drag to turn them.</span>
-              <span className="hidden [@media(pointer:coarse)]:inline">Swipe to turn them.</span></span>
-            </p>
-            <div className="car-notes mt-7 grid gap-6 sm:grid-cols-2">
-              <div>
-                <h3 className="font-display text-lg font-semibold">S4 <span className="text-dim">B8.5</span></h3>
-                <p className="mt-2 text-muted">I tuned the supercharged 3.0 V6 in my daily to 540 whp. That’s an RS4 bumper up front and a set of R8 wheels.</p>
-                <button type="button" className="mt-3 text-sm font-medium text-volt" onClick={() => openPhoto(photos.s4Engine)}>See the engine bay</button>
-              </div>
-              <div>
-                <h3 className="font-display text-lg font-semibold">S6 <span className="text-dim">C7</span></h3>
-                <p className="mt-2 text-muted">My 4.0 twin-turbo V8 sits a little lower thanks to Virtual Link, the suspension module I’m lead engineer on at Pinnatec.</p>
-                <Link to="/work/pinnatec-auto" className="mt-3 inline-block text-sm font-medium text-volt">How Virtual Link works</Link>
-              </div>
-            </div>
-          </section>
-
-          <section aria-labelledby="playground" className="relative mt-16 xl:mt-20">
-            <Scatter items={SCATTER.playground} className="mb-12" />
-            {/* Entering from here requests the full cut on return visits too. */}
-            <Link to={PLAYGROUND} state={{ door: true }} className="group block">
-              <div className="chamfer overflow-hidden bg-ink-raised">
-                {/* The one hazard strip on this page, on the way into the place
-                    that has the rest of them. */}
-                <div className="hazard h-1.5" aria-hidden="true" />
-                <img
-                  src={playgroundFrame}
-                  alt=""
-                  width="1672"
-                  height="941"
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-[2/1] w-full object-cover opacity-90 transition-opacity duration-200 group-hover:opacity-100"
-                />
-                <div className="p-5 sm:p-7">
-                  <p className="text-sm font-medium text-volt">{playgroundCard.label}</p>
-                  <h2 id="playground" className="mt-2 font-display text-2xl font-semibold leading-tight text-bone text-balance">
-                    {playgroundCard.title}
-                  </h2>
-                  <p className="mt-2 text-dim">{playgroundCard.body}</p>
-                  <span className="mt-6 inline-flex items-center gap-2 font-semibold text-volt">
-                    {playgroundCard.cta}
-                    <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
-                  </span>
-                </div>
-              </div>
-            </Link>
-          </section>
-
-          {SITE_API && <StickerSection api={SITE_API} />}
+        <main tabIndex={-1} className="focus-visible:shadow-none">
+          <Hero onFlash={() => scene.current?.flash()} />
+          <Parts />
+          <Intro />
+          <Work />
+          <Projects />
+          <VirtualLink ride={ride} onRide={() => scene.current?.wake()} />
+          <Real onOpen={setShown} />
+          <Shop onOpen={setShown} />
+          <Writing />
+          <Open />
+          <End onPlay={() => scene.current?.flash()} />
         </main>
-
-        <FrontFooter />
         <Lightbox photos={gallery} index={shown} onChange={setShown} onClose={() => setShown(null)} />
-      </PickupBoard>
-    </OpenPhoto.Provider>
+      </div>
+    </PickupBoard>
   );
 }

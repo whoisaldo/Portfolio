@@ -1,0 +1,463 @@
+// src/front/useStory.js: the homepage's scroll, wired to its car.
+//
+// Finds the chapters in the page (`data-chapter`), loads three.js and the car
+// once the page is up, and once a frame, while anything is moving, reads
+// where the chapters are and hands the scene what to draw (story.js).
+//
+// `data-stage` on the page's root says how it is laid out: "wait" until the
+// car is drawn, "live", or "off", when there will be no car: no WebGL, a
+// model that will not load, a connection asking to save data, or a reader
+// who asks for less motion. Off, nothing is held and each chapter shows a
+// picture of its own instead (teardown.css).
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { abreast, ease, empty, flight, follow, lowered, placeOf, stateAt, stepAt, stepsOf } from "./story";
+
+const media = (q) => window.matchMedia(q).matches;
+const GROUNDS = { volt: "#fcee0a", bone: "#eceae4", ink: "#0a0a0c" };
+const REDUCED = "(prefers-reduced-motion: reduce)";
+const boxOf = (el) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+};
+const between = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
+
+/** The chapter in the middle of the window, and how far through it the
+ *  reader is: a place that holds when the page's height does not. */
+function spotIn(chapters) {
+  const view = window.innerHeight;
+  const section = chapters.find((c) => c.getBoundingClientRect().bottom > view / 2) ?? chapters.at(-1);
+  const { top, height } = section.getBoundingClientRect();
+  return { section, through: Math.min(1, Math.max(0, -top / Math.max(1, height - view))) };
+}
+const scrollTo = (top) => window.scrollTo({ top, behavior: "instant" });
+function goTo({ section, through }) {
+  const { top, height } = section.getBoundingClientRect();
+  scrollTo(window.scrollY + top + through * Math.max(0, height - window.innerHeight));
+}
+
+/** Set the ride-height slider, and say it in words. */
+export function setRide(input, value) {
+  input.value = value;
+  input.setAttribute("aria-valuetext", value === 0 ? "Normal" : value === 100 ? "Lowered" : `${value}% lowered`);
+}
+
+const without = () => media(REDUCED) || (typeof navigator !== "undefined" && navigator.connection?.saveData === true);
+
+/** `ride` is a ref to the S6's ride height: `to`, how far down it is set, 0
+ *  to 1; `own`, whether the reader has taken the slider; and the slider,
+ *  `input`. Returns the stage and the scene's handle, for the controls that
+ *  speak to it. */
+export function useStory(root, canvas, ride) {
+  const [stage, setStage] = useState(() => (without() ? "off" : "wait"));
+  const scene = useRef(null);
+  const spot = useRef(null);
+  const was = useRef(stage);
+
+  // Without the car nothing is held, so the page is a good deal shorter. A
+  // reader part of the way down when that happens stays where they were.
+  useLayoutEffect(() => {
+    if (stage === "off" && was.current !== "off" && spot.current) goTo(spot.current);
+    was.current = stage;
+  }, [stage]);
+
+  // The header takes the ground it is over, with or without the car, and so
+  // does the browser's own bar on a phone. Going down the page it gets out of
+  // the way of what is being read; going up it comes back.
+  useEffect(() => {
+    const el = root.current;
+    const chapters = [...el.querySelectorAll("[data-chapter]")];
+    const bar = document.querySelector('meta[name="theme-color"]');
+    const barWas = bar?.content;
+    let frame = 0;
+    let last = window.scrollY;
+    let across = window.innerWidth;
+    const look = () => {
+      frame = 0;
+      spot.current = spotIn(chapters);
+      const under = chapters.findLast((c) => c.getBoundingClientRect().top <= 32) ?? chapters[0];
+      if (el.dataset.ground !== under.dataset.ground) {
+        el.dataset.ground = under.dataset.ground;
+        if (bar) bar.content = GROUNDS[under.dataset.ground];
+      }
+      const y = window.scrollY;
+      if (y < 40 || y < last - 4) el.dataset.nav = "";
+      else if (y > last + 4) el.dataset.nav = "away";
+      last = y;
+    };
+    const scrolled = () => {
+      if (!frame) frame = requestAnimationFrame(look);
+    };
+    // The chapters are as tall as the window, so one of another shape puts
+    // them elsewhere: keep the reader's place. A phone's own bars coming and
+    // going change only the height, and are left alone.
+    const resized = () => {
+      if (window.innerWidth === across) return;
+      across = window.innerWidth;
+      goTo(spot.current);
+    };
+    if (bar) bar.content = GROUNDS.volt;
+    look();
+    window.addEventListener("scroll", scrolled, { passive: true });
+    window.addEventListener("resize", resized);
+    return () => {
+      window.removeEventListener("scroll", scrolled);
+      window.removeEventListener("resize", resized);
+      cancelAnimationFrame(frame);
+      if (bar) bar.content = barWas;
+    };
+  }, [root]);
+
+  useEffect(() => {
+    const el = root.current;
+    const query = window.matchMedia(REDUCED);
+    let gone = false;
+    let undo = () => {};
+    const off = () => {
+      if (gone) return;
+      scene.current?.stop();
+      scene.current = null;
+      undo();
+      setStage("off");
+    };
+    if (without()) return undefined;
+    // Asked for less motion mid-visit: the car goes. It comes back with the
+    // next visit, not under the reader.
+    query.addEventListener("change", off);
+
+    const chapters = [...el.querySelectorAll("[data-chapter]")].map((section) => ({
+      name: section.dataset.chapter,
+      section,
+      slot: section.querySelector("[data-slot]"),
+      screen: section.querySelector("[data-screen]"),
+    }));
+    const names = chapters.map((c) => c.name);
+    const labels = [...el.querySelectorAll("[data-piece]")].map((label) => ({
+      el: label,
+      piece: label.dataset.piece,
+      nudge: (label.dataset.nudge ?? "0,0,0").split(",").map(Number),
+    }));
+    const boards = [...el.querySelectorAll("[data-labels]")].map((board) => ({
+      board,
+      chapter: board.dataset.labels,
+      labels: labels.filter((l) => board.contains(l.el)),
+    }));
+    const coarse = media("(pointer: coarse)");
+
+    const things = [...el.querySelectorAll("[data-thing]")].map((node) => ({
+      el: node,
+      id: node.dataset.thing,
+      src: node.dataset.src,
+      depth: node.dataset.depth,
+      deep: Number(node.dataset.deep ?? 0.3),
+      shadow: Number(node.dataset.shadow ?? 0.3),
+      along: null,
+    }));
+    const roll = [...el.querySelectorAll("[data-photo]")].map((node) => {
+      const [x, y] = node.dataset.photo.split(",").map(Number);
+      return { el: node, x, y, caption: node.querySelector("p") };
+    });
+    const title = el.querySelector(".td-real .td-giant");
+    // The page as it was before any of this: no photograph where it was flown
+    // to, no label where its part was.
+    undo = () => {
+      for (const { el: photo } of roll) {
+        photo.removeAttribute("data-far");
+        for (const name of ["opacity", "transform", "--near"]) photo.style.removeProperty(name);
+      }
+      for (const { el: label } of labels) label.style.removeProperty("translate");
+      el.style.removeProperty("--gone");
+    };
+    let flown = -1;
+    let gone1 = -1;
+    let twitch = -1e9;
+
+    // The photographs' sizes and the title's, read once a window size.
+    let sized = "";
+    let cover = 1;
+    let words = null;
+    const measure = (width, view) => {
+      const key = `${width},${view}`;
+      if (!roll.length || key === sized) return;
+      sized = key;
+      for (const photo of roll) {
+        photo.w = photo.el.offsetWidth;
+        photo.h = photo.el.offsetHeight;
+        photo.says = photo.caption ? { w: photo.caption.offsetWidth, h: photo.caption.offsetHeight } : null;
+      }
+      const end = roll.at(-1);
+      cover = Math.max(width / end.w, view / end.h) * 1.01;
+      // The letters' box from the window's middle, where the title is.
+      const lines = [...title.children].map((line) => line.getBoundingClientRect());
+      words = {
+        x: (Math.max(...lines.map((l) => l.right)) - Math.min(...lines.map((l) => l.left))) / 2,
+        y: (Math.max(...lines.map((l) => l.bottom)) - Math.min(...lines.map((l) => l.top))) / 2,
+      };
+    };
+
+    // The photographs, `p` of the way through them.
+    const fly = (p, width, view, tall) => {
+      measure(width, view);
+      const key = p + width / 1e5 + view / 1e9;
+      if (!roll.length || key === flown) return;
+      flown = key;
+      roll.forEach(({ el: photo, x, y, w, h, says }, i) => {
+        const { scale, shown } = flight(i, roll.length, p, cover);
+        photo.style.opacity = shown.toFixed(3);
+        // Out of sight, not out of the page: a keyboard still gets to it.
+        photo.toggleAttribute("data-far", shown < 0.5);
+        if (shown <= 0) return;
+        // On a tall window there is no room to pass by at the side, so they
+        // go by over and under, turn about.
+        const across = (tall ? x * 0.5 : x) * width * scale;
+        const down = (tall && x ? (i % 2 ? 0.36 : -0.36) : y) * view * scale;
+        photo.style.transform = `translate(-50%, -50%) translate(${across.toFixed(1)}px, ${down.toFixed(1)}px) scale(${scale.toFixed(4)})`;
+        // What it is, once it is near enough to read, while all of that is on
+        // the page and none of it on the title's letters.
+        let near = Math.min(1, Math.max(0, Math.min((scale - 0.55) * 4, (1.9 - scale) * 3)));
+        if (says && near > 0) {
+          const left = across - (w / 2) * scale;
+          const foot = down + (h / 2) * scale;
+          const head = foot - says.h * scale;
+          const inside = left > 8 - width / 2 && left + says.w * scale < width / 2 - 8 && foot < view / 2 - 8;
+          const clear = head > words.y + 10 || foot < -words.y - 14 || left > words.x;
+          if (!inside || !clear) near = 0;
+        }
+        photo.style.setProperty("--near", near.toFixed(2));
+      });
+    };
+
+    // Where the page is, and the steps down it.
+    const where = (view) => {
+      const boxes = chapters.map(({ section }) => {
+        const r = section.getBoundingClientRect();
+        return { top: r.top, height: r.height };
+      });
+      return { steps: stepsOf(boxes, view), to: placeOf(boxes, view) };
+    };
+    /** How far through chapter `name`'s hold `at` is. */
+    const through = (steps, name, at) => {
+      const n = steps.findIndex((s) => s.kind === "hold" && names[s.i] === name);
+      return n < 0 ? 0 : Math.min(1, Math.max(0, at - n));
+    };
+
+    let place = null;
+    let before = 0;
+    let down = 0;
+    const pointer = { x: 0, y: 0, px: 0, py: 0 };
+
+    const read = (now) => {
+      const view = canvas.current?.clientHeight;
+      if (!view) return null;
+      const width = canvas.current.clientWidth;
+      const tall = width < view * 0.86;
+      const { steps, to } = where(view);
+      const dt = Math.min(50, before ? now - before : 16);
+      before = now;
+      place = place === null ? to : follow(place, to, dt);
+      const step = stepAt(steps, place);
+      const state = stateAt(names, steps, place, tall);
+
+      const settle = 1 - Math.exp(-dt / 140);
+      pointer.px += (pointer.x - pointer.px) * settle;
+      pointer.py += (pointer.y - pointer.py) * settle;
+      // Virtual Link brings the S6 down as its chapter goes by, and the slider
+      // with it, until the reader takes the slider.
+      const set = ride.current;
+      if (!set.own) {
+        set.to = lowered(through(steps, "link", place));
+        const value = Math.round(set.to * 100);
+        if (set.input && Number(set.input.value) !== value) setRide(set.input, value);
+      }
+      down += (set.to - down) * (1 - Math.exp(-dt / 110));
+      if (Math.abs(set.to - down) < 0.002) down = set.to;
+      state.lower = down;
+
+      // Which screens the panels are bound for, and the page's own film over
+      // one that has landed, so what is pressed and read is the real thing.
+      const screens = [];
+      for (const { screen } of chapters) {
+        if (!screen) continue;
+        const i = screens.length;
+        const t = state[`s${i}`];
+        const frame = screen.querySelector(".clip-box");
+        const picture = screen.querySelector("img");
+        const video = screen.querySelector("video");
+        screens.push(t > 0 && picture ? { rect: boxOf(frame), source: video?.readyState >= 2 ? video : picture } : null);
+        const on = t > 0.992 ? "true" : "false";
+        if (screen.dataset.on !== on) screen.dataset.on = on;
+      }
+      const apart = names[step.i] === "parts" && step.kind === "hold";
+      // The parts are named while their chapter is held, once it has opened.
+      let named = [];
+      for (const { board, chapter, labels: own } of boards) {
+        const here = names[step.i] === chapter && step.kind === "hold";
+        const on = here && step.t > 0.24 ? "true" : "false";
+        if (board.dataset.on !== on) board.dataset.on = on;
+        // A phone has room for half of them at a time.
+        const half = step.t < 0.6 ? "1" : "2";
+        if (here && board.dataset.half !== half) board.dataset.half = half;
+        if (here) named = own;
+      }
+
+      // The opening words are gone before the car's parts reach them.
+      const leaving = step.i === 0 ? 0 : step.i === 1 && step.kind === "enter" ? step.t : 1;
+      if (leaving !== gone1) {
+        gone1 = leaving;
+        el.style.setProperty("--gone", leaving.toFixed(3));
+      }
+      fly(through(steps, "real", place), width, view, tall);
+
+      // Left alone at the top, the S4 lets its panels go for a moment.
+      const pull = (now - twitch) / 1000;
+      const twitching = pull < 1 && place < 0.05;
+      if (twitching) state.burst += 0.2 * Math.sin(Math.PI * pull) ** 2;
+
+      // The things in the page that turn: with the pointer, and as they go by.
+      let turning = false;
+      const near = [];
+      for (const thing of things) {
+        const rect = boxOf(thing.el);
+        if (rect.y > view * 1.15 || rect.y + rect.h < -view * 0.15) continue;
+        const middle = (rect.y + rect.h / 2) / view;
+        thing.along = thing.along === null ? middle : thing.along + (middle - thing.along) * (1 - Math.exp(-dt / 110));
+        if (Math.abs(middle - thing.along) > 0.0008) turning = true;
+        else thing.along = middle;
+        near.push({
+          ...thing,
+          rect,
+          yaw: pointer.px * 0.22 + Math.max(-0.6, Math.min(0.6, thing.along - 0.5)) * (coarse ? 0.5 : 0.26),
+          pitch: pointer.py * 0.12,
+          solved: (0.95 - thing.along) / 0.55,
+        });
+      }
+
+      const still = Math.abs(pointer.x - pointer.px) + Math.abs(pointer.y - pointer.py) <= 0.002;
+      if (empty(state)) {
+        const moving = place !== to || turning || (near.length > 0 && !still);
+        if (!moving) before = 0;
+        return { now, state: null, things: near, moving };
+      }
+
+      const slots = [step.kind === "enter" ? step.i - 1 : step.i, step.i].map((i) => chapters[i].slot).map((s) => s && boxOf(s));
+      const [from, here] = slots;
+      const full = { x: 0, y: 0, w: width, h: view };
+      // Beside a list it is in its own column before the list comes up.
+      const t = ease(Math.min(1, step.t / (names[step.i] === "more" ? 0.6 : 1)));
+      const slot = step.kind === "enter" ? between(from ?? here ?? full, here ?? from ?? full, t) : here ?? full;
+
+      const float = apart && !coarse ? 1 : 0;
+      const moving =
+        place !== to || down !== set.to || float > 0 || twitching || turning || !still;
+      if (!moving) before = 0;
+      return { now, state, slot, screens, things: near, labels: named, px: pointer.px, py: pointer.py, float, moving };
+    };
+
+    // Until the car is up the photographs still fly: that needs no car.
+    let waiting = 0;
+    const ahead = () => {
+      waiting = 0;
+      if (place !== null || gone || !canvas.current) return;
+      const { clientWidth: width, clientHeight: view } = canvas.current;
+      const { steps, to } = where(view);
+      fly(through(steps, "real", to), width, view, width < view * 0.86);
+    };
+    const wake = () => {
+      if (place === null && !waiting) waiting = requestAnimationFrame(ahead);
+      scene.current?.wake();
+    };
+    ahead();
+    const timers = [];
+
+    // A keyboard's reader is taken to what they have tabbed to: a photograph
+    // when it is its own size, a film when its screen has landed, the top of the page. Only for
+    // Tab, so closing a photograph leaves the page where it was.
+    let tabbed = -1e9;
+    const key = (e) => {
+      if (e.key === "Tab") tabbed = e.timeStamp;
+    };
+    const focused = (e) => {
+      if (e.timeStamp - tabbed > 150) return;
+      const section = e.target.closest("[data-chapter]");
+      const photo = roll.findIndex((p) => p.el.contains(e.target));
+      let p = null;
+      if (photo >= 0) p = abreast(photo, roll.length, cover);
+      else if (e.target.closest("[data-screen]")) p = 0.75;
+      // The first chapter's words go as the page leaves it.
+      else if (section?.dataset.chapter === "hero") p = 0;
+      if (p !== null) goTo({ section, through: p });
+    };
+    el.addEventListener("keydown", key);
+    el.addEventListener("focusin", focused);
+    const point = (e) => {
+      if (e.pointerType !== "mouse") return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
+      wake();
+    };
+    window.addEventListener("scroll", wake, { passive: true });
+    window.addEventListener("resize", wake);
+    window.addEventListener("pointermove", point, { passive: true });
+
+    import("../three/teardown/scene.js")
+      .then(({ mountTeardown }) => {
+        if (gone || !canvas.current) return;
+        scene.current = mountTeardown(canvas.current, {
+          pixelRatio: Math.min(window.devicePixelRatio || 1, coarse ? 1.75 : 2),
+          read,
+          // Whether the S6 is there: without it its chapters show their
+          // pictures instead (teardown.css).
+          onSix: (here) => {
+            el.dataset.six = here ? "on" : "off";
+          },
+          onReady: () => {
+            if (gone) return;
+            setStage("live");
+            // Unlocked: both cars blink, as they do at a key.
+            timers.push(setTimeout(() => scene.current?.flash(), 450));
+            const stir = () => {
+              if (window.scrollY > 40 || document.hidden) return;
+              twitch = performance.now();
+              wake();
+            };
+            timers.push(setTimeout(stir, 3200), setInterval(stir, 7500));
+          },
+          onFail: off,
+        });
+      })
+      .catch(off);
+
+    return () => {
+      gone = true;
+      timers.forEach(clearTimeout);
+      cancelAnimationFrame(waiting);
+      el.removeEventListener("keydown", key);
+      el.removeEventListener("focusin", focused);
+      query.removeEventListener("change", off);
+      window.removeEventListener("scroll", wake);
+      window.removeEventListener("resize", wake);
+      window.removeEventListener("pointermove", point);
+      scene.current?.stop();
+      scene.current = null;
+    };
+  }, [root, canvas, ride]);
+
+  // Words come up as they are reached. Only with the car up: without it
+  // nothing on the page moves, and nothing waits to be shown.
+  useEffect(() => {
+    if (stage !== "live") return undefined;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting) continue;
+          target.dataset.rise = "in";
+          seen.unobserve(target);
+        }
+      },
+      { rootMargin: "0px 0px -8% 0px" },
+    );
+    root.current.querySelectorAll('[data-rise=""]').forEach((el) => seen.observe(el));
+    return () => seen.disconnect();
+  }, [root, stage]);
+
+  return [stage, scene];
+}

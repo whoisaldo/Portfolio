@@ -19,33 +19,6 @@ import defalcoLogo from "../assets/PreviousExperience/RobertDefalcoRealty.norm.p
 // The wordmark's square mark on its own: the full lockup is three times wider
 // than it is tall, and at the size of a row it was an unreadable line.
 import pinnatecMark from "../assets/front/logos/pinnatec-mark.png";
-// Ali's own, cropped (3:4, Boston 16:9) and re-encoded, which also drops
-// their EXIF.
-import selfie from "../assets/front/photos/selfie.webp";
-import seattle from "../assets/front/photos/seattle.webp";
-import spaceNeedle from "../assets/front/photos/space-needle.webp";
-import bostonWide from "../assets/front/photos/boston-wide.webp";
-import wrestling from "../assets/front/photos/wrestling.webp";
-import s6Night from "../assets/front/photos/s6-night.webp";
-import s4Engine from "../assets/front/photos/s4-engine.webp";
-import s6Engine from "../assets/front/photos/s6-engine.webp";
-// The same photos uncropped and bigger, for the full-size view a click
-// opens. Only downloaded when one is opened.
-import selfieLarge from "../assets/front/photos/large/selfie.webp";
-import seattleLarge from "../assets/front/photos/large/seattle.webp";
-import spaceNeedleLarge from "../assets/front/photos/large/space-needle.webp";
-import bostonLarge from "../assets/front/photos/large/boston.webp";
-import wrestlingLarge from "../assets/front/photos/large/wrestling.webp";
-import s6NightLarge from "../assets/front/photos/large/s6-night.webp";
-import s4EngineLarge from "../assets/front/photos/large/s4-engine.webp";
-import s6EngineLarge from "../assets/front/photos/large/s6-engine.webp";
-// And three the playground already carries, at the sizes it already serves.
-import amazonOrientation from "../assets/Photos/amazon-orientation-640.webp";
-import amazonOrientationLarge from "../assets/Photos/amazon-orientation-1024.webp";
-import sumoRobot from "../assets/Photos/sumo-robot-640.webp";
-import sumoRobotLarge from "../assets/Photos/sumo-robot-1024.webp";
-import audiS4 from "../assets/Photos/audi-s4-front-640.webp";
-import audiS4Large from "../assets/Photos/audi-s4-front-1024.webp";
 
 // Ali's own words, from his GitHub profile README, without the emoji.
 export const intro = {
@@ -60,25 +33,6 @@ export const intro = {
 // reads for where he is based.
 // In two halves, which a narrow screen wraps between and never inside.
 export const headline = ["Software Engineer,", "applied AI and systems"];
-
-// Fun ones, set down the page beside the sections they go with. Ali's five
-// run top to bottom in the order he gave them; the rest sit with the section
-// they belong to. Alt text for the playground's three is life.js's and
-// garage.js's. Listed in the order they appear, which is the order the
-// full-size view steps through them.
-export const photos = {
-  aws: { src: selfie, large: selfieLarge, alt: "Ali in sunglasses and an AWS shirt" },
-  amazon: { src: amazonOrientation, large: amazonOrientationLarge, alt: "Ali Younes in a photo booth on his first day at Amazon, holding a cutout of the Amazon smile logo." },
-  seattle: { src: seattle, large: seattleLarge, alt: "Downtown Seattle from above" },
-  needle: { src: spaceNeedle, large: spaceNeedleLarge, alt: "The Space Needle over the trees" },
-  s4Engine: { src: s4Engine, large: s4EngineLarge, alt: "The engine bay of Ali's Audi S4: the V6 TFSI cover and an APR carbon intake." },
-  s6Engine: { src: s6Engine, large: s6EngineLarge, alt: "The engine bay of Ali's Audi S6 from above: the twin turbos in the V of the engine, under heat wrap." },
-  boston: { src: bostonWide, large: bostonLarge, alt: "Boston at night from high up" },
-  wrestling: { src: wrestling, large: wrestlingLarge, alt: "A wrestling match" },
-  robot: { src: sumoRobot, large: sumoRobotLarge, alt: "A sumo wrestling robot on a desk: an aluminium chassis carrying a breadboard, a microcontroller, an ultrasonic sensor and a battery pack, with two white plow blades at the front." },
-  s4: { src: audiS4, large: audiS4Large, alt: "Ali's grey Audi S4 at night in front of the Boston Public Library, seen from the front left." },
-  s6: { src: s6Night, large: s6NightLarge, alt: "Ali's grey Audi S6 at night in front of the Boston Public Library, headlights on, the Prudential tower lit behind it." },
-};
 
 // The timeline, one entry a company, newest first, laid out the way
 // hadisalman.com's journey is: the dates, the company, a line on what it is,

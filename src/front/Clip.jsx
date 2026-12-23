@@ -292,7 +292,7 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
   return (
     <figure>
       {/* The screens' mat, so a loop among them lines up with them. */}
-      <div className="chamfer flex w-full items-center justify-center bg-ink-raised p-2.5 sm:aspect-[16/10] sm:p-5 lg:p-7">
+      <div className="pg-mat sm:aspect-[16/10]">
         <div
           ref={box}
           style={{ "--clip": ratio, "--clip-phone": crop ?? ratio }}
@@ -344,7 +344,7 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
             type="button"
             onClick={press}
             aria-label={title ? `${NAME[control]}: ${title}` : NAME[control]}
-            className="-mx-2 -my-3 inline-flex min-h-11 min-w-[5.75rem] shrink-0 items-center gap-1.5 px-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt active:text-bone"
+            className="-mx-2 -my-3 inline-flex min-h-11 min-w-[5.75rem] shrink-0 items-center gap-1.5 px-2 font-medium transition-colors duration-150"
           >
             <Icon className={`size-3.5 ${control === "loading" ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
             {LABEL[control]}

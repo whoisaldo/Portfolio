@@ -263,12 +263,12 @@ test("the homepage's text: the intro, its experience under 'Experience', its pro
   const experience = lines.indexOf("Experience");
   assert.ok(experience > 0 && lines[experience - 1] === "", "Experience is a heading");
   for (const org of ["Amazon", "Pinnatec Auto", "Pawtograder", "Philips", "Top Choice Realty", "Northeastern University", "Robert DeFalco Realty"]) {
-    assert.ok(lines.indexOf(org) > experience, `${org} under Experience`);
+    assert.ok(lines.indexOf(`- ${org}`) > experience, `${org} under Experience`);
   }
   assert.ok(lines.includes("- SDE Intern, AWS CloudFormation"));
   assert.ok(lines.includes("Jun to Sep 2026"));
   const built = lines.indexOf("Things I’ve built");
-  assert.ok(built > 0 && built < experience);
+  assert.ok(built > experience, "the work history, then what he built");
   assert.ok(lines.includes("- Eternal Monitor"));
   assert.ok(lines.includes("Turns an iPad into a second display for Windows."));
   const openSource = lines.indexOf("Open source");

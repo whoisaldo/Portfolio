@@ -50,7 +50,7 @@ const MANIFEST = {
   "src/front/BlogPost.jsx": { file: "assets/BlogPost-c.js", name: "BlogPost", isDynamicEntry: true, css: ["assets/BlogPost-c.css"] },
 };
 const ENTRY_CSS =
-  "@font-face{font-family:'Chakra Petch';font-weight:600;src:url(/assets/chakra-600.woff2) format(\"woff2\")}" +
+  "@font-face{font-family:'Chakra Petch';font-weight:700;src:url(/assets/chakra-600.woff2) format(\"woff2\")}" +
   "@font-face{font-family:Barlow;font-weight:400;src:url(/assets/barlow-400.woff2) format(\"woff2\")}";
 
 // The post chunk's, with the magazine page's faces.

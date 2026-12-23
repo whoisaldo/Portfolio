@@ -25,6 +25,9 @@ const all = Object.entries(files)
       lead: meta.lead,
       leadAlt: meta.leadAlt,
       leadPoster: meta.leadPoster,
+      // The picture a post opens on, when it opens on one: its first
+      // figure's image, or its video's poster.
+      cover: body.match(/^\s*<figure>\s*<(?:img|video)\b[^>]*?\s(?:poster|src)="([^"]+\.(?:jpe?g|png|webp|avif))"/)?.[1] ?? null,
       // `unlisted: true` keeps a post off the homepage, /blog and its own
       // address until the line is removed. `standalone: true` also serves it
       // at /read/<slug> with nothing of the site around it (ReadPost.jsx), a

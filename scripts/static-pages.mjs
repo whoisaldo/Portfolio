@@ -67,8 +67,8 @@ function cssOf(key, seen = new Set()) {
 const frontCss = cssOf(chunkKey("src/front/Front.jsx", "Front"));
 const postCss = [...new Set([...frontCss, ...cssOf(chunkKey("src/front/BlogPost.jsx", "BlogPost"))])];
 
-// The faces that set most of the top of a blog page: Chakra Petch 600 for
-// the name and the titles, and Barlow 400 for the text. Without them the
+// The faces that set most of the top of a blog page: Chakra Petch 700 for
+// the titles, and Barlow 400 for the text. Without them the
 // text is drawn first in a system face and wraps again when they come, on
 // any connection; each preload more delays the first paint on a slow one,
 // as it shares the line with the stylesheets. Barlow 500 and 600, the links
@@ -77,7 +77,7 @@ const postCss = [...new Set([...frontCss, ...cssOf(chunkKey("src/front/BlogPost.
 const entryCss = manifest["index.html"]?.css?.[0];
 if (!entryCss) throw new Error("static-pages: the build's manifest names no stylesheet for index.html");
 const fonts = fontFiles(readFileSync(join(dist, entryCss), "utf8"), [
-  ["Chakra Petch", 600],
+  ["Chakra Petch", 700],
   ["Barlow", 400],
 ]);
 // A magazine post (MagazinePost.jsx) is set in faces of its own, from its

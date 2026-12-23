@@ -86,17 +86,19 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
 - `src/Root.jsx` the first split: `/` and `/blog` go to `src/front/`,
   everything else to `App.jsx`. Both are lazy, so the homepage never
   downloads the city's code
-- `src/front/` the homepage and the blog: who Ali is, X and the other links,
-  his photos down the page, where he has worked (with logos), the latest posts,
-  four projects that open for a little more, and the way into the playground. Tailwind on the playground's palette, no motion,
-  no audio. The homepage's words and work history are `src/data/home.js`.
-  `posts.js` reads every Markdown file in `src/blog/`; the filename is the
-  address
+- `src/front/` the homepage, the blog and the project and role pages. The
+  homepage is Ali's two cars: scrolling takes the S4 apart, its panels become
+  the products' screens, and the S6 drives in and out. What the cars do in each
+  chapter is `story.js`, how that follows the scroll is `useStory.js`, drawing
+  it is `src/three/teardown/`, and the layout is `teardown.css`, whose look the
+  other pages share (`pages.css`, `parts.jsx`). Without WebGL, or with reduced
+  motion, the chapters are pictures (`npm run teardown:posters`). Its words and
+  work history are `src/data/home.js`. `posts.js` reads every Markdown file in
+  `src/blog/`; the filename is the address
 - `src/App.jsx` the router, and the split between the two shells: the
   cinematic (entry gate, intro, navbar, reticle cursor, console, footer) with
   its scrolling page at `/playground`, and the braindance under `/braindance`
-- `src/routes/` the scrolling page and `/work/:slug` for the 15 detail pages
-  (8 projects, 7 roles)
+- `src/routes/` the scrolling page
 - `src/components/` and `src/sections/` the page sections
 - `src/components/EntryGate.jsx` and `src/components/intro/` draw the
   title screen, animated panels and running cels. `src/components/IntroCinematic.jsx`
@@ -167,7 +169,10 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
 
 ## Three ways in
 
-`/` is the homepage: plain, dark, one column, with the writing at `/blog`.
+`/` is the homepage, with the writing at `/blog` and a page for each project
+and role under `/work/`. The homepage before this one, with the garage and the
+night photograph of both cars, is at the tag `old-homepage`:
+`git checkout old-homepage` brings all of it back.
 Old links to a section of the cinematic (`/#garage`, `/#contact`) are
 forwarded to the same section under `/playground`. It replaced the plain
 version that lived at `/recruiters`; that address is on the résumé, so the
