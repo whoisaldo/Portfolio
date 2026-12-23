@@ -6,8 +6,9 @@
 // Each stroke is a slab that narrows along its length, with a wider near-black
 // one behind all of them. A word is stuck to the world where the thing
 // happened, tilted, facing the lens, for six drawings: it lands too big,
-// settles, shivers, and is gone. One at a time, never the one before, and
-// never in front of the S4. Drawn in the picture's own scene (picture.js).
+// settles, shivers, and is gone. One at a time, never the one before, never
+// in front of the S4, and never cut off by the edge of the picture. Drawn in
+// the picture's own scene (picture.js).
 import * as THREE from "three";
 import { INK } from "./marks.js";
 import { COVERED } from "./picture.js";
@@ -86,6 +87,59 @@ export function wordShape(word) {
 // The six drawings: how big, how far turned, how far shaken aside.
 const DRAWINGS = [[1.45, -0.09, 0], [0.92, 0.04, 0.05], [1.05, -0.02, -0.03], [1, 0.02, 0.02], [1.02, -0.02, -0.02], [0.96, 0.03, 0.02]];
 
+// The part of the picture a word stays inside, -1 to 1 each way: clear of the
+// drive's bar, of what is up along the top, and of the map and the clues'
+// count on the right.
+export const ROOM = { left: 0.94, right: 0.7, top: 0.72, foot: 0.68 };
+const NEAREST = 2.6; // metres from the lens
+const LEAST = 0.2; // the least height over the S4 that is worth a word
+const fx = new THREE.Vector3();
+const rx = new THREE.Vector3();
+const ux = new THREE.Vector3();
+const q = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Moves `p` so that a word reaching `w` metres to each side of it and `h` up
+ *  and down is whole in the picture `pose` (vertical `fov`, degrees) gives,
+ *  and over `foot`, how low it may come (-1 to 1). Returns how high half the
+ *  picture is there, metres. */
+export function keepIn(p, pose, aspect, w, h, foot = -ROOM.foot) {
+  fx.subVectors(pose.target, pose.position).normalize();
+  rx.crossVectors(fx, UP).normalize();
+  ux.crossVectors(rx, fx);
+  p.sub(pose.position);
+  const tan = Math.tan((pose.fov * Math.PI) / 360);
+  const far = Math.max(p.dot(fx), NEAREST, (2 * w) / ((ROOM.left + ROOM.right) * tan * aspect), (2 * h) / ((ROOM.top - foot) * tan));
+  const wide = tan * aspect * far;
+  const x = THREE.MathUtils.clamp(p.dot(rx), w - ROOM.left * wide, ROOM.right * wide - w);
+  const y = THREE.MathUtils.clamp(p.dot(ux), h + foot * tan * far, ROOM.top * tan * far - h);
+  p.copy(pose.position).addScaledVector(fx, far).addScaledVector(rx, x).addScaledVector(ux, y);
+  return tan * far;
+}
+
+const CABIN = [0.6, 0.6, -1.3, 1.42]; // half its width, its front and back, its roof
+/** The S4's cabin in that picture: its left, right and top, -1 to 1. Null if
+ *  the lens is not looking at it. */
+export function cabinIn(pose, aspect, car) {
+  const s = Math.sin(car.heading);
+  const c = Math.cos(car.heading);
+  const tan = Math.tan((pose.fov * Math.PI) / 360);
+  fx.subVectors(pose.target, pose.position).normalize();
+  rx.crossVectors(fx, UP).normalize();
+  ux.crossVectors(rx, fx);
+  const box = { left: Infinity, right: -Infinity, top: -Infinity };
+  for (const across of [-CABIN[0], CABIN[0]]) for (const along of [CABIN[1], CABIN[2]]) {
+    q.set(car.x + c * across + s * along, car.y + CABIN[3], car.z - s * across + c * along).sub(pose.position);
+    const far = q.dot(fx) * tan;
+    if (far < 0.3) return null;
+    const x = q.dot(rx) / far / aspect;
+    box.left = Math.min(box.left, x);
+    box.right = Math.max(box.right, x);
+    box.top = Math.max(box.top, q.dot(ux) / far);
+  }
+  return box;
+}
+
 export function createShouts(picture) {
   const fills = Object.fromEntries(Object.entries(WORDS).map(([word, colour]) => [word, new THREE.Color(colour)]));
   const fill = { value: fills.ドン };
@@ -121,6 +175,7 @@ export function createShouts(picture) {
   });
   const words = Object.fromEntries(Object.keys(WORDS).map((word) => {
     const mesh = new THREE.Mesh(wordShape(word), material);
+    mesh.geometry.computeBoundingBox();
     mesh.name = `shout_${word}`;
     mesh.frustumCulled = false;
     mesh.visible = false;
@@ -134,6 +189,7 @@ export function createShouts(picture) {
   let clock = 0;
   let lean = 1;
   let size = 1;
+  let raised = false; // over the S4's roof, once it would have been behind it
   return {
     get shown() {
       return now !== null;
@@ -154,11 +210,13 @@ export function createShouts(picture) {
       clock = 0;
       lean = side;
       size = big;
+      raised = false;
       return true;
     },
-    /** One frame, facing `pose`'s camera. It stays where it was said; only
-     *  its drawing changes, on twos. */
-    frame(dt, pose) {
+    /** One frame, facing `pose`'s camera, in a picture `aspect` wide to its
+     *  height. It stays where it was said, or as near as is in the picture
+     *  and not behind `car`, the S4; only its drawing changes, on twos. */
+    frame(dt, pose, aspect = 1.6, car = null) {
       if (!now) return;
       clock += dt;
       const n = Math.floor(clock / TWOS + 1e-6);
@@ -170,11 +228,31 @@ export function createShouts(picture) {
       const [scale, turn, shake] = DRAWINGS[n];
       aside.subVectors(pose.target, pose.position).setY(0).normalize();
       now.position.set(at.x - aside.z * shake, at.y + shake, at.z + aside.x * shake);
-      now.lookAt(pose.position);
-      now.rotateZ(turn + lean * 0.16);
       // (The same size in the picture from four metres as from nine.)
       const far = Math.min(1.25, Math.max(0.55, now.position.distanceTo(pose.position) / 8));
-      now.scale.setScalar(1.05 * far * scale * size);
+      let s = 1.05 * far * size;
+      // (Kept in by its settled size: it is not pushed about as it shivers.)
+      const { min, max } = now.geometry.boundingBox;
+      const w = Math.max(-min.x, max.x) + max.y * 0.25;
+      const h = Math.max(-min.y, max.y) + max.x * 0.25;
+      const half = keepIn(now.position, pose, aspect, w * s, h * s);
+      const cabin = car && cabinIn(pose, aspect, car);
+      if (cabin && cabin.top < ROOM.top - LEAST) {
+        q.subVectors(now.position, pose.position);
+        const x = q.dot(rx) / half / aspect;
+        const out = (w * s) / half / aspect;
+        raised ||= x + out > cabin.left && x - out < cabin.right && (q.dot(ux) - h * s) / half < cabin.top;
+        if (raised) {
+          // As big as there is room for up there.
+          s *= Math.min(1, ((ROOM.top - cabin.top) * half) / (2 * h * s));
+          keepIn(now.position, pose, aspect, w * s, h * s, cabin.top);
+        }
+      }
+      // (Flat to the picture, as lettering is: turned to the lens it would be
+      // drawn out toward the edges of a wide shot.)
+      now.lookAt(aside.subVectors(pose.position, pose.target).add(now.position));
+      now.rotateZ(turn + lean * 0.16);
+      now.scale.setScalar(s * scale);
       now.updateMatrixWorld();
       now.visible = true;
     },

@@ -37,7 +37,7 @@
 .bd-tag-far { padding: 0 0.6rem; font: 700 0.9375rem/1 "JetBrains Mono Variable", ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .bd-tag-point { position: absolute; left: -10px; top: -14px; width: 20px; height: 20px; fill: var(--bd-volt); stroke: var(--ink); stroke-width: 3; paint-order: stroke; transform: rotate(180deg); }
 .bd-tag.is-off .bd-tag-body { bottom: auto; top: 0; transform: translate(-50%, -50%); }
-.bd-tag.is-off .bd-tag-point { left: -13px; top: -13px; width: 26px; height: 26px; transform: rotate(var(--turn, 0rad)) translateY(-46px); }
+.bd-tag.is-off .bd-tag-point { left: -13px; top: -13px; width: 26px; height: 26px; transform: translate(var(--px, 0), var(--py, -38px)) rotate(var(--turn, 0rad)); }
 .bd-hud.is-roof :is(.bd-lead, .bd-tag), .bd-hud:is(.is-panel, .is-photo) :is(.bd-lead, .bd-tag) { opacity: 0; visibility: hidden; transition: none; }
 
 /* ---- a name across the picture --------------------------------------------- */
