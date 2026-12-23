@@ -4,7 +4,7 @@
 import { build } from "./kit.js";
 import { BREAKER, CHAIR, DESK, HALL, HITS_, LIGHT, STAIRS, TAPE } from "./studio-places.js";
 
-export const KINDS = ["WALL", "FLOOR", "CEIL", "BEAM", "LIGHT", "PANEL", "CHAIR", "PAD", "STRAP", "SHELF", "CASES", "STRIP", "STEP", "LIME", "DESK", "SCREEN", "KEYS", "POSTER", "BOX", "LEVER", "CABLE", "TAPE", "DOOR", "HULL", "EYE", "BEAMER", "ROTOR", "WREATH", "LENS", "CRATE", "FACE", "SHOT", "HIT"];
+export const KINDS = ["WALL", "FLOOR", "CEIL", "BEAM", "LIGHT", "PANEL", "CHAIR", "PAD", "STRAP", "SHELF", "CASES", "STRIP", "STEP", "LIME", "DESK", "SCREEN", "KEYS", "POSTER", "BOX", "LEVER", "CABLE", "TAPE", "DOOR", "HULL", "EYE", "BEAMER", "ROTOR", "WREATH", "LENS", "CRATE", "FACE", "SHOT", "HIT", "NEEDLE"];
 export const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 const roll = (i) => { const s = Math.sin(i * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
 
@@ -171,6 +171,23 @@ export function wreathModel(at) {
   m.quad([[-0.027, 0.02, 0.0975], [0.027, 0.02, 0.0975], [0.027, 0.064, 0.0975], [-0.027, 0.064, 0.0975]], K.FACE, [[-1, -1], [1, -1], [1, 1], [-1, 1]]);
   m.quad([[0.012, 0.09, 0.1005], [0.06, 0.09, 0.0845], [0.06, 0.13, 0.0845], [0.012, 0.13, 0.1005]], K.FACE, [[4, -1], [6, -1], [6, 1], [4, 1]]);
   for (let i = 0; i < 5; i++) m.tube([[-0.05 + i * 0.025, 0.15, -0.125], [-0.06 + i * 0.03, 0.11, -0.2], [-0.05 + i * 0.03, -0.1, -0.27], [-0.1 + i * 0.05, -0.5, -0.33]], 0.008, K.CABLE, 5);
+  return m.done();
+}
+
+/** Tanaka's needles, in the air: out of both his palms, at everybody. */
+export function needlesModel(at, from, to) {
+  const m = build(at);
+  for (let i = 0; i < 34; i++) {
+    const a = from.map((v, j) => v + (j === 2 ? (i % 2 ? 0.3 : -0.3) : 0) + 0.06 * (roll(i * 3 + j) - 0.5));
+    const b = to.map((v, j) => v + [0.2, 0.9, 1.9][j] * (roll(i * 5 + j + 200) - 0.5));
+    const d = b.map((v, j) => v - a[j]);
+    const l = Math.hypot(...d);
+    const go = 0.12 + 0.8 * roll(i + 700);
+    const p = (t) => a.map((v, j) => v + (d[j] / l) * t);
+    m.tube([[...p(l * go), 0.0025], [...p(l * go + 0.13), 0.006], [...p(l * go + 0.2), 0.001]], 0.005, K.NEEDLE, 5);
+    // (And the way it came, for a drawing or two.)
+    m.tube([[...p(Math.max(0.05, l * go - 0.9)), 0.0004], [...p(l * go), 0.0022]], 0.002, K.NEEDLE, 4);
+  }
   return m.done();
 }
 

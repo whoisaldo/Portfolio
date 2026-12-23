@@ -44,6 +44,7 @@ const NAMES = {
   "src/world/inside/studio.js": ["Jimmy Kurosaki's studio, in \"All Eyez on Me\": David", "export function createStudio"],
   "src/world/inside/studio-model.js": ["One of Militech's Wyverns"],
   "src/world/inside/studio-letters.js": ["Jimmy Kurosaki"],
+  "src/world/inside/tanaka.js": ["Tanaka, who sits on the board of Arasaka Academy", "is Katsuo's father", "export const tanakaOf"],
   "src/world/inside/jimmy.js": ["Jimmy Kurosaki, who signs JK", "export const jimmyOf"],
   "src/world/inside/reel.js": ["Kurosaki's cut of David Martinez", "export function createReel"],
   "src/world/inside/tower.js": ["the top floor of Arasaka Tower, in \"My Moon My Man\"", "Faraday has Lucy", "Adam Smasher, whom it was made", "export function createTower"],

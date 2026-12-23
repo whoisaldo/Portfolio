@@ -1005,7 +1005,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       for (const w of rears) w.rotation.x += (10 * car.spin * step) / 0.33;
       // (In the car with the player, or on their roof: never both.)
       const out = mode === "walk" || roof.on;
-      parts.car?.riders?.(step, out ? null : car, story.alone);
+      parts.car?.riders?.(step, out ? null : car, story.alone, story.beside);
       parts.heroes?.away(!out);
       parts.crew?.without(story.gone);
       if (!still && !rooms.now) smasherComes(player.x, player.z, mode === "walk", Math.hypot(car.v, car.slide));

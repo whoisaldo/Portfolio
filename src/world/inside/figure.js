@@ -136,8 +136,8 @@ export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, redu
   }
   // (`roll`: laid over on their left side, so far.)
   const spot = new THREE.Matrix4();
-  const stand = (where, way) => {
-    [at, faces] = [where, way];
+  const stand = (where, way, over = roll) => {
+    [at, faces, roll] = [where, way, over];
     spot.makeRotationY(faces).multiply(new THREE.Matrix4().makeRotationZ(roll)).setPosition(...at);
   };
   stand(at, faces);
@@ -187,7 +187,7 @@ export function createFigure(scene, shared, who, { at, faces = 0, roll = 0, redu
       made = Boolean(step.done);
       return made;
     },
-    /** Somewhere else in the room. */
+    /** Somewhere else in the room; or laid over (`roll`) there. */
     stand,
     update(seen = true, say = null) {
       if (say) told = say;

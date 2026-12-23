@@ -11,6 +11,7 @@ import { crewAt, createSome } from "../crew.js";
 import { createHeroes } from "../heroes.js";
 import { SEAT } from "../heroes-model.js";
 import { FACES, arrived, standIn } from "../stand-in.js";
+import { davidOf } from "./david.js";
 import { createFigure } from "./figure.js";
 import { jimmyOf } from "./jimmy.js";
 import { housed, ink, roomGlow, roomPaint } from "./kit.js";
@@ -18,13 +19,14 @@ import { lucyOf } from "./lucy.js";
 import { reelOf } from "./reel.js";
 import { painter } from "./sheet.js";
 import { LETTERS } from "./studio-letters.js";
-import { K, KINDS, droneModel, studioModel, wreathModel } from "./studio-model.js";
-import { BREAKER, CHAIR, DORIO_AT, DRONES, JK_AT, LIGHT, LUCY_AT, STAIRS } from "./studio-places.js";
+import { K, KINDS, droneModel, needlesModel, studioModel, wreathModel } from "./studio-model.js";
+import { BREAKER, CHAIR, DEAL, DORIO_AT, DRONES, JK_AT, LIGHT, LUCY_AT, STAIRS } from "./studio-places.js";
+import { tanakaOf } from "./tanaka.js";
 
 const PAINT = {
   WALL: ["#5fa8bc", "#0e2036"], FLOOR: ["#4e94aa", "#0a1a2c"], CEIL: ["#2f6a86", "#081424"], BEAM: ["#6fb4c4", "#0c1a2e"], LIGHT: ["#ffffff", "#ffffff"], PANEL: ["#ffffff", "#ffffff"], CHAIR: ["#c4dce2", "#1e3650"], PAD: ["#2f5a74", "#0b1628"], STRAP: ["#e8ecdc", "#4a5a70"],
   SHELF: ["#3f6e84", "#0a1424"], CASES: ["#ffffff", "#ffffff"], STRIP: ["#ff2c40", "#ff2c40"], STEP: ["#7a86a0", "#1c1a34"], LIME: ["#d8ff2a", "#d8ff2a"], DESK: ["#7aa4b0", "#12243a"], SCREEN: ["#ffffff", "#ffffff"], KEYS: ["#a8c8d0", "#1c324a"], POSTER: ["#ffffff", "#ffffff"], BOX: ["#e0b43a", "#4a3a2c"], LEVER: ["#ff3a48", "#6a1628"],
-  CABLE: ["#22405a", "#070f1c"], TAPE: ["#ffffff", "#ffffff"], DOOR: ["#ffffff", "#ffffff"], HULL: ["#8fa0a4", "#1c2836"], EYE: ["#ff2430", "#ff2430"], BEAMER: ["#ff3a48", "#ff3a48"], ROTOR: ["#0c1622", "#0c1622"], WREATH: ["#4a6e86", "#101e30"], LENS: ["#9ff4ff", "#9ff4ff"], CRATE: ["#7a6a5c", "#241e2c"], FACE: ["#ffffff", "#ffffff"], SHOT: ["#fff2b0", "#fff2b0"], HIT: ["#fff2b0", "#fff2b0"],
+  CABLE: ["#22405a", "#070f1c"], TAPE: ["#ffffff", "#ffffff"], DOOR: ["#ffffff", "#ffffff"], HULL: ["#8fa0a4", "#1c2836"], EYE: ["#ff2430", "#ff2430"], BEAMER: ["#ff3a48", "#ff3a48"], ROTOR: ["#0c1622", "#0c1622"], WREATH: ["#4a6e86", "#101e30"], LENS: ["#9ff4ff", "#9ff4ff"], CRATE: ["#7a6a5c", "#241e2c"], FACE: ["#ffffff", "#ffffff"], SHOT: ["#fff2b0", "#fff2b0"], HIT: ["#fff2b0", "#fff2b0"], NEEDLE: ["#ffffff", "#ffffff"],
 };
 const CUTS = { runners: [0, 0, 180, 260], death: [180, 0, 180, 260], alive: [360, 0, 150, 226], tape: [0, 262, 180, 252] };
 const f = (v) => v.toFixed(4);
@@ -261,6 +263,9 @@ const GLSL = (at) => /* glsl */ `
       if (r_ > 0.3) discard;
       lit = mix(${ink("#3a5a70")}, ${ink("#04070e")}, in_(r_ - 0.17));
     } else discard;
+  } else if (k == ${K.NEEDLE}) {
+    own = true;
+    glow = 1.0;
   } else if (k == ${K.ROTOR}) {
     own = true;
     float r = length(p);
@@ -318,7 +323,7 @@ const GLSL = (at) => /* glsl */ `
 
 export function createStudio(scene, shared, { at, reduced = false }) {
   const here = ([x, y, z]) => [at[0] + x, at[1] + y, at[2] + z];
-  const [uClock, uPower, uDark, uAim, uFire, uShots] = [{ value: 0 }, { value: 1 }, { value: 0 }, { value: 1 }, { value: 0 }, { value: 0 }];
+  const [uClock, uPower, uDark, uAim, uFire, uShots, uDying] = [{ value: 0 }, { value: 1 }, { value: 0 }, { value: 1 }, { value: 0 }, { value: 0 }, { value: 0 }];
   const uSheet = { value: new THREE.CanvasTexture(posters()) };
   uSheet.value.anisotropy = 4;
   const uReel = { value: null };
@@ -328,7 +333,7 @@ export function createStudio(scene, shared, { at, reduced = false }) {
   const material = roomPaint({ name: "studio", kinds: KINDS, paint: PAINT, uniforms, glsl: GLSL(at), head: `uniform float uPower; uniform float uAim; uniform float uFire; uniform float uShots; uniform vec2 uJk; ${reel.glsl}`, lamps: [] });
   material.fragmentShader = material.fragmentShader.replace("col = cityFog(col, vWorld, glow);", "");
   material.side = THREE.DoubleSide;
-  const [room, wreath, one, two] = Array.from({ length: 4 }, () => new THREE.Mesh(standIn(FACES), material));
+  const [room, wreath, one, two, needles] = Array.from({ length: 5 }, () => new THREE.Mesh(standIn(FACES), material));
   const X = LIGHT.x;
   const glow = roomGlow([
     // What the wall throws in the air, and on the floor before it.
@@ -339,7 +344,7 @@ export function createStudio(scene, shared, { at, reduced = false }) {
     { pts: [here([4.7, 4.75, -5.7]), here([6.9, 4.75, -5.7]), here([6.9, 0.9, -0.85]), here([4.7, 0.9, -0.85])], hex: "#d8ff2a", most: 0.12, shape: "sheet" },
     { pts: [here([3.7, 0.012, 2.6]), here([6.95, 0.012, 2.6]), here([6.95, 0.012, -0.7]), here([4.2, 0.012, -0.7])], hex: "#d0f02a", most: 0.34 },
   ], { ...shared, uClock }, "studio_lime");
-  const off = housed(scene, [room, wreath, one, two, glow, lime]);
+  const off = housed(scene, [room, wreath, one, two, needles, glow, lime]);
 
   const top = here([(STAIRS.x0 + STAIRS.x1) / 2, 5.0, -5.6]);
   const cold = { at: here([0, 3, 6]), hex: "#9ff4ff" };
@@ -357,7 +362,7 @@ export function createStudio(scene, shared, { at, reduced = false }) {
         glow = 0.7;
       }`,
   });
-  const jimmy = createFigure(scene, shared, jimmyOf(cold, { key: [0, 0.35, 1], uDark, stairs: top }), { at: here(JK_AT.before.at), faces: JK_AT.before.faces, reduced });
+  const jimmy = createFigure(scene, shared, jimmyOf(cold, { key: [0, 0.35, 1], uDark, uDying, stairs: top }), { at: here(JK_AT.before.at), faces: JK_AT.before.faces, reduced });
   const lucy = createFigure(scene, shared, lit(lucyOf(cold, { key: [0.25, 0.4, 0.88] }), ["0.36", "0.3", "0.52"]), { at: here(LUCY_AT.chair.at), faces: LUCY_AT.chair.faces, reduced });
   const comes = (clock) => {
     const { turns, shut } = crewAt(clock);
@@ -366,6 +371,16 @@ export function createStudio(scene, shared, { at, reduced = false }) {
   const dorio = createSome(scene, shared, { name: "studio_dorio", who: ["dorio"], spot: { at: here(DORIO_AT.at), faces: DORIO_AT.faces }, stands: { dorio: [0, 0, 0] }, poseOf: comes, thumb: false, reduced, key: [0, 0.6, -0.8], room: [0.5, 0.36, 0.7, 0.8], neon: "#c8f01e", sign: top });
   dorio.group.visible = false;
   dorio.grim(true);
+  // Whoever is there when Tanaka comes: him, David on his feet, and Maine.
+  const tanaka = createFigure(scene, shared, lit(tanakaOf(cold, { key: [-0.8, 0.45, 0.42] }), ["0.8", "0.7", "1.02"]), { at: here(DEAL.tanaka.at), faces: DEAL.tanaka.faces, reduced });
+  const boy = createFigure(scene, shared, lit(davidOf(cold, { name: "studio_david", key: [-0.8, 0.45, 0.42], edge: 0.2 }), ["0.72", "0.6", "0.86"]), { at: here(DEAL.david.at), faces: DEAL.david.faces, reduced });
+  const stands = (clock) => {
+    const { turns, shut } = crewAt(clock);
+    return { turns: { ...turns, maine_head: [0.1, 0.1 * Math.sin(clock * 0.8), 0], maine_right: [-0.5, 0, -0.2] }, shut };
+  };
+  const maine = createSome(scene, shared, { name: "studio_maine", who: ["maine"], spot: { at: here(DEAL.maine.at), faces: DEAL.maine.faces }, stands: { maine: [0, 0, 0] }, poseOf: stands, thumb: false, reduced, key: [0.8, 0.4, -0.4], room: [0.72, 0.56, 0.86, 0.72], neon: "#c8f01e", sign: top });
+  maine.group.visible = false;
+  maine.grim(true);
 
   // David in the chair: his back against it, his head held, and all the rest of
   // him pulling.
@@ -394,17 +409,19 @@ export function createStudio(scene, shared, { at, reduced = false }) {
   let pulled = false;
   let seen_ = 0; // seconds they have been looking at whoever goes for the breaker
   let before = null;
+  let palms = 0; // how far Tanaka has them out
   const euler = new THREE.Euler();
   const q = new THREE.Quaternion();
   const [pos, unit] = [new THREE.Vector3(), new THREE.Vector3(1, 1, 1)];
   return {
-    meshes: [room, wreath, one, two, glow, lime, david.group, dorio.group, ...jimmy.meshes, ...lucy.meshes],
+    meshes: [room, wreath, one, two, glow, lime, david.group, dorio.group, needles, maine.group, ...jimmy.meshes, ...lucy.meshes, ...tanaka.meshes, ...boy.meshes],
     make() {
-      if (made) return [jimmy, lucy].every((p) => p.make()) && reel.ready;
+      if (made) return [jimmy, lucy, tanaka, boy].every((p) => p.make()) && reel.ready;
       const step = making.next();
       if (step.done) {
         arrived(step.value, room);
         arrived(wreathModel([0, 0, 0]), wreath);
+        arrived(needlesModel(at, [1.5, 1.5, 1.2], [-1.0, 1.35, 1.3]), needles);
         arrived(droneModel(), one, two);
         wreath.matrix.copy(chin);
         posed(wreath);
@@ -437,7 +454,8 @@ export function createStudio(scene, shared, { at, reduced = false }) {
       // have been left, and come back to.)
       if (wants === "chair" || wants === "wakes" || wants === "breaker") {
         if (wants !== "breaker") pulled = false;
-      } else if (wants === "talks" || wants === "tape") pulled = true;
+      } else if (["talks", "tape", "tanaka", "needles", "dies"].includes(wants)) pulled = true;
+      const deal = ["tanaka", "needles", "dies"].includes(wants);
       const now = shared.uTime.value;
       const dt = before === null || !is ? 0 : Math.min(Math.max(now - before, 0), 0.1);
       before = is ? now : null;
@@ -458,15 +476,27 @@ export function createStudio(scene, shared, { at, reduced = false }) {
       lime.visible = seen;
       // Where each of them is; in the chair's pictures, by where that is seen from.
       const [ex, , ez] = [shared.uCam.value.x - at[0], 0, shared.uCam.value.z - at[2]];
-      const spot = strapped ? (ex < -1.8 ? "shelves" : ex > 0.6 ? "beside" : "before") : wants === "wakes" || (wants === "breaker" && !pulled) ? null : "stairs";
-      const j = JK_AT[spot ?? "stairs"];
-      jimmy.stand(here(j.at), j.faces);
+      const spot = deal ? "deal" : strapped ? (ex < -1.8 ? "shelves" : ex > 0.6 ? "beside" : "before") : wants === "wakes" || (wants === "breaker" && !pulled) ? null : "stairs";
+      uDying.value = wants === "dies" ? 1 : 0;
+      const j = deal ? DEAL[uDying.value ? "dead" : "jimmy"] : JK_AT[spot ?? "stairs"];
+      jimmy.stand(here(j.at), j.faces, j.roll ?? 0);
       uJk.value.set(j.at[0], spot ? j.at[2] : -40);
-      jimmy.update(seen && spot !== null && !(ez > 90), { arms: spot === "before" ? 0.9 : spot === "stairs" ? 0.5 : 0, lean: spot === "beside" ? 1 : 0, turn: spot === "beside" ? -0.1 : 0 });
+      jimmy.update(seen && spot !== null && !(ez > 90), { arms: spot === "before" ? 0.9 : wants === "tanaka" ? 0.85 : wants === "dies" ? -0.25 : spot === "stairs" || wants === "needles" ? 0.5 : 0, lean: spot === "beside" ? 1 : 0, turn: spot === "beside" ? -0.1 : uDying.value ? 0.62 : 0 });
       const l = LUCY_AT[wants === "wakes" ? "chair" : spot === "stairs" ? "stairs" : "after"];
       lucy.stand(here(l.at), l.faces);
-      lucy.update(seen && !strapped);
-      dorio.update(seen && spot === "stairs");
+      lucy.update(seen && !strapped && !deal);
+      const d_ = deal ? DEAL.dorio : DORIO_AT;
+      dorio.group.position.set(...here(d_.at));
+      dorio.group.rotation.y = d_.faces;
+      dorio.update(seen && (spot === "stairs" || deal));
+      // (His hands come up when he is asked for them: plans.js has that picture
+      // from below, near to.)
+      const asked = wants === "needles" || (wants === "tanaka" && shared.uCam.value.y - at[1] < 1.3 && ex > 0.3);
+      palms += ((asked ? 1 : 0) - palms) * (1 - Math.exp(-dt * 7));
+      tanaka.update(seen && deal && !(wants === "dies" && ex < 0.4), { palms, turn: wants === "tanaka" && ez > 1.2 && ex < 1 ? 0.12 : 0 });
+      boy.update(seen && deal);
+      maine.update(seen && deal && wants !== "tanaka");
+      needles.visible = seen && wants === "needles";
       if (!seen) return;
       uClock.value = now % 3600;
       if (held) {
@@ -503,7 +533,7 @@ export function createStudio(scene, shared, { at, reduced = false }) {
       }
     },
     dispose() {
-      for (const p of [jimmy, lucy, dorio, david]) p.dispose();
+      for (const p of [jimmy, lucy, dorio, david, tanaka, boy, maine]) p.dispose();
       uSheet.value.dispose();
       reel.dispose();
       off();

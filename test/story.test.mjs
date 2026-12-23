@@ -74,7 +74,7 @@ test("played by somebody who goes where they are told, it ends", () => {
     // (In at doors and out of them, and hold of what is asked for.)
     const s = CHAPTERS[bd.story.chapter]?.steps[bd.story.step];
     if (s?.do === "enter") who.room = s.room;
-    else if ((!s?.room && s?.do !== "say") || s.do === "leave") who.room = null;
+    else if ((!s?.room && s?.do !== "say" && !(s?.do === "black" && !s.to)) || s.do === "leave") who.room = null; // (a black picture with nowhere to go leaves one where one is)
     if (s?.do === "touch") {
       assert.equal(who.room, s.room, "it is in the room already");
       emit("touch", { room: s.room, id: s.use });
@@ -269,5 +269,19 @@ test("somebody who loses a job twice may go on without it", () => {
   }
   story.pass();
   assert.equal(bd.story.step, at + 1);
+  story.dispose();
+});
+
+test("Gloria rides home beside him, and nobody else ever sits in her place", () => {
+  const n = CHAPTERS[0].steps.findIndex((s) => s.beside);
+  assert.equal(CHAPTERS[0].steps[n].beside, "gloria");
+  const story = createStory({ leads: { choose() {}, mark() {}, none() {}, next() {} }, gigs: { busy: false, play() { return true; }, leave() {} }, chimes: { play() {} }, act: { light() {}, cut() {}, uncut() {}, black() {}, put() {}, into() {}, out() {} } });
+  set({ story: { script: SCRIPT, on: true, chapter: 0, step: n, done: [] } });
+  story.start();
+  assert.ok(story.beside === "gloria" && story.alone);
+  set({ story: { script: SCRIPT, on: true, chapter: 0, step: n - 1, done: [] } });
+  story.start();
+  assert.equal(story.beside, null);
+  assert.equal(steps.filter((s) => s.beside).length, 1);
   story.dispose();
 });

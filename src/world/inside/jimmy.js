@@ -25,6 +25,8 @@ function* model(m, K, P) {
   // The chest: plates, bare to the belt; the neck.
   limb(m, K.PLATE, torso, [[0, 1.0, 0, 0.138, 0.1], [0, 1.16, 0.004, 0.142, 0.104], [0, 1.34, 0.01, 0.178, 0.118], [0, 1.46, 0.002, 0.17, 0.1], [0, 1.53, 0, 0.11, 0.074]], 26);
   limb(m, K.SKIN, torso, [[0, 1.5, 0.004, 0.078, 0.066], [0, 1.58, 0.012, 0.056, 0.055], [0, 1.72, 0.022, 0.055, 0.056]], 20);
+  // What Tanaka had for him: in his throat, and not there before it is.
+  limb(m, K.NEEDLE, torso, [[0.02, 1.6, 0.05, 0.004], [0.055, 1.625, 0.19, 0.006], [0.06, 1.63, 0.21, 0.001]], 6);
   // The coat, to the shin, open all the way down.
   wrap(m, K.COAT, torso, [0, -0.01], [[0.3, 0.3, 0.25], [0.66, 0.25, 0.205], [1.0, 0.205, 0.165], [1.22, 0.226, 0.172], [1.42, 0.27, 0.172], [1.5, 0.23, 0.145], [1.56, 0.13, 0.11]], 0.5, 0.02);
   yield;
@@ -87,12 +89,12 @@ function* model(m, K, P) {
   }
 }
 
-export const jimmyOf = (rim, { key = [0, 0.3, 1], name = "jimmy", uDark = { value: 0 }, stairs = [0, 5, 0] } = {}) => ({
+export const jimmyOf = (rim, { key = [0, 0.3, 1], name = "jimmy", uDark = { value: 0 }, uDying = { value: 0 }, stairs = [0, 5, 0] } = {}) => ({
   name,
-  kinds: ["SKIN", "FACE", "EAR", "HAIR", "COAT", "FUR", "PLATE", "CHROME", "GOLD", "TROUSER", "BOOT"],
+  kinds: ["SKIN", "FACE", "EAR", "HAIR", "COAT", "FUR", "PLATE", "CHROME", "GOLD", "TROUSER", "BOOT", "NEEDLE"],
   paint: {
     SKIN: ["#e6dda8", "#8e8468"], FACE: ["#e6dda8", "#8e8468"], EAR: ["#e6dda8", "#8e8468"], HAIR: ["#34405e", "#12162a"], COAT: ["#40325a", "#150f26"], FUR: ["#f2ecdc", "#7f7c96"], PLATE: ["#6aa4b4", "#234258"], CHROME: ["#b4d2e6", "#40587c"], GOLD: ["#f2d24a", "#8a6420"],
-    TROUSER: ["#2a2540", "#0e0c1c"], BOOT: ["#221e34", "#0b0916"],
+    TROUSER: ["#2a2540", "#0e0c1c"], BOOT: ["#221e34", "#0b0916"], NEEDLE: ["#ffffff", "#c8d0e8"],
   },
   limbs: ["still", "torso", "head", "right", "left"],
   from: { torso: "still", head: "torso", right: "torso", left: "torso" },
@@ -104,9 +106,10 @@ export const jimmyOf = (rim, { key = [0, 0.3, 1], name = "jimmy", uDark = { valu
   sees: 7,
   close: 2.4,
   model,
-  uniforms: { uDark },
+  uniforms: { uDark, uDying },
   helpers: () => /* glsl */ `
     uniform float uDark;
+    uniform float uDying;
     vec3 gold_(vec3 col, float d, float lit) {
       col = line_(col, d - 0.0013);
       return mix(col, mix(${ink("#8a6420")}, mix(${ink("#d9ae34")}, ${ink("#fff2a0")}, in_(abs(vHead.x + 0.003) - 0.0022)), lit), in_(d));
@@ -173,6 +176,31 @@ export const jimmyOf = (rim, { key = [0, 0.3, 1], name = "jimmy", uDark = { valu
       g = max(abs(vHead.x) - 0.0075 - 0.007 * smoothstep(0.016, 0.008, vHead.y), max(vHead.y - 0.0285, 0.0015 - vHead.y));
       g = min(g, max(abs(vHead.x) - 0.0125, abs(vHead.y - 0.0255) - 0.0042));
       col = gold_(col, g, lit);
+    }
+    if (k == ${K.NEEDLE}) { if (uDying < 0.5) discard; glow = 1.0; }
+    if (uDying > 0.5) {
+      if (k == ${K.FACE} && vHead.z > 0.0) {
+        // Both eyes all the way open, and he is delighted.
+        vec2 e_ = vec2(m.x - 0.0345, vHead.y - 0.1085);
+        float d_ = oval(e_, vec2(0.0185, 0.0145));
+        col = line_(col, d_ - 0.0016);
+        col = mix(col, ${ink("#f6f4f2")}, in_(d_));
+        col = line_(col, length(e_) - 0.0058);
+        col = mix(col, ${ink("#8fb8f0")}, in_(length(e_) - 0.0047));
+        col = mix(col, ${ink("#f07ab4")}, in_(length(e_) - 0.0026));
+        vec2 q_ = vHead.xy - vec2(0.0, 0.046);
+        q_.y -= 7.0 * q_.x * q_.x;
+        float g_ = oval(q_, vec2(0.036, 0.0145));
+        col = line_(col, g_ - 0.0016);
+        col = mix(col, ${ink("#5a0f1c")}, in_(g_));
+        float t_ = max(g_ + 0.0012, abs(abs(q_.y) - 0.0085) - 0.0052);
+        col = mix(col, ${ink("#f4f0e6")}, in_(t_));
+        col = line_(col, max(abs(fract(vHead.x * 120.0) - 0.5) / 120.0 - 0.00045, t_));
+        // (What comes with it, down one side.)
+        float b_ = max(vHead.y - 0.034 - 0.35 * vHead.x - 0.006 * sin(vHead.x * 300.0), -0.03 - vHead.x);
+        col = mix(col, mix(${ink("#4a0a14")}, ${ink("#b01424")}, lit), in_(b_) * (1.0 - in_(g_)));
+      } else if (k == ${K.SKIN} && vPart == ${P.torso} && vHead.z > -0.05) col = mix(col, mix(${ink("#4a0a14")}, ${ink("#b01424")}, lit), in_(0.02 * sin(vHead.y * 90.0) - vHead.x - 0.012));
+      else if (k == ${K.CHROME} && vPart == ${P.right}) col = mix(col, ${ink("#8a1020")}, in_(sin(vBody.y * 60.0 + vBody.x * 40.0) * 0.5 + 0.1) * 0.8);
     }
     if (uDark > 0.5) {
       // No power: he is dark, and what comes down the stairs cuts his edge out.

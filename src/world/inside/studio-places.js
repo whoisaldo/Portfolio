@@ -16,6 +16,16 @@ export const TAPE = [-6.33, 1.4, -0.9];
 export const JK_AT = { before: { at: [0, 0, 0.72], faces: Math.PI }, beside: { at: [-0.68, 0, -1.95], faces: 0.75 }, shelves: { at: [-5.0, 0, -1.2], faces: Math.PI / 2 }, stairs: { at: [5.8, 0, -0.3], faces: 0 } };
 export const LUCY_AT = { chair: { at: [-0.62, 0, -0.42], faces: Math.PI - 0.55 }, after: { at: [-1.7, 0, -0.5], faces: 0.9 }, stairs: { at: [3.6, 0, 1.0], faces: 1.5 } };
 export const DORIO_AT = { at: [5.45, stairAt(-2.5), -2.5], faces: 0 };
+/** When Tanaka comes for what he was promised: him, his back to the stairs; Jimmy
+ *  Kurosaki before him, and where he falls; and who was behind the shelves. */
+export const DEAL = {
+  tanaka: { at: [2.2, 0, 1.2], faces: -Math.PI / 2 },
+  jimmy: { at: [-0.95, 0, 1.2], faces: Math.PI / 2 },
+  dead: { at: [0.45, 0.3, 1.5], faces: 0.08, roll: 1.44 },
+  dorio: { at: [4.35, 0, 0.1], faces: -Math.PI / 2 - 0.2 },
+  david: { at: [4.15, 0, 2.35], faces: -Math.PI / 2 + 0.35 },
+  maine: { at: [-0.7, 0, 3.5], faces: 2.35 },
+};
 /** Two of Militech's, up; and where they come down. */
 export const DRONES = [{ up: [-2.7, 2.75, 1.5], down: [-2.5, 0.2, 2.3], roll: 0.5 }, { up: [2.75, 2.95, 0.7], bars: [3.55, 2.2, 3.5], down: [2.6, 0.2, 1.5], roll: -2.4 }];
 /** Where their shots land, if one is slow: [x, y, z], on the floor (y 0) before

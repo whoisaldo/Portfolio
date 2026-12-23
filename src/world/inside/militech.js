@@ -117,8 +117,9 @@ const VERTEX = /* glsl */ `
 `;
 
 /** `paint` and `rim` for somebody else's (Arasaka's, tower.js); `long`: how far
- *  their shadows go. */
-export function createMen(scene, shared, { many, at, sun, uClock, name = "militech", paint = {}, rim = "#ffe28a", long = 1 }) {
+ *  their shadows go; `drawn`: how broad a light edge they have all round, where
+ *  what is behind them is as dark as they are. */
+export function createMen(scene, shared, { many, at, sun, uClock, name = "militech", paint = {}, rim = "#ffe28a", long = 1, drawn: around = 0 }) {
   const worn = { ...PAINT, ...paint };
   const iAt = new THREE.InstancedBufferAttribute(new Float32Array(many * 4), 4);
   const iHow = new THREE.InstancedBufferAttribute(new Float32Array(many * 4), 4);
@@ -166,6 +167,7 @@ export function createMen(scene, shared, { many, at, sun, uClock, name = "milite
         if (glow < 0.5 && k != ${K.SHADE}) {
           float d = 0.5 + dot(n, v) - max(dot(n, normalize(${key})), 0.0) * 1.1;
           col = mix(col, ${ink(rim)}, in_(d) * (1.0 - smoothstep(0.2, 0.4, fwidth(d))));
+          ${around ? `col = mix(col, ${ink(rim)}, in_(dot(n, v) - ${around.toFixed(2)}));` : ""}
         }
         if (vFlat > 0.5 && k != ${K.SHADE}) { col = mix(${ink("#4a0c10")}, ${ink("#1c0a0e")}, step(0.5, fract(vBody.x * 6.0 + vBody.y * 3.0))); glow = 0.3; }
         col = cityFog(col, vWorld, glow);

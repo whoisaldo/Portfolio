@@ -134,6 +134,13 @@ export function createChimes(audio) {
       tone(0, "sine", 88, 26, 0.6, 0.8);
       for (let i = 0; i < 30; i++) tone(0.08 + i * 0.055 + (i % 4) * 0.02, "triangle", 2300 + ((i * 733) % 3400), 2100 + ((i * 733) % 3400), 0.11, 0.09 * (1 - i / 36));
     },
+    // Twelve needles out of a hand, and one that finds somebody.
+    pins: () => {
+      for (let i = 0; i < 12; i++) { air(i * 0.026, 7200 - i * 180, 2600, 0.05, 0.6, "highpass"); tone(i * 0.026, "triangle", 3400 + (i % 5) * 310, 1800, 0.05, 0.12); }
+      for (let i = 0; i < 5; i++) tone(0.2 + i * 0.05, "square", 880 - i * 60, 300, 0.05, 0.08);
+      air(0.5, 900, 120, 0.22, 0.7, "lowpass");
+      tone(0.5, "sine", 150, 50, 0.24, 0.5);
+    },
     // Nobody at the controls.
     slips: () => {
       for (let i = 0; i < 9; i++) tone(i * 0.07, "square", 1900 / (i + 1), 90, 0.06, 0.16);

@@ -7,7 +7,8 @@
 //   say    lines over the drive, nobody stops (`call`: over the holo)
 //   talk   lines with the picture cut to whoever says them, at a stop
 //   go     to a stop (people.js) or a place `at`, however the player likes;
-//          `over`: what is said on the way (`call`: over the holo)
+//          `over`: what is said on the way (`call`: over the holo); `beside`:
+//          who rides along
 //   gig    one of the gigs (jobs.js), won
 //   fight  on foot, `count` of `who`, at a stop, near `at` or in a `room`
 //          (brawl.js)
@@ -52,7 +53,7 @@ export const GONE = [["pilar", 3], ["maine", 5], ["dorio", 5], ["kiwi", 8, true]
 
 /** Which writing of it this is. One more whenever steps move: whoever was in
  *  the middle of a chapter then begins that chapter again (story.js). */
-export const SCRIPT = 9;
+export const SCRIPT = 10;
 
 export const CHAPTERS = [
   {
@@ -87,11 +88,11 @@ export const CHAPTERS = [
       { ...black(["academy", "Unlicensed software. A class is down. The damage is on his account, Mrs. Martinez."], ["gloria", "I will find the money. My son stays in this school."]), to: "academy" },
       say(["david", "Mom, I can quit. It's fine."], ["gloria", "Get in the car, David."]),
       light("dusk"),
-      go({ at: [1.85, -250], high: 3, near: 16 }, "Ride home with Gloria", over(
+      go({ at: [1.85, -250], high: 3, near: 16 }, "Ride home with Gloria", { beside: "gloria", ...over(
         ["gloria", "I can take more nights on the ambulance."],
         ["david", "You already work nights."],
         ["gloria", "Then I will work them faster."],
-        ["gloria", "David. What is that behind us?"])),
+        ["gloria", "David. What is that behind us?"]) }),
       { ...black(["gloria", "David!"]), sound: "crash" },
       { ...enter("wreck", "Get up"), auto: true },
       touch("wreck", "gloria", "Get to her"),
@@ -294,7 +295,20 @@ export const CHAPTERS = [
         ["jimmy", "That spine is going to eat you, boy. They all think they are the special one."],
         ["jimmy", "I have them all on tape."]), use: "talks", sound: "power" },
       touch("studio", "tape", "Something on his shelf has your name on it"),
-      { ...black(["tanaka", "Kurosaki. You said that it was finished."], ["maine", "Now! NOW!"], ["david", "JK took one in the throat. It wasn't meant for him. I think he was smiling."]), to: "kabuki", sound: "shots" },
+      black(["lucy", "Footsteps. Behind the shelves, all of you."], ["jimmy", "Places, everybody! This one we keep."]),
+      { ...within("studio",
+        ["tanaka", "Kurosaki. You said that it was finished."],
+        ["jimmy", "It is! My best! And the star of it is standing right behind you."],
+        ["tanaka", "Martinez. You put my son in a clinic. The company has been looking for you ever since."],
+        ["david", "Your son? ...You're Katsuo's dad."],
+        ["dorio", "Hands, suit. Up where I can see them."],
+        ["tanaka", "My hands? By all means."]), use: "tanaka" },
+      { ...within("studio", ["maine", "DOWN! Everybody down!"]), use: "needles", sound: "pins" },
+      { ...within("studio",
+        ["jimmy", "Don't... cut. Keep... rolling."],
+        ["david", "He's smiling. Why is he smiling at me?"],
+        ["maine", "His Trauma Team is three minutes out, and it isn't coming for us. Grab the suit. Move!"]), use: "dies" },
+      { ...black(["david", "It wasn't even meant for him."], ["david", "Thirty-two of us on his shelf, and he got the last shot after all."]), to: "kabuki" },
       call(["maine", "We have Tanaka. Get back here, both of you."]),
     ],
   },
@@ -454,7 +468,7 @@ export const CHAPTERS = [
       black(["falco", "He set it down like a cup of coffee. Get in! Both of you!"], ["rebecca", "I'm glad that you have her back. For you, I mean. Hey. What's that? Up there?"]),
       { ...black(["lucy", "Becca? BECCA!"], ["falco", "Don't look. Get her in the car, David. Now."]), to: "court", sound: "boom" },
       go("court", "Adam Smasher is on the steps"),
-      say(["smasher", "Another one. You are all so soft."], ["lucy", "David! Don't stand there. Drive!"]),
+      say(["smasher", "You broke my frame, boy. Now I break you."], ["lucy", "David! Don't stand there. Drive!"]),
       gig("smasher", "Get Lucy out alive"),
       say(["lucy", "Slow down. Nobody's behind us. David. Slow down."], ["david", "I promised you something."]),
       { do: "pay", stop: "roof", goal: "Buy Lucy's ticket" },

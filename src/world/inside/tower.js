@@ -179,7 +179,7 @@ export function createTower(scene, shared, { at, reduced = false }) {
   const rim = { at: here([S[0] * 60, S[1] * 60, S[2] * 60]), hex: "#b8fff8" };
   const key = [S[0], S[1] + 0.12, S[2]];
   const front = [0.62, 0.5, 0.6]; // (what the floor gives back: those who face the room have a face)
-  const men = createMen(scene, shared, { many: MANY_T, at, sun: S, uClock, name: "arasaka_men", rim: "#a8fff4", long: 0.62, paint: { PLATE: ["#a8dade", "#1c3c46"], CLOTH: ["#6a9aa0", "#12262f"], VISOR: ["#ff4a3a", "#ff3a2a"], GUN: ["#4f7a80", "#0a161c"], BAND: ["#f4ffff", "#8fb8bc"], SKIN: ["#a8dade", "#1c3c46"], SHADE: ["#020609", "#020609"], POUCH: ["#3f6a70", "#0a161c"] } });
+  const men = createMen(scene, shared, { many: MANY_T, at, sun: S, uClock, name: "arasaka_men", rim: "#a8fff4", long: 0.62, drawn: 0.42, paint: { PLATE: ["#a8dade", "#1c3c46"], CLOTH: ["#6a9aa0", "#12262f"], VISOR: ["#ff4a3a", "#ff3a2a"], GUN: ["#4f7a80", "#0a161c"], BAND: ["#f4ffff", "#8fb8bc"], SKIN: ["#a8dade", "#1c3c46"], SHADE: ["#020609", "#020609"], POUCH: ["#3f6a70", "#0a161c"] } });
   const heave = createHeave(scene, shared, { at, uSlams: field.uniforms.uSlams, uPull: field.uniforms.uPull, uClock, sun: S, tones: { stone: ["#0c1c22", "#5fb0b4"], dust: ["#1f5058", "#4f9aa0", "#a8f0ec"], crown: ["#081418", "#3f8088"] } });
   const skeleton = createFigure(scene, shared, skeletonOf(rim, {
     name: "tower_skeleton", key, edge: 0.12, uWild, uCharge, glow: "#ff4a34",

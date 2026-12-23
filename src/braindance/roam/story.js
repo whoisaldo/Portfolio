@@ -179,7 +179,8 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       if (over) act.uncut();
       return over;
     },
-    black: (dt) => t > DARK && speak(dt, step.lines),
+    // (Not across the chapter's own name.)
+    black: (dt) => t > DARK && card <= 0 && speak(dt, step.lines),
     go: (dt, who) => {
       if ((who.busy && !step.up) || gigs.busy) return false;
       // (What is said on the way, once under way.)
@@ -389,6 +390,10 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
     get alone() {
       const { on: is, chapter: c, step: n } = bd.story;
       return is && (c < 1 || (c === 1 && n < KNOWN) || (c === 7 && n >= CHAPTERS[7].steps.length - 1) || c === 8 || (c === 9 && n < SAFE) || (c !== 9 && Boolean(CHAPTERS[c]?.steps[n]?.up)));
+    },
+    /** Who else sits beside him (heroes-car.js), or null. */
+    get beside() {
+      return (bd.story.on && step?.beside) || null;
     },
     /** Who of the crew is not in the street now. */
     get gone() {
