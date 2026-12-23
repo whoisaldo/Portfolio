@@ -427,18 +427,31 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     const fz = Math.cos(lane.heading);
     return vehicle.CIRCLES.every(([d, side, r]) => ground.fits(lane.x + fx * d - fz * side, lane.z + fz * d + fx * side, r + 0.1, lane.y, CAR, 0.6));
   };
-  const nearestLane = (x, y, z) => {
+  // Whether whoever is put down there can drive off: nobody standing in the
+  // next few car lengths of it.
+  const clearAhead = (lane) => {
+    const fx = Math.sin(lane.heading);
+    const fz = Math.cos(lane.heading);
+    return !(yielding?.around(lane.x + fx * 8, lane.z + fz * 8, lane.y, 12) ?? []).some((m) => {
+      const [dx, dz] = [m.x - lane.x, m.z - lane.z];
+      const on = dx * fx + dz * fz;
+      return on > 0 && on < 16 && Math.abs(dx * fz - dz * fx) < m.hw + 1.2 && Math.hypot(m.vx, m.vz) < 3;
+    });
+  };
+  /** The nearest lane it can stand in; `open`, and drive off from, if there is
+   *  one within sixty metres. */
+  const nearestLane = (x, y, z, open = false) => {
     let best = null;
-    let bestD = Infinity;
+    let bestD = open ? 3600 : Infinity;
     for (const lane of lanes) {
       const dy = (lane.y - y) * 4;
       const d = (lane.x - x) * (lane.x - x) + (lane.z - z) * (lane.z - z) + dy * dy;
-      if (d < bestD && stands(lane)) {
+      if (d < bestD && stands(lane) && (!open || clearAhead(lane))) {
         bestD = d;
         best = lane;
       }
     }
-    return best;
+    return best ?? (open ? nearestLane(x, y, z) : null);
   };
   // The glitch a jump lands with (a reset), for the engine's frame.
   let jolt = 0;
@@ -612,12 +625,12 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     lens().reset();
     set({ roam: "drive" });
   };
-  // R: the car on the nearest lane to wherever the player is, and the
-  // player in it.
+  // R: the car on the nearest lane to wherever the player is that it can be
+  // driven off from (out of a jam, not back into it), and the player in it.
   const reset = () => {
     const from = mode === "walk" && !rooms.now ? walker : car;
     rooms.away();
-    const lane = nearestLane(from.x, from.y, from.z);
+    const lane = nearestLane(from.x, from.y, from.z, true);
     if (!lane) return;
     vehicle.place(lane.x, lane.z, lane.heading, lane.y);
     marks.lift();
