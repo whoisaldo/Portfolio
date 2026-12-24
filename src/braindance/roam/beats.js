@@ -12,6 +12,10 @@ export const HOLD = 0.12; // seconds the world is all but still, after
 export const SLOW = 0.1; // of its speed, meanwhile
 export const DRAWN = 0.09; // the most the impact frame is up
 export const APART = 1.2;
+// An everyday one, at town speed, is only felt: no drawing, a shorter hold.
+export const FELT = 7; // m/s they have to meet at
+export const TAP = 0.06;
+const TAPS = 0.6; // seconds between two of these
 
 // About how bright each picture is, 0..1 of white, over the whole frame:
 // the street, and the impact frame.
@@ -20,12 +24,20 @@ const LIGHT = { city: 0.05, impact: 0.5 };
 export function createBeats({ reduced = false } = {}) {
   let since = Infinity;
   let hold = 0;
+  let tapped = Infinity;
   let shown = 0;
   let up = false;
   return {
     /** Two things met at `closing` m/s. True if it is drawn. */
     hit(closing) {
-      if (reduced || closing <= HARD || since < APART) return false;
+      if (reduced || closing <= FELT || since < APART) return false;
+      if (closing <= HARD) {
+        if (tapped >= TAPS) {
+          hold = TAP;
+          tapped = 0;
+        }
+        return false;
+      }
       since = shown = hold = 0;
       up = true;
       return true;
@@ -33,6 +45,7 @@ export function createBeats({ reduced = false } = {}) {
     /** One frame of `dt`: the seconds of it the world moves for. */
     step(dt) {
       since += dt;
+      tapped += dt;
       if (up) {
         // (This frame will be up as long as the last was: down now if that
         // would be too long.)
@@ -51,7 +64,7 @@ export function createBeats({ reduced = false } = {}) {
       return up;
     },
     clear() {
-      since = Infinity;
+      since = tapped = Infinity;
       hold = shown = 0;
       up = false;
     },

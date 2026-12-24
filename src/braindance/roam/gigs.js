@@ -1,25 +1,30 @@
 // src/braindance/roam/gigs.js: the gigs, played: offered by whoever has been
 // found, counted in, seen, heard and paid for. The rules are jobs.js's, what is
 // drawn in the city gig-marks.js's, and on the picture hud/Gig.jsx's.
-import { bd, emit, set } from "../store";
-import { bank, keep } from "../journal";
-import { COUNT, GIGS, createJob, gigOf, mayOffer } from "./jobs";
-import { createGigMarks } from "./gig-marks";
-import { createChimes } from "./chimes";
-import { stopOf } from "./people";
-import { createStreet } from "./street";
-import { warm } from "./warm";
+import { bd, emit, set } from "../store.js";
+import { bank, keep } from "../journal.js";
+import { COUNT, GIGS, createJob, gigOf, mayOffer, startOf } from "./jobs.js";
+import { createGigMarks } from "./gig-marks.js";
+import { createChimes } from "./chimes.js";
+import { stopOf } from "./people.js";
+import { createStreet } from "./street.js";
+import { warm } from "./warm.js";
 
 const HARD = 8; // m/s two things meet at to count as hit
 const SOFT = 2.5; // and at to have been felt at all
 const NEAR = 52; // metres from whoever has it that a gig is offered
+const TARGETS = 48; // metres off that a car to be hit is marked
 const STAYS = 11; // seconds its result is up
+const CARD = [36 / 3.6, 44 / 3.6]; // m/s under which an offer is its whole card, and over which only a face
+const ASKS = 0.25; // seconds between two tries at a start that is not there yet
 
-export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () => false, home = () => {}, smoke = null, crunch = null, kick = () => {}, audio, reduced = false, place }) {
+export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () => false, home = () => {}, smoke = null, crunch = null, kick = () => {}, audio, reduced = false, cars = () => [], place }) {
   const marks = createGigMarks(parts.scene, parts.shared);
   void warm(parts, marks.mesh);
   const chimes = createChimes(audio);
   let job = null;
+  let waits = null; // one that was asked for before its street was there
+  let asked = 0; // seconds since it was last tried
   let over = 0; // seconds its result has been up
   let turned = []; // the offers here the player has said no to
   let before = null; // who the guide was leading to
@@ -38,7 +43,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
   const settle = () => {
     const due = street.settle();
     if (!due) return;
-    chimes.play("gate");
+    chimes.play("coin");
     pay(due);
   };
   const paves = (dt, { car, velocity, shaved, drives, slowed }) => {
@@ -51,7 +56,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
       const hit = car.knock > 2.5 && car.hit.closing > HARD && struck > 0.6;
       if (hit) struck = 0;
       for (const what of street.frame(dt, { pace: Math.hypot(velocity.x, velocity.z), slip: car.slip, shaved: fresh, fired: car.fired, lifted: stance.left, hit })) {
-        chimes.play({ paid: "gate", cracked: "dropped", lost: "dropped", close: "close" }[what] ?? "slide");
+        chimes.play({ paid: "coin", cracked: "dropped", lost: "dropped", close: "close" }[what] ?? "slide");
         if (what === "paid") pay(street.s.pot);
       }
     }
@@ -72,16 +77,13 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
   const begin = (gig) => {
     if (!place(gig)) return false;
     if (gig.screens) takeover?.clear();
+    waits = null;
     before = bd.goal;
     let way = null;
     if (gig.to) {
-      way = leads.wayTo(gig.to);
-      if (!way) return false;
+      way = leads.wayTo(gig.to, startOf(gig));
       leads.choose(gig.to);
-    } else if (gig.via) {
-      way = leads.round(gig.via);
-      if (!way) return false;
-    }
+    } else if (gig.via) way = leads.round(gig.via, startOf(gig));
     if (gig.kind === "rockets") parts.smasher?.arrive();
     job = createJob(gig, { way, from: [rack[0], rack[2]] });
     over = 0;
@@ -96,7 +98,15 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
     chimes.play("tick");
     return true;
   };
+  /** Now, or as soon as there is a street to put the car down on. */
+  const ask = (gig) => {
+    if (begin(gig)) return;
+    waits = gig;
+    asked = 0;
+    set({ gig: { id: gig.id, state: "wait" } });
+  };
   const stop = () => {
+    bd.job.over = false;
     if (job?.s.gig.kind === "chase") bikers.hide();
     if (job?.s.gig.screens && !job.s.result?.won) takeover?.free();
     job = null;
@@ -113,9 +123,9 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
     get on() {
       return Boolean(job) && job.s.state !== "over";
     },
-    /** Or its result is still up. */
+    /** Or its result is still up, or it waits to begin. */
     get busy() {
-      return Boolean(job);
+      return Boolean(job || waits);
     },
     /** The gig is to hit other cars. */
     get rams() {
@@ -135,25 +145,31 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
         const { gig } = job.s;
         const was = before;
         stop();
-        if (begin(gig)) before = was;
+        ask(gig);
+        before = was;
         return true;
       }
       if (bd.gig?.id === "shop") {
         set({ atlas: "shop", gig: null });
         return true;
       }
-      if (bd.gig?.state === "offer") return begin(gigOf(bd.gig.id));
-      return false;
+      if (bd.gig?.state !== "offer") return false;
+      ask(gigOf(bd.gig.id));
+      return true;
     },
     /** One by name, from the map. */
     play(id) {
       if (job) stop();
-      return begin(gigOf(id));
+      ask(gigOf(id));
+      return true;
     },
     /** X: leave it. */
     leave() {
       if (job) stop();
-      else if (bd.gig) {
+      else if (waits) {
+        waits = null;
+        set({ gig: null });
+      } else if (bd.gig) {
         turned.push(bd.gig.id);
         set({ gig: null });
       } else return false;
@@ -171,6 +187,15 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
     frame(dt, { car, velocity, count, shaved = 0, drives = false, slowed = false, x, z, free, open = free, without = [] }) {
       if (!job) paves(dt, { car, velocity, shaved, drives, slowed });
       gone = gone.filter((g) => (g.age += dt) < 0.45);
+      if (waits) {
+        marks.frame(null, { gone });
+        asked += dt;
+        if (asked > ASKS) {
+          asked = 0;
+          begin(waits);
+        }
+        return;
+      }
       if (!job) {
         marks.frame(null, { gone });
         // Whoever is near, found, and has something not yet done; or, all
@@ -182,9 +207,11 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
         if (!theirs.length && !counts) turned = [];
         const left = theirs.filter((g) => !turned.includes(g.id));
         const id = (left.find((g) => !(g.id in bd.best)) ?? left[0])?.id ?? (counts && !turned.includes("shop") ? "shop" : null);
-        if ((bd.gig?.id ?? null) !== id) {
-          set({ gig: id && { id, state: "offer" } });
-          if (id) chimes.play("offer");
+        // (At speed there is no reading it: whose it is, and no more.)
+        const fast = drives && Math.hypot(velocity.x, velocity.z) > CARD[bd.gig?.fast ? 0 : 1];
+        if ((bd.gig?.id ?? null) !== id || (id && bd.gig.fast !== fast)) {
+          set({ gig: id && { id, state: "offer", fast } });
+          if (id && !fast) chimes.play("offer");
         }
         return;
       }
@@ -199,7 +226,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
       struck += dt;
       const blow = car.knock > 2.5 && car.hit.closing > HARD && struck > 0.6;
       if (blow) struck = 0;
-      if (s.nodes.length && s.state === "on") nearest(s, car.x, car.z);
+      if (s.nodes.length && s.state !== "over") nearest(s, car.x, car.z);
       const heard = job.frame(dt, { x: car.x, z: car.z, vx: velocity.x, vz: velocity.z, slip: car.slip, passed: fresh, hit: blow, wrecked: blow && Boolean(car.hit.car), struck: bikers.events.filter((e) => e.what === "strike").length, lost, lifted: stance.left, fast: fast(), soft: car.knock > SOFT && car.hit.closing > SOFT && car.hit.closing <= HARD && Boolean(car.hit.car) });
       for (const what of heard) {
         if (what !== "over") chimes.play(what);
@@ -227,6 +254,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
         } else if (what === "over") {
           const { result } = s;
           chimes.play(result.won ? "won" : "failed");
+          if (result.pay) chimes.play("coin", 0.75);
           // Every screen there is, and the amber rain.
           if (s.gig.screens && result.won) {
             takeover?.all(car.x, car.z);
@@ -241,7 +269,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
       // (Asked until they come: they will not while the last two are still
       // leaving, and now and then they leave without a word.)
       if (s.gig.kind === "chase" && s.state === "on" && s.back <= 0 && bikers.pursuit.phase === "off") bikers.call();
-      marks.frame(s, { gone, from: rack, car });
+      marks.frame(s, { gone, from: rack, car, cars: s.gig.kind === "smash" && s.state !== "over" ? cars(TARGETS) : null });
       // What the picture's figures read, without a render.
       const show = bd.job;
       show.clock = s.state === "count" ? Math.ceil(Math.max(s.clock, 0.001)) : COUNT;
@@ -253,6 +281,8 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
       show.gates = s.gates.length || s.nodes.length;
       show.smashed = s.smashed || s.lifts;
       show.soft = s.soft;
+      show.over = s.over && s.state === "on";
+      show.told = s.told;
       show.nodes = s.state === "over" ? [] : s.nodes;
       show.lives = Math.max(0, s.lives);
       show.wave = s.wave;
@@ -269,7 +299,7 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
     dispose() {
       marks.dispose();
       chimes.dispose();
-      job = null;
+      job = waits = null;
       set({ gig: null, street: "" });
     },
   };

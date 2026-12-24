@@ -24,7 +24,7 @@ import * as THREE from "three";
 import { BlendFunction, Effect } from "postprocessing";
 
 export const LINES = 44;
-export const LINES_FROM = 90; // km/h
+export const LINES_FROM = 60; // km/h
 export const CLEAR = 0.6; // of the frame, both ways, the lines stay out of
 export const LINES_ALL = 200;
 const TWOS = 1 / 12;

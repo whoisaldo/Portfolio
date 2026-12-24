@@ -5,13 +5,13 @@
 // at the top of the picture (hud/Guide.jsx). Come up to them and they are
 // found, and the guide goes on to the next. The city's map (hud/CityMap.jsx,
 // on Tab) says where everybody is, and changes who it leads to.
-import { bd, set } from "../store";
-import { markMet } from "../journal";
-import { createTrail } from "./trail";
-import { OFF, along, createRoads } from "./guide";
-import { CAST, STOPS, comesTo, nextStop, stopOf, tooFast } from "./people";
-import { CAR } from "./nav-build";
-import { warm } from "./warm";
+import { bd, set } from "../store.js";
+import { markMet } from "../journal.js";
+import { createTrail } from "./trail.js";
+import { OFF, along, createRoads } from "./guide.js";
+import { CAST, STOPS, comesTo, nextStop, stopOf, tooFast } from "./people.js";
+import { CAR } from "./nav-build.js";
+import { warm } from "./warm.js";
 
 const AGAIN = 0.7; // seconds between looks for a better way
 const BEHIND = 1.9; // radians off the way on, at which it is behind them
@@ -25,7 +25,6 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
   let i = 0;
   let since = AGAIN;
   let goal = null;
-  let last = { x: 0, z: 0, heading: null };
   const height = (x, z) => nav.floor(x, z, 0.2, CAR, 0.6);
 
   const choose = (id) => {
@@ -59,13 +58,15 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
       const pts = to && to.id !== id ? roads.way(from, to.at)?.pts : null;
       return pts?.[5] && turnsBack(pts[5].turn, from.heading) ? pts.slice(2, 14) : [];
     },
-    /** The way from the player to a stop, for a gig to be run along. */
-    wayTo(id) {
-      return roads.way(last, stopOf(id).at);
+    /** The way from where a gig starts ({ x, z, heading }) to a stop, for it
+     *  to be run along. */
+    wayTo(id, from) {
+      return roads.way(from, stopOf(id).at);
     },
-    /** Along a way of a gig's own, by these places, and no other. */
-    round(places) {
-      const round = roads.way(last, ...places);
+    /** Along a way of a gig's own, from its start by these places, and no
+     *  other. */
+    round(places, from) {
+      const round = roads.way(from, ...places);
       if (!round) return null;
       const end = round.pts.at(-1);
       goal = { id: null, at: [end.x, end.z], high: 3, fixed: true };
@@ -91,7 +92,6 @@ export function createLeads({ parts, graph, nav, reduced = false }) {
      * and whether time runs. Returns the stop they have just come to, or null.
      */
     frame(dt, who, { afoot, pace, free, find = true, only = null, inside = false, lead: leads = true, cuts = false, still }) {
-      last = { x: who.x, z: who.z, heading: who.heading };
       const led = free && leads && bd.guided && goal !== null && !still;
       if (goal && !still) {
         since += dt;

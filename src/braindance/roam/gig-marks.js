@@ -1,7 +1,8 @@
 // src/braindance/roam/gig-marks.js: what a gig puts in the city: the gates of
 // a run, and Smasher's rockets, from the ring on the road where one is coming
 // down to the burst when it has.
-// And the taps of Kiwi's grab, and Arasaka's eyes over Talia's run.
+// And the taps of Kiwi's grab, Arasaka's eyes over Talia's run, the suits whose
+// pockets Lucy is after, and a cross of paint over each car Dorio wants hit.
 //
 // Cards, all in one draw, each with what it is and how far into it. Drawn as
 // the show draws them: flat, hard edged, bursts on twos.
@@ -13,6 +14,7 @@ import { BLAST, FUSE, WIDE } from "./jobs.js";
 const MOST = 32;
 const GATE = [14, 7];
 const EYE = 1.62; // times a gate's size
+const SUIT = [1.0, 2.4]; // metres
 const ink = (hex) => `vec3(${pot(hex).map((v) => v.toFixed(5)).join(", ")})`;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -44,7 +46,7 @@ export function createGigMarks(scene, shared) {
     fragmentShader: /* glsl */ `
       ${COMMON}
       varying vec2 vC;
-      varying vec3 vWhat; // which (0 gate, 1 ring, 2 rocket, 3 burst, 4 tap, 5 eye), how far in, its seed
+      varying vec3 vWhat; // which (0 gate, 1 ring, 2 rocket, 3 burst, 4 tap, 5 eye, 6 suit, 7 cross), how far in, its seed
       varying vec3 vWorld;
       float in_(float d) { return clamp(0.5 - d / max(fwidth(d), 1e-5), 0.0, 1.0); }
       float slab(vec2 p, vec2 r) { vec2 q = abs(p) - r; return max(q.x, q.y); }
@@ -115,6 +117,37 @@ export function createGigMarks(scene, shared) {
           if (t > 0.5) veil *= t < 1.5 ? 0.35 : 0.0;
           col = mix(red, col, rim);
           a = max(rim, veil) * (1.0 - smoothstep(0.18, 0.45, gone));
+        } else if (kind == 7) {
+          // Two pulls of a wide brush, ragged at the ends.
+          vec2 p = vec2(vC.x + vC.y, vC.y - vC.x) * 0.7071;
+          float hair = hash12(vec2(floor(p.y * 14.0), 3.0 + step(0.0, p.x)));
+          float hair2 = hash12(vec2(floor(p.x * 14.0), 7.0 + step(0.0, p.y)));
+          float d = min(max(abs(p.y) - 0.19, abs(p.x) - 0.94 + 0.2 * hair), max(abs(p.x) - 0.16, abs(p.y) - 0.98 + 0.2 * hair2));
+          col = mix(${ink("#070914")}, ${ink("#fcee0a")}, in_(d));
+          a = in_(d - 0.11);
+        } else if (kind == 6) {
+          // Somebody's suit at the kerb, in two flats and a line; and over his
+          // head the chip, till it is had (t: 1).
+          vec2 p = vec2(vC.x * ${(SUIT[0] / 2).toFixed(2)}, (vC.y + 1.0) * ${(SUIT[1] / 2).toFixed(2)});
+          float leg = max(abs(abs(p.x) - 0.1) - 0.085, abs(p.y - 0.5) - 0.5);
+          float coat = max(abs(p.x) - mix(0.24, 0.28, clamp((p.y - 0.72) / 0.72, 0.0, 1.0)) + 1.1 * max(p.y - 1.42, 0.0), abs(p.y - 1.13) - 0.42);
+          float head = length((p - vec2(0.02, 1.7)) * vec2(1.25, 0.92)) - 0.125;
+          float d = min(min(leg, coat), min(head, max(abs(p.x) - 0.06, abs(p.y - 1.57) - 0.06)));
+          float shirt = max(abs(p.x) - (p.y - 1.14) * 0.32, p.y - 1.55);
+          col = mix(${ink("#1b2148")}, ${ink("#39427e")}, step(0.05 + 0.03 * sin(p.y * 9.0), p.x));
+          col = mix(col, ${ink("#e9ecf6")}, in_(shirt));
+          col = mix(col, ${ink("#d8203a")}, in_(max(abs(p.x) - 0.028, abs(p.y - 1.36) - 0.18)));
+          col = mix(col, ${ink("#c98a68")}, in_(max(head, p.y - 1.75)));
+          // (His hair, dark glasses, and a line down the inside of each sleeve.)
+          col = mix(col, ${ink("#0a0c18")}, max(in_(max(head, 1.76 - p.y + 0.3 * p.x)), in_(max(max(abs(p.y - 1.705) - 0.022, abs(p.x - 0.03) - 0.1), head))));
+          col = mix(col, ${ink("#070914")}, in_(max(abs(abs(p.x) - 0.185) - 0.009, abs(p.y - 1.05) - 0.3)));
+          col = mix(${ink("#070914")}, col, in_(d));
+          a = in_(d - 0.035);
+          float chip = slab(p - vec2(0.0, 2.12), vec2(0.17, 0.13)) * step(t, 0.5) + step(0.5, t);
+          float pins = max(abs(abs(p.x) - 0.21) - 0.04, abs(fract(p.y * 11.0) - 0.5) - 0.25) + step(0.13, abs(p.y - 2.12)) + step(0.5, t);
+          col = mix(col, ${ink("#070914")}, max(in_(chip - 0.045), in_(pins)));
+          col = mix(col, ${ink("#fcee0a")}, in_(chip));
+          a = max(a, max(in_(chip - 0.045), in_(pins)));
         } else if (kind == 2) {
           // A rocket, its flame, and the thread of smoke it leaves. (+y is on.)
           float x = vC.x;
@@ -180,7 +213,7 @@ export function createGigMarks(scene, shared) {
     mesh,
     /** This frame's, for the job as it is (`s`, jobs.js), or null for none.
      *  `gone` are gates just driven through: [{ x, z, turn, age }]. */
-    frame(s, { gone = [], from = [0, 4, 0], car = null } = {}) {
+    frame(s, { gone = [], from = [0, 4, 0], car = null, cars = null } = {}) {
       n = 0;
       const eye = shared.uCam.value;
       if (s && s.gates.length) {
@@ -198,14 +231,30 @@ export function createGigMarks(scene, shared) {
         }
       }
       for (const [i, q] of (s && s.state !== "over" ? s.nodes : []).entries()) {
-        if (q.done) continue;
-        p.set(q.x, 3.5, q.z);
+        const suit = Boolean(s.gig.reach);
+        if (q.done && !suit) continue;
+        p.set(q.x, suit ? SUIT[1] / 2 + 0.12 : 3.5, q.z);
         back.copy(eye).sub(p).setY(0).normalize();
         side.crossVectors(UP, back).normalize();
         at.makeBasis(side, UP, back).setPosition(p);
-        put(4, 0, i, 4.4, 5.6);
+        if (suit) put(6, q.done ? 1 : 0, i, ...SUIT);
+        else put(4, 0, i, 4.4, 5.6);
+        if (q.done) continue;
         at.makeRotationX(-Math.PI / 2).setPosition(q.x, 0.13, q.z);
-        put(1, 0.5 + 0.45 * Math.sin(shared.uTime.value * 2 + i), 0, 9, 9);
+        const ring = suit ? s.gig.reach * 2.5 : 9;
+        put(1, 0.5 + 0.45 * Math.sin(shared.uTime.value * 2 + i), 0, ring, ring);
+      }
+      // (Not whoever has been hit already, nor who is behind.)
+      for (const m of cars ?? []) {
+        const dx = m.x - car.x;
+        const dz = m.z - car.z;
+        if (m.shove || dx * Math.sin(car.heading) + dz * Math.cos(car.heading) < 4) continue;
+        const wide = Math.max(1.4, Math.hypot(dx, dz) * 0.04);
+        p.set(m.x, m.y + m.tall + 0.35 + wide / 2, m.z);
+        back.copy(eye).sub(p).setY(0).normalize();
+        side.crossVectors(UP, back).normalize();
+        at.makeBasis(side, UP, back).setPosition(p);
+        put(7, 0, 0, wide, wide);
       }
       for (const g of gone) {
         at.makeRotationY(g.turn).setPosition(g.x + Math.cos(g.turn) * 1.4, GATE[1] / 2 + 0.1, g.z - Math.sin(g.turn) * 1.4);

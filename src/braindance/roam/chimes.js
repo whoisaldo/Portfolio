@@ -51,6 +51,28 @@ export function createChimes(audio) {
       tone(0, "sawtooth", 220, 440, 0.3, 0.12);
     },
     gate: () => [784, 1175, 1568].forEach((f, i) => tone(i * 0.045, "triangle", f, f, 0.22, 0.24)),
+    // Money: a coin put down, and it rings.
+    coin: (after = 0) => {
+      tone(after, "square", 1319, 1319, 0.07, 0.07);
+      tone(after + 0.07, "square", 1976, 1976, 0.34, 0.08);
+      tone(after + 0.07, "sine", 3952, 3952, 0.22, 0.06);
+    },
+    // The Sandevistan, all of it again.
+    full: () => {
+      tone(0, "sine", 740, 1480, 0.16, 0.14);
+      tone(0.13, "triangle", 1480, 1480, 0.2, 0.09);
+    },
+    // Each of the last ten seconds.
+    last: () => tone(0, "triangle", 1245, 1175, 0.055, 0.17),
+    // One of Arasaka's eyes, on whoever did not blink: it locks, and tells.
+    seen: () => {
+      for (const at of [0, 0.09]) tone(at, "square", 2093, 2093, 0.05, 0.08);
+      tone(0.18, "sawtooth", 233, 220, 0.3, 0.16);
+      tone(0.18, "sawtooth", 247, 233, 0.3, 0.12);
+    },
+    // Too fast: Lucy does not care for it, nor does whoever's pocket it was.
+    hasty: () => [587, 494].forEach((f, i) => tone(i * 0.11, "triangle", f, f, 0.15, 0.18)),
+    felt: () => SOUNDS.dropped(),
     slide: () => tone(0, "triangle", 620, 930, 0.14, 0.16),
     close: () => tone(0, "triangle", 930, 1400, 0.12, 0.2),
     dropped: () => tone(0, "sawtooth", 320, 90, 0.35, 0.2),
@@ -174,7 +196,8 @@ export function createChimes(audio) {
     failed: () => [392, 330, 262, 196].forEach((f, i) => tone(i * 0.13, "sawtooth", f, f * 0.97, 0.4, 0.12)),
   };
   return {
-    play: (name) => SOUNDS[name]?.(),
+    /** One by name, `after` seconds from now for one that can wait (a coin). */
+    play: (name, after) => SOUNDS[name]?.(after),
     dispose() {
       bus.disconnect();
       out.disconnect();

@@ -62,7 +62,7 @@ import { createSmoke } from "./smoke.js";
 import { createWalker, BODY } from "./walker.js";
 import { createYield } from "./yield.js";
 import { berth } from "./collide.js";
-import { HARD, createBeats } from "./beats.js";
+import { FELT, HARD, createBeats } from "./beats.js";
 import { createStance, createRide } from "./stance.js";
 import { createSparks } from "./sparks.js";
 import { COMING, HITS, LIFTS, LOST, createShouts } from "./shouts.js";
@@ -342,7 +342,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       const seen = { x: hit.x + ax * out, y: hit.y, z: hit.z + az * out };
       if (overhead.on) sparks.burst(hit.x, car.y + 0.9, hit.z, overhead.back, 0.4);
       else if (hit.closing > 4.5) sparks.strike(seen, hit.nx, hit.nz, k, velocity.x, velocity.z);
-      lens().kick(hit.nx, hit.nz, 0.15 + 0.85 * clamp(hit.closing / 18, 0, 1));
+      // (One that is felt at all throws it a good deal further.)
+      lens().kick(hit.nx, hit.nz, 0.15 + 0.85 * clamp(hit.closing / 18, 0, 1) + (hit.closing > FELT ? 0.3 : 0));
       if (!overhead.on && beats.hit(hit.closing)) {
         // White, or for the hardest of them red.
         red = hit.closing > 26;
@@ -495,7 +496,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // Everybody there is to find, the way to them, and who has been found
   // (leads.js). `call` is a roll call that is up, and how far into it.
   const leads = createLeads({ parts, graph, nav, reduced });
-  const gigs = createGigs({ parts, leads, bikers, vehicle, stance: stance.s, fast: () => sandevistan.charge.on, home: () => !roof.on && toggleRoof(), smoke, crunch, kick: (nx, nz, k) => lens().kick(nx, nz, k), audio, reduced, place: (gig) => putAt(...gig.start) });
+  const gigs = createGigs({ parts, leads, bikers, vehicle, stance: stance.s, fast: () => sandevistan.charge.on, home: () => !roof.on && toggleRoof(), smoke, crunch, kick: (nx, nz, k) => lens().kick(nx, nz, k), audio, reduced, cars: (reach) => yielding?.around(car.x, car.z, car.y, reach) ?? [], place: (gig) => putAt(...gig.start) });
   // What the workshop has put on the S4 (wares.js).
   const underglow = createUnderglow(parts.scene, parts.shared);
   const wear = () => {
@@ -807,8 +808,10 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     pace(dt) {
       const step = overhead.pace(dt, beats.step(dt));
       const held = keys.has("ShiftLeft") || keys.has("ShiftRight") || pushed.implant;
+      const spent = sandevistan.charge.charge < 1;
       const said = bd.mode === "photo" ? "" : sandevistan.step(dt, { held, can: mode === "drive" && !roof.on, hit: beats.impact });
       const { charge } = sandevistan;
+      if (spent && charge.charge === 1) says.play("full");
       if (fanned !== (charge.on || charge.k > 0)) {
         fanned = !fanned;
         if (bd.show) lens().reset();
@@ -1046,7 +1049,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         hit: beats.impact && !still,
         thrill: sandevistan.charge.on || pace * 3.6 > 150 || stance.s.up > 0.15,
         // (At the crossing they are out with D: world/crossing.js.)
-        off: roof.on || overhead.on || spec.garage.active || bd.gig?.state === "over" || Boolean(parts.crossing?.here),
+        // (Nor over the road while there is a job to be driven.)
+        off: roof.on || overhead.on || spec.garage.active || gigs.on || Boolean(parts.crossing?.here),
         alone: story.alone,
         light: 1 - (parts.shared.uSun?.value.x ?? 0) * 0.6,
       });
