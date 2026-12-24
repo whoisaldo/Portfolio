@@ -27,6 +27,14 @@ export const DISTRICT_KEYS = [
   ["santo", [108, -186, 580, 120], "#ff9a1e", "#2ee6c8"],
 ];
 
+/** Two places in them that the show has in colours of their own: Arasaka's court,
+ *  black and red with white in it, and the plaza's edge where Faraday waits. They
+ *  have the ground before any district. */
+export const PLACE_KEYS = [
+  ["court", [13, -536, 74, -448], "#ff2a3c", "#a9d8ff"],
+  ["faraday", [78, -216, 112, -184], "#ff3fae", VIOLET],
+];
+
 /** A district's main colour, as it is on screen. */
 export const mainOf = (district) => DISTRICT_KEYS.find(([name]) => name === district)?.[2] ?? MAGENTA;
 
@@ -35,7 +43,8 @@ export const mainOf = (district) => DISTRICT_KEYS.find(([name]) => name === dist
 // the avenue has its turn.
 const EAST = 9;
 const PLACES = DISTRICT_KEYS.filter(([name]) => name !== "japantown");
-PLACES.splice(4, 0, ...DISTRICT_KEYS.filter(([name]) => name === "japantown").map(([name, [x0, z0, x1, z1], ...hues]) => [name, [x0, z0, x1 + EAST, z1], ...hues]));
+PLACES.unshift(...PLACE_KEYS);
+PLACES.splice(4 + PLACE_KEYS.length, 0, ...DISTRICT_KEYS.filter(([name]) => name === "japantown").map(([name, [x0, z0, x1, z1], ...hues]) => [name, [x0, z0, x1 + EAST, z1], ...hues]));
 
 const SANTO = DISTRICT_KEYS.find(([name]) => name === "santo")[1];
 
@@ -67,6 +76,8 @@ const STROKE = {
   [AMBER]: [0.1135, 0.0701, 0.0126],
   "#ff3a5e": [0.1279, 0.0417, 0.0481],
   "#ff9a1e": [0.1277, 0.0741, 0.0342],
+  "#ff2a3c": [0.1284, 0.0358, 0.0432],
+  "#ff3fae": [0.1247, 0.0452, 0.0773],
 };
 
 const f = (v) => v.toFixed(4);

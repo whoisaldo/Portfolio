@@ -3,14 +3,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CEL_GROUND, CEL_KEY, DISTRICT_KEYS } from "../src/world/cel-key.js";
+import { CEL_GROUND, CEL_KEY, DISTRICT_KEYS, PLACE_KEYS } from "../src/world/cel-key.js";
 import { KIND_SOURCE } from "../src/world/kinds.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("a wall's light is one of two inks in every district", () => {
   const inks = CEL_KEY.match(/return celNearer\(h, [\d.]+, [\d.]+\) \? vec3\([\d., ]+\) : vec3\([\d., ]+\);/g);
-  assert.equal(inks.length, DISTRICT_KEYS.length);
+  assert.equal(inks.length, DISTRICT_KEYS.length + PLACE_KEYS.length);
   for (const source of [CEL_KEY, CEL_GROUND, KIND_SOURCE]) assert.doesNotMatch(source, /NaN|undefined|#[0-9a-f]{6}/);
 });
 
