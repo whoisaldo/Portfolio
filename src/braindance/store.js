@@ -139,7 +139,7 @@ export const bd = {
   cast: null,
   // The guide's own figures, written every frame without a render: how far is
   // left, the next turn, and where on the screen its mark hangs.
-  lead: { left: 0, turn: null, behind: false, slow: false, x: 0.5, y: 0.5, off: false, angle: 0, shown: false },
+  lead: { left: 0, turn: null, behind: false, slow: false, halt: false, x: 0.5, y: 0.5, off: false, angle: 0, shown: false },
   // The fist fight going on: { who, name, count, state }, or null; and its
   // figures, written every frame without a render (roam/brawl.js).
   // What E does to the thing in front of somebody on foot, and what is said

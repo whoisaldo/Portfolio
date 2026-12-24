@@ -590,6 +590,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const onward = () => (story.on ? story.lead() : leads.next());
   const SET = 9; // metres round whoever is being introduced that nobody walks
   const HANDS = 1.2; // seconds of one that the driving keys do not skip
+  const LATE = 0.7; // and after one that a T is still meant for it
   let call = null;
   let called = 0;
   let ledOn = 0; // seconds until the guide goes on to the next
@@ -691,12 +692,14 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     }
     return false;
   };
+  let after = 1; // seconds since a roll call was over
   const toggleRoof = (way) => {
     if (roof.on) {
       roof.stop();
       if (call) {
         if (bd.goal === call.stop.id) ledOn = 0.3;
         call = null;
+        after = 0;
       }
       parts.crowd?.clear();
       if (bd.cast) set({ cast: null });
@@ -1053,6 +1056,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       if (!still && !rooms.now) smasherComes(player.x, player.z, mode === "walk", Math.hypot(car.v, car.slide));
       if (roof.on && roof.frame(still ? 0 : dt, roof.theirs ? parts.shared.uTime.value : call ? called : story.talking ? 0 : parts.smasher.since, pose, parts.shared.uTime.value)) jolt = reduced ? 0 : 0.18;
       if (call && called > call.ends) toggleRoof();
+      after += dt;
       const come = leads.frame(still ? 0 : dt, { x: player.x, y: player.y, z: player.z, heading: mode === "walk" ? walker.yaw : car.heading }, { afoot: mode === "walk", pace: Math.hypot(car.v, car.slide), free: !roof.on && !overhead.on && !spec.garage.active, inside: Boolean(rooms.now), find: !gigs.busy && !rooms.now, only: story.only, lead: gigs.led, cuts: !reduced && !bikers.on, still });
       if (!still) gigs.frame(dt, { car, velocity, count: passes.count, shaved: passes.shaved, drives: mode === "drive" && !roof.on && !overhead.on && !spec.garage.active, slowed: fanned, x: player.x, z: player.z, free: !roof.on && !spec.garage.active && !brawl.on && !bd.use && !bd.near && !bd.dark && story.offers && !rooms.now, open: !roof.on && !brawl.on && !bd.use && !bd.near && !rooms.now, without: story.gone, fights: brawl.on });
       himself.update(roof.on ? story.with : null);
@@ -1164,6 +1168,8 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
         return true;
       }
       if (code === "KeyT" && rooms.now && !roof.on) return true;
+      // (The T that was to skip a roll call, a moment late, is not one for the roof.)
+      if (code === "KeyT" && after < LATE) return true;
       if (code === "KeyT" || (roof.on && (code === "KeyF" || code === "KeyR" || code === "KeyC" || HELD.has(code)))) {
         // (Up there, whatever drives or walks takes the player back down; but
         // not the tap of the wheel they came to somebody with.)

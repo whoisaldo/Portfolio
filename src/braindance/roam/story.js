@@ -274,8 +274,10 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
         return false;
       }
       // (Out of the car: nobody fights from a seat.)
-      if (!who.afoot) offer(who.pace < 3, ["out"]);
-      else {
+      if (!who.afoot) {
+        offer(who.pace < 3, ["out"]);
+        bd.lead.halt = who.pace >= 3;
+      } else {
         offer(false);
         // (Before them, wherever they stand; or round the corner of where they
         // look, if there is no floor there. Twice a second till there is.)
@@ -293,6 +295,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       const p = placeOf(step);
       const near = Math.hypot(p.at[0] - who.x, p.at[1] - who.z) < Math.max(12, (p.stop?.reach[0] ?? 0) + 4);
       offer(near && !who.busy && who.pace < 6, [step.what]);
+      bd.lead.halt = near && !who.afoot && who.pace >= 6;
       return shut;
     },
     // (Through its door; something in it taken hold of; and out again.)
@@ -356,9 +359,9 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
       if (who.fast) held += dt;
       return held >= step.for;
     },
-    shop: () => {
-      // (The city waits while it is open, and so does this.)
-      if (!shut) offer(!bd.atlas, ["shop"]);
+    shop: (dt, who) => {
+      // (The city waits while it is open, and so does this. Not from the roof.)
+      if (!shut) offer(!bd.atlas && !who.busy, ["shop"]);
       return shut && !bd.atlas;
     },
     pay: (dt, who) => {
@@ -546,6 +549,7 @@ export function createStory({ leads, gigs, brawl = null, chimes, act }) {
         card -= dt;
         if (card <= 0) set({ card: null });
       }
+      if (dt > 0) bd.lead.halt = false;
       if (!bd.story.on || !step || detour || dt <= 0) return;
       t += dt;
       // (A gig leads its own way, and hands it back.)

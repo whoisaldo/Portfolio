@@ -38,7 +38,7 @@ export const ROAM = {
   find: "Find",
   goTo: "Go to",
   ahead: "straight on", turnRound: "turn round, hold W and A", turnRoundPad: "turn round",
-  slow: "slow down, hold S", slowPad: "slow down",
+  slow: "slow down, hold S", slowPad: "slow down", halt: "stop here, hold S", haltPad: "stop here",
   goUp: "T goes up",
   mapTitle: "Night City",
   found: "found",
