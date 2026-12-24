@@ -409,8 +409,10 @@ export function createRoadMaterial(shared, { maps, reflection, paint = false, re
         // (Standing still, half of that.)
         float loud = mix(0.5, 1.0, go);
         vec3 col = mix(v1, v2, mix(0.4, value, mix(0.65, 1.0, go)));
-        // (And at full speed the third is a step paler: #35415a.)
-        col = mix(col, v3 * (1.0 + 0.35 * go), third * loud);
+        // (At speed the strokes are each a value paler, so that they are seen to
+        // go by: over the patches in the third, and the third at #4a5b7d.)
+        col = mix(col, v3, over * go);
+        col = mix(col, v3 * (1.0 + 1.5 * go), third * loud);
         // The rare fourth is the district's own, and a little of it is in all.
         col = mix(col, ink4, max(fourth * mix(0.6, 1.0, go), 0.1));
 

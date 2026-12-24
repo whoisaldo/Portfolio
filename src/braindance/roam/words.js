@@ -78,7 +78,7 @@ export const WORN = { him: "David", slips: "Slipping", short: "Hold longer", bre
 export const MOON = { of: "Moon ticket", long: "Lucy's ticket to the Moon is", full: "Enough for the Moon" };
 
 /** The gigs (jobs.js, hud/Gig.jsx). */
-export const GIG = { take: "Take it", later: "Not now", again: "Again", leave: "Leave it", best: "New best", gate: "Gate", eye: "Eyes", tap: "Tapped", screens: "Screens", cars: "Cars", soft: "Too gentle", up: "Up", knock: "knock", knocks: "knocks", toGo: "to go", shaken: "Shaken" };
+export const GIG = { take: "Take it", later: "Not now", again: "Again", leave: "Leave it", best: "New best", gate: "Gate", eye: "Eyes", tap: "Tapped", chips: "Chips", screens: "Screens", cars: "Cars", soft: "Too gentle", felt: "Too fast", hasty: "Easy. No hurry.", loading: "That part of town is still loading. It begins when it is in.", up: "Up", knock: "knock", knocks: "knocks", toGo: "to go", shaken: "Shaken" };
 
 /** A fist fight (brawl.js, hud/Brawl.jsx): what each hand does, by [key, the
  *  controller's, what]; and how it goes. */

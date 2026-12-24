@@ -9,7 +9,7 @@ import { createVehicle } from "../src/braindance/roam/vehicle.js";
 import { createYield } from "../src/braindance/roam/yield.js";
 import { MASS, NOSE, PARKED, berth, createShove, launch, moveShove, share } from "../src/braindance/roam/collide.js";
 import { SHOTS } from "../src/braindance/roam/director.js";
-import { APART, DRAWN, HARD, HOLD, SLOW, createBeats, lightOf } from "../src/braindance/roam/beats.js";
+import { APART, DRAWN, FELT, HARD, HOLD, SLOW, TAP, createBeats, lightOf } from "../src/braindance/roam/beats.js";
 import { SETTLES, createChase } from "../src/braindance/roam/chase.js";
 import { LINES, createPicture, linesAt } from "../src/braindance/roam/picture.js";
 import { HEEL, LIFT, createRide, createStance } from "../src/braindance/roam/stance.js";
@@ -248,6 +248,23 @@ test("one impact frame every 1.2 s, up for 0.09 s at the most, and the world at 
   assert.equal(calm.impact, false);
 });
 
+test("an everyday hit holds the world for a moment, and is never drawn", () => {
+  const lost = (closing, reduced = false) => {
+    const b = createBeats({ reduced });
+    let gone = 0;
+    // (Along a row of cars, one after another: not one long hold.)
+    for (let n = 0; n < 60; n++) {
+      assert.equal(b.hit(closing), false);
+      assert.equal(b.impact, false);
+      gone += 1 / 60 - b.step(1 / 60);
+    }
+    return gone;
+  };
+  assert.equal(lost(FELT), 0);
+  assert.ok(Math.abs(lost(10) - 2 * TAP * (1 - SLOW)) < 1e-6);
+  assert.equal(lost(10, true), 0);
+});
+
 test("never more than three light-to-dark changes in a second, whatever is hit", () => {
   // A hit on every frame, and hits in bursts of every length, at 30 to 120
   // frames a second.
@@ -284,8 +301,9 @@ test("never more than three light-to-dark changes in a second, whatever is hit",
   assert.ok(worst >= 1 && worst <= 3, `${worst} in a second`);
 });
 
-test("the lines: none at 90 km/h, all of them at 200", () => {
-  assert.equal(linesAt(90 / 3.6), 0);
+test("the lines: none at 60 km/h, all of them at 200", () => {
+  assert.equal(linesAt(60 / 3.6), 0);
+  assert.ok(linesAt(75 / 3.6) > 0);
   assert.ok(linesAt(120 / 3.6) > 5 && linesAt(120 / 3.6) < linesAt(160 / 3.6));
   assert.equal(linesAt(200 / 3.6), LINES);
   assert.equal(linesAt(280 / 3.6), LINES);

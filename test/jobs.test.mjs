@@ -2,17 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { COUNT, FUSE, GIGS, MOST, PAY, createJob, gatesOf, gigOf, mayOffer, medalOf } from "../src/braindance/roam/jobs.js";
+import * as THREE from "three";
+import { COUNT, FUSE, GIGS, MOST, PAY, createJob, gatesOf, gigOf, mayOffer, medalOf, startOf } from "../src/braindance/roam/jobs.js";
 import { createRoads } from "../src/braindance/roam/guide.js";
 import { CAST, STOPS, stopOf } from "../src/braindance/roam/people.js";
 import { CAR, createNav } from "../src/braindance/roam/nav.js";
 import { unpackNav } from "../src/braindance/roam/nav-pack.js";
 import { navUrl } from "../src/data/nav-asset.js";
+import { createLeads } from "../src/braindance/roam/leads.js";
+import { createGigs } from "../src/braindance/roam/gigs.js";
+import { bd, set } from "../src/braindance/store.js";
 import { SHELVES, WARES, trade, wearing } from "../src/braindance/roam/wares.js";
 
-const roads = createRoads(JSON.parse(readFileSync(new URL("../public/scenes/world/road-graph.json", import.meta.url))));
+const graph = JSON.parse(readFileSync(new URL("../public/scenes/world/road-graph.json", import.meta.url)));
+const roads = createRoads(graph);
 const run = gigOf("maine");
-const way = roads.way({ x: 1.85, z: -170, heading: Math.PI }, stopOf(run.to).at);
+const way = roads.way(startOf(run), stopOf(run.to).at);
 const DT = 1 / 60;
 const begin = (job, at = { x: 0, z: 0 }) => {
   let n = 0;
@@ -57,7 +62,9 @@ test("a car fits the whole of the way to everybody, and round every gig", () => 
 });
 
 test("Maine's run is won by driving its gates in turn at a pace a person can, and lost by standing", () => {
-  const gates = gatesOf(way);
+  const gates = gatesOf(way, run.first);
+  // (The first of them straight ahead of the car, before there is a corner.)
+  assert.ok(Math.abs(gates[0].x - run.start[0]) < 4 && run.start[1] - gates[0].z > 30 && gates[0].z > -165);
   assert.ok(gates.length >= 5 && gates.length <= 8, `${gates.length} gates`);
   // Twenty metres a second (72 km/h) makes it; that is not gold.
   const job = begin(createJob(run, { way }));
@@ -173,6 +180,13 @@ test("Kiwi's taps are all on roads, count in any order, and once each", () => {
   assert.equal(slow.s.result.why, "Traced");
 });
 
+test("the nearest of what is to be fetched lies ahead of where its job begins, and by a clear way", () => {
+  for (const { id, start: [x, z, h], nodes } of GIGS.filter((g) => g.nodes)) {
+    const [first, second] = nodes.map(([a, b]) => ({ far: Math.hypot(a - x, b - z), on: (a - x) * Math.sin(h) + (b - z) * Math.cos(h) })).sort((a, b) => a.far - b.far);
+    assert.ok(first.on > 0 && second.far - first.far > 4, id);
+  }
+});
+
 test("Dorio wants cars hit, not walls; Afterlife's delivery stands three knocks and not four", () => {
   const dorio = begin(createJob(gigOf("dorio")));
   for (let i = 0; i < 9; i++) dorio.frame(DT, { x: 0, z: 0, hit: true });
@@ -265,5 +279,116 @@ test("Arasaka's eyes miss whoever is on the Sandevistan under them, and see whoe
   const none = drive(() => false);
   assert.equal(none.job.s.result.won, false);
   assert.equal(none.job.s.result.why, "Seen");
-  assert.equal(none.heard.filter((w) => w === "struck").length, gig.lives);
+  assert.equal(none.heard.filter((w) => w === "seen").length, gig.lives);
+});
+
+/** What leads.js and gigs.js are given, with nothing to draw it on. */
+const stage = () => {
+  const renderer = { getRenderTarget: () => null, setRenderTarget() {}, compileAsync: () => Promise.resolve() };
+  const shared = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3(0, 3, 0) } };
+  return { scene: new THREE.Scene(), shared, renderer, camera: new THREE.PerspectiveCamera(), post: { composer: { inputBuffer: null } } };
+};
+const nobody = { frame() {}, hide() {}, call() {}, events: [], pursuit: { phase: "off" } };
+/** The gigs with a car that is put where they say, once `there()`. */
+const played = (there = () => true) => {
+  const parts = stage();
+  const leads = createLeads({ parts, graph, nav: { floor: () => 0 } });
+  const car = { x: 0, y: 0, z: 0, heading: 0, slip: 0, knock: 0, fired: 0, hit: { closing: 0, car: false } };
+  const velocity = { x: 0, z: 0 };
+  const place = ({ start }) => {
+    if (!there()) return false;
+    [car.x, car.z, car.heading] = start;
+    return true;
+  };
+  const gigs = createGigs({ parts, leads, bikers: nobody, vehicle: { push() {} }, stance: { left: false }, audio: null, place });
+  const step = (dt = DT) => {
+    leads.frame(dt, { x: car.x, y: 0, z: car.z, heading: car.heading }, { afoot: false, pace: 0, free: true, still: false, find: false });
+    gigs.frame(dt, { car, velocity, count: 0, drives: true, x: car.x, z: car.z, free: true });
+  };
+  return { leads, gigs, car, velocity, step };
+};
+
+test("a job's gates are where they are, wherever the player was when it was begun", () => {
+  const { leads, gigs, car, step } = played();
+  const runs = GIGS.filter((g) => g.to || g.via);
+  assert.ok(runs.length >= 5);
+  for (const g of runs) {
+    const seen = [[1.85, -40, Math.PI], [430, -250, 0], [1.85, -650, 0], [g.start[0], g.start[1], g.start[2]]].map(([x, z, heading]) => {
+      Object.assign(car, { x, z, heading });
+      step();
+      assert.ok(gigs.play(g.id));
+      // (On the way it was put on, and in front of its first gate.)
+      const laid = g.via ? leads.round(g.via, startOf(g)) : leads.wayTo(g.to, startOf(g));
+      assert.ok(Math.hypot(laid.pts[0].x - g.start[0], laid.pts[0].z - g.start[1]) < 6, g.id);
+      step();
+      const { gates } = bd.job;
+      gigs.leave();
+      return [gates, gatesOf(laid, g.first).map((p) => [p.x, p.z])];
+    });
+    for (const s of seen) assert.deepEqual(s, seen[0], g.id);
+    assert.equal(seen[0][0], seen[0][1].length);
+  }
+});
+
+test("one begun before its street is there waits for it, says so, and can be called off", () => {
+  let there = false;
+  const { gigs, step } = played(() => there);
+  assert.equal(gigs.play("maine"), true);
+  for (let i = 0; i < 60; i++) step();
+  assert.deepEqual([bd.gig.id, bd.gig.state, gigs.busy, gigs.on], ["maine", "wait", true, false]);
+  there = true;
+  for (let i = 0; i < 30; i++) step();
+  assert.equal(bd.gig.state, "count");
+  assert.ok(gigs.on);
+  gigs.leave();
+  there = false;
+  gigs.play("kiwi");
+  gigs.leave();
+  there = true;
+  for (let i = 0; i < 60; i++) step();
+  assert.equal(gigs.busy, false);
+  assert.notEqual(bd.gig?.state, "count");
+});
+
+test("an offer gone by at speed is only a face", () => {
+  const { gigs, car, velocity, step } = played();
+  set({ met: ["crew"], gig: null });
+  [car.x, car.z] = stopOf("crew").at;
+  for (const [kmh, fast] of [[20, false], [60, true], [42, true], [30, false], [42, false]]) {
+    velocity.z = kmh / 3.6;
+    step();
+    assert.deepEqual([bd.gig.state, bd.gig.fast], ["offer", fast], `${kmh}`);
+  }
+  assert.ok(gigs.take(), "and may be taken either way");
+  gigs.leave();
+  set({ met: [], gig: null });
+});
+
+test("Light fingers wants him close and slow; the clock is heard for its last ten seconds", () => {
+  const gig = gigOf("chips");
+  for (const [x, z] of gig.nodes) assert.ok(roads.nearest(x, z).d < 12, `${x}, ${z}`);
+  const job = begin(createJob(gig));
+  const [x, z] = gig.nodes[0];
+  assert.deepEqual(job.frame(DT, { x, z, vx: 20 }), ["felt"]);
+  assert.ok(job.s.over && job.s.gate === 0);
+  assert.deepEqual(job.frame(DT, { x, z, vx: 20 }), [], "once");
+  job.frame(DT, { x: x + gig.reach + 1, z, vx: 5 });
+  assert.equal(job.s.gate, 0, "nor from the other lane");
+  for (const [a, b] of gig.nodes) job.frame(DT, { x: a, z: b, vx: 6 });
+  assert.ok(job.s.result.won);
+  const slow = begin(createJob(gig));
+  const heard = [];
+  while (slow.s.state === "on") heard.push(...slow.frame(DT, { x: 0, z: 0 }));
+  assert.equal(heard.filter((h) => h === "last").length, 10);
+});
+
+test("Lucy says so before being hurried costs anything", () => {
+  const gig = gigOf("lucy");
+  const job = begin(createJob(gig, { way: roads.way(startOf(gig), ...gig.via) }));
+  const heard = [];
+  for (let i = 0; i < 60; i++) heard.push(...job.frame(DT, { x: 0, z: 0, vx: 24 }));
+  assert.deepEqual(heard, ["hasty"]);
+  assert.ok(job.s.over && job.s.told > 0 && job.s.lives === gig.lives);
+  for (let i = 0; i < 40; i++) heard.push(...job.frame(DT, { x: 0, z: 0, vx: 24 }));
+  assert.equal(job.s.lives, gig.lives - 1);
 });

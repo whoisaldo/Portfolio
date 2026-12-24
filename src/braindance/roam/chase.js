@@ -49,11 +49,16 @@ const KICK = 0.22; // metres a hit throws it, and the roll with it
 const KICKED = 1.2 * DEG;
 export const SETTLES = 0.4; // seconds
 // While the Sandevistan is on it moves out to one side of the car's way and
-// back from it, low, and looks at what is left behind the car as well.
-export const ASIDE = 24 * DEG;
+// back from it, low, and looks at what is left behind the car as well: for as
+// long as it takes to see it, and then on ahead, where there is a road to be
+// steered down.
+export const ASIDE = 14 * DEG;
 const ASIDE_BACK = 6; // metres
 const ASIDE_LOW = 3.5 * DEG;
 const ASIDE_LOOK = 5; // metres behind the car
+const TRAILED = 0.6; // seconds of that,
+const ASIDE_ON = 9; // and metres ahead of it after
+const ONWARD = 4; // 1/s it goes from one to the other
 const ASIDE_EASE = 3.4; // 1/s
 // In a turn the fan behind it opens into an arc: further round, further off
 // and up, to see the whole of it.
@@ -118,6 +123,8 @@ export function createChase(nav, { reduced = false } = {}) {
   // How far aside it is, -1 (to the left) to 1, and where it is going.
   let aside = 0;
   let asideTo = 0;
+  let trailed = 0; // seconds it has been there, and how far it looks on, 0..1
+  let onward = 0;
   const focus = { x: 0, y: 0, z: 0 };
   const want = { x: 0, y: 0, z: 0 };
 
@@ -129,7 +136,7 @@ export function createChase(nav, { reduced = false } = {}) {
       hand.idle = 9;
       radius = radiusNow;
       lift = 0;
-      lean = rush = swing = haul = shove = shot = aside = asideTo = 0;
+      lean = rush = swing = haul = shove = shot = aside = asideTo = trailed = onward = 0;
       kick.clear();
       nod = NOD_FOR;
       fresh = true;
@@ -215,6 +222,8 @@ export function createChase(nav, { reduced = false } = {}) {
       if (asideTo && Math.abs(car.across ?? 0) > 5) asideTo = Math.sign(car.across);
       aside += (asideTo - aside) * (1 - Math.exp(-dt * ASIDE_EASE));
       if (!asideTo && Math.abs(aside) < 1e-3) aside = 0;
+      trailed = asideTo ? trailed + dt : 0;
+      onward += ((trailed > TRAILED ? 1 : 0) - onward) * (1 - Math.exp(-dt * ONWARD));
       const off = Math.abs(aside);
       const arc = off * Math.abs(swing);
       focus.x = car.x + fx * 0.3;
@@ -253,7 +262,7 @@ export function createChase(nav, { reduced = false } = {}) {
       fresh = false;
       pose.position.set(focus.x + Math.sin(az) * Math.cos(pitch) * out, focus.y + Math.sin(pitch) * out, focus.z + Math.cos(az) * Math.cos(pitch) * out);
       // Looking a little ahead of the car, so it sits low in the frame.
-      const lead = (1.6 + Math.min(3, speed * 0.06)) * (1 - off) - ASIDE_LOOK * off - ARC_LOOK * arc;
+      const lead = (1.6 + Math.min(3, speed * 0.06)) * (1 - off) + (ASIDE_ON * onward - ASIDE_LOOK * (1 - onward)) * off - ARC_LOOK * arc * (1 - onward);
       pose.target.set(car.x + fx * lead + fz * swing * SWING * (1 - off), car.y + 1.05 + 0.12 * low, car.z + fz * lead - fx * swing * SWING * (1 - off));
       // Looked up past level, it stays where it is over the road and tips.
       if (hand.pitch < LEVEL) pose.target.y += Math.tan(LEVEL - hand.pitch) * pose.position.distanceTo(pose.target);

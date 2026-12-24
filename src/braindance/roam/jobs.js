@@ -7,7 +7,9 @@
 //           and for Talia, up the avenue under Arasaka's eyes, which only miss
 //           whoever goes by them on the Sandevistan
 //   grab    for Kiwi: five places to be, in whatever order gets round them;
-//           and for D: the same with the city's screens, each D's once reached
+//           for D: the same with the city's screens, each D's once reached; and
+//           for Lucy: five suits at the kerb, passed close and slowly enough to
+//           have the chips out of their pockets
 //   smash   for Dorio: into other people's cars, hard
 //   lift    for Pilar: onto two wheels, again and again
 //   cruise  for Lucy: round the block with nobody hurrying and nothing hit,
@@ -20,18 +22,18 @@
 // The rules only, with no three.js, no sound and nothing drawn: `frame` is
 // given what the car did and gives back what happened, and gigs.js shows it.
 export const GIGS = [
-  { id: "maine", stop: "crew", kind: "run", by: "maine", name: "Maine", title: "Beat the clock", pitch: "Afterlife. Forty-five seconds. Go.", to: "afterlife", start: [1.85, -166, Math.PI], limit: 45, medals: [23, 31] },
-  { id: "rebecca", stop: "crew", kind: "noise", by: "rebecca", name: "Rebecca", title: "Make some noise", pitch: "Space throws it sideways. Scare somebody.", start: [1.85, -200, Math.PI], limit: 60, need: 1500, medals: [6000, 3500] },
-  { id: "kiwi", stop: "crew", kind: "grab", by: "kiwi", name: "Kiwi", title: "Data grab", pitch: "Five taps, any order. Drive through them.", start: [1.85, -166, Math.PI], nodes: [[60, -179], [120, -84], [120, -262], [0, -60], [0, -290]], limit: 95, medals: [52, 70] },
-  { id: "dorio", stop: "crew", kind: "smash", by: "dorio", name: "Dorio", title: "Clear the road", pitch: "Five cars. Hit them like you mean it.", start: [1.85, -200, Math.PI], need: 5, limit: 75, medals: [32, 50] },
-  { id: "pilar", stop: "crew", kind: "lift", by: "pilar", name: "Pilar", title: "Two wheels", pitch: "Fast, then Space and hard over. Six times.", start: [1.85, -200, Math.PI], need: 6, limit: 70, medals: [30, 46] },
-  { id: "across", stop: "h4", kind: "run", by: null, name: "Megabuilding H4", title: "Across town", pitch: "From David's door to the workshop's.", to: "workshop", start: [-1.85, -690, 0], limit: 72, medals: [42, 54] },
+  { id: "maine", stop: "crew", kind: "run", by: "maine", name: "Maine", title: "Beat the clock", pitch: "Afterlife. Forty-five seconds. Go.", to: "afterlife", start: [1.85, -96, Math.PI], first: 45, limit: 45, medals: [27, 33] },
+  { id: "rebecca", stop: "crew", kind: "noise", by: "rebecca", name: "Rebecca", title: "Make some noise", pitch: "Space throws it sideways. Scare somebody.", start: [1.85, -200, Math.PI], limit: 60, need: 1500, medals: [6500, 3000] },
+  { id: "kiwi", stop: "crew", kind: "grab", by: "kiwi", name: "Kiwi", title: "Data grab", pitch: "Five taps, any order. Drive through them.", start: [1.85, -166, Math.PI], nodes: [[60, -179], [120, -84], [120, -262], [0, -60], [0, -290]], limit: 95, medals: [52, 65] },
+  { id: "dorio", stop: "crew", kind: "smash", by: "dorio", name: "Dorio", title: "Clear the road", pitch: "Five cars. Hit them like you mean it.", start: [1.85, -200, Math.PI], need: 5, limit: 75, medals: [32, 52] },
+  { id: "pilar", stop: "crew", kind: "lift", by: "pilar", name: "Pilar", title: "Two wheels", pitch: "Fast, then Space and hard over. Six times.", start: [1.85, -200, Math.PI], need: 6, limit: 85, medals: [40, 58] },
+  { id: "across", stop: "h4", kind: "run", by: null, name: "Megabuilding H4", title: "Across town", pitch: "From David's door to the workshop's.", to: "workshop", start: [-1.85, -690, 0], limit: 72, medals: [38, 50] },
   { id: "lucy", stop: "roof", kind: "cruise", by: "lucy", name: "Lucy", title: "The long way home", pitch: "Once round the block. Under eighty. No hurry.", start: [1.85, -34, Math.PI], via: [[60, -179], [120, -90], [60, 1], [0, -44]], cap: 80 / 3.6, limit: 150, lives: 5, medals: [0, 2] },
-  { id: "chips", stop: "kabuki", kind: "grab", by: "lucy", name: "Lucy", title: "Light fingers", pitch: "Five suits, five chips. They never feel it.", start: [1.85, -290, Math.PI], nodes: [[0, -372], [0, -250], [60, -179], [120, -262], [180, -326]], limit: 95, medals: [52, 70] },
-  { id: "d", stop: "crossing", kind: "grab", by: "d", name: "D", title: "On every screen", pitch: "Six screens, once round the block. Take them.", start: [96, -0.85, -Math.PI / 2], nodes: [[52, 1], [0, -16], [0, -104], [48, -179], [120, -148], [120, -44]], screens: true, lost: "Signal lost", limit: 80, medals: [38, 52] },
-  { id: "talia", stop: "turf", kind: "run", by: "talia", name: "Talia Yang", title: "Do not blink", pitch: "Arasaka's eyes. Shift as you pass, or they see you.", to: "court", start: [-81.85, -44, 0], limit: 65, lives: 3, blink: true, lost: "Seen", medals: [32, 43] },
-  { id: "delivery", stop: "afterlife", kind: "run", by: null, name: "Afterlife", title: "Do not shake it", pitch: "To Megabuilding H4. It goes off if you hit things.", to: "h4", start: [440, -250, 0], limit: 110, lives: 4, medals: [62, 82] },
-  { id: "faraday", stop: "faraday", kind: "chase", by: "faraday", name: "Faraday", title: "Lose them", pitch: "Two riders want what is in your boot.", start: [100, -181, Math.PI / 2], limit: 120, lives: 6, waves: 3, medals: [55, 80] },
+  { id: "chips", stop: "kabuki", kind: "grab", by: "lucy", name: "Lucy", title: "Light fingers", pitch: "Five suits at the kerb. Pass close, under thirty.", start: [-1.85, -298, 0], nodes: [[9.8, -372], [-10, -250], [60, -187.2], [128.4, -262], [180, -318.2]], reach: 6.5, slow: 30 / 3.6, lost: "They went home", limit: 110, medals: [70, 86] },
+  { id: "d", stop: "crossing", kind: "grab", by: "d", name: "D", title: "On every screen", pitch: "Six screens, once round the block. Take them.", start: [96, -0.85, -Math.PI / 2], nodes: [[52, 1], [0, -16], [0, -104], [48, -179], [120, -148], [120, -44]], screens: true, lost: "Signal lost", limit: 80, medals: [31, 42] },
+  { id: "talia", stop: "turf", kind: "run", by: "talia", name: "Talia Yang", title: "Do not blink", pitch: "Arasaka's eyes. Shift as you pass, or they see you.", to: "court", start: [-81.85, -44, 0], limit: 65, lives: 3, blink: true, lost: "Seen", medals: [29, 36] },
+  { id: "delivery", stop: "afterlife", kind: "run", by: null, name: "Afterlife", title: "Do not shake it", pitch: "To Megabuilding H4. It goes off if you hit things.", to: "h4", start: [440, -250, 0], limit: 110, lives: 4, medals: [52, 66] },
+  { id: "faraday", stop: "faraday", kind: "chase", by: "faraday", name: "Faraday", title: "Lose them", pitch: "Two riders want what is in your boot.", start: [100, -181, Math.PI / 2], limit: 120, lives: 6, waves: 3, medals: [60, 90] },
   { id: "smasher", stop: "court", kind: "rockets", by: "smasher", name: "Adam Smasher", title: "Get out alive", pitch: "He has rockets. Watch the road and steer off the red rings.", start: [-1.85, -470, 0], away: 330, limit: 60, lives: 3, medals: [19, 27] },
 ];
 export const gigOf = (id) => GIGS.find((g) => g.id === id) ?? null;
@@ -42,6 +44,9 @@ export const WIDE = 11; // metres from a gate's middle that is through it
 const CHAIN = 2.6; // seconds a chain is kept alive with nothing new
 export const MOST = 8; // times over, the most a chain is worth
 const SAID = 1.4; // seconds "Too gentle" is up
+const LAST = 10; // seconds of the clock that are heard
+const HURRY = 0.35; // seconds over Lucy's eighty before she says so, and
+const COUNTS = 1.5; // before it is a knock like another
 const FUSE = 1.5; // seconds from a rocket's mark to its landing
 const BLAST = 2.8; // metres
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -56,17 +61,22 @@ export function medalOf(gig, value) {
   return better(value, gig.medals[0]) ? "gold" : better(value, gig.medals[1]) ? "silver" : "bronze";
 }
 
-/** Where the gates of a run stand: along its way, the last at its end. */
-export function gatesOf(way) {
-  const n = Math.max(2, Math.round((way.pts.length - 1) / GATE));
-  return Array.from({ length: n }, (_, i) => way.pts[Math.round(((i + 1) * (way.pts.length - 1)) / n)]);
+/** Where a gig is begun, for the way of it. */
+export const startOf = ({ start: [x, z, heading] }) => ({ x, z, heading });
+
+/** Where the gates of a run stand: along its way, the last at its end. `first`
+ *  is how far on one stands before the rest are shared out, if one does. */
+export function gatesOf(way, first = 0) {
+  const long = way.pts.length - 1 - first;
+  const n = Math.max(2, Math.round(long / GATE));
+  return Array.from({ length: n + (first ? 1 : 0) }, (_, i) => way.pts[first + Math.round(((first ? i : i + 1) * long) / n)]);
 }
 
 /** One gig, from the count in to its end. `way` is a run's (guide.js);
  *  `from` where rockets come from; `random` for where they land. */
 export function createJob(gig, { way = null, from = null, random = Math.random } = {}) {
-  const gates = gig.kind === "run" || gig.kind === "cruise" ? gatesOf(way) : [];
-  const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, nodes: (gig.nodes ?? []).map(([x, z]) => ({ x, z, done: false })), smashed: 0, soft: 0, lifts: 0, hasty: 0, near: false, wave: 0, back: 0, rockets: [], result: null };
+  const gates = gig.kind === "run" || gig.kind === "cruise" ? gatesOf(way, gig.first) : [];
+  const s = { gig, state: "count", clock: COUNT, time: 0, left: gig.limit, gates, gate: 0, points: 0, chain: 1, alive: 0, sliding: 0, lives: gig.lives ?? 0, nodes: (gig.nodes ?? []).map(([x, z]) => ({ x, z, done: false })), smashed: 0, soft: 0, lifts: 0, hasty: 0, over: false, told: 0, near: false, wave: 0, back: 0, rockets: [], result: null };
   let next = 1.1;
   let hush = 0; // seconds until a touch that was too soft is spoken of
   let gain = 0; // m/s2 the car is gaining
@@ -111,7 +121,9 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
       }
       s.time += dt;
       s.left = gig.limit - s.time;
+      s.soft = Math.max(0, s.soft - dt);
       const pace = Math.hypot(vx, vz);
+      if (s.left < LAST && s.left > 0 && Math.ceil(s.left) !== Math.ceil(s.left + dt)) out.push("last");
       if (gig.kind === "cruise") {
         const g = gates[s.gate];
         if (Math.hypot(g.x - x, g.z - z) < WIDE) {
@@ -119,9 +131,14 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
           out.push("gate");
           if (s.gate === gates.length) return [...out, ...end(true, "home")];
         }
-        // Hurried for a second and a half on end, it is a knock like another.
-        s.hasty = pace > gig.cap ? s.hasty + dt : 0;
-        if (hit || s.hasty > 1.5) {
+        s.over = pace > gig.cap;
+        s.hasty = s.over ? s.hasty + dt : 0;
+        s.told = Math.max(0, s.told - dt);
+        if (s.hasty > HURRY && !s.told) {
+          s.told = 2.2;
+          out.push("hasty");
+        }
+        if (hit || s.hasty > COUNTS) {
           s.hasty = 0;
           s.lives--;
           out.push("struck");
@@ -151,7 +168,7 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
         if (missed) {
           s.gate++;
           s.lives--;
-          out.push("struck");
+          out.push("seen");
           if (s.lives <= 0) return [...out, ...end(false, gig.lost)];
           if (s.gate === gates.length) return [...out, ...end(true, "made it")];
         }
@@ -162,8 +179,17 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
         }
         if (s.left <= 0) return end(false, "Too slow");
       } else if (gig.kind === "grab") {
+        s.over = false;
         for (const n of s.nodes) {
-          if (n.done || Math.hypot(n.x - x, n.z - z) >= WIDE) continue;
+          const far = Math.hypot(n.x - x, n.z - z);
+          if (gig.slow && !n.done && far < 25 && pace > gig.slow) s.over = true;
+          if (n.done || far >= (gig.reach ?? WIDE)) continue;
+          // (At speed there is no pocket to be had: he only feels it.)
+          if (pace > (gig.slow ?? Infinity)) {
+            if (!s.soft) out.push("felt");
+            s.soft = SAID;
+            continue;
+          }
           n.done = true;
           s.gate++;
           out.push("gate");
@@ -174,7 +200,6 @@ export function createJob(gig, { way = null, from = null, random = Math.random }
         // One that was only touched does not count, and it is said so: not
         // straight after one that did, and not at every touch.
         hush -= dt;
-        s.soft = Math.max(0, s.soft - dt);
         if (soft && !wrecked && hush <= 0) {
           s.soft = SAID;
           hush = 4;

@@ -12,12 +12,14 @@ import Moon from "./Moon";
 import { worth } from "./gig-words";
 
 const clock = (t) => `${Math.floor(t)}.${Math.floor((t % 1) * 10)}`;
+const SAYS = 3; // seconds into a gig its pitch is still up
 const money = (n) => `€$ ${n.toLocaleString("en-US")}`;
 
 /** What is counted beside the clock. */
 function going(gig, job) {
+  if (job.told > 0) return GIG.hasty;
   if (gig.kind === "run" || gig.kind === "cruise") return `${gig.blink ? GIG.eye : GIG.gate} ${Math.min(job.gate + 1, job.gates)} / ${job.gates}`;
-  if (gig.kind === "grab") return `${gig.screens ? GIG.screens : GIG.tap} ${job.gate} / ${job.gates}`;
+  if (gig.kind === "grab") return job.soft > 0 ? GIG.felt : `${gig.screens ? GIG.screens : gig.reach ? GIG.chips : GIG.tap} ${job.gate} / ${job.gates}`;
   if (gig.kind === "lift") return `${GIG.up} ${job.smashed} / ${gig.need}`;
   if (gig.kind === "smash") return job.soft > 0 ? GIG.soft : `${GIG.cars} ${job.smashed} / ${gig.need}`;
   if (gig.kind === "noise") return `${job.points.toLocaleString("en-US")}`;
@@ -38,6 +40,7 @@ export default function Gig({ engineRef }) {
   const times = useRef(null);
   const lives = useRef(null);
   const count = useRef(null);
+  const pitch = useRef(null);
   const at = state.gig?.state ?? null;
   const gig = state.gig?.id === "shop" ? COUNTER : state.gig?.id === "fight" ? fought(state.gig.result) : gigOf(state.gig?.id);
 
@@ -59,8 +62,10 @@ export default function Gig({ engineRef }) {
       }
       if (how.current) {
         how.current.textContent = going(gig, job);
-        how.current.classList.toggle("is-soft", job.soft > 0);
+        how.current.classList.toggle("is-soft", job.soft > 0 || job.told > 0);
       }
+      // (What it is stays up until they are well under way.)
+      if (pitch.current) pitch.current.hidden = gig.limit - job.left > SAYS;
       if (times.current) {
         times.current.textContent = `×${job.chain}`;
         times.current.style.setProperty("--alive", Math.max(0, Math.min(1, job.alive / 2.6)));
@@ -72,8 +77,34 @@ export default function Gig({ engineRef }) {
     return () => cancelAnimationFrame(raf);
   }, [gig, at]);
 
+  if (at === "wait") {
+    return (
+      <div className="bd-offer" role="status">
+        <Face id={gig.by} stop={gig.stop} size={64} />
+        <span className="bd-offer-body">
+          <span className="bd-offer-who">{gig.name}</span>
+          <span className="bd-offer-title">{gig.title}</span>
+          <span className="bd-offer-pitch">{GIG.loading}</span>
+        </span>
+        <span className="bd-offer-keys">
+          <span>
+            <kbd>{state.pad ? "←" : "X"}</kbd> {GIG.later}
+          </span>
+        </span>
+      </div>
+    );
+  }
   if (!gig || state.roof) return null;
   const again = () => engineRef.current?.roam?.gigs?.take();
+  // (Gone by at speed, or somebody is talking: whose it is, out of the way.)
+  if (at === "offer" && (state.gig.fast || state.said)) {
+    return (
+      <div className="bd-offer is-small" key={gig.id} aria-hidden="true">
+        <Face id={gig.by} stop={gig.stop} size={44} />
+        <kbd>{state.pad ? "X" : "E"}</kbd>
+      </div>
+    );
+  }
   if (at === "offer") {
     const done = state.best[gig.id];
     return (
@@ -133,6 +164,9 @@ export default function Gig({ engineRef }) {
           <span ref={count}>{3}</span>
         </p>
       )}
+      <p className={`bd-pitch is-${at} is-${gig.kind}`} ref={pitch}>
+        {gig.pitch}
+      </p>
       <div className={`bd-job is-${gig.kind}`} role="timer" aria-label={gig.title}>
         <Face id={gig.by} stop={gig.stop} size={50} />
         <span className="bd-job-clock">

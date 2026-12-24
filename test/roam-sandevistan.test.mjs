@@ -208,7 +208,7 @@ test("the spine has nine bars and the pad's left shoulder holds it, at the wheel
   assert.equal(readPad(pad, true).implant, false);
 });
 
-test("the camera goes out to the side and comes back, and not with reduced motion", () => {
+test("the camera goes out to the side, looks back and then on ahead, and comes back; not with reduced motion", () => {
   const nav = { sight: () => 1, ground: () => 0, floor: () => 0 };
   const side = (reduced) => {
     const chase = createChase(nav, { reduced });
@@ -226,13 +226,17 @@ test("the camera goes out to the side and comes back, and not with reduced motio
     go(1);
     const before = go(1);
     chase.aside(true, car);
-    const on = go(2);
+    let on = go(0.5);
+    const back = pose.target.z - car.z;
+    on = Math.max(on, go(1.5));
+    const ahead = pose.target.z - car.z;
     chase.aside(false, car);
     go(2.5);
-    return { before, on, after: go(0.5) };
+    return { before, on, back, ahead, after: go(0.5) };
   };
-  const { before, on, after } = side(false);
+  const { before, on, back, ahead, after } = side(false);
+  assert.ok(back < 0 && ahead > 5, `${back} ${ahead}`);
   assert.ok(before < 1 && after < 1, `${before} ${after}`);
-  assert.ok(on > 14 && on < 26, `${on}`);
+  assert.ok(on > 10 && on < 20, `${on}`);
   assert.ok(side(true).on < 1);
 });

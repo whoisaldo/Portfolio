@@ -131,6 +131,7 @@
   letter-spacing: -0.02em;
   color: #fff;
 }
+.bd-root .bd-roam-speed.is-over { color: #ff3148; }
 /* Over the gear, in the corner the figures leave. */
 .bd-roam-unit {
   position: absolute;

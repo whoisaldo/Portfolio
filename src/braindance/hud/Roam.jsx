@@ -105,6 +105,8 @@ export default function Roam({ engineRef, drive = false }) {
         shown = kmh;
         speedRef.current.textContent = String(kmh).padStart(3, "0");
       }
+      // (Over what whoever's job it is will stand for.)
+      speedRef.current.classList.toggle("is-over", bd.job.over);
       const roam = engineRef.current?.roam;
       const car = roam?.car;
       if (!car) return;
