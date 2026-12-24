@@ -19,7 +19,7 @@ const FOUGHT = 5; // and that of a fight on foot
 const CARD = [36 / 3.6, 44 / 3.6]; // m/s under which an offer is its whole card, and over which only a face
 const ASKS = 0.25; // seconds between two tries at a start that is not there yet
 
-export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () => false, home = () => {}, smoke = null, crunch = null, kick = () => {}, audio, reduced = false, cars = () => [], place }) {
+export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () => false, home = () => {}, smoke = null, crunch = null, kick = () => {}, audio, reduced = false, cars = () => [], place, won = () => {} }) {
   const marks = createGigMarks(parts.scene, parts.shared);
   void warm(parts, marks.mesh);
   const chimes = createChimes(audio);
@@ -275,6 +275,8 @@ export function createGigs({ parts, leads, bikers, vehicle, stance, fast = () =>
         } else if (what === "over") {
           const { result } = s;
           chimes.play(result.won ? "won" : "failed");
+          // (Not Lucy's: that one ends quietly.)
+          if (result.won && s.gig.kind !== "cruise") won();
           if (result.pay) chimes.play("coin", 0.75);
           // Every screen there is, and the amber rain.
           if (s.gig.screens && result.won) {

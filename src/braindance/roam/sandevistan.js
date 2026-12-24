@@ -231,6 +231,7 @@ export function createSandevistan({ reduced = false } = {}) {
   const where = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
   let step = 0;
   let hands = 0; // how far a fight's is over the frame
+  let won = 0; // and a job's win, round the S4
 
   // The S4's solid parts and its glass, whichever of its bodies is drawn.
   const parts = () => {
@@ -268,7 +269,7 @@ export function createSandevistan({ reduced = false } = {}) {
 
   // As the chain runs: the city has placed its camera by now.
   effect.before = (renderer) => {
-    const { k } = charge;
+    const k = Math.max(charge.k, won);
     const live = Boolean(camera && car && effect.size && effect.depth) && (k > 0 || fan?.trail.count > 0);
     u("uOn").value = live || hands > 0 ? 1 : 0;
     u("uDrawn").value = live ? 1 : 0;
@@ -297,7 +298,7 @@ export function createSandevistan({ reduced = false } = {}) {
     eye.setFromMatrixPosition(camera.matrixWorld);
     look.set(0, 0, -1).transformDirection(camera.matrixWorld).add(eye);
     fan?.draw(eye);
-    shards?.draw(step, smooth(clamp(k * 1.6 - 0.6, 0, 1)), eye, look, where.p.distanceTo(eye));
+    shards?.draw(step, smooth(clamp(charge.k * 1.6 - 0.6, 0, 1)), eye, look, where.p.distanceTo(eye));
     draw(renderer);
   };
 
@@ -361,9 +362,18 @@ export function createSandevistan({ reduced = false } = {}) {
       hands = k;
       paint(k ? name : "slow", light);
     },
+    /** A job won (held.js): how far the city has gone to its colours, with
+     *  the S4 in its own. */
+    hold(k, light) {
+      if (!k && !won) return;
+      if (!won && car) cut();
+      won = k;
+      this.tint(k, "won", light);
+    },
     /** The car has been set down somewhere else, or put away. */
     clear() {
       charge.clear();
+      won = 0;
       this.tint(0);
       fan?.trail.clear();
       if (rain) rain.value = 1;

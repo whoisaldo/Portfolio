@@ -41,6 +41,8 @@
 .bd-dark { position: absolute; inset: 0; background: #04050f; }
 .bd-hud:has(.bd-bars) :is(.bd-roam, .bd-header, .bd-minimap, .bd-radio, .bd-help-btn, .bd-rearview, .bd-pot, .bd-take, .bd-offer) { visibility: hidden; }
 .bd-hud:has(.bd-dark) .bd-said { bottom: 42vh; }
+/* A job won is held (roam/held.js): the word, over the car, and nothing else yet. */
+.bd-hud:has(.is-held) :is(.bd-tag, .bd-street, .bd-said, .bd-result > :not(.bd-result-word)) { visibility: hidden; }
 
 /* ---- the card, with something to do on it -------------------------------------- */
 .bd-lead-name.is-task { font-size: 1.2rem; }

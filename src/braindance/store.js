@@ -51,6 +51,8 @@ export const bd = {
   hud: true,
   // A crash is being seen from over the road (roam/overhead.js).
   above: false,
+  // A job won is held a moment, from ahead of the car (roam/held.js).
+  held: false,
   journal: false,
   help: false,
   muted: false,
@@ -213,6 +215,7 @@ export function resetBd() {
     toasts: [],
     hud: true,
   above: false,
+    held: false,
     journal: false,
     help: false,
     ended: false,
