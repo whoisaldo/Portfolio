@@ -176,7 +176,12 @@ export default function Roam({ engineRef, drive = false }) {
               <Keys keys={["A"]} what="Handbrake" />
               <Keys keys={["LB"]} what={ROAM.implant} />
             </>
-          ) : <Keys keys={["LS"]} what="Walk" />
+          ) : (
+            <>
+              <Keys keys={["LS"]} what="Walk" />
+              <Keys keys={["LB"]} what="Run" />
+            </>
+          )
         ) : (
           <>
             <Keys keys={["W", "A", "S", "D"]} what={driving ? "Drive" : "Walk"} />
@@ -185,7 +190,7 @@ export default function Roam({ engineRef, drive = false }) {
             {driving && state.capri && <Keys keys={["V"]} what={ROAM.capri} />}
           </>
         )}
-        {state.room?.light && !state.pad && <Keys keys={["Space"]} what={ROAM.jump} />}
+        {state.room?.light && <Keys keys={[state.pad ? "A" : "Space"]} what={ROAM.jump} />}
         {state.room && <Keys keys={[state.pad ? "X" : "E"]} what={ROAM.hold} />}
         {state.prompt && !state.room && <Keys keys={[state.pad ? "B" : "F"]} what={{ in: ROAM.getIn, far: ROAM.getInFar, stop: ROAM.stopping, none: ROAM.noRoom }[state.prompt] ?? ROAM.getOut} />}
         {driving && <Keys keys={[state.pad ? "↑" : "C"]} what={ROAM.camera} />}
@@ -204,7 +209,7 @@ export default function Roam({ engineRef, drive = false }) {
             else engineRef.current?.setRoam(false);
           }}
         >
-          <kbd>{drive ? (state.pad ? "Menu" : "Esc") : "G"}</kbd>
+          <kbd>{drive ? (state.pad ? "≡" : "Esc") : "G"}</kbd>
           <span>{drive ? ROAM.menu : ROAM.leave}</span>
         </button>
       </div>
