@@ -72,6 +72,7 @@ import { createCrunch } from "./crunch.js";
 import { REST, larger, mergeInput } from "./analog.js";
 import { createZip } from "./zip.js";
 import { createStatic } from "./static.js";
+import { createPlaceSounds } from "./place-sounds.js";
 import { createChaseBikers } from "./chase-bikers.js";
 import { ROAM, nextLight } from "./words.js";
 import { warm } from "./warm.js";
@@ -231,6 +232,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   const zip = createZip(audio);
   const slam = createSlam(audio);
   const tearing = createStatic(audio);
+  const places = createPlaceSounds(audio);
   // The two who come after it.
   const bikers = createChaseBikers({ parts, nav, graph, yielding, audio, reduced });
   const passes = createPasses({ picture, crunch, reduced });
@@ -1071,6 +1073,11 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       });
       if (capri.here !== bd.capri) set({ capri: capri.here });
       tearing.frame(capri.mind, roof.on || overhead.on || spec.garage.active);
+      {
+        const [dx, dz] = [pose.target.x - pose.position.x, pose.target.z - pose.position.z];
+        const far = Math.hypot(dx, dz) || 1;
+        places.frame(still ? 0 : dt, [pose.position.x, pose.position.z], [dx / far, dz / far], Boolean(rooms.now) || bd.dark || spec.garage.active);
+      }
       picture.frame(step, {
         speed: afoot || roof.on || reduced || overhead.on || sandevistan.charge.k > 0 ? 0 : pace,
         to: ahead3,
@@ -1344,6 +1351,7 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
       says.dispose();
       leads.dispose();
       tearing.dispose();
+      places.dispose();
       ride.dispose();
       picture.clear();
       bikers.dispose();
