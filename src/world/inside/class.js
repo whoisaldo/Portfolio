@@ -108,6 +108,10 @@ const GLSL = (at) => /* glsl */ `
     float face_ = dot(n, normalize(vec3(0.0, 4.6, -11.0) - o_));
     dim = mix(dim, ${ink("#0b2a33")}, in_(t_ - 9.5) * step(0.05, face_));
     dim = mix(dim, ${ink("#16525f")}, in_(t_ - 6.2) * step(0.05, face_));
+    // (Behind the class: the line of light round it, and the floor it lies on.)
+    float up_ = o_.y + 0.9 * (noise(p * 0.9) - 0.5) - 0.16 * abs(o_.x);
+    dim = mix(dim, ${ink("#0b2a33")}, in_(up_ - 4.6) * step(5.5, o_.z) * step(0.3, -n.z));
+    dim = mix(dim, ${ink("#16525f")}, in_(up_ - 1.5) * step(5.5, o_.z) * step(0.3, -n.z));
     dim = mix(dim, ${ink("#1f7f80")}, in_(abs(o_.y - ${f(GLASS.high + 0.35)}) - 0.35) * step(9.0, abs(o_.x)) * step(o_.z, ${f(GLASS.z1)}) * 0.7);
     dim = mix(dim, dim * 0.45, max(seam(p.x, 1.3, 0.008), seam(p.y, 1.3, 0.008)) * (k == ${K.RIB} ? 0.0 : 1.0));
     on = 0.0;

@@ -105,6 +105,13 @@ export function* classRoom(at) {
   sign("mark", 0, 6.4, 2.6);
   sign("arasaka", 0, 4.62, 4.4);
   sign("academy", 0, 3.96, 3.0);
+  // Either side of them, what the far wall has: panels to the roof, a line of light
+  // up each.
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const [a, b] = [2.75 + i * 2.08, 4.6 + i * 2.08];
+    m.block([Math.min(s * a, s * b), 0, Z1 - 0.32], [Math.max(s * a, s * b), H, Z1], K.RIB, { sides: "xXz" });
+    m.block([s * (a - 0.13) - 0.04, 0.4, Z1 - 0.06], [s * (a - 0.13) + 0.04, H - 1, Z1 - 0.02], K.LIGHT, { lined: false, sides: "z" });
+  }
   // By the doors: where one logs in.
   for (const s of [-1, 1]) {
     m.block([s * 4.1 - 0.25, 0, 5.2], [s * 4.1 + 0.25, 1.05, 5.6], K.RIB);

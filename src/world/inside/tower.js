@@ -69,6 +69,12 @@ const GLSL = (at) => /* glsl */ `
     lit = mix(lit, view_(r, 0.0) * 0.62, (a1 + a2) * (1.0 - clamp(bars, 0.0, 1.0)) * 0.86);
     float moon2 = moonlit * step(0.0, 0.94 - 0.35 * (1.0 - near_) * 2.0 * g);
     lit = mix(lit, lit * 0.55 + ${ink("#3f9aa0")} * mix(0.75, 1.0, step(0.5, g)), moon2 * (0.35 + 0.65 * near_));
+    // Arasaka's ring and its three bars, let into the stone in red (arasaka.js).
+    vec2 q_ = p - vec2(0.0, 3.4);
+    float seal = min(abs(length(q_) - 3.9) - 0.31, max(abs(q_.x) - 0.36, abs(q_.y) - 2.43));
+    seal = min(seal, max(abs(abs(q_.x) - 1.62) - 0.36, abs(q_.y) - 1.44));
+    lit = mix(lit, mix(${ink("#3a0a12")}, ${ink("#b8283a")}, moon2) + lit * 0.25, in_(seal) * 0.9);
+    lit = mix(lit, ${ink("#ff8a7a")}, in_(abs(seal + 0.02) - 0.014) * moon2 * 0.8);
     float se = max(seam(p.x, 2.6, 0.018), seam(p.y, 2.6, 0.018));
     lit = mix(lit, ${ink("#020508")}, se);
     lit = mix(lit, ${ink("#7a2018")}, in_(0.7 - red_) * 0.55);
