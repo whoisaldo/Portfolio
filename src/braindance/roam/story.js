@@ -27,6 +27,8 @@ const BUILT = CHAPTERS[1].steps.findIndex((s) => s.do === "boost");
 const KNOWN = CHAPTERS[1].steps.findIndex((s) => s.do === "enter" && s.room === "lucy");
 // (And in the last, the one from which she is beside him again.)
 const SAFE = CHAPTERS[9].steps.findIndex((s) => s.do === "go" && s.to === "court");
+// (The two of them against the Moon, clear of what they say.)
+const OVER = { to: [CUTS[0].to[0], CUTS[0].to[1] - 0.97, CUTS[0].to[2]], fov: 46 };
 const NAMES = { ...VOICES, ...Object.fromEntries(CAST.map((c) => [c.id, c.name])), smasher: "Adam Smasher" };
 export const nameOf = (who) => NAMES[who] ?? who;
 
@@ -38,7 +40,7 @@ export function setups(stop, lines, room = null, use = null, given = null) {
   const shots = room
     ? PLANS[room].shots.map((s) => ({ ...s, at: inRoom(room, s.at), to: inRoom(room, s.to) }))
     : stop === "roof"
-    ? CUTS.slice(0, 3).map((c, i) => ({ ...c, who: [null, "pair", "along"][i] }))
+    ? CUTS.slice(0, 3).map((c, i) => ({ ...c, who: [null, "pair", "along"][i], ...(i === 0 && OVER) }))
     : stopOf(stop).shots;
   // (Some of it is seen its own way: driving, or sat at the edge of the Moon.)
   const here = (p) => (room ? inRoom(room, p) : p);

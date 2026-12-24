@@ -24,11 +24,11 @@ export const STOPS = [
     at: [cx, cz], high: 3.1, drop: [1.85, -152], reach: [27, 11],
     cast: [["maine", "Maine", "Runs the crew"], ["dorio", "Dorio", "His right hand"], ["rebecca", "Rebecca", "Small, loud, armed"], ["kiwi", "Kiwi", "Netrunner"], ["pilar", "Pilar", "All hands"]],
     shots: [
-      { who: "maine", at: [-9.9, 1.75, -190.7], to: [-12.5, 1.5, -191.4], fov: 34, for: 1.5 },
+      { who: "maine", at: [-9.9, 1.75, -190.7], to: [-12.5, 1.6, -191.4], fov: 37, for: 1.5 },
       { who: "dorio", at: [-10.9, 1.85, -191.8], to: [-12.5, 1.75, -192.3], fov: 28, for: 1.3 },
       { who: "rebecca", at: [-10.9, 1.72, -189.5], to: [-12.4, 1.6, -190.1], fov: 30, for: 1.5 },
       { who: "kiwi", at: [-11.1, 1.62, -192.75], to: [-12.4, 1.56, -193.18], fov: 26, for: 1.3 },
-      { who: "pilar", at: [-9.9, 1.8, -193.2], to: [-12.5, 1.5, -194.1], fov: 36, for: 1.4 },
+      { who: "pilar", at: [-9.9, 1.8, -193.2], to: [-12.5, 1.6, -194.1], fov: 39, for: 1.4 },
       { who: null, at: [-7.4, 1.75, -189.9], to: [-12.5, 1.2, -192.2], fov: 42, for: 1.7 },
     ],
   },
