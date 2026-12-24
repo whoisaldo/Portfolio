@@ -5,7 +5,7 @@
 //
 // Sat facing +z on a seat 0.46 m high, the left hand at +x, in metres.
 import { crease, skull } from "../crew-model.js";
-import { ball, head, limb, spike, wrap } from "../heroes-model.js";
+import { ball, fingers, head, limb, spike, wrap } from "../heroes-model.js";
 import { ink } from "./kit.js";
 import { blinks } from "./figure.js";
 
@@ -13,13 +13,14 @@ const CHIN = [0, 1.075, -0.05];
 const ROUND = 19;
 
 function* model(m, K, P) {
-  const { still, torso, head: top, arms } = P;
+  const { still, leg, torso, head: top, arms } = P;
   for (const s of [1, -1]) {
     const x = s * 0.1;
-    limb(m, K.JEANS, still, [[x, 0.55, -0.12, 0.105, 0.098], [x + s * 0.02, 0.555, 0.14, 0.094], [x + s * 0.03, 0.545, 0.36, 0.078], [x + s * 0.03, 0.49, 0.43, 0.072], [x + s * 0.035, 0.3, 0.41, 0.064], [x + s * 0.035, 0.16, 0.39, 0.056]], 14, true, [crease(0.05, [0, 1, 0.2], 0.05), crease(0.6, [0, -1, -0.4], 0.045, 0.34)]);
-    limb(m, K.BOOT, still, [[x + s * 0.035, 0.24, 0.395, 0.064], [x + s * 0.035, 0.08, 0.385, 0.056]], 12);
-    limb(m, K.BOOT, still, [[x + s * 0.035, 0.065, 0.35, 0.05, 0.06], [x + s * 0.045, 0.06, 0.46, 0.053, 0.052], [x + s * 0.055, 0.045, 0.57, 0.042, 0.034]], 10, true);
-    limb(m, K.SOLE, still, [[x + s * 0.035, 0.014, 0.33, 0.052, 0.014], [x + s * 0.045, 0.014, 0.46, 0.057, 0.014], [x + s * 0.055, 0.014, 0.59, 0.045, 0.013]], 10, true);
+    const p = s > 0 ? leg : still; // (the one can be moved: wreck.js)
+    limb(m, K.JEANS, p, [[x, 0.55, -0.12, 0.105, 0.098], [x + s * 0.02, 0.555, 0.14, 0.094], [x + s * 0.03, 0.545, 0.36, 0.078], [x + s * 0.03, 0.49, 0.43, 0.072], [x + s * 0.035, 0.3, 0.41, 0.064], [x + s * 0.035, 0.16, 0.39, 0.056]], 14, true, [crease(0.05, [0, 1, 0.2], 0.05), crease(0.6, [0, -1, -0.4], 0.045, 0.34)]);
+    limb(m, K.BOOT, p, [[x + s * 0.035, 0.24, 0.395, 0.064], [x + s * 0.035, 0.08, 0.385, 0.056]], 12);
+    limb(m, K.BOOT, p, [[x + s * 0.035, 0.065, 0.35, 0.05, 0.06], [x + s * 0.045, 0.06, 0.46, 0.053, 0.052], [x + s * 0.055, 0.045, 0.57, 0.042, 0.034]], 10, true);
+    limb(m, K.SOLE, p, [[x + s * 0.035, 0.014, 0.33, 0.052, 0.014], [x + s * 0.045, 0.014, 0.46, 0.057, 0.014], [x + s * 0.055, 0.014, 0.59, 0.045, 0.013]], 10, true);
   }
   limb(m, K.JEANS, still, [[0, 0.47, -0.12, 0.17, 0.13], [0, 0.62, -0.12, 0.165, 0.12]], 20);
   yield;
@@ -40,7 +41,10 @@ function* model(m, K, P) {
     limb(m, K.YELLOW, arms, [[s * 0.2, 0.935, -0.12, 0.078], [s * 0.25, 0.84, -0.075, 0.078], [...e, 0.068]], 13, true, [crease(0.9, [s, -0.2, 0.6], 0.05, 0.34)]);
     limb(m, K.YELLOW, arms, [[...e, 0.068], [(e[0] + w[0]) / 2, (e[1] + w[1]) / 2, (e[2] + w[2]) / 2 + 0.02, 0.066], [...w, 0.055]], 13, true, [crease(0.08, [s, -0.2, -0.6], 0.05, 0.34)]);
     limb(m, K.BAND, arms, [[e[0] + (w[0] - e[0]) * 0.72, e[1] + (w[1] - e[1]) * 0.72, e[2] + (w[2] - e[2]) * 0.72 + 0.012, 0.066], [e[0] + (w[0] - e[0]) * 0.86, e[1] + (w[1] - e[1]) * 0.86, e[2] + (w[2] - e[2]) * 0.86 + 0.006, 0.063]], 13);
-    limb(m, K.SKIN, arms, [[...w, 0.034, 0.026], [w[0] - s * 0.06, w[1] + 0.004, w[2] + 0.012, 0.042, 0.022], [w[0] - s * 0.13, w[1] + 0.012, w[2] + 0.0, 0.032, 0.014]], 9, true);
+    // (The one hand is under the other arm; the other lies on that sleeve.)
+    if (s < 0) continue;
+    limb(m, K.SKIN, arms, [[...w, 0.034, 0.026], [w[0] - 0.05, w[1] + 0.004, w[2] + 0.024, 0.042, 0.022], [w[0] - 0.088, w[1] + 0.008, w[2] + 0.026, 0.04, 0.019]], 9, true);
+    fingers(m, K.SKIN, arms, 0.0112, [-1.5, -0.5, 0.5, 1.5].map((f) => [0, 0.4, 0.8, 1.1].map((t) => [w[0] - 0.085 - 0.056 * t, w[1] + 0.008 + f * 0.0195, w[2] + 0.034 - 0.012 * t - 0.022 * t * t])));
   }
   yield;
   // The head: hair parted at the left and across the brow, a long lock at
@@ -85,9 +89,9 @@ export const gloriaOf = (rim) => ({
     SKIN: ["#eba98a", "#7d4766"], FACE: ["#eba98a", "#7d4766"], HAIR: ["#d02a34", "#5c1030"], YELLOW: ["#f0d82e", "#8a5f3c"], BAND: ["#eef0dc", "#8c86a4"], LINING: ["#5fe6ff", "#2f9ad0"],
     TOP: ["#2c2638", "#120e1c"], JEANS: ["#5f7fd0", "#2c2f6c"], BOOT: ["#4a3a44", "#1e1622"], SOLE: ["#1c1822", "#0c0a12"],
   },
-  limbs: ["still", "torso", "head", "arms"],
-  from: { torso: "still", head: "torso", arms: "torso" },
-  joints: { torso: [0, 0.56, -0.12], head: [0, 1.06, -0.09], arms: [0, 0.94, -0.12] },
+  limbs: ["still", "leg", "torso", "head", "arms"],
+  from: { leg: "still", torso: "still", head: "torso", arms: "torso" },
+  joints: { leg: [0.1, 0.55, -0.12], torso: [0, 0.56, -0.12], head: [0, 1.06, -0.09], arms: [0, 0.94, -0.12] },
   chin: CHIN,
   mouth: [0.001, 0.041, 0.0155],
   key: [0.35, 0.55, 0.76],
@@ -113,6 +117,7 @@ export const gloriaOf = (rim) => ({
     const up = near * near * (3 - 2 * near);
     const mix = (a, b) => a + (b - a) * up;
     return {
+      leg: [0, 0, 0],
       torso: [mix(-0.14, -0.05) + 0.014 * w(5), 0.1 * look * up, mix(0.12, 0.03)],
       head: [mix(0.42, 0.02) + 0.01 * w(5, 0.2), mix(-0.25, look * 0.85), mix(0.34, 0.07)],
       arms: [0.012 * w(5, 0.1), 0, 0],

@@ -245,7 +245,7 @@ export function createWreck(scene, shared, { at, reduced = false }) {
   beam.material.fragmentShader = beam.material.fragmentShader.replace("cityFog(vHex.rgb, vWorld, 0.9)", "vHex.rgb");
   const off = housed(scene, [room, flames, smoke, beam]);
   const orange = { at: here([3, 1.6, -2]), hex: "#ff8a2a" };
-  const lies = { ...gloriaOf(orange), key: [0.8, 0.5, -0.1], edge: 0.42, sees: 0, pose: (clock) => ({ torso: [0.05, 0, 0.004 * Math.sin(clock * 0.8)], head: [0.36, -0.2, 0.3], arms: [0, 0, 0], shut: 1 }) };
+  const lies = { ...gloriaOf(orange), key: [0.8, 0.5, -0.1], edge: 0.42, sees: 0, pose: (clock) => ({ leg: [0.3, -0.46, 0], torso: [0.05, 0, 0.004 * Math.sin(clock * 0.8)], head: [0.36, -0.2, 0.3], arms: [0, 0, 0], shut: 1 }) };
   const people = [
     createFigure(scene, shared, lies, { at: here(GLORIA_LIES.at), faces: GLORIA_LIES.faces, roll: Math.PI / 2, reduced }),
     ...MEDICS.map((m, i) => createFigure(scene, { ...shared, uClockM: uClock }, medicOf({ at: here([-8, 6, -9]), hex: "#d4fff4" }, i), { at: here(m.at), faces: m.faces, reduced })),

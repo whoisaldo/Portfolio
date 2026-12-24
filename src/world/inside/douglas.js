@@ -6,7 +6,7 @@
 // At the origin, facing +z, the left hand at +x, in metres.
 import { arm, fist, legs, skull } from "../crew-model.js";
 import { TINTED } from "./figure.js";
-import { ball, box, head, limb, wrap } from "../heroes-model.js";
+import { ball, box, fingers, head, limb, wrap } from "../heroes-model.js";
 import { ink } from "./kit.js";
 
 const CHIN = [0, 1.63, 0.045];
@@ -21,9 +21,14 @@ function* model(m, K, P) {
   // The collar, high and shut but at the front.
   wrap(m, K.BLACK, torso, [0, 0.0], [[1.53, 0.086, 0.078], [1.62, 0.082, 0.078], [1.66, 0.092, 0.09]], 0.3, 0.012);
   for (const [s, p] of [[1, left], [-1, right]]) {
-    const [e, w] = [[s * 0.3, 1.24, -0.03], [s * 0.285, 1.0, 0.07]];
+    // (One arm down; the other hand up before him, weighing what he is told.)
+    const [e, w] = s > 0 ? [[0.3, 1.24, -0.03], [0.285, 1.0, 0.07]] : [[-0.325, 1.255, -0.045], [-0.2, 1.17, 0.2]];
     arm(m, p, K.SUIT, [[s * 0.21, 1.47, 0], e, w], [0.078, 0.064, 0.054]);
-    fist(m, p, K.WHITE, [w[0], w[1] - 0.05, w[2] + 0.02], 0.036, s);
+    if (s > 0) fist(m, p, K.WHITE, [w[0], w[1] - 0.05, w[2] + 0.02], 0.036, s);
+    else {
+      limb(m, K.WHITE, p, [[...w, 0.034, 0.028], [w[0] + 0.03, w[1] + 0.006, w[2] + 0.05, 0.044, 0.02], [w[0] + 0.042, w[1] + 0.008, w[2] + 0.082, 0.042, 0.017]], 9, true);
+      fingers(m, K.WHITE, p, 0.0115, [-1.5, -0.5, 0.5, 1.5].map((f) => [0, 0.4, 0.8, 1.1].map((t) => [w[0] + 0.044 + f * 0.021 + 0.012 * t, w[1] + 0.01 + 0.022 * t, w[2] + 0.085 + 0.058 * t])));
+    }
   }
   yield;
   limb(m, K.SKIN, torso, [[0, 1.5, 0.004, 0.054], [0, 1.68, 0.016, 0.052]], 14);
@@ -51,7 +56,7 @@ export const douglasOf = (rim, { key = [-0.45, 0.5, 0.74], tint = null } = {}) =
   key,
   edge: 0.2,
   rim,
-  sees: 0,
+  sees: 9,
   model,
   glsl: (K, P) => /* glsl */ `
     if (k == ${K.RED}) { glow = 1.0; col = mix(col, ${ink("#ffd0b8")}, in_(abs(vHead.y - 0.112) - 0.004)); }
@@ -73,8 +78,8 @@ export const douglasOf = (rim, { key = [-0.45, 0.5, 0.74], tint = null } = {}) =
     }
     ${TINTED}${tint ? `if (glow < 0.65) col = mix(col, vec3(dot(col, vec3(0.35, 0.5, 0.15))), 0.25) * vec3(${tint.map((c) => c.toFixed(3)).join(", ")});` : ""}
   `,
-  pose(clock, { turn = 0 }) {
+  pose(clock, { look = 0, turn = 0 }) {
     const w = (f, off = 0) => Math.sin(clock * f + off);
-    return { torso: [0.008 * w(1.1), 0, 0], head: [0.05 + 0.01 * w(0.8), turn + 0.04 * w(0.4), 0], right: [0.01 * w(0.9), 0, -0.02], left: [0.01 * w(0.9, 2), 0, 0.02], shut: 0 };
+    return { torso: [0.008 * w(1.1), 0, 0], head: [0.05 + 0.01 * w(0.8), turn + 0.5 * look + 0.04 * w(0.4), 0], right: [0.03 * w(0.9), 0, -0.02], left: [0.01 * w(0.9, 2), 0, 0.02], shut: 0 };
   },
 });
