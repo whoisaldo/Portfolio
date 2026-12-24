@@ -65,7 +65,7 @@ export const ROAM = {
 
 /** The story (story.js, hud/Story.jsx). */
 export const STORY = {
-  header: "Edgerunners", title: "The story", on: "Go on with it", leave: "Just drive about", over: "From the beginning", later: "Not yet", past: "Go on without it", call: "holo",
+  header: "Edgerunners", title: "The story", on: "Go on with it", leave: "Just drive about", over: "From the beginning", past: "Go on without it", call: "holo",
   end: "My Moon My Man", after: "She got there.", left: "left over", stay: "Stay in Night City",
   // What E does, by what a step asks for.
   does: { again: "Try again", out: "Get out of the car", shop: "Open the counter", ticket: "Buy one ticket to the Moon" },
@@ -102,9 +102,9 @@ export const nextLight = (name) => LIGHTS[(LIGHTS.indexOf(name) + 1) % LIGHTS.le
 export const MENU = {
   label: "Play Night City", paused: "Paused", loading: "Loading the city", failed: "This browser could not build the city",
   play: "Play the story", go: "Continue", resume: "Resume", again: "From the beginning",
-  chapters: "Chapters", chapter: "Chapter", start: "Play from here", carry: "Go on from where you are", later: "Not yet", laterLine: "Finish the one before it first.", over: "Done", now: "You are here",
+  chapters: "Chapters", chapter: "Chapter", start: "Play from here", carry: "Go on from where you are", over: "Done", now: "You are here",
   free: "Free drive", freeLine: "The whole city and nobody waiting. Pick a light.", lights: { night: "Rain, neon and a wet road", dusk: "The towers catch the last of it", day: "Everything it hides at night" },
-  gigs: "Gigs", gigsLine: "A minute each. Find somebody in the city and their gigs are here for good.", unmet: "Find them first", best: "Best",
+  gigs: "Gigs", gigsLine: "A minute each, and a time to beat. Whoever has one is in the city too.", best: "Best",
   settings: "Settings", controls: "Controls", map: "City map", back: "Back", page: "Back to the page", recording: "Back to the recording",
   hints: { move: "Choose", yes: "Select", back: "Back" },
 };

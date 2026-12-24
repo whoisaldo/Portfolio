@@ -5,7 +5,7 @@ import React, { useEffect } from "react";
 import { set, useBd } from "../store";
 import { SLASH } from "../../lib/hand";
 import { STORY } from "../roam/words";
-import { CHAPTERS, reachedOf } from "../roam/story-script";
+import { CHAPTERS } from "../roam/story-script";
 import Face from "./Face";
 import { MoonDisc } from "./Moon";
 
@@ -19,7 +19,6 @@ export function Chapters({ engineRef }) {
     set({ atlas: false });
     roam?.begin({ chapter: n });
   };
-  const reached = reachedOf(story);
   return (
     <section className="bd-story-list" aria-label={STORY.title}>
       <header>
@@ -42,9 +41,9 @@ export function Chapters({ engineRef }) {
           const now = story.on && story.chapter === i;
           return (
             <li key={c.id} className={`${done ? "is-done" : ""} ${now ? "is-now" : ""}`}>
-              <button type="button" disabled={i > reached} title={i > reached ? STORY.later : c.line} onClick={() => play(i)}>
+              <button type="button" title={c.line} onClick={() => play(i)}>
                 <b>{two(i + 1)}</b>
-                <span>{i > reached ? "…" : c.title}</span>
+                <span>{c.title}</span>
               </button>
             </li>
           );

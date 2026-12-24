@@ -70,13 +70,10 @@
 .pm-chapters li span { font: 700 1.0625rem/1.15 "Chakra Petch", sans-serif; }
 .pm-chapters li i { font: 600 0.8125rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; font-style: normal; color: var(--bd-volt); }
 .pm-chapters li .is-done b { color: #7dff2e; }
-.pm-chapters li button.is-later { color: #8f96b8; background: #12162f; }
-.pm-chapters li button.is-later b { color: #666d92; }
 .pm-chapters li button[aria-current="true"] { color: var(--ink); background: #fff; }
 .pm-chapters li button[aria-current="true"] :is(b, i) { color: var(--ink); }
 .pm-plate { grid-area: plate; position: relative; align-self: start; }
-.pm-plate img, .pm-plate-shut { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; box-shadow: 0 0 0 4px var(--ink); }
-.pm-plate-shut { display: grid; place-items: center; font: italic 700 11rem/1 "Chakra Petch", sans-serif; color: transparent; -webkit-text-stroke: 3px #39427a; background: #0c1027; }
+.pm-plate img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; box-shadow: 0 0 0 4px var(--ink); }
 .pm-plate-name { position: relative; width: fit-content; margin: -2.1rem 0 0 1.2rem !important; font: italic 700 2.7rem/1 "Chakra Petch", sans-serif; text-transform: uppercase; white-space: nowrap; }
 .pm-plate-name .pm-slash { fill: #e0162f; opacity: 1; }
 .pm-plate-name > span { position: relative; -webkit-text-stroke: 0.14em var(--ink); paint-order: stroke fill; }
@@ -99,9 +96,6 @@
 .pm-gigs b { align-self: end; font: 700 1.125rem/1.15 "Chakra Petch", sans-serif; }
 .pm-gigs span:not(.bd-face) { grid-column: 2; align-self: start; font-size: 0.9375rem; line-height: 1.25; color: #dde0ec; }
 .pm-gigs em { grid-area: 1 / 3 / 3 / 4; font: 700 0.9375rem/1.5 "JetBrains Mono Variable", ui-monospace, monospace; white-space: nowrap; }
-.pm-gigs button:disabled { background: #12162f; }
-.pm-gigs button:disabled :is(b, span) { color: #8f96b8; }
-.pm-gigs button:disabled .bd-face { filter: grayscale(1) brightness(0.5); }
 .pm-gigs button:focus { color: var(--ink); background: #fff; }
 .pm-gigs button:focus span:not(.bd-face) { color: var(--ink); }
 

@@ -1,11 +1,12 @@
-// The play menu: what is next to what, which chapters are open and by what
-// light, how the player likes it, and the controller's own buttons.
+// The play menu: what is next to what, a chapter's picture and by what light it
+// begins, how the player likes it, and the controller's own buttons.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { nextOf } from "../src/braindance/hud/menu-move.js";
 import { MOUSE, tidy } from "../src/braindance/settings.js";
 import { createPad } from "../src/braindance/gamepad.js";
-import { CHAPTERS, lightAt, reachedOf } from "../src/braindance/roam/story-script.js";
+import { CHAPTERS, lightAt } from "../src/braindance/roam/story-script.js";
 import { ROAM_CONTROLS, CONTROLS_OF } from "../src/braindance/roam/words.js";
 
 // A list down the left, and what it opened on the right: two columns of two.
@@ -32,11 +33,8 @@ test("settings: only what there is, each of its own kind", () => {
   assert.deepEqual(tidy({ picture: "fast", lines: "wait", music: false }), { ...plain, picture: "fast", lines: "wait", music: false });
 });
 
-test("a chapter is open once the one before it is done, and stays open", () => {
-  assert.equal(reachedOf({ chapter: 0, done: [] }), 0);
-  assert.equal(reachedOf({ chapter: 3, done: [] }), 3);
-  assert.equal(reachedOf({ chapter: 0, done: CHAPTERS.slice(0, 5).map((c) => c.id) }), 5, "back in the first, the rest are still there");
-  assert.equal(reachedOf({ chapter: 9, done: CHAPTERS.map((c) => c.id) }), CHAPTERS.length - 1);
+test("every chapter and every light has its picture", () => {
+  for (const name of [...CHAPTERS.map((c) => c.id), "night", "dusk", "day"]) assert.ok(existsSync(new URL(`../src/assets/play/${name}.webp`, import.meta.url)), name);
 });
 
 test("a chapter begins by the light the story has there", () => {

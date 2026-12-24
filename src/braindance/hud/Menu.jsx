@@ -14,7 +14,7 @@ import { getVolume, setSoundEnabled, setVolume, soundEnabled } from "../../lib/a
 import { attachUiSfx, hoverBlip } from "../../lib/ui-sfx";
 import { useFocusTrap } from "../../hooks";
 import { SLASH } from "../../lib/hand";
-import { CHAPTERS, reachedOf } from "../roam/story-script";
+import { CHAPTERS } from "../roam/story-script";
 import { GIGS } from "../roam/jobs";
 import { CONTROLS_OF, MENU, PAD_CONTROLS, ROAM_CONTROLS, SETTINGS } from "../roam/words";
 import NightPoster from "../../components/intro/NightPoster";
@@ -44,11 +44,9 @@ const point = (event) => {
 };
 
 function Chapters({ story, onBegin, onGoOn, going }) {
-  const reached = reachedOf(story);
   const [at, setAt] = useState(story.chapter);
   const play = useRef(null);
   const c = CHAPTERS[at];
-  const locked = at > reached;
   return (
     <div className="pm-chapters">
       <ol>
@@ -57,28 +55,28 @@ function Chapters({ story, onBegin, onGoOn, going }) {
             <button
               type="button"
               data-first={i === story.chapter ? "" : undefined}
-              className={`${story.done.includes(ch.id) ? "is-done" : ""} ${i > reached ? "is-later" : ""}`}
+              className={story.done.includes(ch.id) ? "is-done" : ""}
               aria-current={i === at}
               onFocus={() => setAt(i)}
               onClick={() => {
                 setAt(i);
-                if (i <= reached) play.current?.focus();
+                play.current?.focus();
               }}
             >
               <b>{two(i + 1)}</b>
-              <span>{i > reached ? MENU.later : ch.title}</span>
+              <span>{ch.title}</span>
               {i === story.chapter && <i>{MENU.now}</i>}
             </button>
           </li>
         ))}
       </ol>
       <div className="pm-plate" key={at}>
-        {locked || !picture(c.id) ? <span className="pm-plate-shut">{two(at + 1)}</span> : <img src={picture(c.id)} alt="" width="960" height="540" />}
+        <img src={picture(c.id)} alt="" width="960" height="540" />
         <p className="pm-plate-name">
           <Slash />
-          <span>{locked ? MENU.later : c.title}</span>
+          <span>{c.title}</span>
         </p>
-        <p className="pm-plate-line">{locked ? MENU.laterLine : c.line}</p>
+        <p className="pm-plate-line">{c.line}</p>
       </div>
       <div className="pm-acts">
         {going && at === story.chapter && (
@@ -86,7 +84,7 @@ function Chapters({ story, onBegin, onGoOn, going }) {
             {MENU.carry}
           </button>
         )}
-        <button type="button" className="pm-btn is-main" ref={play} disabled={locked} onClick={() => onBegin({ chapter: at })}>
+        <button type="button" className="pm-btn is-main" ref={play} onClick={() => onBegin({ chapter: at })}>
           {MENU.start}
         </button>
       </div>
@@ -101,7 +99,7 @@ function Free({ onBegin }) {
       <div className="pm-lights">
         {["night", "dusk", "day"].map((name) => (
           <button key={name} type="button" onClick={() => onBegin({ light: name })}>
-            {picture(name) && <img src={picture(name)} alt="" width="640" height="720" />}
+            <img src={picture(name)} alt="" width="640" height="720" />
             <b>{name}</b>
             <span>{MENU.lights[name]}</span>
           </button>
@@ -111,20 +109,19 @@ function Free({ onBegin }) {
   );
 }
 
-function Gigs({ met, best, onBegin }) {
+function Gigs({ best, onBegin }) {
   return (
     <>
       <p className="pm-line">{MENU.gigsLine}</p>
       <ul className="pm-gigs">
         {GIGS.map((g) => {
-          const has = met.includes(g.stop);
           const won = best[g.id];
           return (
             <li key={g.id}>
-              <button type="button" disabled={!has} onClick={() => onBegin({ gig: g.id })}>
+              <button type="button" onClick={() => onBegin({ gig: g.id })}>
                 <Face id={g.by ?? undefined} stop={g.stop} size={46} />
-                <b>{has ? g.title : g.name}</b>
-                <span>{has ? g.pitch : MENU.unmet}</span>
+                <b>{g.title}</b>
+                <span>{g.pitch}</span>
                 {won && (
                   <em className={`bd-medal is-${won.medal}`} title={`${MENU.best} ${worth(g, won.value)}`}>
                     {worth(g, won.value)}
@@ -424,7 +421,7 @@ export default function Menu({ engineRef, front = false, loading = null, failed 
           <h2>{names[pane]}</h2>
           {pane === "chapters" && <Chapters story={story} going={begun && !over} onBegin={begin} onGoOn={() => (front || !story.on ? begin({}) : away())} />}
           {pane === "free" && <Free onBegin={begin} />}
-          {pane === "gigs" && <Gigs met={state.met} best={state.best} onBegin={begin} />}
+          {pane === "gigs" && <Gigs best={state.best} onBegin={begin} />}
           {pane === "settings" && (
             <Settings
               engineRef={engineRef}

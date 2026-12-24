@@ -512,8 +512,6 @@ export const lent = (short) => [
   ["david", "Falco. I can't take that."],
   ["falco", "Maine would have. Go on. She is waiting."],
 ];
-/** The last chapter that may be played: the one after all that are over. */
-export const reachedOf = ({ chapter, done }) => Math.min(CHAPTERS.length - 1, Math.max(chapter, ...done.map((id) => CHAPTERS.findIndex((c) => c.id === id) + 1)));
 
 /** The light at a step: what the last step before it that changed it made it. */
 export function lightAt(chapter, step) {
