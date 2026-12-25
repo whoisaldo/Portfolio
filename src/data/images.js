@@ -262,6 +262,16 @@ import Clawtrate_Providers_2880avif from "../assets/Clawtrate/Providers-2880.avi
 import Clawtrate_Providers_1280webp from "../assets/Clawtrate/Providers-1280.webp";
 import Clawtrate_Providers_2880webp from "../assets/Clawtrate/Providers-2880.webp";
 import Clawtrate_Providers_thumb from "../assets/Clawtrate/Providers-320.webp";
+import NightCity_DriveWidePoster_1280avif from "../assets/NightCity/DriveWidePoster-1280.avif";
+import NightCity_DriveWidePoster_1920avif from "../assets/NightCity/DriveWidePoster-1920.avif";
+import NightCity_DriveWidePoster_1280webp from "../assets/NightCity/DriveWidePoster-1280.webp";
+import NightCity_DriveWidePoster_1920webp from "../assets/NightCity/DriveWidePoster-1920.webp";
+import NightCity_DriveWidePoster_thumb from "../assets/NightCity/DriveWidePoster-320.webp";
+import NightCity_DriveTallPoster_720avif from "../assets/NightCity/DriveTallPoster-720.avif";
+import NightCity_DriveTallPoster_1080avif from "../assets/NightCity/DriveTallPoster-1080.avif";
+import NightCity_DriveTallPoster_720webp from "../assets/NightCity/DriveTallPoster-720.webp";
+import NightCity_DriveTallPoster_1080webp from "../assets/NightCity/DriveTallPoster-1080.webp";
+import NightCity_DriveTallPoster_thumb from "../assets/NightCity/DriveTallPoster-320.webp";
 import Products_ClawtrateLogo_256avif from "../assets/Products/ClawtrateLogo-256.avif";
 import Products_ClawtrateLogo_256webp from "../assets/Products/ClawtrateLogo-256.webp";
 import Products_ClawtrateLogo_thumb from "../assets/Products/ClawtrateLogo-320.webp";
@@ -918,6 +928,26 @@ export const images = {
     thumb: Clawtrate_Providers_thumb,
     lqip: lqip["Clawtrate/Providers"],
     lqipKey: "Clawtrate/Providers",
+  },
+  "NightCity/DriveWidePoster": {
+    src: NightCity_DriveWidePoster_1920webp,
+    width: 1920,
+    height: 1080,
+    avif: { 1280: NightCity_DriveWidePoster_1280avif, 1920: NightCity_DriveWidePoster_1920avif },
+    webp: { 1280: NightCity_DriveWidePoster_1280webp, 1920: NightCity_DriveWidePoster_1920webp },
+    thumb: NightCity_DriveWidePoster_thumb,
+    lqip: lqip["NightCity/DriveWidePoster"],
+    lqipKey: "NightCity/DriveWidePoster",
+  },
+  "NightCity/DriveTallPoster": {
+    src: NightCity_DriveTallPoster_1080webp,
+    width: 1080,
+    height: 1920,
+    avif: { 720: NightCity_DriveTallPoster_720avif, 1080: NightCity_DriveTallPoster_1080avif },
+    webp: { 720: NightCity_DriveTallPoster_720webp, 1080: NightCity_DriveTallPoster_1080webp },
+    thumb: NightCity_DriveTallPoster_thumb,
+    lqip: lqip["NightCity/DriveTallPoster"],
+    lqipKey: "NightCity/DriveTallPoster",
   },
   "Products/ClawtrateLogo": {
     src: Products_ClawtrateLogo_256webp,

@@ -54,6 +54,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 //            fallback because these are the hero images.
 //   ui     : product screenshots, text-heavy, up to 3200x2000. Capped at 1600.
 //   poster : the first frame of a hero loop, at the video's 1920 and 1280.
+//   upright: the same for a loop filmed upright, at its 1080 and 720.
 //   full   : a screenshot the viewer opens whole while the page shows a crop
 //            of it: at its own pixels, up to 2560, and at 1280.
 //   fullwide: the same for a window captured at 1440 CSS px and 2x: at its own
@@ -150,6 +151,12 @@ export const SOURCES = [
   ["fullwide", "Clawtrate/Routines.png"],
   ["fullwide", "Clawtrate/Providers.png"],
 
+  // The drive down Night City's main street (src/data/city-film.js), filmed in
+  // the playground on 2026-12-25: the first frame of each loop
+  // (src/assets/NightCity/Drive*.webm), wide, and tall for a phone.
+  ["poster", "NightCity/DriveWidePoster.png"],
+  ["upright", "NightCity/DriveTallPoster.png"],
+
   // The products' own logos, from their repositories.
   ["logo", "Products/ClawtrateLogo.png"],
   ["logo", "Products/EternalMonitorIcon.png"],
@@ -235,6 +242,16 @@ PROFILES.logo = {
 // a laptop at 1x and for phones. The ui encoder, since it is a screenshot.
 PROFILES.poster = {
   widths: [1920, 1280],
+  avif: PROFILES.ui.avif,
+  webp: PROFILES.ui.webp,
+  jpegWidth: null,
+  jpeg: null,
+};
+
+// The same for a loop filmed upright, for phones: at the video's own 1080,
+// and at 720.
+PROFILES.upright = {
+  widths: [1080, 720],
   avif: PROFILES.ui.avif,
   webp: PROFILES.ui.webp,
   jpegWidth: null,
