@@ -7,6 +7,7 @@ import { s6ModelUrl } from "../../data/s6";
 import { markBytes } from "../../world/progress";
 import { Vector3 } from "three";
 import { garageS6Policy } from "../../world/garage-policy.js";
+import { readBody, takeAhead, targetOf } from "./ahead.js";
 
 const PARTS = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "steer_fl", "steer_fr", "body", "headlights", "taillights", "hood_hinge"];
 
@@ -35,9 +36,10 @@ const unavailable = (kind) => Object.assign(new Error(cars[kind].unavailable), {
 // Only the S4 reports to the city's loading bar: the S6 is the garage's. A
 // car that is not available rejects at once and fetches nothing.
 //
-// `within` (ms) is the homepage garage's: a car that has not come that long
-// after it was asked for is a failed load for that caller, and so is one
-// still on its way when the caller's `signal` aborts (the garage is left).
+// `within` (ms) is the homepage's: a car of which nothing has come for that
+// long is a failed load for that caller, however long the whole of it takes
+// on a slow connection, and so is one still on its way when the caller's
+// `signal` aborts (the page is left).
 // A download the garage started and nobody else waits for is then dropped
 // and forgotten, so the next ask makes a fresh request; one the playground
 // waits on as well runs on for it as it always has. Without `within`
@@ -77,11 +79,13 @@ function startOwned(kind) {
   const controller = new AbortController();
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const url = cars[kind].url;
+  // `heard` is each waiting caller's, called as the file comes.
+  const entry = { controller, waiting: 0, held: false, promise: null, heard: new Set() };
+  const came = () => entry.heard.forEach((hear) => hear());
   const load =
     kind === "s6"
-      ? withLoadDeadline((signal, touch) => fetchModel(url, loader, { signal: either(signal, controller.signal), priority: "low", onChunk: touch }))
-      : fetchModel(url, loader, { signal: controller.signal, onChunk: (got, total) => markBytes("car", got, total) });
-  const entry = { controller, waiting: 0, held: false, promise: null };
+      ? withLoadDeadline((signal, touch) => fetchModel(url, loader, { signal: either(signal, controller.signal), priority: "low", onChunk: () => { touch(); came(); } }))
+      : fetchModel(url, loader, { signal: controller.signal, onChunk: (got, total) => { markBytes("car", got, total); came(); } });
   const promise = load
     .then((gltf) => { sources[kind] = gltf.scene; })
     .catch((error) => {
@@ -109,40 +113,37 @@ function either(a, b) {
   return both.signal;
 }
 
+// The page may have asked for the file already (ahead.js). If that request
+// came to nothing this makes one of its own.
+async function takeOver(target, { signal, onChunk }) {
+  const ahead = takeAhead(target);
+  if (!ahead) return null;
+  ahead.onChunk = onChunk;
+  const drop = () => ahead.controller.abort(signal.reason);
+  if (signal.aborted) drop();
+  else signal.addEventListener("abort", drop, { once: true });
+  const data = await ahead.data.catch(() => null);
+  signal.throwIfAborted();
+  return data;
+}
+
 async function fetchModel(url, loader, { signal, priority = "auto", onChunk }) {
-  const packed = /\.gz(?=\?|$)/.test(url) && typeof DecompressionStream !== "undefined";
-  const target = /\.gz(?=\?|$)/.test(url) && !packed ? url.replace(/\.gz(?=\?|$)/, "") : url;
-  const response = await fetch(target, { signal, priority });
-  if (!response.ok) throw new Error(`${target}: ${response.status}`);
-  const total = Number(response.headers.get("X-File-Size") || response.headers.get("Content-Length")) || 0;
-  const reader = response.body.getReader();
-  const chunks = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value.byteLength) continue;
-      chunks.push(value);
-      length += value.byteLength;
-      onChunk?.(length, total);
-    }
-  } finally {
-    reader.releaseLock();
+  const { packed, target } = targetOf(url);
+  let data = await takeOver(target, { signal, onChunk });
+  if (!data) {
+    const response = await fetch(target, { signal, priority });
+    if (!response.ok) throw new Error(`${target}: ${response.status}`);
+    data = await readBody(response, onChunk);
   }
-  const data = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    data.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  const unpacked = await unpackGzip(data.buffer, packed);
+  const unpacked = await unpackGzip(data, packed);
   return loader.parseAsync(unpacked, target.slice(0, target.lastIndexOf("/") + 1));
 }
 
-// `promise` for one caller with a deadline: rejected `ms` after the ask if
-// it has not settled, or when `signal` aborts before it has. Either way the
-// download is dropped if it is the garage's and no one else is waiting.
+// `promise` for one caller with a deadline: rejected once nothing has come of
+// it for `ms`, or when `signal` aborts before it has settled. Of a download
+// this did not start nothing is heard, so there it is `ms` from the ask.
+// Either way the download is dropped if it is this one's and no one else is
+// waiting.
 function arriveWithin(kind, promise, ms, signal) {
   const entry = owned[kind]?.promise === promise ? owned[kind] : null;
   if (entry) entry.waiting++;
@@ -153,7 +154,10 @@ function arriveWithin(kind, promise, ms, signal) {
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener("abort", left);
-      if (entry) entry.waiting--;
+      if (entry) {
+        entry.waiting--;
+        entry.heard.delete(listen);
+      }
       return true;
     };
     // Forgotten as well as aborted: one whose bytes all came but whose
@@ -167,10 +171,16 @@ function arriveWithin(kind, promise, ms, signal) {
       }
       reject(error);
     };
-    const timer = setTimeout(
-      () => giveUp(Object.assign(new Error(`The Audi ${kind.toUpperCase()} did not arrive within ${ms / 1000} s.`), { code: "load-late" })),
-      ms,
-    );
+    let timer;
+    const listen = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => giveUp(Object.assign(new Error(`Nothing of the Audi ${kind.toUpperCase()} came for ${ms / 1000} s.`), { code: "load-late" })),
+        ms,
+      );
+    };
+    listen();
+    entry?.heard.add(listen);
     const left = () => giveUp(Object.assign(new Error(`The Audi ${kind.toUpperCase()} was no longer waited for.`), { code: "load-left" }));
     if (signal?.aborted) left();
     else signal?.addEventListener("abort", left, { once: true });

@@ -10,6 +10,10 @@
 // who asks for less motion. Off, nothing is held and each chapter shows a
 // picture of its own instead (teardown.css).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { s4ModelUrl } from "../data/s4";
+import { s6ModelUrl } from "../data/s6";
+import { askAhead, dropAhead } from "../three/car/ahead";
+import { createAlbum } from "./photos";
 import { abreast, ease, empty, flight, follow, lowered, placeOf, stateAt, stepAt, stepsOf } from "./story";
 
 const media = (q) => window.matchMedia(q).matches;
@@ -116,6 +120,7 @@ export function useStory(root, canvas, ride) {
       if (gone) return;
       scene.current?.stop();
       scene.current = null;
+      dropAhead();
       undo();
       setStage("off");
     };
@@ -154,8 +159,9 @@ export function useStory(root, canvas, ride) {
     }));
     const roll = [...el.querySelectorAll("[data-photo]")].map((node) => {
       const [x, y] = node.dataset.photo.split(",").map(Number);
-      return { el: node, x, y, caption: node.querySelector("p") };
+      return { el: node, x, y, caption: node.querySelector("p"), img: node.querySelector("img") };
     });
+    const album = createAlbum(roll.map(({ img }) => img));
     const title = el.querySelector(".td-real .td-giant");
     // The page as it was before any of this: no photograph where it was flown
     // to, no label where its part was.
@@ -165,8 +171,11 @@ export function useStory(root, canvas, ride) {
         for (const name of ["opacity", "transform", "--near"]) photo.style.removeProperty(name);
       }
       for (const { el: label } of labels) label.style.removeProperty("translate");
-      el.style.removeProperty("--gone");
+      opening.style.removeProperty("--gone");
     };
+    // `--gone` goes on the words that use it: on the root it would be every
+    // element's, and the whole page's style worked out again each frame.
+    const opening = el.querySelector(".td-hero-words");
     let flown = -1;
     let gone1 = -1;
     let twitch = -1e9;
@@ -200,8 +209,11 @@ export function useStory(root, canvas, ride) {
       const key = p + width / 1e5 + view / 1e9;
       if (!roll.length || key === flown) return;
       flown = key;
-      roll.forEach(({ el: photo, x, y, w, h, says }, i) => {
-        const { scale, shown } = flight(i, roll.length, p, cover);
+      roll.forEach(({ el: photo, img, x, y, w, h, says }, i) => {
+        const { scale, shown: due } = flight(i, roll.length, p, cover);
+        // One still on its way is not there yet, rather than there and empty.
+        const shown = img.complete ? due : 0;
+        if (!img.complete) flown = -1;
         photo.style.opacity = shown.toFixed(3);
         // Out of sight, not out of the page: a keyboard still gets to it.
         photo.toggleAttribute("data-far", shown < 0.5);
@@ -245,6 +257,15 @@ export function useStory(root, canvas, ride) {
     let down = 0;
     const pointer = { x: 0, y: 0, px: 0, py: 0 };
 
+    // The photographs are asked for once the reader is well into the page,
+    // and got ready while the chapter before theirs is up.
+    const flightAt = names.indexOf("real");
+    const ahead = ({ i }) => {
+      if (flightAt < 0) return;
+      if (i >= names.indexOf("work")) album.fetch();
+      album.near(i >= flightAt - 2 && i <= flightAt + 1);
+    };
+
     const read = (now) => {
       const view = canvas.current?.clientHeight;
       if (!view) return null;
@@ -255,6 +276,7 @@ export function useStory(root, canvas, ride) {
       before = now;
       place = place === null ? to : follow(place, to, dt);
       const step = stepAt(steps, place);
+      ahead(step);
       const state = stateAt(names, steps, place, tall);
 
       const settle = 1 - Math.exp(-dt / 140);
@@ -303,7 +325,7 @@ export function useStory(root, canvas, ride) {
       const leaving = step.i === 0 ? 0 : step.i === 1 && step.kind === "enter" ? step.t : 1;
       if (leaving !== gone1) {
         gone1 = leaving;
-        el.style.setProperty("--gone", leaving.toFixed(3));
+        opening.style.setProperty("--gone", leaving.toFixed(3));
       }
       fly(through(steps, "real", place), width, view, tall);
 
@@ -354,19 +376,21 @@ export function useStory(root, canvas, ride) {
 
     // Until the car is up the photographs still fly: that needs no car.
     let waiting = 0;
-    const ahead = () => {
+    const early = () => {
       waiting = 0;
       if (place !== null || gone || !canvas.current) return;
       const { clientWidth: width, clientHeight: view } = canvas.current;
       const { steps, to } = where(view);
+      ahead(stepAt(steps, to));
       fly(through(steps, "real", to), width, view, width < view * 0.86);
     };
     const wake = () => {
-      if (place === null && !waiting) waiting = requestAnimationFrame(ahead);
+      if (place === null && !waiting) waiting = requestAnimationFrame(early);
       scene.current?.wake();
     };
-    ahead();
+    early();
     const timers = [];
+    for (const { img } of roll) if (!img.complete) img.addEventListener("load", wake, { once: true });
 
     // A keyboard's reader is taken to what they have tabbed to: a photograph
     // when it is its own size, a film when its screen has landed, the top of the page. Only for
@@ -398,12 +422,25 @@ export function useStory(root, canvas, ride) {
     window.addEventListener("resize", wake);
     window.addEventListener("pointermove", point, { passive: true });
 
+    // The cars' files, as soon as the first picture is in and has no more use
+    // for the line, and not after three.js has come and been read.
+    const poster = el.querySelector(".td-poster");
+    const askForCars = () => {
+      if (gone) return;
+      askAhead([s4ModelUrl, s6ModelUrl]);
+    };
+    if (!poster || poster.complete) askForCars();
+    else for (const event of ["load", "error"]) poster.addEventListener(event, askForCars, { once: true });
+
     import("../three/teardown/scene.js")
       .then(({ mountTeardown }) => {
         if (gone || !canvas.current) return;
+        askForCars();
         scene.current = mountTeardown(canvas.current, {
-          pixelRatio: Math.min(window.devicePixelRatio || 1, coarse ? 1.75 : 2),
+          mostRatio: coarse ? 1.75 : 2,
           read,
+          things,
+          films: chapters.filter((c) => c.screen).map((c) => c.screen.querySelector("img")),
           // Whether the S6 is there: without it its chapters show their
           // pictures instead (teardown.css).
           onSix: (here) => {
@@ -411,6 +448,10 @@ export function useStory(root, canvas, ride) {
           },
           onReady: () => {
             if (gone) return;
+            // Words already being read stay; only those still to come wait.
+            for (const words of el.querySelectorAll('[data-rise=""]')) {
+              if (words.getBoundingClientRect().top < window.innerHeight) words.dataset.rise = "in";
+            }
             setStage("live");
             // Unlocked: both cars blink, as they do at a key.
             timers.push(setTimeout(() => scene.current?.flash(), 450));
@@ -428,6 +469,8 @@ export function useStory(root, canvas, ride) {
 
     return () => {
       gone = true;
+      album.stop();
+      dropAhead();
       timers.forEach(clearTimeout);
       cancelAnimationFrame(waiting);
       el.removeEventListener("keydown", key);

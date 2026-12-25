@@ -6,6 +6,7 @@
 // photograph exactly, and turned, it is the thing in it. The light is the
 // photograph's own, with a little more or less of it as a surface comes round.
 import * as THREE from "three";
+import { loadPicture } from "./picture.js";
 
 // How far the lens is from the picture, whose height is 1.
 export const LENS = 3;
@@ -52,13 +53,11 @@ const shadowShader = `
     gl_FragColor = vec4(0.0, 0.0, 0.0, a / 25.0 * uAlpha);
   }`;
 
-const loader = new THREE.TextureLoader();
-
 /** `{ src, depth }` are the two pictures' addresses, `deep` how far the
  *  nearest is from the furthest, as a share of the height. Resolves once
  *  both are in. */
 export async function createRelief({ src, depth, deep = 0.3, shadow = 0.3 }) {
-  const [map, far] = await Promise.all([loader.loadAsync(src), loader.loadAsync(depth)]);
+  const [map, far] = await Promise.all([loadPicture(src), loadPicture(depth)]);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const { width, height } = map.image;
@@ -94,6 +93,7 @@ export async function createRelief({ src, depth, deep = 0.3, shadow = 0.3 }) {
   scene.add(under, sheet);
   return {
     scene,
+    textures: [map, far],
     w: aspect,
     h: 1,
     d: LENS,

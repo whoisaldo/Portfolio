@@ -9,20 +9,32 @@
 //
 // Its own lazy chunk, with three.js shared with the playground's.
 import * as THREE from "three";
-import { preloadCar, createObject } from "../car/object.js";
-import { slim, INSPECT_RIG } from "../car/slim.js";
+import { cars, preloadCar, createObject } from "../car/object.js";
+import { tookOf } from "../car/ahead.js";
+import { slimSteps, INSPECT_RIG } from "../car/slim.js";
 import { around, driven } from "../../front/story.js";
 import { CORNERS, takeApart } from "./pieces.js";
 import { createCube } from "./cube.js";
 import { createPanel } from "./panel.js";
 import { createRelief } from "./relief.js";
+import { LEVELS, govern, sharpness, start } from "./governor.js";
+import { gather, warm } from "./prepare.js";
+import { createPace } from "./slices.js";
 
 const { clamp, lerp, smoothstep, degToRad } = THREE.MathUtils;
-const ARRIVE_MS = 20000;
+// A model of which nothing has come for this long is not coming. One that is
+// only slow is waited for: the pictures hold the page meanwhile.
+const QUIET_MS = 20000;
 // How long the S4, once here, waits for the S6 before the page goes on
 // without it, and how long the S6 takes to drive in when it comes after that.
+// It is not waited for at all when the S4 was SLOW_MS on the way: the S6 is
+// then as long again, and the page has waited enough.
 const PATIENCE_MS = 2500;
+const SLOW_MS = 4000;
 const LATE_MS = 1500;
+// Getting the rest ready costs a frame here and there, which says nothing of
+// the machine: how it keeps up is judged after that, or after this long.
+const JUDGE_MS = 4000;
 
 // How much of the burst's travel is each piece's own; the rest is waiting.
 const OWN = 0.55;
@@ -145,7 +157,21 @@ function releaseLut(renderer, scene) {
   lut?.dispose();
 }
 
-export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, onFail }) {
+// WebGL drawn by the processor. Asked for with `failIfMajorPerformanceCaveat`
+// most browsers refuse it; the names are for those that do not.
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render|software/i;
+function drawnInSoftware(gl) {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return SOFTWARE.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+}
+
+/**
+ * `mostRatio` is the highest pixel ratio worth drawing at; the canvas is
+ * drawn at less on a very large screen and on a machine that cannot keep up
+ * (governor.js). `things` and `films` are what the page has for later: the
+ * photographs that turn, and the panels' posters.
+ */
+export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [], films = [], onSix, onReady, onFail }) {
   let alive = true;
   let teardown = () => {};
   const fail = (error) => {
@@ -155,8 +181,8 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
     teardown();
     onFail?.();
   };
-  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "high-performance" });
-  if (!gl) {
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
+  if (!gl || drawnInSoftware(gl)) {
     fail();
     return { wake() {}, stop() {}, flash() {} };
   }
@@ -165,18 +191,33 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
     fail();
   };
   canvas.addEventListener("webglcontextlost", lost);
+  // Asked for before anything is built here: they come meanwhile.
+  const leaving = new AbortController();
+  const asked = { within: QUIET_MS, signal: leaving.signal };
+  const first = preloadCar("s4", asked);
+  const second = preloadCar("s6", asked).then(() => true, () => false);
+  first.catch(() => {});
+  const pace = createPace({ signal: leaving.signal });
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl });
   renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(pixelRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.autoClear = false;
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(25, 1, 0.1, 200);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const rooms = Object.fromEntries(["volt", "bone", "ink"].map((g) => [g, room(pmrem, g)]));
-  pmrem.dispose();
+  const rooms = {};
+  const light = async () => {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    try {
+      for (const ground of ["volt", "bone", "ink"]) {
+        await pace();
+        rooms[ground] = room(pmrem, ground);
+      }
+    } finally {
+      pmrem.dispose();
+    }
+  };
   const EXPOSURE = { volt: 1.14, bone: 1.02, ink: 1.35 };
 
   const owned = [];
@@ -202,7 +243,6 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
   let width = 0;
   let height = 0;
   let flashFrom = -1;
-  const leaving = new AbortController();
   const glow = glowTexture();
   const quad = spriteGeometry();
   owned.push(glow, quad);
@@ -248,8 +288,9 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
     glows.push({ sprite, front, side });
   };
 
-  const placeFirst = () => {
-    const car = createObject("s4");
+  const placeFirst = async () => {
+    const car = await createObject("s4", { between: pace, signal: leaving.signal });
+    owned.push({ dispose: () => car.userData.dispose() });
     for (const child of [...car.children]) if (!child.getObjectByName("body")) child.removeFromParent();
     dress(car);
     let tint = null;
@@ -260,10 +301,10 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
       if (/metallic_grey/.test(o.material.name)) paint ??= o.material;
       lampOf(o.material, 0.7, 7);
     });
-    const parts = takeApart(car);
+    const parts = await pace.run(takeApart(car));
     pieces = parts.pieces;
     if (parts.paint) parts.paint.clearcoatRoughness = 0.05;
-    owned.push(parts, { dispose: () => car.userData.dispose() });
+    owned.push(parts);
     s4.add(car);
     s4.updateMatrixWorld(true);
     // Off the page: outward from the middle of the car, each its own way,
@@ -289,18 +330,18 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
     }
   };
 
-  const placeSecond = () => {
-    const car = createObject("s6");
+  const placeSecond = async () => {
+    const car = await createObject("s6", { between: pace, signal: leaving.signal });
+    owned.push({ dispose: () => car.userData.dispose() });
     dress(car);
     car.updateMatrixWorld(true);
     // Where its lamps are, before they are merged into the rest.
     const lights = Object.fromEntries(["headlight_l", "headlight_r", "taillight_l", "taillight_r"].map((name) => [name, new THREE.Box3().setFromObject(car.getObjectByName(name))]));
-    const merged = slim(car, { rig: INSPECT_RIG, keepUnderHood: true });
+    const merged = await pace.run(slimSteps(car, { rig: INSPECT_RIG, keepUnderHood: true }));
     if (merged.material) merged.material.clearcoatRoughness = 0.05;
     owned.push({ dispose: () => {
       merged.geometries.forEach((g) => g.dispose());
       merged.material?.dispose();
-      car.userData.dispose();
     } });
     s6.add(car);
     s6.updateMatrixWorld(true);
@@ -459,20 +500,31 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
   // when first asked for; until then the page shows its flat picture.
   const lens = new THREE.PerspectiveCamera(25, 1, 0.1, 100);
   const things = new Map();
-  const make = async (thing) => {
+  const build = async (thing) => {
     const made = thing.id === "cube" ? createCube(rooms.bone.texture) : await createRelief(thing);
     if (!alive) return made.dispose();
     owned.push(made);
+    await renderer.compileAsync(made.scene, lens);
+    for (const texture of made.textures ?? []) {
+      await pace();
+      renderer.initTexture(texture);
+    }
+    made.pose({ yaw: 0, pitch: 0, solved: 0 });
+    await rehearse(made.scene, lens);
     things.set(thing.id, made);
     wake();
   };
+  const making = new Map();
+  const make = (thing) => {
+    if (!making.has(thing.id)) making.set(thing.id, build(thing));
+    return making.get(thing.id);
+  };
   const place = (thing) => {
     const made = things.get(thing.id);
-    if (made === undefined) {
-      things.set(thing.id, null);
+    if (!made) {
       make(thing).catch(() => {});
+      return;
     }
-    if (!made) return;
     made.pose(thing);
     const { rect } = thing;
     lens.position.set(0, 0, made.d);
@@ -484,11 +536,60 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
     if (thing.el.dataset.on !== "true") thing.el.dataset.on = "true";
   };
 
+  // Draw all there is in `what`, shown or not, to a corner of the canvas and
+  // under the next frame, for what it needs to be on the graphics card.
+  const rehearsals = [];
+  const rehearse = (what, eye) =>
+    new Promise((done) => {
+      rehearsals.push(() => {
+        const hidden = [];
+        const culled = [];
+        what.traverse((o) => {
+          if (!o.visible) hidden.push(o);
+          if (o.frustumCulled) culled.push(o);
+          o.visible = true;
+          o.frustumCulled = false;
+        });
+        renderer.setScissorTest(true);
+        renderer.setScissor(0, 0, 1, 1);
+        renderer.render(what, eye);
+        renderer.setScissorTest(false);
+        for (const o of hidden) o.visible = false;
+        for (const o of culled) o.frustumCulled = true;
+        done();
+      });
+      wake();
+    });
+
+  // How the frames are running (governor.js). Only those that follow one
+  // another count, and not one after a rehearsal.
+  let pulse = start;
+  let judging = false;
+  let drawn = 0;
+  const keepUp = (now) => {
+    const was = pulse.level;
+    if (drawn && judging) pulse = govern(pulse, now - drawn);
+    if (pulse.level !== was) sharpen();
+    return !pulse.off;
+  };
+
   const tick = (now) => {
     raf = 0;
-    if (!alive || !ready || document.hidden) return;
+    if (!alive || !ready || document.hidden) {
+      drawn = 0;
+      return;
+    }
+    if (!keepUp(now)) {
+      fail();
+      return;
+    }
     const frame = read(now);
-    if (!frame) return;
+    if (!frame) {
+      drawn = 0;
+      return;
+    }
+    const rehearsal = rehearsals.shift();
+    rehearsal?.();
     renderer.clear();
     let busy = false;
     if (frame.state) {
@@ -498,19 +599,25 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
     }
     if (frame.things.length) renderer.toneMappingExposure = EXPOSURE.bone;
     for (const thing of frame.things) place(thing);
-    if (frame.moving || busy) raf = requestAnimationFrame(tick);
+    const more = frame.moving || busy;
+    drawn = more && !rehearsal ? now : 0;
+    if (more || rehearsals.length) raf = requestAnimationFrame(tick);
   };
   const wake = () => {
     if (alive && ready && !raf) raf = requestAnimationFrame(tick);
   };
 
+  const sharpen = () => {
+    renderer.setPixelRatio(sharpness(width, height, window.devicePixelRatio, mostRatio) * LEVELS[pulse.level]);
+    renderer.setSize(width, height, false);
+  };
   const resize = () => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h || (w === width && h === height)) return;
     width = w;
     height = h;
-    renderer.setSize(w, h, false);
+    sharpen();
     wake();
   };
   const watch = new ResizeObserver(resize);
@@ -540,18 +647,20 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
   // Both open the page, so the S4 waits a moment for the S6; on a slow
   // connection it goes on alone, and the S6 drives in when it comes. If it
   // never does, the story is the S4's.
-  const asked = { within: ARRIVE_MS, signal: leaving.signal };
-  const second = preloadCar("s6", asked).then(() => true, () => false);
   const settle = (here) => {
     alone = !here;
     onSix?.(here);
   };
-  preloadCar("s4", asked)
+  const lit = light();
+  lit.catch(() => {});
+  first
     .then(async () => {
-      const both = await Promise.race([second, new Promise((done) => setTimeout(done, PATIENCE_MS))]);
+      const both = await Promise.race([second, new Promise((done) => setTimeout(done, tookOf(cars.s4.url) > SLOW_MS ? 0 : PATIENCE_MS))]);
       if (!alive) return;
-      placeFirst();
-      if (both) placeSecond();
+      await lit;
+      await placeFirst();
+      if (both) await placeSecond();
+      if (!alive) return;
       scene.environment = rooms.volt.texture;
       resize();
       await renderer.compileAsync(scene, camera);
@@ -561,17 +670,27 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
       tick(performance.now());
       onReady?.();
       wake();
-      if (both !== undefined) return;
-      const late = await second;
-      if (!alive) return;
-      if (late) {
-        placeSecond();
-        await renderer.compileAsync(scene, camera);
+      const judge = setTimeout(() => (judging = true), JUDGE_MS);
+      // Left running it would keep a page that was left for as long.
+      owned.push({ dispose: () => clearTimeout(judge) });
+      const rest = { alive: () => alive, scene, camera, panels, films, things: later, compile: (node) => renderer.compileAsync(node, camera, scene), rehearse, make };
+      await warm(rest);
+      if (both === undefined) {
+        const late = await second;
         if (!alive) return;
-        came = performance.now();
+        if (late) {
+          await placeSecond();
+          await renderer.compileAsync(scene, camera);
+          if (!alive) return;
+          await rehearse(scene, camera);
+          came = performance.now();
+        }
+        settle(late);
+        wake();
       }
-      settle(late);
-      wake();
+      await gather(rest);
+      judging = true;
+      if (alive) performance.mark("td-ready");
     })
     .catch(fail);
 
