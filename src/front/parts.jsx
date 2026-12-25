@@ -122,15 +122,11 @@ export function StudioLine({ className = "" }) {
   );
 }
 
-/** A section's name, a hairline out to the column's edge, and an optional
- *  link at the end of it. */
+/** A section's name, and an optional link at the end of its line. */
 export function SectionLabel({ id, children, action }) {
   return (
-    <div className="flex items-center gap-4">
-      <h2 id={id} className="font-display text-lg font-semibold text-bone">
-        {children}
-      </h2>
-      <span className="h-px flex-1 bg-ink-line" aria-hidden="true" />
+    <div className="flex items-baseline justify-between gap-4">
+      <h2 id={id} className="td-sub">{children}</h2>
       {action}
     </div>
   );

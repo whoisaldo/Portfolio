@@ -69,9 +69,12 @@ export const SOURCES = [
   ["keyart", "KeyArt/KeyArt_FaceAnalytics.png"],
   ["keyart", "KeyArt/KeyArt_SignatureCuts.png"],
 
+  // sideband.studio, live, on 2026-12-25. The poster is the first frame of
+  // the page's loop (src/assets/SidebandStudio/HeroLoop.*).
+  ["poster", "SidebandStudio/HeroPoster.png"],
   ["ui", "SidebandStudio/SidebandLanding2026.png"],
   ["ui", "SidebandStudio/SidebandProducts2026.png"],
-  ["ui", "SidebandStudio/SidebandProductEternalMonitor2026.png"],
+  ["ui", "SidebandStudio/SidebandPeople2026.png"],
   ["ui", "SidebandStudio/SidebandProductExerly2026.png"],
   ["ui", "SidebandStudio/SidebandAbout2026.png"],
 

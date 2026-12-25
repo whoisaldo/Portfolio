@@ -273,11 +273,14 @@ test("the homepage's text: the intro, its experience under 'Experience', its pro
   assert.ok(lines.includes("Turns an iPad into a second display for Windows."));
   const openSource = lines.indexOf("Open source");
   assert.ok(openSource > built);
-  const contribution = lines.indexOf("- pingdotgg/t3code");
+  // His own two first, each its count and then its name; then the projects he
+  // contributes to, the one he worked on before the rest.
+  const contribution = lines.indexOf("- pawtograder/platform");
+  assert.ok(contribution > openSource && contribution < lines.indexOf("- pingdotgg/t3code"), "Pawtograder comes first");
+  assert.match(lines[contribution + 1], /backend engineer on its grading server from August to December 2026, and I still contribute/);
   for (const title of ["Eternal Monitor", "Clawtrate"]) {
-    const project = lines.indexOf(`- ${title}`, openSource);
+    const project = lines.findIndex((l, i) => i > openSource && new RegExp(`^- \\d[\\d,]* GitHub stars?, ${title}$`).test(l));
     assert.ok(project > openSource && project < contribution, `${title} before outside contributions`);
-    assert.match(lines[project + 1], /^\d[\d,]* GitHub stars?$/);
   }
   // No clock, no controls, no pictures' words, and the list of a
   // repository's pull requests stays closed, as on the page.

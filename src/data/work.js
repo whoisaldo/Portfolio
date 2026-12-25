@@ -11,7 +11,6 @@
 // still means editing projects.js or experience.js.
 import { featuredProjects, frontProjects } from "./projects";
 import { experiences } from "./experience";
-import { built } from "./home";
 
 /** Roles with a page of their own, which is now all of them. */
 // This used to hold three. The reasoning for leaving two out was that the
@@ -67,9 +66,10 @@ export function hasWorkPage(slug) {
 /** Every slug with a page, for prefetch hints and for the sitemap. */
 export const workSlugs = [...index.keys()];
 
-// The homepage's products, in its order: their pages walk that order, so a
-// reader who came from the list goes on through the list.
-const products = built.map((b) => projects.find((p) => p.slug === b.slug)).filter(Boolean);
+// The homepage's three products, in its order (PANELS in FrontHome.jsx):
+// their pages walk that order, so a reader who came from the list goes on
+// through the list.
+const products = ["eternal-monitor", "clawtrate", "sideband"].map((slug) => projects.find((p) => p.slug === slug));
 
 /**
  * Previous/next within the same kind, so the footer of a case study offers

@@ -66,15 +66,20 @@ import KeyArt_KeyArt_SignatureCuts_1024webp from "../assets/KeyArt/KeyArt_Signat
 import KeyArt_KeyArt_SignatureCuts_1536webp from "../assets/KeyArt/KeyArt_SignatureCuts-1600.webp";
 import KeyArt_KeyArt_SignatureCuts_jpg from "../assets/KeyArt/KeyArt_SignatureCuts-1600.jpg";
 import KeyArt_KeyArt_SignatureCuts_thumb from "../assets/KeyArt/KeyArt_SignatureCuts-320.webp";
+import SidebandStudio_HeroPoster_1280avif from "../assets/SidebandStudio/HeroPoster-1280.avif";
+import SidebandStudio_HeroPoster_1920avif from "../assets/SidebandStudio/HeroPoster-1920.avif";
+import SidebandStudio_HeroPoster_1280webp from "../assets/SidebandStudio/HeroPoster-1280.webp";
+import SidebandStudio_HeroPoster_1920webp from "../assets/SidebandStudio/HeroPoster-1920.webp";
+import SidebandStudio_HeroPoster_thumb from "../assets/SidebandStudio/HeroPoster-320.webp";
 import SidebandStudio_SidebandLanding2026_1600avif from "../assets/SidebandStudio/SidebandLanding2026-1600.avif";
 import SidebandStudio_SidebandLanding2026_1600webp from "../assets/SidebandStudio/SidebandLanding2026-1600.webp";
 import SidebandStudio_SidebandLanding2026_thumb from "../assets/SidebandStudio/SidebandLanding2026-320.webp";
 import SidebandStudio_SidebandProducts2026_1600avif from "../assets/SidebandStudio/SidebandProducts2026-1600.avif";
 import SidebandStudio_SidebandProducts2026_1600webp from "../assets/SidebandStudio/SidebandProducts2026-1600.webp";
 import SidebandStudio_SidebandProducts2026_thumb from "../assets/SidebandStudio/SidebandProducts2026-320.webp";
-import SidebandStudio_SidebandProductEternalMonitor2026_1600avif from "../assets/SidebandStudio/SidebandProductEternalMonitor2026-1600.avif";
-import SidebandStudio_SidebandProductEternalMonitor2026_1600webp from "../assets/SidebandStudio/SidebandProductEternalMonitor2026-1600.webp";
-import SidebandStudio_SidebandProductEternalMonitor2026_thumb from "../assets/SidebandStudio/SidebandProductEternalMonitor2026-320.webp";
+import SidebandStudio_SidebandPeople2026_1600avif from "../assets/SidebandStudio/SidebandPeople2026-1600.avif";
+import SidebandStudio_SidebandPeople2026_1600webp from "../assets/SidebandStudio/SidebandPeople2026-1600.webp";
+import SidebandStudio_SidebandPeople2026_thumb from "../assets/SidebandStudio/SidebandPeople2026-320.webp";
 import SidebandStudio_SidebandProductExerly2026_1600avif from "../assets/SidebandStudio/SidebandProductExerly2026-1600.avif";
 import SidebandStudio_SidebandProductExerly2026_1600webp from "../assets/SidebandStudio/SidebandProductExerly2026-1600.webp";
 import SidebandStudio_SidebandProductExerly2026_thumb from "../assets/SidebandStudio/SidebandProductExerly2026-320.webp";
@@ -373,6 +378,16 @@ export const images = {
     lqip: lqip["KeyArt/KeyArt_SignatureCuts"],
     lqipKey: "KeyArt/KeyArt_SignatureCuts",
   },
+  "SidebandStudio/HeroPoster": {
+    src: SidebandStudio_HeroPoster_1920webp,
+    width: 1920,
+    height: 1200,
+    avif: { 1280: SidebandStudio_HeroPoster_1280avif, 1920: SidebandStudio_HeroPoster_1920avif },
+    webp: { 1280: SidebandStudio_HeroPoster_1280webp, 1920: SidebandStudio_HeroPoster_1920webp },
+    thumb: SidebandStudio_HeroPoster_thumb,
+    lqip: lqip["SidebandStudio/HeroPoster"],
+    lqipKey: "SidebandStudio/HeroPoster",
+  },
   "SidebandStudio/SidebandLanding2026": {
     src: SidebandStudio_SidebandLanding2026_1600webp,
     width: 1600,
@@ -386,22 +401,22 @@ export const images = {
   "SidebandStudio/SidebandProducts2026": {
     src: SidebandStudio_SidebandProducts2026_1600webp,
     width: 1600,
-    height: 1000,
+    height: 920,
     avif: { 1600: SidebandStudio_SidebandProducts2026_1600avif },
     webp: { 1600: SidebandStudio_SidebandProducts2026_1600webp },
     thumb: SidebandStudio_SidebandProducts2026_thumb,
     lqip: lqip["SidebandStudio/SidebandProducts2026"],
     lqipKey: "SidebandStudio/SidebandProducts2026",
   },
-  "SidebandStudio/SidebandProductEternalMonitor2026": {
-    src: SidebandStudio_SidebandProductEternalMonitor2026_1600webp,
+  "SidebandStudio/SidebandPeople2026": {
+    src: SidebandStudio_SidebandPeople2026_1600webp,
     width: 1600,
     height: 1000,
-    avif: { 1600: SidebandStudio_SidebandProductEternalMonitor2026_1600avif },
-    webp: { 1600: SidebandStudio_SidebandProductEternalMonitor2026_1600webp },
-    thumb: SidebandStudio_SidebandProductEternalMonitor2026_thumb,
-    lqip: lqip["SidebandStudio/SidebandProductEternalMonitor2026"],
-    lqipKey: "SidebandStudio/SidebandProductEternalMonitor2026",
+    avif: { 1600: SidebandStudio_SidebandPeople2026_1600avif },
+    webp: { 1600: SidebandStudio_SidebandPeople2026_1600webp },
+    thumb: SidebandStudio_SidebandPeople2026_thumb,
+    lqip: lqip["SidebandStudio/SidebandPeople2026"],
+    lqipKey: "SidebandStudio/SidebandPeople2026",
   },
   "SidebandStudio/SidebandProductExerly2026": {
     src: SidebandStudio_SidebandProductExerly2026_1600webp,

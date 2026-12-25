@@ -136,19 +136,6 @@ html:has(dialog[open]) {
    (embeds/eddies-compare.css). */
 .post-body [data-embed="eddies-compare"]:empty { padding-bottom: calc(75% + 60px); }
 
-/* A count in the homepage's open source (OpenSource.jsx, GithubYear.jsx). */
-.work-value {
-  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
-  font-weight: 600;
-  font-size: 1.5rem;
-  line-height: 1;
-  letter-spacing: -0.01em;
-  color: #eceae4;
-}
-@media (min-width: 1024px) {
-  .work-value { font-size: 1.75rem; }
-}
-
 /* A loop's box (src/front/Clip.jsx): the video's own shape, or on a phone
    the part of it the loop was composed for, its centre 4:3, so the product
    is shown large instead of the whole frame small. */

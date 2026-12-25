@@ -1,10 +1,11 @@
 // scripts/github-snapshot.mjs: refresh src/data/github.json from the GitHub API.
 //
-// Five things on the site are counts that change on their own: the pull
+// Six things on the site are counts that change on their own: the pull
 // requests Ali has had merged into other people's projects, Eternal
 // Monitor's stars, forks, releases and downloads, the stars of each product
-// on the homepage, his contribution calendar for the last year, and the
-// stars on his projects and Sideband's all together. This
+// on the homepage, his contribution calendar for the last year, the stars on
+// his projects and Sideband's all together, and the stars on Sideband's
+// alone, repository by repository. This
 // asks GitHub for all of them and writes them to one JSON file that the site
 // imports. The file is committed, so a local
 // build, a fork or a build during a GitHub outage uses the last snapshot.
@@ -37,16 +38,24 @@
 // replaced only by a snapshot with everything in it. deploy.yml runs it
 // before `npm run build`, on every push and once a day.
 //
-// The calendar and the star total are the exceptions. Each is asked for
-// separately and only feeds "On GitHub", so one that cannot be read, or does
-// not hang together, does not hold back the rest: everything else is written
-// as usual, with the calendar or the total the saved file already has, or
-// none if it has none, and a warning written in this file.
+// The calendar, the star total and the studio's stars are the exceptions.
+// Each is asked for separately and feeds one part of the site, so one that
+// cannot be read, or does not hang together, does not hold back the rest:
+// everything else is written as usual, with the one the saved file already
+// has, or none if it has none, and a warning written in this file.
 //
 // The star total counts every public repository, not a fork and not
 // archived, owned by his account or by the studio's, each once: both lists
 // are read to the end. Only the sum and how many repositories it covers go
 // into the file; no name from those lists is kept or printed.
+//
+// The studio's stars (`studioStars`) are the same count over the studio's own
+// list, by the same rules and refused for the same reasons: the sum, how many
+// repositories it covers, and each of those repositories with its stars, most
+// first. A name goes in only from an entry the API reports public that counts
+// toward the sum, and only as a plain repository name under the studio's
+// account. The page adds the repositories up in front of the reader, so a
+// sum that is not theirs is refused, saved or new.
 //
 // Clawtrate's and Eternal Monitor's release notes are a third exception, one
 // for each product. Each product in the file carries its latest release
@@ -506,34 +515,80 @@ const VISIBILITIES = ["public", "private", "internal"];
 export function starTotalFrom(lists) {
   const refuse = (why) => new SnapshotError(`star total: ${why}`);
   const seen = new Set();
-  let total = 0;
-  let repositories = 0;
-  for (const [owner, repos] of Object.entries(lists)) {
-    if (!Array.isArray(repos)) throw refuse("incomplete answer");
-    for (const r of repos) {
-      if (
-        !r ||
-        typeof r !== "object" ||
-        !Number.isInteger(r.id) ||
-        typeof r.fork !== "boolean" ||
-        typeof r.archived !== "boolean" ||
-        typeof r.private !== "boolean" ||
-        !VISIBILITIES.includes(r.visibility) ||
-        (r.visibility === "public") === r.private
-      ) {
-        throw refuse("incomplete answer");
-      }
-      if (typeof r.owner?.login !== "string" || r.owner.login.toLowerCase() !== owner.toLowerCase()) throw refuse("a repository of another owner");
-      if (seen.has(r.id)) throw refuse("the same repository listed twice");
-      seen.add(r.id);
-      if (r.fork || r.archived || !isPublic(r)) continue;
-      if (!count(r.stargazers_count)) throw refuse("a count that is not a whole number");
-      total += r.stargazers_count;
-      repositories++;
+  const counted = Object.entries(lists).flatMap(([owner, repos]) => countedRepos(owner, repos, seen, refuse));
+  if (counted.length === 0) throw refuse("no repositories");
+  return { total: counted.reduce((sum, r) => sum + r.stargazers_count, 0), repositories: counted.length };
+}
+
+/** The repositories of `owner`'s list that count: public, not a fork and not
+ *  archived. Throws what `refuse` makes for an entry that is not a whole
+ *  answer, or for an id already in `seen`, which it adds each one's to. */
+function countedRepos(owner, repos, seen, refuse) {
+  if (!Array.isArray(repos)) throw refuse("incomplete answer");
+  const counted = [];
+  for (const r of repos) {
+    if (
+      !r ||
+      typeof r !== "object" ||
+      !Number.isInteger(r.id) ||
+      typeof r.fork !== "boolean" ||
+      typeof r.archived !== "boolean" ||
+      typeof r.private !== "boolean" ||
+      !VISIBILITIES.includes(r.visibility) ||
+      (r.visibility === "public") === r.private
+    ) {
+      throw refuse("incomplete answer");
     }
+    if (typeof r.owner?.login !== "string" || r.owner.login.toLowerCase() !== owner.toLowerCase()) throw refuse("a repository of another owner");
+    if (seen.has(r.id)) throw refuse("the same repository listed twice");
+    seen.add(r.id);
+    if (r.fork || r.archived || !isPublic(r)) continue;
+    if (!count(r.stargazers_count)) throw refuse("a count that is not a whole number");
+    counted.push(r);
   }
-  if (repositories === 0) throw refuse("no repositories");
-  return { total, repositories };
+  return counted;
+}
+
+// A repository of the studio's, by the name the page links: letters, digits,
+// dot, underscore and hyphen under its account, and not a bare "." or "..".
+const STUDIO_REPO = new RegExp(`^${OWN_ORG}/(?!\\.{1,2}$)[A-Za-z0-9._-]+$`, "i");
+
+/** What is wrong with the studio's stars, new or saved, or null. The sum and
+ *  the number of repositories must be the list's own, each repository named
+ *  once and the list in its order: most stars first, then by name. */
+function studioProblem(s) {
+  if (!s || typeof s !== "object" || !count(s.total) || !Array.isArray(s.repos) || s.repos.length === 0) return "incomplete answer";
+  if (!s.repos.every((r) => r && typeof r === "object" && typeof r.repo === "string" && STUDIO_REPO.test(r.repo) && count(r.stars))) return "incomplete answer";
+  if (new Set(s.repos.map((r) => r.repo.toLowerCase())).size !== s.repos.length) return "the same repository listed twice";
+  if (s.repos.some((r, i) => i > 0 && byStars(s.repos[i - 1], r) > 0)) return "out of order";
+  if (s.repositories !== s.repos.length || s.total !== s.repos.reduce((sum, r) => sum + r.stars, 0)) return "a sum that is not its repositories'";
+  return null;
+}
+const byStars = (a, b) => b.stars - a.stars || (a.repo.toLowerCase() < b.repo.toLowerCase() ? -1 : 1);
+
+/** The stars on the studio's own repositories, from its list, as { total,
+ *  repositories, repos: [{ repo, stars }] }: the ones the star total counts
+ *  there, refused for the same reasons, and when a name is not one the page
+ *  can link. */
+export function studioStarsFrom(repos) {
+  const refuse = (why) => new SnapshotError(`studio stars: ${why}`);
+  const counted = countedRepos(OWN_ORG, repos, new Set(), refuse).map((r) => ({ repo: r.full_name, stars: r.stargazers_count }));
+  if (counted.length === 0) throw refuse("no repositories");
+  if (!counted.every((r) => typeof r.repo === "string")) throw refuse("incomplete answer");
+  counted.sort(byStars);
+  const stars = { total: counted.reduce((sum, r) => sum + r.stars, 0), repositories: counted.length, repos: counted };
+  const problem = studioProblem(stars);
+  if (problem) throw refuse(problem);
+  return stars;
+}
+
+/** The studio's stars a saved snapshot holds, to write again when new ones
+ *  cannot be had, or undefined when it holds none that pass the check new
+ *  ones do. Kept whole or not at all, and only their own fields. */
+export function keptStudioStars(previous) {
+  const s = previous?.studioStars;
+  if (studioProblem(s) !== null) return undefined;
+  return { total: s.total, repositories: s.repositories, repos: s.repos.map(({ repo, stars }) => ({ repo, stars })) };
 }
 
 /** The star total a saved snapshot holds, to write again when a new one
@@ -1045,6 +1100,19 @@ async function fetchSnapshot(token, previous, now, env) {
     starTotal = keptStarTotal(previous);
   }
 
+  // The studio's list again, by itself, so his own account's list failing
+  // does not hold these back.
+  let studioStars;
+  let studioWarning = null;
+  try {
+    studioStars = studioStarsFrom(
+      await listAll(`${API}/orgs/${OWN_ORG}/repos?type=public&per_page=100`, (url) => getPage(url, token, "studio stars"), "studio stars"),
+    );
+  } catch (err) {
+    studioWarning = err instanceof SnapshotError ? err.message : "studio stars: unexpected error";
+    studioStars = keptStudioStars(previous);
+  }
+
   const contributions = summarize(items, repos);
   const snapshot = validate({
     updated: now.toISOString().slice(0, 10),
@@ -1054,15 +1122,16 @@ async function fetchSnapshot(token, previous, now, env) {
     products,
     ...(calendar ? { calendar } : {}),
     ...(starTotal ? { starTotal } : {}),
+    ...(studioStars ? { studioStars } : {}),
   });
-  return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning, starWarning, notesWarnings };
+  return { snapshot, owners: avatarOwners(contributions, repos), calendarWarning, starWarning, studioWarning, notesWarnings };
 }
 
 export async function main(file = OUT, avatars = AVATARS, now = new Date(), env = process.env) {
   const token = env.GH_TOKEN || env.GITHUB_TOKEN || "";
   try {
     const previous = readPrevious(file);
-    const { snapshot, owners, calendarWarning, starWarning, notesWarnings } = await fetchSnapshot(token, previous, now, env);
+    const { snapshot, owners, calendarWarning, starWarning, studioWarning, notesWarnings } = await fetchSnapshot(token, previous, now, env);
     refuseEmptied(snapshot, previous);
     writeSnapshot(file, snapshot);
     const pictures = await saveAvatars(avatars, owners, downloadAvatar);
@@ -1074,6 +1143,7 @@ export async function main(file = OUT, avatars = AVATARS, now = new Date(), env 
         `${snapshot.products.length} products; ` +
         `${snapshot.calendar ? `${snapshot.calendar.total} contributions in the last year` : "no calendar"}; ` +
         `${snapshot.starTotal ? `${snapshot.starTotal.total} stars on ${snapshot.starTotal.repositories} repositories` : "no star total"}; ` +
+        `${snapshot.studioStars ? `${snapshot.studioStars.total} of them on the studio's ${snapshot.studioStars.repositories}` : "no studio stars"}; ` +
         `${snapshot.products.reduce((s, p) => s + (p.changes?.length ?? 0), 0)} changes from release notes; ` +
         `${pictures} of ${owners.length} avatars saved`,
     );
@@ -1090,6 +1160,10 @@ export async function main(file = OUT, avatars = AVATARS, now = new Date(), env 
     if (starWarning) {
       const kept = snapshot.starTotal ? "kept the last star total in src/data/github.json" : "wrote no star total, since the last snapshot had none";
       console.warn(`github-snapshot: warning: ${starWarning}; ${kept}`);
+    }
+    if (studioWarning) {
+      const kept = snapshot.studioStars ? "kept the last studio stars in src/data/github.json" : "wrote no studio stars, since the last snapshot had none";
+      console.warn(`github-snapshot: warning: ${studioWarning}; ${kept}`);
     }
   } catch (err) {
     const why = err instanceof SnapshotError ? err.message : "unexpected error";

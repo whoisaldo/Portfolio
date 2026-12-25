@@ -19,9 +19,10 @@
 // two-attempt arc that documents its own failed first approach. Preserved
 // verbatim; do not compress it.
 //
-// Three roles run at once as of September 2026: Philips (returned part-time
-// to the co-op team), Pinnatec Auto (lead, part-time) and Pawtograder. All
-// three, and the numbers on them, follow the résumé (github.com/whoisaldo/
+// Two roles run at once as of December 2026: Philips (returned part-time to
+// the co-op team) and Pinnatec Auto (lead, part-time). Pawtograder ran beside
+// them from August to December.
+// All three, and the numbers on them, follow the résumé (github.com/whoisaldo/
 // resume, private), whose AGENTS.md records where every figure came from:
 // the Pinnatec pull-request counts were taken with `gh pr list` on
 // 2026-09-16, recounted 2026-09-23 (all 17 merged), and can be re-run; the
@@ -161,18 +162,17 @@ export const experiences = [
     title: "Backend Engineer, Grading Server",
     subtitle: "Northeastern's open-source autograder",
     company: "Pawtograder",
-    period: "Aug 2026 to present",
+    period: "Aug to Dec 2026",
     location: "Boston, MA",
     logo: pawtograderLogo,
     // Pawtograder's own colour is a navy (#080742) that vanishes on ink, so
     // this card is monochrome, like its black-and-white seal.
     accent: "#ECEAE4",
-    badge: "Current",
     description:
-      "Northeastern's open-source autograder, in production for the university's CS courses. I own the grading server end to end with two other students on an eleven-person team, in person, with standups and code review. Its scoring algorithm, the most complex part of the project, turns build, lint, instructor-test and pitest mutation-testing results into grades.",
+      "Northeastern's open-source autograder, in production for the university's CS courses. From August to December 2026 I owned the grading server end to end with two other students on an eleven-person team, in person, with standups and code review. Its scoring algorithm, the most complex part of the project, turns build, lint, instructor-test and pitest mutation-testing results into grades. The job is finished, and I still contribute to the project as open source.",
     metrics: [
       { value: "11", label: "Engineers on the team" },
-      { value: "3", label: "Own the grading server" },
+      { value: "3", label: "Owned the grading server" },
       { value: "Prod", label: "Runs at Northeastern" },
     ],
     highlights: [

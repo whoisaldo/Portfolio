@@ -1,5 +1,5 @@
 // test/product-media.test.mjs: Clawtrate's and Eternal Monitor's media in
-// src/data/projects.js, loaded through Vite as the page loads it. Each page
+// src/data/projects.js, and Sideband's loop and stars, loaded through Vite as the page loads it. Each page
 // leads with its loop, its screens are the manifests' in their order, the
 // files are where the page asks for them, and the playground never gets a
 // video.
@@ -92,6 +92,23 @@ test("each page leads with its loop and shows the new screens in the manifest's 
   for (const words of [claw.film.title, claw.film.caption]) assert.doesNotMatch(words, /\d+(\.\d+)?\s*(s|sec|seconds)\b/, words);
   // Clawtrate's set has no loop among its screens.
   assert.equal(claw.shots.some((s) => s.video), false);
+});
+
+test("Sideband leads with its loop, and its stars are the snapshot's sum, shown added up", async () => {
+  const { featuredProjects } = await loadModule("/src/data/projects.js");
+  const { studioStars } = JSON.parse(readFileSync(`${ROOT}/src/data/github.json`, "utf8"));
+  const { film, studio, github } = featuredProjects.find((p) => p.slug === "sideband");
+  assert.deepEqual([film.width, film.height, film.poster.width, film.poster.height], [1920, 1200, 1920, 1200]);
+  for (const key of ["webm", "mp4"]) assert.ok(existsSync(ROOT + film[key]), `${film[key]} is in the repository`);
+  for (const words of [film.title, film.caption]) assert.doesNotMatch(words, /[—()!]/, words);
+  assert.equal(github, "https://github.com/sidebandstudio");
+  assert.deepEqual([studio.total, studio.repositories], [studioStars.total, studioStars.repositories]);
+  assert.equal(studio.repos.reduce((sum, r) => sum + r.stars, 0), studio.total);
+  studio.repos.forEach((r, i) => {
+    assert.ok(r.stars > 0 && (i === 0 || r.stars <= studio.repos[i - 1].stars), `${r.name} in its place`);
+    assert.match(r.url, /^https:\/\/github\.com\/sidebandstudio\/[\w.-]+$/);
+    assert.doesNotMatch(r.name, /[-/]/, "named as a product, not a repository");
+  });
 });
 
 test("Clawtrate's asset folder holds only what the page uses", () => {
