@@ -68,11 +68,11 @@ test("both cars open the page and both close it, the S4 whole and the headlights
   assert.equal(chapterAt("parts", 1).burst, 1);
 });
 
-test("the reading chapters have nothing drawn over them, and neither does the way between them", () => {
+test("the photographs, the writing and the way on from it have nothing drawn over them", () => {
   const steps = stepsOf(boxesAt(0), VIEW);
-  const from = tops[NAMES.indexOf("real")];
-  const to = tops[NAMES.indexOf("open")];
-  for (let y = from; y <= to; y += 11) assert.ok(empty(stateAt(NAMES, steps, placeOf(boxesAt(y), VIEW))), `at ${y}`);
+  const top = (name) => tops[NAMES.indexOf(name)];
+  for (const [from, to] of [[top("real"), top("city") - VIEW], [top("shop"), top("open")]])
+    for (let y = from; y <= to; y += 11) assert.ok(empty(stateAt(NAMES, steps, placeOf(boxesAt(y), VIEW))), `at ${y}`);
   assert.ok(!empty(chapterAt("work", 0.5)));
   assert.ok(!empty(chapterAt("link", 0)));
 });
@@ -134,6 +134,18 @@ test("nothing drives up from behind the camera for the last chapter", () => {
     const s = stateAt(NAMES, steps, placeOf(boxesAt(y), VIEW));
     if (s.away < 0.98) assert.equal(s.roll, 0, `at ${y}`);
   }
+});
+
+test("the S4 is on the street from behind, whole and lit by it, and drives off as the page leaves", () => {
+  for (const p of [0, 0.5, 1]) {
+    const s = chapterAt("city", p);
+    assert.deepEqual([s.burst, s.away, s.roll, s.az % 360, s.cut], [0, 0, 0, 180, 1]);
+  }
+  const steps = [{ kind: "hold", i: 0 }, { kind: "enter", i: 1 }];
+  assert.equal(stateAt(["city", "shop"], steps, 0.1).ground, "volt");
+  assert.equal(stateAt(["city", "shop"], steps, 0.9).ground, "city");
+  assert.ok(stateAt(["city", "shop"], steps, 1.5).roll > 4);
+  assert.equal(chapterAt("real", 1).az, chapterAt("city", 0).az, "it is already facing the right way");
 });
 
 test("following settles, never overshoots, and a long jump does not replay the page", () => {

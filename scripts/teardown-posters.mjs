@@ -26,7 +26,7 @@ const out = new URL("../src/assets/front/teardown/", import.meta.url);
 const LIMIT = 110000;
 
 // Each chapter, and how far through it is held.
-const CHAPTERS = { hero: 0, parts: 0.4, work: 0.02, more: 0, link: 0.9, end: 1 };
+const CHAPTERS = { hero: 0, parts: 0.4, work: 0.02, more: 0, link: 0.9, city: 0.05, end: 1 };
 // Taken whole, the window's own size: the night is over all of it.
 const WHOLE = ["work"];
 const SIZES = [

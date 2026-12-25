@@ -14,6 +14,7 @@ import { s4ModelUrl } from "../data/s4";
 import { s6ModelUrl } from "../data/s6";
 import { askAhead, dropAhead } from "../three/car/ahead";
 import { createAlbum } from "./photos";
+import { into } from "./cut";
 import { createRoad, drive, stopAt } from "./road";
 import { abreast, ease, empty, flight, follow, lowered, placeOf, stateAt, stepAt, stepsOf } from "./story";
 
@@ -169,6 +170,13 @@ export function useStory(root, canvas, ride) {
     const title = el.querySelector(".td-real .td-giant");
     const career = el.querySelector('[data-chapter="work"]');
     const road = createRoad(career);
+    const city = el.querySelector('[data-chapter="city"]');
+    const cuts = [...city.querySelectorAll("[data-cut]")];
+    const cityWords = [city.querySelector(".td-city-first"), city.querySelector(".td-city-card"), city.querySelector("figcaption")];
+    let saidWas = "";
+    // How far the car's wheels have turned in the city, and how long it has
+    // been driving there.
+    let driven = 0;
     // The page as it was before any of this: no photograph where it was flown
     // to, no label where its part was.
     undo = () => {
@@ -180,6 +188,8 @@ export function useStory(root, canvas, ride) {
       road.undo();
       opening.style.removeProperty("--gone");
       for (const { words } of chapters) words?.style.removeProperty("--come");
+      for (const node of cityWords) node?.style.removeProperty("--said");
+      city.dataset.ground = "volt";
     };
     // `--gone` goes on the words that use it: on the root it would be every
     // element's, and the whole page's style worked out again each frame.
@@ -329,6 +339,32 @@ export function useStory(root, canvas, ride) {
         ground = { at, gone: at * road.span(view), span: road.span(view), top: Math.max(0, top), bottom: Math.min(view, bottom) };
       }
 
+      // The way into the city, and driving once there: with its film, and
+      // toward the pointer.
+      let street = null;
+      if (state.cut > 0) {
+        const p = through(steps, "city", place);
+        const t = into(p);
+        const film = city.querySelector("video");
+        const driving = t > 0.55 && names[step.i] === "city" && film !== null && !film.paused;
+        if (driving) driven += dt;
+        const { top, bottom } = city.getBoundingClientRect();
+        const sheet = cuts.find((svg) => svg.clientWidth > 0) ?? cuts[0];
+        street = { t, name: sheet.dataset.cut, rect: boxOf(sheet), driven, driving, top: Math.max(0, top), bottom: Math.min(view, bottom) };
+        const lane = Math.min(1, Math.max(0, (t - 0.55) / 0.3));
+        state.x4 -= lane * (pointer.px * 0.38 + Math.sin(driven / 2100) * 0.09);
+        state.yaw4 -= lane * (pointer.px * 5 + Math.cos(driven / 2100) * 0.8);
+        const ground = t < 0.5 ? "volt" : "ink";
+        if (city.dataset.ground !== ground) city.dataset.ground = ground;
+        // First what is said of it, then what it is.
+        const said = [1 - Math.min(1, t / 0.12), Math.min(1, Math.max(0, (t - 0.72) / 0.2))];
+        const key = said.map((n) => n.toFixed(2)).join();
+        if (key !== saidWas) {
+          saidWas = key;
+          cityWords.forEach((node, i) => node?.style.setProperty("--said", said[Math.min(i, 1)].toFixed(2)));
+        }
+      }
+
       // Which screens the panels are bound for, and the page's own film over
       // one that has landed, so what is pressed and read is the real thing.
       const screens = [];
@@ -405,9 +441,9 @@ export function useStory(root, canvas, ride) {
 
       const float = apart && !coarse ? 1 : 0;
       const moving =
-        place !== to || down !== set.to || float > 0 || twitching || turning || !still;
+        place !== to || down !== set.to || float > 0 || twitching || turning || Boolean(street?.driving) || !still;
       if (!moving) before = 0;
-      return { now, state, slot, screens, things: near, labels: named, road: ground, px: pointer.px, py: pointer.py, float, moving };
+      return { now, state, slot, screens, things: near, labels: named, road: ground, city: street, px: pointer.px, py: pointer.py, float, moving };
     };
 
     // Until the car is up the photographs still fly: that needs no car.
@@ -444,6 +480,7 @@ export function useStory(root, canvas, ride) {
       const stop = Math.max(road.stopOf(e.target), road.linkOf(e.target));
       if (photo >= 0) p = abreast(photo, roll.length, cover);
       else if (stop >= 0) p = stopAt(stop, road.count);
+      else if (city.contains(e.target)) p = 0.75;
       else if (e.target.closest("[data-screen]")) p = 0.75;
       // The first chapter's words go as the page leaves it.
       else if (section?.dataset.chapter === "hero") p = 0;

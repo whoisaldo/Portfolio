@@ -34,6 +34,7 @@ import { Movable, PickupBoard } from "./Pickup";
 import { Sticker } from "./Stickers";
 import AskBox from "./AskBox";
 import Cities from "./Cities";
+import City from "./City";
 import Clip from "./Clip";
 import GithubYear from "./GithubYear";
 import Lightbox from "./Lightbox";
@@ -574,6 +575,7 @@ export default function FrontHome() {
           <Projects />
           <VirtualLink ride={ride} onRide={() => scene.current?.wake()} />
           <Real onOpen={setShown} />
+          <City slot={<Slot name="city" alt="Ali's Audi S4 from behind, tail lights on." />} onLamps={() => scene.current?.flash()} />
           <Shop onOpen={setShown} />
           <Writing />
           <Open />

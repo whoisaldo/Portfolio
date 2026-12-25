@@ -42,6 +42,7 @@ const WHOLE = {
   yaw6: 0,
   hood6: 0,
   beam: 0, // the night, and the S6's headlights in it (beams.js)
+  cut: 0, // above 0, the sheet with NIGHT CITY cut out of it (plate.js)
   az: 28,
   el: 5,
   d: 7,
@@ -67,6 +68,8 @@ const ROAD = { ...WHOLE, away: 1, lift: 0.7, shadow: 0, six: 3, lamps: 1, beam: 
 const OPEN = { ...ROAD, hood6: 1, el: 60, tz: 1.12, h: 2.55 };
 const PARKED = { ...WHOLE, roll: 14, shadow: 0, six: 5, az: 82, el: 3.5, d: 10, ty: 0.7, w: 5.3, h: 1.65 };
 const LEFT = { ...PARKED, six: 6 };
+// The S4 from behind, on the street.
+const STREET = { ...WHOLE, six: 6, cut: 1, lamps: 0.8, az: 180, el: 7, d: 8.5, ty: 0.72, w: 3.4, h: 1.75 };
 const NOTHING = { ...GONE, roll: 14, six: 6 };
 
 // Each chapter's states, by how far through it is held. `tall` is laid over
@@ -122,8 +125,20 @@ export const CHAPTERS = {
   more: { ground: "ink", keys: [[0, { ...NIGHT, yaw6: 0, az: -218, el: 10, lamps: 0.9, w: 3.8 }]] },
   link: { ground: "volt", keys: [[0, PARKED]], tall: { az: 64, w: 4.9 } },
   // The photographs: the cars are out of the way, and `flight` moves these.
-  real: { ground: "ink", keys: [[0, LEFT], [1, LEFT]] },
-  shop: { ground: "bone", keys: [[0, NOTHING]] },
+  // Meanwhile, off the page, the S4 goes round to where the city needs it.
+  real: {
+    ground: "ink",
+    keys: [
+      [0, LEFT],
+      [0.3, { ...LEFT, away: 1 }],
+      [0.6, { ...STREET, away: 1, cut: 0 }],
+      [1, { ...STREET, away: 1, cut: 0 }],
+    ],
+  },
+  // The way in is cut.js. Once the page is in the city so is the car's light.
+  city: { ground: "volt", inside: [0.4, "city"], keys: [[0, STREET], [1, STREET]], tall: { w: 2.7, h: 2.2 } },
+  // It drives off up the street as the page leaves.
+  shop: { ground: "bone", keys: [[0, { ...LEFT, az: 180, el: 7 }]] },
   writing: { ground: "bone", keys: [[0, NOTHING]] },
   // Back from where it drove off to while there is nothing of it to see, so
   // the last chapter's parts do not come in past the camera.
@@ -200,13 +215,19 @@ export function stepAt(steps, place) {
   return { ...steps[n], t: clamp(place - n) };
 }
 
+/** What the cars are lit by, `p` of the way through chapter `name`. */
+const litBy = (name, p) => {
+  const { ground, inside } = CHAPTERS[name];
+  return inside && p >= inside[0] ? inside[1] : ground;
+};
+
 /** The state at `place`, `names` being the chapters down the page. */
 export function stateAt(names, steps, place, tall = false) {
   const { kind, i, t } = stepAt(steps, place);
-  if (kind === "hold") return { ...chapterAt(names[i], t, tall), ground: CHAPTERS[names[i]].ground };
+  if (kind === "hold") return { ...chapterAt(names[i], t, tall), ground: litBy(names[i], t) };
   const from = chapterAt(names[i - 1], 1, tall);
   const to = chapterAt(names[i], 0, tall);
-  const state = { ...mix(from, to, ease(t)), ground: CHAPTERS[names[t < 0.5 ? i - 1 : i]].ground };
+  const state = { ...mix(from, to, ease(t)), ground: t < 0.5 ? litBy(names[i - 1], 1) : litBy(names[i], 0) };
   const { off } = CHAPTERS[names[i - 1]];
   if (off) {
     // Moving from the first pixel, its lights with it, and out of the way of

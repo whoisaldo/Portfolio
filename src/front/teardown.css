@@ -312,6 +312,28 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-roll p { width: fit-content; padding-top: .6rem; font-size: 1rem; font-weight: 500; opacity: var(--near, 1); }
 .td-roll li:last-child p { display: none; }
 
+/* NIGHT CITY, cut out of the page (City.jsx, cut.js, plate.js). */
+.td-city { height: 330svh; }
+.td-city .td-back, .td-city .td-back > figure { background: var(--ink); }
+.td-city figure > .pg-mat { padding: 0; aspect-ratio: auto; background: none; display: block; }
+.td-city .clip-box { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; }
+.td-cut { position: absolute; left: var(--edge); top: max(5.5rem, 13svh); width: calc(100% - 2 * var(--edge)); height: auto; overflow: visible; }
+.td-cut[data-cut="tall"] { display: none; }
+.td[data-stage="live"] .td-cut { visibility: hidden; }
+.td-city .td-slot { left: 28%; right: 20%; top: 45%; bottom: 8%; }
+.td-city-first, .td-city-card { position: absolute; left: var(--edge); bottom: var(--edge); }
+.td-city-first { color: var(--ink); opacity: var(--said, 1); }
+.td-city-card { width: min(27rem, 31vw); padding: clamp(1.25rem, 1.8vw, 1.75rem); display: grid; gap: 1rem; justify-items: start; background: var(--volt); color: var(--ink); --fg: var(--ink); }
+.td-city-card .td-title { font-size: clamp(1.75rem, 2.7vw, 2.75rem); }
+.td-city-card .td-statement { font-size: 1.125rem; line-height: 1.45; }
+.td-city-card .td-button { background: var(--ink); color: var(--volt); }
+.td-city-card .td-button:hover { background: #fff; color: var(--ink); }
+.td[data-stage="live"] .td-city-card:not(:focus-within) { opacity: var(--said, 0); translate: 0 calc((1 - var(--said, 0)) * 28px); }
+.td:not([data-stage="live"]) .td-city :is(.td-city-first, figcaption) { display: none; }
+.td-city figcaption { position: absolute; right: var(--edge); bottom: var(--edge); margin: 0; color: var(--bone); }
+.td-city figcaption button { padding-inline: .875rem; margin: 0; background: var(--ink); color: var(--bone); }
+.td[data-stage="live"] .td-city figcaption:not(:focus-within) { opacity: var(--said, 0); }
+
 /* The shop: the title with the stickers thrown down beside it, then what is
    on the bench. */
 .td-shop { padding-block: var(--gap); }
@@ -498,6 +520,15 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
   .td-link-chapter .td-slot { left: 0; right: 0; top: 30%; bottom: 36%; }
   .td-link-words { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 
+  .td-cut { top: 5rem; }
+  .td-cut[data-cut="wide"] { display: none; }
+  .td-cut[data-cut="tall"] { display: block; }
+  .td-city .td-slot { left: 0; right: 0; top: 36%; bottom: 33%; }
+  .td-city-card { right: var(--edge); width: auto; gap: .75rem; }
+  .td-city-card .td-title { font-size: 1.75rem; }
+  .td-city-card .td-statement { font-size: 1.0625rem; line-height: 1.4; }
+  .td-city-card .td-button { width: 100%; justify-content: center; }
+  .td-city figcaption { bottom: auto; top: 4.5rem; }
   .td-stickers { height: 14rem; }
   .td-intro .td-wrap { gap: 0; }
   .td-me { order: 1; height: 118vw; max-height: 74svh; margin-inline: calc(-1 * var(--edge)); }
@@ -651,6 +682,10 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td[data-stage="off"] .td-roll { columns: 3 16rem; column-gap: 1.5rem; padding: 4rem var(--edge) 0; }
 .td[data-stage="off"] .td-roll li { position: static; width: auto; transform: none; margin-bottom: 2rem; break-inside: avoid; }
 .td[data-stage="off"] .td-roll li:last-child p { display: block; }
+/* The city through the letters, and the way in under them. */
+.td[data-stage="off"] .td-city { height: 100svh; min-height: 40rem; }
+.td[data-stage="off"] .td-city .td-back { height: 100%; }
+.td[data-stage="off"] .td-city .td-front { position: absolute; inset: 0; margin-top: 0; }
 /* The road at its first stretch, then every stop one under another. */
 .td[data-stage="off"] .td-work .td-back, .td[data-stage="off"] .td-work .td-labels { display: none; }
 .td[data-stage="off"] .td-work .td-front { height: auto; margin-top: 0; padding-bottom: var(--gap); overflow: visible; }

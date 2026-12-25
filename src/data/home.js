@@ -153,6 +153,6 @@ export const ask = {
 export const playgroundCard = {
   label: "The playground",
   title: "I took my S4 to Night City.",
-  body: "A Cyberpunk: Edgerunners fan film that opens into my interactive portfolio.",
+  body: "A fan-made Night City, drawn like Cyberpunk: Edgerunners, running in your browser. Drive it, walk it, or play it through as David in ten chapters.",
   cta: "Enter the playground",
 };
