@@ -518,7 +518,7 @@ export default function WorkPage() {
               <div className="pg-hero-grid pg-front">
                 {role ? <RoleWords entry={entry} /> : <ProjectWords entry={entry} />}
                 {film && (
-                  <div data-product={slug} className="td-screen">
+                  <div className="td-screen">
                     {/* Keyed by the page and its file, so a loop never carries
                         its video, its pause or its failure to the next page. */}
                     <Clip key={`${slug}:${keyOf({ video: film })}`} video={film} alt={film.alt} title={film.title} eager sizes="(max-width: 767px) 100vw, 64vw">

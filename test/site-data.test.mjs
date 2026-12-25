@@ -272,7 +272,7 @@ test("the homepage's text: the intro, its experience under 'Experience', its pro
   const built = lines.indexOf("Things I’ve built");
   assert.ok(built > experience, "the work history, then what he built");
   assert.ok(lines.includes("- Eternal Monitor"));
-  assert.ok(lines.includes("Turns an iPad into a second display for Windows."));
+  assert.ok(lines.includes("Makes an iPad or iPhone a second screen for Windows or Mac."));
   const openSource = lines.indexOf("Open source");
   assert.ok(openSource > built);
   // His own two first, each its count and then its name; then the projects he

@@ -238,15 +238,6 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-screen figure > .pg-mat { padding: 0; aspect-ratio: auto; background: none; display: block; }
 .td-screen .clip-box { width: 100%; height: auto; max-width: none; aspect-ratio: var(--clip); }
 .td-screen .clip-box { overflow: hidden; }
-/* Two of the films have a mat round the app: the frame is the app's own shape
-   and the film that much larger than it (CROP in scene.js). */
-.td-screen[data-product="eternal-monitor"] { --over: 1.2; --down: 1.112; }
-.td-screen[data-product="clawtrate"] { --over: 1.2; --down: 1.2; }
-.td-screen[data-product="eternal-monitor"] .clip-box { aspect-ratio: 1600 / 1079; }
-.td-screen .clip-box :is(img, video) {
-  inset: auto; max-width: none; width: calc(100% * var(--over, 1)); height: calc(100% * var(--down, 1));
-  left: calc(50% - 50% * var(--over, 1)); top: calc(50% - 50% * var(--down, 1));
-}
 .td-screen figcaption { min-height: 2.75rem; }
 .td-screen figcaption button { color: var(--soft); }
 .td-screen figcaption button:hover { color: var(--fg); }

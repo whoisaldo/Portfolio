@@ -31,10 +31,6 @@ const OWN = 0.55;
 // illustration of it (MAX_DROP in src/world/garage-cars.js), not a ride
 // height anyone gave.
 const MAX_DROP = 0.055;
-// Two of the films have a dark mat round the app, which the page cuts off by
-// showing them this much larger than their frame, across and down
-// (teardown.css has the same numbers).
-const CROP = { monitor: [1.2, 1.112], clawtrate: [1.2, 1.2] };
 const PAINT = { S4_metallic_grey: 0.16, S6_Quartz_Gray_paint: 0.18 };
 const HEAD = 0xeaf4ff;
 const TAIL = 0xff2a14;
@@ -278,8 +274,8 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
       away[piece.name] = d.normalize().multiplyScalar(9);
     }
     panels = [
-      createPanel(pieces.windscreen, { from: [0, -0.55, -1], right: 1, skin: tint, crop: CROP.monitor }),
-      createPanel(pieces.hood, { from: [0, -1, -0.32], right: 1, skin: paint, arc: 0.9, crop: CROP.clawtrate }),
+      createPanel(pieces.windscreen, { from: [0, -0.55, -1], right: 1, skin: tint }),
+      createPanel(pieces.hood, { from: [0, -1, -0.32], right: 1, skin: paint, arc: 0.9 }),
       createPanel(pieces.backlight, { from: [0, -0.8, 1], right: -1, skin: tint }),
     ];
     for (const panel of panels) {

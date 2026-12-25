@@ -109,8 +109,8 @@ export const timeline = [
 
 // The homepage's three products, a line each.
 export const built = [
-  { slug: "clawtrate", line: "A desktop app for your OpenClaw bots, in beta on the Mac." },
-  { slug: "eternal-monitor", line: "Turns an iPad into a second display for Windows." },
+  { slug: "clawtrate", line: "A Mac app for running your own team of bots." },
+  { slug: "eternal-monitor", line: "Makes an iPad or iPhone a second screen for Windows or Mac." },
   { slug: "sideband", line: "The software studio I co-founded in Boston. Five of us ship our own products under its name." },
 ];
 

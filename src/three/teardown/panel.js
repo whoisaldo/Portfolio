@@ -85,7 +85,7 @@ function copyOf(img) {
   return canvas;
 }
 
-export function createPanel(piece, { from, right, skin, arc = 0.7, crop = [1, 1] }) {
+export function createPanel(piece, { from, right, skin, arc = 0.7 }) {
   const home = sample(piece, new THREE.Vector3(...from), right);
   const count = home.length / 3;
   const geometry = new THREE.BufferGeometry();
@@ -95,8 +95,8 @@ export function createPanel(piece, { from, right, skin, arc = 0.7, crop = [1, 1]
   for (let r = 0; r <= ROWS; r++)
     for (let c = 0; c <= COLS; c++) {
       const i = r * (COLS + 1) + c;
-      uv[i * 2] = 0.5 + (c / COLS - 0.5) / crop[0];
-      uv[i * 2 + 1] = 0.5 + (r / ROWS - 0.5) / crop[1];
+      uv[i * 2] = c / COLS;
+      uv[i * 2 + 1] = r / ROWS;
       if (r < ROWS && c < COLS) index.push(i, i + 1, i + COLS + 1, i + 1, i + COLS + 2, i + COLS + 1);
     }
   geometry.setAttribute("position", position);

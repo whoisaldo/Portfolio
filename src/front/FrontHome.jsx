@@ -276,7 +276,7 @@ function Product({ project, first }) {
               {project.github && <a href={project.github} target="_blank" rel="noreferrer" className="td-link">GitHub</a>}
             </div>
           </div>
-          <div data-screen="" data-slot="" data-product={project.slug} className="td-screen">
+          <div data-screen="" data-slot="" className="td-screen">
             <Clip video={project.film} alt={project.film.alt} title={project.film.title} sizes="(max-width: 767px) 92vw, 60vw" />
           </div>
         </div>
