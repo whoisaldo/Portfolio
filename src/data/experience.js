@@ -203,7 +203,7 @@ export const experiences = [
     description:
       "SDE intern on the CloudFormation Registry, the control plane behind the resource types CloudFormation can provision. My project, owned end to end from low-level design through production infrastructure: policy-based sharing of private resource types across an AWS Organization. Before it, an enterprise reusing a private type re-registered it in every account, a pattern that had cloned one resource type into 8,000+ accounts across 8 regions; now the org's management account publishes one ALLOW/DENY policy for the whole org, chosen OUs or chosen accounts, and every permitted account references the type by bare name. Nothing to install, and a consumer's own type always wins, so turning sharing on can never break an existing workload. I wrote the design ahead of the usual intern schedule, then shipped it in production Java across 12 merged code reviews as two new APIs, a DynamoDB table and DAO, an IAM-style policy evaluator where deny is the default and an explicit deny beats any allow, and org-aware type resolution on four read paths. The team took it the rest of the way after my term, and AWS launched it in every commercial Region on December 9, 2026.",
     links: [
-      { label: "AWS launch post", href: "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudformation-registry-org-sharing/" },
+      { label: "Read the AWS launch post", href: "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudformation-registry-org-sharing/" },
       { label: "AWS user guide", href: "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/registry-org-shared.html" },
     ],
     metrics: [

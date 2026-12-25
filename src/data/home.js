@@ -114,6 +114,17 @@ export const built = [
   { slug: "sideband", line: "The software studio I co-founded in Boston. Five of us ship our own products under its name." },
 ];
 
+// The rest, each in a line shorter than its page's, and which of its pictures
+// (`images` in projects.js) shows it best.
+export const also = {
+  "exerly-fitness": { line: "Fitness tracking with an AI coach, on the web, with a native iPhone app on the way.", picture: 1 },
+  "eternal-exchange": { line: "A Minecraft mod that works out what every item in the game is worth as the world loads.", picture: 1 },
+  "moops-bookstore": { line: "Shelves, reviews and clubs for keeping track of what you read.", picture: 1 },
+  "eternal-rich-presence": { line: "Shows your Apple Music or Spotify song on Discord.", picture: 2 },
+  "face-analytics": { line: "Guesses your age and mood from the camera. No frame leaves your device.", picture: 1 },
+  "signature-cuts": { line: "The site of a barbershop in Chicopee, with booking over WhatsApp.", picture: 1 },
+};
+
 // The question box and prompts under the intro.
 export const ask = {
   placeholder: "Ask about my work, cars or projects",

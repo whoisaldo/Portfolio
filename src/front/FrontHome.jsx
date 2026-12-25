@@ -18,7 +18,7 @@ import { ArrowRight } from "lucide-react";
 import ProjectImage from "../components/projects/ProjectImage";
 import { featuredProjects, frontProjects } from "../data/projects";
 import { profile, links } from "../data/profile";
-import { built, headline, intro, timeline } from "../data/home";
+import { also, built, headline, intro, timeline } from "../data/home";
 import { mods, priceLabel, views as s4Views } from "../data/garage";
 import { car as daily, mods as dailyMods, views as s6Views } from "../data/garage-s6";
 import { operator, portrait, teardown, workPhotos } from "../data/life";
@@ -303,8 +303,12 @@ function Projects() {
               <li key={p.slug} data-rise="">
                 <Link to={`/work/${p.slug}`}>
                   <strong>{p.title}</strong>
-                  <span>{p.tagline}</span>
+                  <span>{also[p.slug].line}</span>
                 </Link>
+                {/* Where the car is, while a pointer is on the row. */}
+                <span className="td-more-picture" aria-hidden="true">
+                  <ProjectImage image={p.images[also[p.slug].picture]} alt="" sizes="40vw" loading="lazy" />
+                </span>
               </li>
             ))}
           </ul>

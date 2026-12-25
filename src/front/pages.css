@@ -93,7 +93,7 @@
 .pg-hero-grid { display: grid; grid-template-columns: minmax(18rem, 4fr) 8fr; gap: clamp(2rem, 4vw, 4rem); align-items: end; }
 /* The product stands in front of its name: up over the feet of the letters. */
 .pg-front { position: relative; z-index: 1; margin-top: calc(var(--size) * -.16); }
-.pg-hero-words, .pg-hero-grid > .pg-facts { padding-top: calc(var(--size) * .3); }
+.pg-hero-words, .pg-hero-grid > .pg-facts { padding-top: calc(var(--size) * .16 + 2.25rem); }
 .pg-hero-words .td-logo { margin-bottom: 1.25rem; }
 .pg-hero-words :is(.td-sum, a.td-count) { margin-top: 1.75rem; }
 .pg-hero .td-screen { position: relative; }

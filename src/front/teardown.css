@@ -256,15 +256,29 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td[data-stage="live"] .td-screen:is([data-on="true"], :focus-within) figcaption { opacity: 1; }
 
 .td-more { padding-block: var(--gap); }
-.td-more .td-wrap { display: grid; grid-template-columns: 4fr 8fr; gap: clamp(2rem, 4vw, 4rem); }
+.td-more .td-wrap { position: relative; display: grid; grid-template-columns: 5fr 7fr; gap: clamp(2rem, 5vw, 5rem); }
 .td-more-top { position: relative; min-height: 20rem; }
-.td-more-top .td-slot { inset: 6.5rem 6% 0 0; }
-.td-more ul { display: grid; gap: .5rem; align-content: start; }
-.td-more a { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: baseline; padding: .75rem 1rem; margin-inline: -1rem; transition: background-color .15s, color .15s; }
-.td-more a:hover { background: var(--volt); color: var(--ink); }
-.td-more strong { font-size: clamp(1.5rem, 2.4vw, 2.25rem); line-height: 1.1; letter-spacing: -.02em; }
-.td-more a span { font-size: 1.0625rem; color: var(--soft); }
-.td-more a:hover span { color: inherit; }
+.td-more-top .td-slot { inset: 6.5rem 4% 0 0; }
+.td-more ul { display: grid; gap: .25rem; align-content: start; }
+.td-more a { display: grid; gap: .5rem; padding: 1rem 1.25rem; margin-inline: -1.25rem; transition: background-color .15s, color .15s; }
+.td-more a:hover, .td-more a:focus-visible { background: var(--volt); color: var(--ink); }
+.td-more strong { font-size: clamp(1.75rem, 3.7vw, 3.75rem); line-height: .96; letter-spacing: -.03em; }
+.td-more a span { font-size: 1.125rem; line-height: 1.4; color: var(--soft); }
+.td-more a:is(:hover, :focus-visible) span { color: inherit; }
+.td-more-picture { display: none; }
+@media (hover: hover) and (min-width: 768px) {
+  /* As wide as the first column and the gap after it, and as dark as the
+     page, so nothing of the car is left beside the picture. */
+  .td-more-picture {
+    --gutter: clamp(2rem, 5vw, 5rem);
+    position: absolute; display: grid; align-items: center; left: 0; bottom: 0; height: calc(100% - 6.5rem);
+    width: calc(var(--edge) + (100% - 2 * var(--edge) - var(--gutter)) * 5 / 12 + var(--gutter) - 1.25rem); padding: 0 calc(var(--gutter) - 1.25rem) 0 var(--edge);
+    background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .14s;
+  }
+  .td-more-picture img { width: 100%; height: auto; max-height: 34rem; object-fit: cover; object-position: 50% 0; pointer-events: none; scale: .97; transition: scale .22s cubic-bezier(.16, .9, .25, 1); }
+  .td-more li:is(:hover, :has(:focus-visible)) .td-more-picture { opacity: 1; }
+  .td-more li:is(:hover, :has(:focus-visible)) .td-more-picture img { scale: 1; }
+}
 
 /* The S6, and how low it sits. */
 .td-link-chapter { height: 190svh; }
@@ -443,7 +457,8 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
   .td-pulls li a { padding-block: .375rem; }
   .td-more-top { min-height: 17rem; }
   .td-more-top .td-slot { inset: 4rem 0 0; }
-  .td-more a, .td-writing a { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+  .td-more a { padding: .75rem 1rem; margin-inline: -1rem; gap: .25rem; }
+  .td-writing a { grid-template-columns: minmax(0, 1fr); }
   .td-writing a { gap: .6rem; }
   .td-writing h3 { grid-row: auto; }
 

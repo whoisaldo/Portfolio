@@ -344,7 +344,7 @@ function RoleWords({ entry }) {
         <div className="td-actions mt-5">
           {entry.github && <a href={entry.github} target="_blank" rel="noreferrer" className="td-link">{host(entry.github)}</a>}
           {/* Public pages about the role's work, such as AWS's own launch post. */}
-          {entry.links?.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="td-link">{l.label}</a>)}
+          {entry.links?.map((l, i) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={i === 0 ? "td-button" : "td-link"}>{l.label}</a>)}
         </div>
       )}
     </div>
