@@ -13,6 +13,7 @@
 // hands them back in dispose().
 import * as THREE from "three";
 import { loadModelWithDeadline } from "./load-deadline.js";
+import { open } from "./inside/openings.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { worldModelUrl, worldPackUrl, worldShopsUrl, worldExteriorPropsUrl } from "../data/world-assets.js";
@@ -24,7 +25,7 @@ import { createMaterialKit, NEON } from "./materials.js";
 import { markBytes } from "./progress.js";
 import { createSigns } from "./signs.js";
 import { createBake } from "./spill.js";
-import { createRoadMaterial, MIRROR_UNIFORMS } from "./road.js";
+import { createGlints, createRoadMaterial, MIRROR_UNIFORMS } from "./road.js";
 import { createRoad } from "./road-path.js";
 import { dressHolo, preloadHolo } from "./holo.js";
 import { dressMoon } from "./moon.js";
@@ -90,9 +91,11 @@ const GARAGE_WALLS = { garage_wall_back: NEON.amber, garage_wall_magenta: NEON.p
 // linear colour.
 const LIGHT_HUES = ["pink", "magenta", "cyan", "teal", "blue", "amber", "red", "green", "white", "purple", "yellow"]
   .map((k) => new THREE.Color(NEON[k]));
-function lampPoints(flat = []) {
+// (dark: the lamps that are out, props.js: theirs is the light at their foot.)
+function lampPoints(flat = [], dark = []) {
   const out = [];
   for (let i = 0; i + 4 < flat.length; i += 5) {
+    if (flat[i + 1] === 16 && dark.some(([x, z]) => Math.hypot(flat[i] / 10 - x, flat[i + 2] / 10 - z) < 1.5)) continue;
     const c = LIGHT_HUES[flat[i + 3]] ?? LIGHT_HUES[8];
     out.push(flat[i] / 10, flat[i + 1] / 10, flat[i + 2] / 10, c.r, c.g, c.b, flat[i + 4] / 10);
   }
@@ -242,8 +245,9 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
   // is dressed (src/world/garage-materials.js).
   const garageMats = createGarageMaterials(shared, { kit, maxAnisotropy: renderer.capabilities.getMaxAnisotropy() });
   garageMats.setRects(garageLights());
-  const road = createRoadMaterial(shared, { maps, reflection: quality.reflection > 0, reduced });
-  const paint = createRoadMaterial(shared, { maps, reflection: quality.reflection > 0, paint: true, reduced });
+  const glints = shared.uCel.value ? createGlints(shared) : null;
+  const road = createRoadMaterial(shared, { maps, reflection: quality.reflection > 0, reduced, glints });
+  const paint = createRoadMaterial(shared, { maps, reflection: quality.reflection > 0, paint: true, reduced, glints });
 
   // Swap materials; note what glows (for the light bake) and what the wet
   // road should mirror. The core's meshes now, a streamed pack's later.
@@ -442,6 +446,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
     overrides: signWords,
     allStreet: true,
   });
+  glints?.set(signs.shines);
   signs.mesh.layers.enable(REFLECT_LAYER);
   sources.push(...signs.sources);
   for (const m of signMeshes) {
@@ -492,7 +497,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
   // it for the districts. The same maps to the bit; spill.js.)
   const bake = createBake();
   const points = [];
-  for (const [n, a] of anchors) if (n.startsWith("anchor_lights_")) points.push(lampPoints(a.extras?.lights));
+  for (const [n, a] of anchors) if (n.startsWith("anchor_lights_")) points.push(lampPoints(a.extras?.lights, props.dark));
   const light = bake.finishElsewhere(sources, points);
   props.disposeBake();
   shared.uSpill.value = light.spill;
@@ -782,6 +787,14 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
         else kitMeshes.push(o);
       });
       for (const node of hidden) node.removeFromParent();
+      // (The gaps in its walls that what is built here stands in.)
+      const corner = new THREE.Vector3();
+      for (const { geometry: { attributes: { position } }, matrixWorld } of kitMeshes) {
+        open(name, position.count, (i) => corner.fromBufferAttribute(position, i).applyMatrix4(matrixWorld).toArray(), (i, to) => {
+          corner.fromArray(to).applyMatrix4(matrixWorld.clone().invert());
+          position.setXYZ(i, corner.x, corner.y, corner.z);
+        });
+      }
       const more = [];
       for (const mesh of kitMeshes) {
         more.push(...dress([mesh]));
@@ -805,7 +818,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
       if (heldSigns) more.push(...heldSigns.sources);
       await run(bake.addSteps(more));
       pack.traverse((o) => {
-        if (o.name.startsWith("anchor_lights_")) bake.addPoints(lampPoints(o.userData.lights));
+        if (o.name.startsWith("anchor_lights_")) bake.addPoints(lampPoints(o.userData.lights, props.dark));
       });
       await between();
       let next = null;

@@ -39,17 +39,18 @@ export default function OtherProjects({ projects, startIndex = 0 }) {
   return (
     <div className="gutter pt-24 md:pt-32">
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 mb-10">
-        <h2 className="font-display uppercase text-primary text-2xl md:text-3xl font-semibold">
+        <h2 className="ink-type font-display uppercase text-primary text-2xl md:text-3xl font-semibold">
           Also
         </h2>
-        <span className="mono-label text-dim">
+        <span className="on-city mono-label text-dim">
           coursework · experiments · tools
         </span>
-        <span className="mono-micro text-faint tabular-nums ml-auto">
+        <span className="on-city mono-micro text-faint tabular-nums ml-auto">
           {String(projects.length).padStart(2, "0")}
         </span>
       </div>
 
+      <div className="hand-sheet rail-clear">
       {/* Hairlines come from a border on each cell, not from `gap-px` over a
           tinted container. The old technique draws the rules by letting the
           container's background show through one-pixel gaps, which works only
@@ -58,7 +59,7 @@ export default function OtherProjects({ projects, startIndex = 0 }) {
       <ul
         id="also-list"
         data-glass="none"
-        className="grid border-t border-l border-ink-line sm:grid-cols-2 xl:grid-cols-3 rail-clear"
+        className="grid border-t border-l border-ink-line sm:grid-cols-2 xl:grid-cols-3"
       >
         {shown.map((p, i) => (
           // The first three are static. Anything past them arrived because
@@ -114,7 +115,7 @@ export default function OtherProjects({ projects, startIndex = 0 }) {
           the same hairline the cells do, which is what makes the join
           continuous. */}
       {hidden > 0 && (
-        <div data-glass="none" className="border-b border-x border-ink-line rail-clear -mt-px">
+        <div data-glass="none" className="border-b border-x border-ink-line -mt-px">
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -133,6 +134,7 @@ export default function OtherProjects({ projects, startIndex = 0 }) {
           </button>
         </div>
       )}
+      </div>
     </div>
   );
 }

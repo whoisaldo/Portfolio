@@ -154,7 +154,8 @@ export function introModeForThisLoad(fromHome = false) {
   return !fromHome && hasSeenIntro() ? "short" : "full";
 }
 
-// The place the reader left the playground from for a work page (src/front/):
+// The place the reader left the playground from for a work page (src/front/)
+// or for the car (/braindance?drive, the hero's own button):
 // which history entry, and how far down. Back to that entry is a reader who
 // already answered the door in this tab, so it stays down and the page goes
 // back to where they were. Held in memory, not storage: a reload, or the
@@ -164,11 +165,14 @@ let away = null;
 /**
  * As the playground's page unmounts (src/routes/Home.jsx): remembered only
  * when the reader was through the door and the intro, and is going to a
- * work page. Anywhere else, the braindance included, forgets it.
+ * work page or straight to the car. Anywhere else, the braindance and its
+ * recording included, forgets it.
  */
 export function leavePlayground(key, y) {
   const through = done && !document.documentElement.hasAttribute("data-gated");
-  away = through && window.location.pathname.startsWith("/work/") ? { key, y } : null;
+  const { pathname, search } = window.location;
+  const comesBack = pathname.startsWith("/work/") || (pathname === "/braindance" && new URLSearchParams(search).has("drive"));
+  away = through && comesBack ? { key, y } : null;
 }
 
 /** The place to go back to, if this is Back (a history pop) to that entry. */

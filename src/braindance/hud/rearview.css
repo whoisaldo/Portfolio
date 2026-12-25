@@ -1,0 +1,35 @@
+/* src/braindance/hud/rearview.css: the frame of the rear-view screen
+   (Rearview.jsx). Its picture is on the canvas behind it. */
+.bd-rear {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -200px);
+}
+.bd-rear svg { display: block; overflow: visible; }
+.bd-rear polygon, .bd-rear polyline { fill: none; stroke-linejoin: miter; }
+.bd-rear .bd-rear-ink { stroke: #08080b; stroke-width: 6; }
+.bd-rear .bd-rear-line { stroke: var(--bd-teal); stroke-width: 1.5; }
+.bd-rear .bd-rear-end { stroke: var(--bd-teal); stroke-width: 4; }
+.bd-rear .bd-rear-plate { fill: var(--bd-teal); stroke: #08080b; stroke-width: 3; }
+.bd-rear .bd-rear-foot { fill: var(--bd-ink); }
+.bd-rear .bd-rear-bars polygon { fill: #08080b; stroke: var(--bd-teal); stroke-width: 1; stroke-opacity: 0.55; }
+.bd-rear .bd-rear-bars .is-lit { fill: var(--bd-teal); stroke-opacity: 1; }
+.bd-rear .bd-rear-bars .is-lit.is-close { fill: var(--bd-volt); stroke: var(--bd-volt); }
+.bd-rear .bd-rear-bars .is-lit.is-near { fill: var(--bd-red); stroke: var(--bd-red); }
+.bd-rear text {
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--bd-text);
+  stroke: #08080b;
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+.bd-rear .bd-rear-who { fill: #08080b; stroke: none; font-size: 12px; }
+.bd-rear .bd-rear-far { font-size: 15px; font-variant-numeric: tabular-nums; }
+.bd-rear .bd-rear-tag { font-size: 10px; fill: var(--bd-teal); }
+.bd-rear .bd-rear-name path { fill: var(--bd-volt); stroke: #08080b; stroke-width: 2; paint-order: stroke; }
+.bd-hud.is-photo .bd-rear { display: none; }

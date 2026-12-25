@@ -756,6 +756,71 @@ html[data-world="on"] .hero-fade-r {
 html[data-world="on"] .hero-fade-b {
   background-image: linear-gradient(to bottom, rgb(10 10 12 / 0.22), transparent 42%, transparent 58%, rgb(6 6 8 / 0.7) 86%, rgb(4 4 6));
 }
+/* Over the drawn city (WorldMount.jsx, <html data-cel>) the page takes its
+   own lens off: no scanlines, no grain, no veil, no scrim, no frost and no
+   soft glow under the type. The city is the picture at full colour, and the
+   type stands on it the way the show's own captions do: small type on flat
+   dark navy with a cut corner, and a heading in a thick ink line with a hard
+   drop shadow. Nothing here is on a phone, or with the city off. A desktop
+   window of 1024px and up goes further and has none of this: the whole page
+   is drawn there, city or not (src/components/hand.css). */
+@media not all and (min-width: 1024px) and (pointer: fine) {
+html[data-cel] .paper-grain::before,
+html[data-cel] .paper-grain::after,
+html[data-cel] .deck-scanlines { display: none; }
+html[data-cel][data-world="on"] {
+  --panel: rgb(6 8 20 / 0.88);
+  --ink-line: #060814;
+}
+html[data-cel][data-world="on"] .world-scrim,
+html[data-cel][data-world="on"] .hero-fade-r,
+html[data-cel][data-world="on"] .hero-fade-b { display: none; }
+html[data-cel][data-world="on"] .glass-fill { background-color: var(--panel); background-image: none; }
+html[data-cel][data-world="on"] [data-glass="none"] { background-color: var(--panel); }
+/* (A chip or a well inside a panel is on the panel's own dark already.) */
+html[data-cel][data-world="on"] .glass-fill .glass-fill,
+html[data-cel][data-world="on"] [data-glass] .bg-ink:not(.glass-fill) { background-color: rgb(2 3 10 / 0.5); }
+html[data-cel][data-world="on"] .glass-edge { background-color: rgb(143 136 189 / 0.5); }
+html[data-cel][data-world="on"] [data-shell] > header { background-color: rgb(6 8 20 / 0.95); backdrop-filter: none; }
+html[data-cel][data-world="on"] footer.world-clear { background-color: var(--panel); }
+/* The panels hold through a flight: at a third they were neither read nor
+   seen past. */
+html[data-cel][data-world="on"] [data-shot] [data-glass],
+html[data-cel][data-world="on"] [data-shot] [data-yield],
+html[data-cel][data-world="on"] [data-shot] .prose-dark:not([data-glass] *) { opacity: 1; }
+/* Small type laid straight on the city (`on-city`) gets a panel its own
+   size. Without the drawn city the class does nothing. */
+html[data-cel][data-world="on"] .on-city {
+  box-sizing: content-box;
+  width: fit-content;
+  padding: 0.5em 0.85em;
+  background-color: var(--panel);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+}
+/* On navy over a lit sign the two quietest greys were under 4.5 to 1. */
+html[data-cel][data-world="on"] .text-faint { color: rgb(236 234 228 / 0.62); }
+html[data-cel][data-world="on"] .text-dim { color: rgb(236 234 228 / 0.68); }
+/* And so were the darkest of the colours: each keeps its hue, no darker
+   than this. */
+html[data-cel][data-world="on"] .text-fuchsia { color: #ff5a9f; }
+html[data-cel][data-world="on"] :is(.text-accent, .group:hover .group-hover\:text-accent) { color: oklch(from rgb(var(--accent)) max(l, 0.68) c h); }
+html[data-cel][data-world="on"] #experience dd > span:first-child { color: oklch(from rgb(var(--accent)) max(l, 0.68) c h) !important; }
+/* (No hairlines over the city: one was drawn across the moon.) */
+html[data-cel][data-world="on"] section.world-clear > :not([data-glass]) .edge-rule { visibility: hidden; }
+html[data-cel][data-world="on"] section.world-clear { border-color: transparent; }
+/* A heading's ink: sixteen copies of it round itself, no blur in any. */
+html[data-cel][data-world="on"] [data-shot] :is(.prose-dark, .mono-label, h2, h3) { text-shadow: none; }
+html[data-cel][data-world="on"] :is(h1.font-display, [data-shot] h2.font-display:not([data-glass] *), .ink-type) {
+  --o: 0.045em;
+  --d: 0.032em;
+  --i: var(--ink-line);
+  text-shadow:
+    var(--o) 0 var(--i), calc(-1 * var(--o)) 0 var(--i), 0 var(--o) var(--i), 0 calc(-1 * var(--o)) var(--i),
+    var(--d) var(--d) var(--i), calc(-1 * var(--d)) var(--d) var(--i), var(--d) calc(-1 * var(--d)) var(--i), calc(-1 * var(--d)) calc(-1 * var(--d)) var(--i),
+    0.017em 0.042em var(--i), -0.017em 0.042em var(--i), 0.017em -0.042em var(--i), -0.017em -0.042em var(--i),
+    0.042em 0.017em var(--i), -0.042em 0.017em var(--i), 0.06em 0.06em var(--i), 0.075em 0.075em var(--i);
+}
+}
 /* Contact holds the city at full, for the moon and the headline over the
    sky. The link columns below sit on a pane of glass (Contact.jsx), and the
    footer is one long pane of its own, so the skyline's lit crowns and
@@ -824,6 +889,11 @@ html[data-view="cinema"] [data-shell] > :not(.world-layer):not(.reticle):not([da
 /* A drag in Look turns the camera; say so under the pointer. Over one of
    the shot's own subjects (ViewModes.jsx LookTouch) a click does something
    instead. */
+/* Under 1280 the sound switch is in the header, which Look and Cinema put away:
+   the corner's (Chrome.jsx) stands in for it there, and only there. */
+@media (max-width: 1279.98px) {
+  html:not([data-view="look"]):not([data-view="cinema"]) .sound-corner { display: none; }
+}
 html[data-view="look"] body { cursor: grab; }
 html[data-view="look"][data-looking] body { cursor: grabbing; }
 html[data-view="look"][data-look-target]:not([data-looking]) body { cursor: pointer; }

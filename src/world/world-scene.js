@@ -20,7 +20,7 @@
 // without CSS: getLevels() read in this loop and smoothed with the same
 // asymmetric attack and decay src/lib/reactive.js uses. Silence is stillness.
 import * as THREE from "three";
-import { cityMayStream, stage, subscribeStage } from "./stage.js";
+import { cityMayStream, stage, subscribeStage, DRIVE_PACKS } from "./stage.js";
 import { createShots, makePose, copyPose, driftPose, clamp, easeInOut } from "./shots.js";
 import { TIERS, ADAPT } from "./quality.js";
 import { createSharedUniforms } from "./glsl.js";
@@ -30,8 +30,32 @@ import { preloadAds } from "./ads.js";
 import { preloadAdverts } from "./materials.js";
 import { preloadLogos } from "./logos.js";
 import { createCover } from "./cover.js";
+import { createDaylight } from "./daylight.js";
 import { createKoi, preloadKoi } from "./koi.js";
 import { createPlazaKoi } from "./plaza-koi.js";
+import { createNcart } from "./ncart.js";
+import { createMegabuilding } from "./megabuilding.js";
+import { createTrauma } from "./trauma.js";
+import { gpuIdle } from "./gpu-idle.js";
+import { createRoofBulbs } from "./roof-bulbs.js";
+import { createHeroes } from "./heroes.js";
+import { createCrew, createFaraday } from "./crew.js";
+import { createCrossing } from "./crossing.js";
+import { createMaelstrom } from "./maelstrom.js";
+import { createWorks } from "./works.js";
+import { createAcademy } from "./academy.js";
+import { createKangTao } from "./kang-tao.js";
+import { createKabuki } from "./kabuki.js";
+import { createDoc } from "./inside/doc.js";
+import { createTakeover } from "./takeover.js";
+import { createBikers } from "./bikers.js";
+import { driveBikes, driveCar as filmCar, driveLens, driveShot, driveWorld, fallCast, fallLens, falling, roofLens } from "./intro-drive.js";
+import { CUT } from "../lib/intro-cut.js";
+import { createNcpd } from "./ncpd.js";
+import { createArasaka } from "./arasaka.js";
+import { createSmasher } from "./smasher.js";
+import { clearOfHim } from "./smasher-places.js";
+import { createStreetScreens } from "./street-screens.js";
 import { createCrowd } from "./crowd.js";
 import { figuresAhead } from "./crowd-people.js";
 import { createSteam } from "./steam.js";
@@ -42,12 +66,14 @@ import { createPost } from "./post.js";
 import { createGlass } from "./glass.js";
 import { createSkyline } from "./skyline.js";
 import { createRain } from "./rain.js";
+import { createSplash } from "./splash.js";
 import { createBolt } from "./bolt.js";
 import { createSoundscape } from "./soundscape.js";
 import { createTraffic, makeTrafficAhead } from "./traffic.js";
 import { createCar } from "./car.js";
 import { createClearance } from "./clearance.js";
 import { createShafts } from "./shafts.js";
+import { celRoom } from "./garage-lighting.js";
 import { createGaragePaintBatch } from "./garage-paint-batch.js";
 import { createGarageVisit, createGarageCollision, createGaragePresentation, createGarageUploadPump, createGarageBuildQueue, cullGarageObjects, garageLights } from "./garage.js";
 import { LIGHT_BOUNDS } from "./spill.js";
@@ -129,7 +155,6 @@ export async function preloadWorld(tier) {
 }
 
 const DEG = Math.PI / 180;
-const ZERO = new THREE.Vector3();
 // Look's picking (`pick`): the S4's bounds in its own frame, and scratch.
 const CAR_BOX = new THREE.Box3(new THREE.Vector3(-0.95, 0, -2.4), new THREE.Vector3(0.95, 1.45, 2.4));
 const _picker = new THREE.Raycaster();
@@ -236,7 +261,7 @@ function createRenderDiagnostics(renderer) {
   };
 }
 
-export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, reduced = false, effects = [], signs = null, alwaysDirected = false } = {}) {
+export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, reduced = false, effects = [], signs = null, alwaysDirected = false, cel = false, workshopWaits = () => false } = {}) {
   const quality = { ...TIERS[tier] };
   // The clean 1080p master is cropped inside the letterbox. Include
   // the bars in the development renderer's budget for that take only.
@@ -269,6 +294,9 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 2400);
   camera.layers.enable(REFLECT_LAYER);
   const shared = createSharedUniforms(THREE);
+  // Drawn as cel animation (glsl.js celLit, post.js): the braindance's city.
+  shared.uCel.value = cel ? 1 : 0;
+  celRoom.value = shared.uCel.value;
 
   let city = null;
   let shots = null;
@@ -291,19 +319,45 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const visiting = () => ((stage.garageVisit || stage.garageHold !== null) && visit ? visit : null);
   let skyline = null;
   let rain = null;
+  // How hard it rains by night (rain.js, set by free roam): -1 dry, 0 as on
+  // any night, 1 a heavy shower; and what a shower brings besides.
+  let pour = 0;
+  let splash = null;
   let bolt = null;
   let traffic = null;
   let car = null;
   let shafts = null;
   let koi = null;
   let plazaKoi = null;
+  let ncart = null;
+  let megabuilding = null;
+  let trauma = null;
+  let heroes = null;
+  let bulbs = null;
+  let crew = null;
+  let faraday = null;
+  let crossing = null;
+  let maelstrom = null;
+  let works = null;
+  let academy = null;
+  let kangTao = null;
+  let kabuki = null;
+  let doc = null;
+  let takeover = null;
+  let ncpd = null;
+  let arasaka = null;
+  let smasher = null;
+  let streetScreens = null;
   let cover = null;
+  // Night, day and dusk (daylight.js): the drawn city's alone.
+  let daylight = null;
   let crowd = null;
   let steam = null;
   // (load: what compileFor asked the GPU for as the city was finished.)
   let early = null;
-  let mirror =quality.reflection ? createMirror(renderer, { size: quality.reflection, layers: [REFLECT_LAYER, MIRROR_LAYER] }) : null;
-  const post = createPost(renderer, scene, camera, quality, { extra: effects });
+  // (None for the painted city, whose road holds no picture: road.js.)
+  let mirror =quality.reflection && !cel ? createMirror(renderer, { size: quality.reflection, layers: [REFLECT_LAYER, MIRROR_LAYER] }) : null;
+  const post = createPost(renderer, scene, camera, quality, { extra: effects, cel });
   // The page's panes of smoked glass, frosted in the post chain.
   const glass = createGlass(post.glass);
   // The city's own sound, with sound on.
@@ -312,6 +366,13 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let shelterBox = null;
 
   let clearance = null;
+  // Nothing and nobody on a roof before the roof (props.js, ground).
+  const standOn = () => {
+    if (tier !== "high") return;
+    const height = streamed ? null : (x, z) => clearance.at(x, z);
+    city?.props.ground(height);
+    crowd?.ground(height);
+  };
   let lightIn = false;
   const isIntroPlaying = () => typeof document !== "undefined" && document.documentElement.dataset.intro === "true";
   const yieldFrame = () =>
@@ -344,8 +405,9 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     });
     // (The kit's glass is an instanced mesh of one, where it stands: city.js.)
     clearance = createClearance(c.root, LIGHT_BOUNDS, (o) => (o.isInstancedMesh && !o.name.startsWith("kit_")) || o.isBaked || /^(moon_disc|holo_figure)/.test(o.name));
+    standOn();
     visit = createGarageVisit(c.anchors);
-    shots = createShots(c.anchors, clearance, { visit: visiting, reduced });
+    shots = createShots(c.anchors, clearance, { visit: visiting, reduced, cel });
     const keepOut = [...c.anchors].filter(([n]) => n.startsWith("anchor_mega_")).map(([, a]) => {
       const r = (a.extras?.size ?? 50) / 2;
       return [a.position.x - r, a.position.z - r, a.position.x + r, a.position.z + r];
@@ -357,6 +419,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       count: tier === "phone" ? 1200 : 2600,
       keepOut,
       reduced,
+      page: !alwaysDirected,
       facades: [c.maps.facade_t0, c.maps.facade_t1, c.maps.facade_t2],
       between: cityBetween,
     });
@@ -367,6 +430,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     cover = createCover(renderer, LIGHT_BOUNDS, { size: tier === "phone" ? 1024 : 2048 });
     cover.render(c.root);
     rain.setCover(cover);
+    if (cel && tier === "high") splash = createSplash(scene, shared, cover);
+    if (cel && tier === "high") daylight = createDaylight(renderer, shared, LIGHT_BOUNDS, { reduced });
     bolt = createBolt(scene, shared);
     const shelter = c.anchors.get("anchor_shelter_garage");
     const size = shelter?.extras?.size;
@@ -415,11 +480,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       reduced,
       reflectLayer: REFLECT_LAYER,
       walks: c.anchors.get("anchor_crowd")?.extras?.walks ?? [],
-      standers: c.anchors.get("anchor_people")?.extras?.stand ?? [],
+      standers: ((list) => (tier === "high" && cel ? clearOfHim(list) : list))(c.anchors.get("anchor_people")?.extras?.stand ?? []),
       cover,
       traffic,
       visibleSphere: c.visibility.testSphere,
     });
+    standOn();
   };
   const startDeferredCrowd = async () => {
     if (crowdTimer !== null) {
@@ -447,7 +513,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (disposed) return c;
     await maybeYield();
     if (disposed) return c;
-    car = createCar(scene, renderer, { road: c.road, anchors: c.anchors, light: c.light, layer: REFLECT_LAYER, mirrorLayer: MIRROR_LAYER, tier, reduced });
+    car = createCar(scene, renderer, { road: c.road, anchors: c.anchors, light: c.light, layer: REFLECT_LAYER, mirrorLayer: MIRROR_LAYER, tier, reduced, cel });
     await maybeYield();
     if (disposed) return c;
     shafts = createShafts(scene, c.anchors, shared);
@@ -464,6 +530,45 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     steam?.setLights(c.roofLights);
     resize();
     plazaKoi = createPlazaKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // The hanging train over the avenue: the desktop's city only.
+    if (tier === "high") ncart = createNcart(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // What hangs off David's megabuilding, and the light down its well.
+    if (tier === "high" && cel) megabuilding = createMegabuilding(scene, shared, { reflectLayer: REFLECT_LAYER });
+    // And the Trauma Team flyer that drifts past it.
+    if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // And the two on the roof over the avenue, where the city is drawn.
+    if (tier === "high" && cel) bulbs = createRoofBulbs(scene, { reflectLayer: REFLECT_LAYER });
+    if (tier === "high" && cel) heroes = createHeroes(scene, shared, { reduced, page: !alwaysDirected });
+    // Maine's crew, outside Jacked and Coke.
+    if (tier === "high" && cel) crew = createCrew(scene, shared, { reduced });
+    // Faraday, on the plaza, by his car.
+    if (tier === "high" && cel) faraday = createFaraday(scene, shared, { reduced });
+    // D, of 2078, at the crossing with Capri; and D's hold on the screens.
+    if (tier === "high" && cel) {
+      crossing = createCrossing(scene, shared, { reduced });
+      takeover = createTakeover(scene, shared, { reduced });
+    }
+    // Maelstrom, before the Totentanz, under the end of the deck.
+    if (tier === "high" && cel) maelstrom = createMaelstrom(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // The works street: pipe bridges, tanks, a stall, a wreck.
+    if (tier === "high" && cel) works = createWorks(scene, shared, { reduced });
+    // Arasaka Academy, on the corporate boulevard.
+    if (tier === "high" && cel) academy = createAcademy(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // Kang Tao's tower, at the far end of it.
+    if (tier === "high" && cel) kangTao = createKangTao(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // Kabuki Market, over the avenue between the crew's corner and the court.
+    if (tier === "high" && cel) kabuki = createKabuki(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // Doc's clinic, on the works street.
+    if (tier === "high" && cel) doc = createDoc(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // The NCPD, at the foot of Arasaka's court.
+    if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // And Arasaka's name over the court's doors, and the tower's face.
+    if (tier === "high" && cel) arasaka = createArasaka(scene, shared, { reflectLayer: REFLECT_LAYER });
+    // Adam Smasher, before those doors: on the page he has always stood there;
+    // on a drive he comes down when somebody comes near (roam.js).
+    if (tier === "high" && cel) smasher = createSmasher(scene, shared, { reduced, waits: alwaysDirected, reflectLayer: REFLECT_LAYER });
+    // The show's screens under the deck, its posters, and the corner bar.
+    if (tier === "high") streetScreens = createStreetScreens(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     await maybeYield();
     if (disposed) return c;
     // (load: the post chain's own programs first, while the GPU has nothing
@@ -476,8 +581,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // (load: the GPU's process starts building the city's programs now,
     // while the people are placed and the koi made; warm compiles what is
     // added after this and waits for all of it.)
-    early = compileFor([scene], post.composer.inputBuffer);
-    early.programs.push(...glassPrograms());
+    early = compileInTurn([scene], post.composer.inputBuffer);
+    early.done.then(() => { if (!disposed) early?.programs.push(...glassPrograms()); });
     const koiMade = createKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
     // (load: and the city's light, baked on a worker meanwhile; city.js.)
     const [k] = await Promise.all([koiMade, car.ready, c.light.ready]);
@@ -517,6 +622,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let height = 1;
   let aspect = 1;
   let pixelScale = 1;
+  let sharpness = 1; // the player's own choice (the play menu)
   // The koi's loop for this screen, from the hero's own lens (koi.js).
   const heroFit = makePose();
   const workFit = makePose();
@@ -533,11 +639,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     aspect = width / height;
     // Pixels are the budget: a device pixel ratio cap per tier, and a cap on
     // the total so a 4K monitor does not render four times a laptop's work.
-    const ratio = Math.min(window.devicePixelRatio || 1, quality.dpr, Math.sqrt(quality.pixels / (width * height))) * pixelScale;
+    const ratio = Math.min(window.devicePixelRatio || 1, quality.dpr, Math.sqrt(quality.pixels / (width * height))) * pixelScale * sharpness;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     post.setSize(width, height);
     rain?.setViewHeight(height * ratio);
+    splash?.setViewHeight(height * ratio);
     camera.aspect = aspect;
     project();
     // The moon's size for this screen, about its own centre.
@@ -929,9 +1036,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const storm = { next: 14 + Math.random() * 16, pulses: [], t: 0 };
   const _strikeDir = new THREE.Vector3();
   const flash = (dt) => {
-    if (reduced) return;
+    if (reduced || (daylight && daylight.night < 1)) return;
     storm.t += dt;
-    if (storm.t >= storm.next) {
+    // (And none in a heavy shower.)
+    if (storm.t >= storm.next && !(shared.uRain.value > 0)) {
       storm.t = 0;
       storm.next = 20 + Math.random() * 30;
       const n = Math.random() < 0.6 ? 2 : 1;
@@ -968,7 +1076,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }
     shared.uBass.value = bass;
     shared.uLevel.value = level;
-    shared.uHaze.value += ((env.haze ? 1 : 0) - shared.uHaze.value) * Math.min(1, dt * 4);
+    // (The wet air is the night's: glsl.js has the day's and the dusk's own.)
+    shared.uHaze.value += ((env.haze && !(daylight && daylight.name !== "night") ? 1 : 0) - shared.uHaze.value) * Math.min(1, dt * 4);
     if (city) {
       city.setSignsVisible(env.signs);
       city.setWet(env.wet);
@@ -1040,6 +1149,52 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       for (const node of hidden) node.visible = true;
     }
   };
+  // The hour (daylight.js), once a frame. By day nothing that is only light
+  // is drawn at all, and nothing blooms but the sun; at dusk a sign has a
+  // tight halo and no more.
+  const lightOnly = new Set();
+  // (One district's clipped shrubs, cards no material was ever made for: cut
+  // to leaves as a planter's are, or each is a black block.)
+  let leaf = null;
+  let shrub = null;
+  let leafPacks = -1;
+  let litPacks = -1;
+  let lightsOut = false;
+  /** What stands in the streets that was built here, for the sun and the rain. */
+  const standing = () => [kabuki, works, doc].flatMap((piece) => piece?.casts ?? []);
+  let roofed = 0;
+  let indoors = null; // the meshes of the room somebody is in
+  const lightUp = () => {
+    daylight.update(city.root, performance.now() / 1000, packsIn.length, standing);
+    const { x: day, y: dusk } = shared.uSun.value;
+    post.bloom.intensity = 0.55 * (1 - 0.8 * day - 0.45 * dusk);
+    post.bloom.luminanceMaterial.threshold = 0.9 + 0.3 * day + 0.2 * dusk;
+    const sun = day + dusk > 0;
+    if (leafPacks !== packsIn.length) {
+      leafPacks = packsIn.length;
+      const bare = [];
+      scene.traverse((o) => {
+        if (o.material?.name === "plant" && o.material.isShaderMaterial && o.material.vertexShader.includes("instanceMatrix;")) leaf ??= o.material;
+        if (o.material?.name === "NCW_plant") bare.push(o);
+      });
+      if (leaf && bare.length) shrub ??= new THREE.ShaderMaterial({ name: "shrub", uniforms: leaf.uniforms, vertexShader: leaf.vertexShader.replace("instanceMatrix", "mat4(1.0)"), fragmentShader: leaf.fragmentShader, side: THREE.DoubleSide });
+      if (shrub) for (const o of bare) o.material = shrub;
+    }
+    if (sun && litPacks !== packsIn.length) {
+      litPacks = packsIn.length;
+      scene.traverse((o) => {
+        for (const m of [].concat(o.material ?? [])) {
+          if (!m.visible || lightOnly.has(m) || !(m.blending === THREE.AdditiveBlending || m.blendSrc === THREE.DstColorFactor) || /spark|over|shout|smoke/.test(o.name)) continue;
+          lightOnly.add(m);
+          m.visible = !lightsOut;
+        }
+      });
+    }
+    if (lightsOut !== day > 0.5) {
+      lightsOut = day > 0.5;
+      for (const m of lightOnly) m.visible = !lightsOut;
+    }
+  };
   const draw = (dt, flow = dt) => {
     const began = performance.now();
     renderer.info.reset();
@@ -1052,14 +1207,50 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     applyGarageState(dt);
     camera.updateMatrixWorld();
     city?.visibility.prepare(camera);
-    rain?.update(flow, camera, env.wet);
-    rain?.setCameraVelocity(shutter.fresh ? motion.vel : ZERO);
+    if (daylight) lightUp();
+    const night = !daylight || daylight.night > 0.5;
+    takeover?.update(dt);
+    const amber = takeover ? shared.uAmber.value : 0;
+    post.grade.uniforms.get("uAmber").value = amber;
+    // (The amber rain is heavy, and falls at any hour.)
+    const raining = env.wet && ((night && pour >= 0) || amber > 0.02);
+    shared.uRain.value = raining ? Math.max(pour, amber) : 0;
+    shared.uHero.value = alwaysDirected || directed ? 0 : 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(heroFit.position), 4, 24);
+    rain?.setCameraVelocity(shutter.fresh ? motion.vel : null, camera, dt);
+    rain?.update(flow, camera, raining, Math.max(pour, amber));
+    splash?.update(camera, shared.uRain.value > 0, car?.car);
     bolt?.update();
     shafts?.update(shared.uHaze.value);
     // Searchlights: off the page, or in a directed frame that asks.
-    searchlights?.update(directed ? !!directed.searchlights : stage.view !== "page", shared.uHaze.value);
+    searchlights?.update(night && (directed ? !!directed.searchlights : stage.view !== "page"), shared.uHaze.value);
     koi?.update(flow);
     plazaKoi?.update();
+    ncart?.update();
+    megabuilding?.update();
+    trauma?.update();
+    post.setBrush(shared.uHero.value, trauma?.craft);
+    heroes?.update();
+    crew?.update();
+    faraday?.update();
+    crossing?.update(packsIn.includes("santo"));
+    maelstrom?.update(packsIn.includes("japantown") && packsIn.includes("deck"));
+    works?.update(packsIn.includes("santo"));
+    doc?.update(packsIn.includes("santo") && !filming && directed?.free !== false);
+    // (It stops raining under a roof when there is one.)
+    const roofs = standing();
+    if (roofs.length !== roofed) {
+      roofed = roofs.length;
+      cover?.render(city.root, roofs);
+    }
+    // (Not in the recording: its cameras were set before the school was.)
+    academy?.update(packsIn.includes("corpo") && directed?.free !== false);
+    kangTao?.update(packsIn.includes("corpo") && packsIn.includes("afterlife") && directed?.free !== false);
+    // (Nor in the film, which goes up that street.)
+    kabuki?.update(packsIn.includes("canyon") && !filming && directed?.free !== false);
+    // (Once the court they stand in is: before that it is a hole.)
+    ncpd?.update(packsIn.includes("canyon"));
+    arasaka?.update(packsIn.includes("canyon"));
+    smasher?.update(packsIn.includes("canyon"));
     traffic?.update(flow, env.traffic);
     city?.boards.update(dt, activeBoard());
     city?.towers.update(dt, activeTowers());
@@ -1101,7 +1292,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       for (const r of city.roadMaterials) r.setReflection(null);
     }
     // No DOM measurements or glass blur while the film hides the page.
-    if (stage.mode === "cinematic" && !directed && cineLast < HANDOFF) post.glass.count = 0;
+    // (Drawn as cel, the page's panes are flat: nothing is frosted.)
+    if (cel || (stage.mode === "cinematic" && !directed && cineLast < HANDOFF)) post.glass.count = 0;
     else glass.update(width, height);
     // A frame the page's own loop did not pose has no shutter, and the next
     // one that does starts from it.
@@ -1112,10 +1304,15 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // date, and nothing moves between it and the city's own: that one need
     // not walk the whole scene again.
     scene.matrixWorldAutoUpdate = !mirrored;
+    if (car) post.setInkCar(car.toCar, car.car.visible ? 1 - car.inside : 0);
+    // (In a room of its own there is nothing of the city: inside.)
+    const away = indoors ? scene.children.filter((o) => o.visible && !indoors.has(o)) : [];
+    for (const o of away) o.visible = false;
     try {
       post.render(reduced ? 0 : dt);
     } finally {
       scene.matrixWorldAutoUpdate = true;
+      for (const o of away) o.visible = true;
     }
     if (!firstFrame) {
       firstFrame = true;
@@ -1208,6 +1405,13 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       shed(next);
       startSampling();
     }
+  };
+
+  /** How many of its pixels the picture has, 0 to 1. */
+  const setSharpness = (k) => {
+    if (k === sharpness) return;
+    sharpness = k;
+    resize();
   };
 
   /** Shed the next quality step now (what the adaptive pass would do). */
@@ -1340,6 +1544,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           await city.addPack(name, packScene, { beforeMerge: (part) => clearance?.add(part), between, ready: readyToDraw, deferBake: true });
           if (disposed) return;
           if (!packsIn.includes(name)) packsIn.push(name);
+          standOn();
           revealTowersIfReady();
         }, priority ? { priority: true } : undefined);
       } catch (err) {
@@ -1404,6 +1609,145 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // PICTURES_MS, so the first frame never shows a wall without it; and so
   // is anything `ready()` says is not.
   const PICTURES_MS = 4000;
+  // The ones that keep the graphics card longest when they are first drawn
+  // (the skyline two seconds, the garage's front more than one).
+  const HEAVY = ["skyline", "placeholder", "shop", "facade", "facade_end", "asphalt", "far_street"];
+  const materialOf = (o) => (Array.isArray(o.material) ? o.material[0] : o.material);
+  /** The same, a few at a time: what `compileFor` gives back, filling up as it
+   *  goes, and `done` when it has. All hundred and twenty of the city's asked
+   *  for at once kept the graphics card from drawing anything until it had made
+   *  them, ten seconds of a first visit; so no more than a handful are ever
+   *  waiting, and the picture gets in between. HEAVY's go first, and are drawn
+   *  as soon as they are made: whoever has just come is still reading the
+   *  title. */
+  const FEW = 3;
+  const compileInTurn = (roots, into) => {
+    const out = { kids: scene.children.length, materials: new Set(), programs: [], done: null };
+    const todo = [];
+    for (const root of roots) root.traverse((o) => { if (o.material) todo.push(o); });
+    let waiting = [];
+    let few = FEW;
+    const made = async (left) => {
+      const from = performance.now();
+      while (!disposed) {
+        waiting = waiting.filter((q) => q.program !== undefined && !q.isReady());
+        if (waiting.length <= left) break;
+        await new Promise((r) => setTimeout(r, 4));
+      }
+      // (Whoever has been here before has them made: no turns to wait.)
+      few = performance.now() - from < 12 ? few + 1 : FEW;
+    };
+    const ask = (o) => {
+      const before = renderer.info.programs.length;
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(into);
+      const kids = o.children;
+      o.children = [];
+      try {
+        for (const m of renderer.compile(o, camera, scene)) out.materials.add(m);
+      } finally {
+        o.children = kids;
+        renderer.setRenderTarget(prev);
+      }
+      const asked = renderer.info.programs.slice(before);
+      out.programs.push(...asked);
+      waiting.push(...asked);
+    };
+    out.done = (async () => {
+      const heavy = HEAVY.map((name) => todo.find((o) => o.isMesh && materialOf(o).name === name)).filter(Boolean);
+      for (const o of heavy) {
+        if (disposed) return;
+        ask(o);
+        await made(few - 1);
+      }
+      await made(0);
+      if (heavy.length) stage.heavy = "drawing"; // (the door waits a little for it)
+      for (const o of heavy) {
+        if (disposed) break;
+        drawAlone(o, into);
+        await drawn();
+      }
+      stage.heavy = null;
+      if (disposed) return;
+      let since = performance.now();
+      for (const o of todo) {
+        if (disposed) return;
+        ask(o);
+        await made(few - 1);
+        if (performance.now() - since > 8) {
+          await new Promise((r) => setTimeout(r));
+          since = performance.now();
+        }
+      }
+    })();
+    return out;
+  };
+  /** One thing's first draw, by itself, into a corner of `into` nobody sees: a
+   *  program that is made still has to be set up for what it draws. The lights
+   *  stay in: how many there are is part of what a program is. */
+  const drawAlone = (o, into) => {
+    const lights = [];
+    scene.traverseVisible((l) => { if (l.isLight) lights.push(l); });
+    const was = { children: scene.children, kids: o.children, visible: o.visible, culled: o.frustumCulled, clear: renderer.autoClear, target: renderer.getRenderTarget() };
+    try {
+      scene.children = [...lights, o];
+      o.children = [];
+      o.visible = true;
+      o.frustumCulled = false;
+      renderer.autoClear = false;
+      into.scissorTest = true;
+      into.scissor.set(0, 0, 2, 2);
+      renderer.setRenderTarget(into);
+      renderer.render(scene, camera);
+    } finally {
+      scene.children = was.children;
+      o.children = was.kids;
+      o.visible = was.visible;
+      o.frustumCulled = was.culled;
+      renderer.autoClear = was.clear;
+      into.scissorTest = false;
+      into.scissor.set(0, 0, into.width, into.height);
+      renderer.setRenderTarget(was.target);
+    }
+  };
+  /** The graphics card is through with all it was given. */
+  const drawn = async () => {
+    const gl = renderer.getContext();
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const from = performance.now();
+    while (!disposed && performance.now() - from < 3000) {
+      await new Promise((r) => setTimeout(r, 4));
+      if (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) break;
+    }
+    gl.deleteSync(sync);
+  };
+  /** The first draw of every material there is, one after another, the smallest
+   *  thing there is of each: the first frame of the city asked for all of them
+   *  at once, and the picture stood still for six or seven seconds of a first
+   *  visit. (More at a time for as long as they take no time: whoever has been
+   *  here before has them all set up.) */
+  const firstDraws = async (into) => {
+    const best = new Map();
+    const size = (o) => (o.geometry.index?.count ?? o.geometry.attributes.position?.count ?? Infinity) * (o.isInstancedMesh ? Math.max(o.count, 1) : 1);
+    scene.traverse((o) => {
+      if (!o.isMesh || o.isSkinnedMesh) return;
+      // (A district's boards are dealt their adverts by their first draw.)
+      const materials = [].concat(o.material);
+      if (materials.some((m) => m.name === "billboard")) return;
+      const key = `${materials.map((m) => m.uuid)} ${Object.keys(o.geometry.attributes)} ${o.isInstancedMesh} ${o.isBatchedMesh}`;
+      const was = best.get(key);
+      if (!was || size(o) < size(was)) best.set(key, o);
+    });
+    const left = [...best.values()];
+    let few = 1;
+    while (left.length && !disposed) {
+      const from = performance.now();
+      for (const o of left.splice(0, few)) drawAlone(o, into);
+      await drawn();
+      few = performance.now() - from < 14 ? Math.min(few * 2, 6) : 1;
+    }
+  };
   const compileFor = (roots, into) => {
     const before = renderer.info.programs.length;
     const prev = renderer.getRenderTarget();
@@ -1431,10 +1775,14 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     renderer.setRenderTarget(target);
     return renderer.info.programs.slice(before);
   };
-  const prepare = (into, ready = () => true) => {
+  const prepare = async (into, ready = () => true) => {
+    await early?.done;
+    if (disposed) return undefined;
     // What was added to the scene since the early compile (the koi), or all
     // of it.
-    const late = compileFor(early ? scene.children.slice(early.kids) : [scene], into);
+    const late = compileInTurn(early ? scene.children.slice(early.kids) : [scene], into);
+    await late.done;
+    if (disposed) return undefined;
     const materials = new Set([...(early?.materials ?? []), ...late.materials]);
     const programs = [...(early?.programs ?? []), ...late.programs];
     early = null;
@@ -1447,7 +1795,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       for (const k of Object.keys(m)) add(m[k]);
       for (const u of Object.values(m.uniforms ?? {})) add(u?.value);
     }
-    const t0 = performance.now();
+    let t0 = performance.now();
     let next = 0;
     return new Promise((resolve) => {
       const tick = () => {
@@ -1461,7 +1809,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           if (playing && performance.now() - t > budget) break;
         }
         let uploaded = 0;
-        for (const p of pictures) {
+        // (Nor these: see sendPictures. Their own time starts when it can.)
+        const busy = next < programs.length || !programsMade();
+        if (busy) t0 = performance.now();
+        for (const p of busy ? [] : pictures) {
           if (performance.now() - t > budget) break;
           if (playing && uploaded >= 1) break;
           if (!p.image || p.version === 0) continue;
@@ -1493,17 +1844,78 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     return lit;
   };
 
+  // A picture that comes in once the warm-up is over goes to the GPU with the
+  // first frame that shows it: the plaza's eight boards and the logos all went
+  // with the film's first frame of the city, on the drop, and that frame took
+  // 80 to 100 ms. Behind the title, and under the film's own opening, they are
+  // sent as they come in, one at a time.
+  let sending = null;
+  /** Whether every program asked for so far has been made. (Asking is free.) */
+  const programsMade = () => renderer.info.programs.every((p) => p.program === undefined || p.isReady());
+  const sendPictures = () => {
+    const until = performance.now() + 60000;
+    let found = [];
+    const look = () => {
+      const all = new Set();
+      const add = (v) => {
+        if (Array.isArray(v)) v.forEach(add);
+        else if (v?.isTexture && !v.isRenderTargetTexture && v.image && v.version > 0 && renderer.properties.get(v).__version !== v.version) all.add(v);
+      };
+      scene.traverse((o) => {
+        for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) for (const u of Object.values(m.uniforms ?? {})) add(u?.value);
+      });
+      return [...all];
+    };
+    const next = () => {
+      sending = null;
+      if (disposed || postIntroStarted || performance.now() > until) return;
+      // Not while the graphics card has programs to make: what is sent then
+      // waits for all of them, and the page with it (five to seven seconds of
+      // a first visit).
+      if (!programsMade()) {
+        sending = setTimeout(next, 150);
+        return;
+      }
+      if (!found.length) found = look();
+      const picture = found.pop();
+      if (picture) renderer.initTexture(picture);
+      sending = setTimeout(next, picture ? 90 : 700);
+    };
+    clearTimeout(sending);
+    sending = setTimeout(next, 90);
+  };
+
   // Post-intro background downloads (garage room, S6, Corpo logos, and the 9
   // distant district GLBs) stay off the network while the title screen or
   // intro owns the pipe, then stream smoothly once the portfolio is live.
   let warmed = false;
   let postIntroStarted = false;
+  // The film's own city shots, from its twenty-fourth second, want the
+  // districts in; its first seconds want nothing else going on. So they are let
+  // in behind it a little way into it.
+  let behindFilm = false;
+  let behindTimer = null;
+  const IN_BEHIND = 2900; // ms after it begins
+  let looking = false;
   const schedulePostIntro = () => {
+    if (looking || disposed || !warmed || postIntroStarted) return;
+    looking = true;
+    // (Not here and now: the title takes its mark off the page a moment before
+    // the film puts its own on, and for that moment nothing holds them back.
+    // Everything came in on the click.)
+    queueMicrotask(() => {
+      looking = false;
+      startPostIntro();
+    });
+  };
+  const startPostIntro = () => {
     if (disposed || !warmed || postIntroStarted) return;
     const { gated, intro } = document.documentElement.dataset;
-    if (!cityMayStream({ mode: stage.mode, alwaysDirected, filming, gated: Boolean(gated), intro: Boolean(intro) })) return;
+    const held = !behindFilm;
+    if (!cityMayStream({ mode: behindFilm ? "stage" : stage.mode, alwaysDirected, filming: held && filming, gated: Boolean(gated), intro: held && Boolean(intro) })) return;
     postIntroStarted = true;
     void startDeferredCrowd();
+    void streetScreens?.show(readyToDraw);
     city?.logos?.load?.(stage.section === "experience" || stage.section === "about" ? "high" : "low");
     prefetchVisibleSection();
     if (!crownsShown && crownsFallbackTimer === null) {
@@ -1512,7 +1924,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // The hero has its first frames.
     void idle().then(async () => {
       if (disposed) return;
-      if (hasGaragePack(tier)) {
+      if (hasGaragePack(tier) && !alwaysDirected) {
         if (!garageLoads) void prepareGarage().catch(() => false);
         // Give the room and S6 first use of a slow connection. A stalled
         // request can delay distant downloads by at most four seconds.
@@ -1554,8 +1966,9 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           await city.addPack(primary, packScene, { beforeMerge: (part) => clearance?.add(part), deferBake: true });
           if (disposed) return;
           packsIn.push(primary);
+          standOn();
           revealTowersIfReady();
-          cover?.render(city.root);
+          cover?.render(city.root, standing());
           early = null;
         }
       }
@@ -1579,6 +1992,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       if (!isIntroPlaying()) crowd?.lightNow?.();
       return crowdLit();
     });
+    await firstDraws(post.composer.inputBuffer);
     if (disposed) return;
     // Spread warm-up draws across separate frames so they never stall a
     // running 2D intro or title animation.
@@ -1611,9 +2025,15 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       for (const o of culled) o.frustumCulled = true;
     }
     if (disposed) return;
+    // (A drive: the screens and the districts begin the moment this is over,
+    // and would each stand behind that draw with the page held. The film has
+    // its title to wait behind, and its own way of doing it.)
+    if (alwaysDirected) await gpuIdle(renderer.getContext(), { stop: () => disposed });
+    if (disposed) return;
     warmed = true;
     // Warm plaza billboards off-thread in the background without blocking ready.
     city.boards.warm(activeBoard());
+    if (isIntroPlaying() || document.documentElement.dataset.gated) sendPictures();
     running = null;
     check();
     // If crowd was deferred during an intro boot, build it gently in the
@@ -1770,7 +2190,62 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     });
   };
   const between = async () => { if (disposed) throw cancelledBuild(); await slot(); if (disposed) throw cancelledBuild(); };
-  const garageBetween = async () => { if (disposed) throw cancelledBuild(); await slot(true); if (disposed) throw cancelledBuild(); };
+  // (Its room in, the workshop's cars and their probe can wait while a player
+  // is driving far from it: their first draws hold a frame up a tenth of a second.)
+  const garageBetween = async () => {
+    while (!disposed && roomCommitted && workshopWaits()) await new Promise((resolve) => setTimeout(resolve, 250));
+    if (disposed) throw cancelledBuild(); await slot(true); if (disposed) throw cancelledBuild();
+  };
+
+  // (load) A program costs its first user 2 to 55 ms: its uniforms are read
+  // then, a round trip each. The workshop's probe and its warm frame each met
+  // ten at once behind the picture, frames of 100 to 150 ms. Used here
+  // instead, one at a time, in the workshop's share of the page's frames.
+  const warmPrograms = async () => {
+    for (const program of [...renderer.info.programs]) {
+      while (!program.isReady()) await garageBetween();
+      await garageBetween();
+      program.getUniforms();
+      program.getAttributes();
+    }
+  };
+  // What the probe draws has no lights on it, so it needs programs of its
+  // own: for what its six faces will see (garage-lighting.js), each made and
+  // used before the next, so the page's own frames never queue behind them.
+  // (The drawn city needs none of it. Its cars are flat paint, which shows
+  // where a reflection falls and not what is in it, so theirs is of a plain
+  // room the same size and colours (garage-lighting.js, workshopScene): some
+  // forty-five programs fewer, which held up the frames of whoever drove up.)
+  const probeSource = () => (cel ? null : city.root);
+  const prepareProbe = async () => {
+    if (cel) return;
+    const view = new THREE.PerspectiveCamera(90, 1, 0.1, 60);
+    const frustum = new THREE.Frustum();
+    const seen = new Map();
+    view.position.set(463, 1.2, -218.5);
+    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      view.up.set(0, y ? 0 : 1, y ? 1 : 0);
+      view.lookAt(463 + x, 1.2 + y, -218.5 + z);
+      view.updateMatrixWorld();
+      city.visibility.prepare(view);
+      city.props.update(view);
+      frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+      city.root.traverseVisible((o) => {
+        if (!o.isMesh || !o.layers.test(view.layers) || (o.frustumCulled && !frustum.intersectsObject(o))) return;
+        const key = [].concat(o.material).map((m) => m.uuid).join() + Boolean(o.isInstancedMesh) + Boolean(o.isBatchedMesh);
+        if (!seen.has(key)) seen.set(key, o);
+      });
+    }
+    const bare = new THREE.Scene();
+    for (const o of seen.values()) {
+      await garageBetween();
+      const target = renderer.getRenderTarget();
+      renderer.setRenderTarget(post.composer.inputBuffer);
+      renderer.compile(new Listed([{ object: o, geometry: o.geometry }]), camera, bare);
+      renderer.setRenderTarget(target);
+      await warmPrograms();
+    }
+  };
 
   // ---- the districts behind the core ------------------------------------------
   // Once the hero can be drawn, the rest of the city: each pack fetched in
@@ -1785,22 +2260,23 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     // Three background requests leave connections for the door, inspection
     // worker and marker module, even on a six-connection HTTP/1.1 preview.
     // Downloads remain independent of room readiness and commit in order.
+    const order = alwaysDirected ? DRIVE_PACKS : PACKS;
     let nextPack = 0;
-    const pending = PACKS.map(() => {
+    const pending = order.map(() => {
       let resolve;
       const ready = new Promise((done) => { resolve = done; });
       return { ready, resolve };
     });
     const download = async () => {
-      while (!disposed && nextPack < PACKS.length) {
+      while (!disposed && nextPack < order.length) {
         const i = nextPack++;
-        try { pending[i].resolve({ s: await retryStalledLoad(() => preloadPack(tier, PACKS[i]), () => !disposed) }); }
+        try { pending[i].resolve({ s: await retryStalledLoad(() => preloadPack(tier, order[i]), () => !disposed) }); }
         catch (err) { pending[i].resolve({ err }); }
       }
     };
     void Promise.all(Array.from({ length: 3 }, download));
     const loads = pending.map((entry) => entry.ready);
-    for (const [i, name] of PACKS.entries()) {
+    for (const [i, name] of order.entries()) {
       try {
         if (packsIn.includes(name)) continue;
         if (primedPacks.has(name)) {
@@ -1824,9 +2300,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (name === "plaza") {
           await between();
           if (disposed) return;
-          cover?.render(city.root);
+          cover?.render(city.root, standing());
         }
         if (!packsIn.includes(name)) packsIn.push(name);
+        standOn();
         revealTowersIfReady();
         });
         if (disposed) return;
@@ -1836,6 +2313,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       }
     }
     revealTowersIfReady(true);
+    void streetScreens?.show(readyToDraw, true);
+    // A drive has every street before it has the workshop, which is seven
+    // hundred metres off by road. (Reading one of its files holds the page 24 ms
+    // and cannot be cut up; while a district was built in the same frame,
+    // that was a frame of 40 to 60 with the car moving.)
+    if (!disposed && alwaysDirected && hasGaragePack(tier) && !garageLoads) void prepareGarage().catch(() => false);
     if (!disposed && city) {
       await construction.run(async () => {
         await between();
@@ -1844,14 +2327,15 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (disposed || !city) return;
         await between();
         if (disposed || !city) return;
-        cover?.render(city.root);
+        cover?.render(city.root, standing());
       });
     }
     if (disposed) return;
     streamed = true;
+    standOn();
     // The room can open before distant districts finish. Refresh its probe
     // against the completed world before releasing the shared bake buffers.
-    if (garageAvailable === "ready") garageCars?.captureProbe?.(city.root);
+    if (garageAvailable === "ready") garageCars?.captureProbe?.(probeSource());
     // The room and districts use the same bake. Keep it until both are in.
     if (!hasGaragePack(tier) || garageAvailable === "ready") releaseStreaming();
   };
@@ -2004,13 +2488,19 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       const atlasLoad = boardsUrl && !boardTexture ? new THREE.TextureLoader().loadAsync(boardsUrl).then((texture) => (boardTexture = texture)) : Promise.resolve(boardTexture);
       // Request the cached S6 alongside the room, before either is built.
       // Observe failure now and propagate it when car preparation needs it.
-      const s6Load = carModels.s6.unavailable ? Promise.resolve() : preloadCar("s6");
+      // On a drive they come one after another, a frame or more apart, so no
+      // two of them are read in one frame.
+      const inTurn = (before, next) => (alwaysDirected ? before.then(() => {}, () => {}).then(between).then(next) : next());
+      const s6Load = carModels.s6.unavailable ? Promise.resolve() : inTurn(fetching, () => preloadCar("s6"));
+      const runtimeLoad = inTurn(s6Load, carRuntime);
+      const registryLoad = inTurn(runtimeLoad, garageData);
+      for (const load of [runtimeLoad, registryLoad]) void load.catch(() => {});
       garageLoads = [fetching, s6Load];
       void s6Load.catch(() => {});
       garageRoom = (async () => {
         // Network and module waits do not own the mutable bake buffers.
         // Once ready, the workshop precedes queued distant district builds.
-        const [packScene, placements, atlas, runtime, registry] = await Promise.all([fetching, placementLoad, atlasLoad, carRuntime(), garageData(), s6Load]);
+        const [packScene, placements, atlas, runtime, registry] = await Promise.all([fetching, placementLoad, atlasLoad, runtimeLoad, registryLoad, s6Load]);
         if (disposed || !city) return false;
         findMod = registry.findMod;
         const fixtures = await construction.run(async () => {
@@ -2049,19 +2539,26 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (disposed) return false;
         // The completed room is still behind text. Cars and their static
         // lighting probe can now prepare against its actual surfaces.
-        if (!garageCars) garageCars = createGaragePresentation(runtime.default ?? runtime.createGarageCars, { scene, renderer, shared, tier, reduced, anchors: city.anchors, fixtures, road: car, camera, between: garageBetween }, { s6Available: !carModels.s6.unavailable });
+        if (!garageCars) garageCars = createGaragePresentation(runtime.default ?? runtime.createGarageCars, { scene, renderer, shared, tier, reduced, anchors: city.anchors, fixtures, road: car, camera, into: post.composer.inputBuffer, between: garageBetween }, { s6Available: !carModels.s6.unavailable });
         await garageCars.ready;
         if (!garagePaintBatch) {
           let inspection = garageCars.anchors().find((anchor) => anchor.carId === "s4")?.owner;
           while (inspection && inspection.parent !== car.car) inspection = inspection.parent;
           if (inspection) garagePaintBatch = createGaragePaintBatch(inspection);
-          if (garagePaintBatch) await renderer.compileAsync?.(garagePaintBatch.mesh, camera, scene);
+          if (garagePaintBatch && renderer.compileAsync) {
+            const was = renderer.getRenderTarget();
+            renderer.setRenderTarget(post.composer.inputBuffer);
+            const compiled = renderer.compileAsync(garagePaintBatch.mesh, camera, scene);
+            renderer.setRenderTarget(was);
+            await compiled;
+          }
         }
         if (disposed) return false;
         if (["s4", "s6"].some((id) => garageCars.stats?.[id]?.placeholder && !garageCars.stats[id].visitorOmitted)) throw new Error("A development car cannot be presented as a finished model.");
+        await prepareProbe();
         const probeStreamed = streamed;
-        if (diagnostics) await diagnostics.during("garage-probe", () => garageCars.captureProbe?.(city.root));
-        else await garageCars.captureProbe?.(city.root);
+        if (diagnostics) await diagnostics.during("garage-probe", () => garageCars.captureProbe?.(probeSource()));
+        else await garageCars.captureProbe?.(probeSource());
         if (disposed) return false;
         if (!city.garageSolids.length) throw new Error("The workshop camera solids are unavailable.");
         // Validate the sampled camera after the actual car state has been
@@ -2112,15 +2609,14 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
             if (cabinCollision.clearance(candidate.position) < .45 || cabinCollision.nearPlane(candidate, a, camera.near) < .15) throw new Error(`Workshop cabin clearance failed for ${id}.`);
           }
         }
-        garageCars.attach();
-        // A real room frame is drawn out of sight before the text layout
-        // is released. Preserve the on-screen camera and render target.
-        await garageAsk(() => {
-          if (disposed) return;
-          const warmTarget = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
-          warmTarget.texture.name = "garage readiness warm frame";
+        // The room as its first frame has it, with both cars in it, for as
+        // long as `fn` takes. Preserve the on-screen camera and target.
+        const warmTarget = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+        warmTarget.texture.name = "garage readiness warm frame";
+        const staged = (fn) => {
           const previousTarget = renderer.getRenderTarget();
           const previousCamera = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov, shift: lensShift };
+          garageCars.attach();
           try {
             const p = GARAGE_STATIONS.find((station) => station.id === getGarageView().textStation)?.p ?? 0;
             const state = visit.stateAt(p, reduced);
@@ -2134,7 +2630,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
               while (inspection && inspection.parent !== car.car) inspection = inspection.parent;
               if (!inspection) throw new Error("The S4 inspection representation is unavailable.");
               car.setInspection(inspection, true);
-              renderer.render(scene, camera);
+              fn();
             });
           } finally {
             camera.position.copy(previousCamera.position);
@@ -2145,9 +2641,37 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
             camera.updateMatrixWorld();
             garageCars.detach();
             renderer.setRenderTarget(previousTarget);
-            warmTarget.dispose();
           }
-        });
+        };
+        try {
+          // The cars' programs in the room's own light, a few a frame.
+          const paints = new Map();
+          for (const { owner } of garageCars.anchors()) {
+            let root = owner;
+            while (root?.parent && root.parent !== scene) root = root.parent;
+            if (root?.parent) root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!paints.has(m)) paints.set(m, o); });
+          }
+          const painted = [...new Set(paints.values())];
+          while (painted.length) {
+            await garageAsk(() => {
+              if (disposed) return;
+              const from = performance.now();
+              staged(() => {
+                do {
+                  const o = painted.pop();
+                  renderer.compile(new Listed([{ object: o, geometry: o.geometry }]), camera, scene);
+                } while (painted.length && performance.now() - from < workAllowance());
+              });
+            });
+            if (disposed) return false;
+          }
+          await warmPrograms();
+          // A real room frame is drawn out of sight before the text layout
+          // is released.
+          await garageAsk(() => { if (!disposed) staged(() => renderer.render(scene, camera)); });
+        } finally {
+          warmTarget.dispose();
+        }
         if (disposed) return false;
         city.garage.allowMonitor(true);
         const markerModule = Object.values(import.meta.glob("./garage-markers.js"))[0];
@@ -2156,13 +2680,13 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           if (disposed) return false;
           markers = (mod.createMarkers ?? mod.default)({ camera, anchors: garageCars.anchors(), occluders: () => [...garageCars.occluders(), ...garageCollision.solids.filter((s) => s.kind !== "floor")] });
         }
-        cover?.render(city.root);
+        cover?.render(city.root, standing());
         // The job has supplied every draw before it releases the shared
         // bake. Readiness never precedes maps, placements or car warm-up.
         // Streaming can finish during validation, before the ready-state
         // refresh in streamPacks can see this room. Capture its final scene.
         if (streamed) {
-          if (!probeStreamed) garageCars.captureProbe?.(city.root);
+          if (!probeStreamed) garageCars.captureProbe?.(probeSource());
           releaseStreaming();
         }
         garageAvailable = "ready";
@@ -2467,10 +2991,88 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     car?.prepareIntro()?.then((mesh) => {
       if (!disposed && mesh) compileFor([mesh], post.composer.inputBuffer);
     });
+    // The two who come after it.
+    if (!pursuers && car && tier === "high" && cel && !reduced) {
+      pursuers = createBikers(scene, shared, { reduced });
+      const { visible } = pursuers.group;
+      pursuers.group.visible = true;
+      compileFor([pursuers.group], post.composer.inputBuffer);
+      pursuers.group.visible = visible;
+    }
+  };
+  let pursuers = null;
+  // What the S4 would go through on its way up the avenue is put out of it for
+  // as long as that takes (traffic.js cars()).
+  let moved = [];
+  const clearRoad = (on) => {
+    for (const slot of moved) slot.shove = null;
+    moved = [];
+    if (!on || !traffic?.cars) return;
+    for (const slot of traffic.cars().slots) if (!slot.parked && !slot.shove) moved.push(slot);
+  };
+  const filmed = {};
+  let filmedAt = null;
+  /** The S4 flat out (intro-drive.js): it, the lens on it, and the bikes. Its
+   *  roll, or null where the film is somewhere else. */
+  const filmDrive = (s, dt) => {
+    const down = falling(s);
+    if (ncart && trauma) {
+      const cast = down ? fallCast(s) : null;
+      ncart.held = cast?.train ?? null;
+      trauma.held = cast?.flyer ?? null;
+    }
+    if (down) {
+      if (car) car.car.visible = false;
+      return fallLens(s, THREE.MathUtils.clamp((1.45 - aspect) / 0.95, 0, 1), want);
+    }
+    const shot = driveShot(s);
+    if (!shot || !car) {
+      if (filmedAt) {
+        filmedAt = null;
+        clearRoad(false);
+        if (pursuers) pursuers.group.visible = false;
+        car?.riders?.(0, null);
+        car?.endFree();
+        car?.beginDrift();
+      }
+      return null;
+    }
+    const cut = filmedAt !== shot;
+    if (!filmedAt) clearRoad(true);
+    filmedAt = shot;
+    filmCar(s, filmed);
+    car.free(dt, { ...filmed, ds: filmed.speed * dt, cut });
+    car.riders?.(cut ? 0 : dt, { heading: filmed.heading, v: filmed.speed });
+    // (Whoever is on the avenue near it stands in the next street.)
+    for (const slot of moved) slot.shove = { x: 400, z: 0, yaw: 0, brake: 0, hazard: 0 };
+    if (pursuers) {
+      const bikes = driveBikes(s);
+      pursuers.group.visible = bikes.length > 0;
+      pursuers.clock(s);
+      pursuers.road.begin();
+      for (const b of bikes) {
+        const beat = Math.sin(s * 41 + b.n * 2);
+        const [up, over] = [b.raise * (1 - b.swing), b.raise * b.swing];
+        pursuers.pose(b.n, { x: b.x, y: 0, z: b.z, heading: Math.PI, lean: b.lean, lift: 0.012 * beat }, {
+          torso: [0.05 + 0.02 * beat, 0, -b.lean * 0.22],
+          head: [0, (b.n ? 1 : -1) * 0.7 * b.look, b.lean * 0.35],
+          arm: b.n ? [-0.3 * up + 0.25 * over, 0, 0.32 * up - 0.75 * over] : [0.25 * up - 0.5 * over, 0, -1.75 * up - 1.02 * over],
+          fore: b.n ? [-0.12 * up, 0, 0.12 * up] : [0, 0, -0.35 * up],
+          loose: [0, 0.06 * Math.sin(s * 3.1), 0],
+        });
+      }
+      pursuers.road.end();
+    }
+    return driveLens(s, THREE.MathUtils.clamp((1.45 - aspect) / 0.95, 0, 1), want);
   };
   // Reset the pose on replay, including when returning from the garage.
   const beginIntro = () => {
     filming = true;
+    clearTimeout(behindTimer);
+    behindTimer = setTimeout(() => {
+      behindFilm = filming;
+      schedulePostIntro();
+    }, IN_BEHIND);
     prepareIntro();
     city?.boards?.warm?.(activeBoard());
     cineLast = null;
@@ -2487,15 +3089,23 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (!city || disposed) return;
     const dt = cineLast === null ? 0 : clamp(s - cineLast, 0, 0.05);
     cineLast = s;
-    const roll = introCamera(s, aspect, want);
-    const e = easeInOut(clamp((s - HANDOFF) / (REVEAL - HANDOFF), 0, 1));
-    if (e > 0) {
+    const drive = filmDrive(s, dt);
+    let roll = drive ?? introCamera(s, aspect, want);
+    if (s >= HANDOFF) {
+      // The two on the roof, and back off them into the page's first picture;
+      // or, where the city has nobody up there (a phone's), from the street.
       shots.poseOf("hero", 0, aspect, heroTo);
-      want.position.lerp(heroTo.position, e);
-      want.target.lerp(heroTo.target, e);
-      want.fov += (heroTo.fov - want.fov) * e;
-      want.shift += (heroTo.shift - want.shift) * e;
+      if (heroes) roll = roofLens(s, THREE.MathUtils.clamp((1.45 - aspect) / 0.95, 0, 1), want, heroTo);
+      else {
+        const e = easeInOut(clamp((s - HANDOFF) / (REVEAL - HANDOFF), 0, 1));
+        want.position.lerp(heroTo.position, e);
+        want.target.lerp(heroTo.target, e);
+        want.fov += (heroTo.fov - want.fov) * e;
+        want.shift += (heroTo.shift - want.shift) * e;
+      }
     }
+    // (The lens comes back through where the flyer goes by.)
+    if (trauma) trauma.clearOf = heroes && s >= HANDOFF ? 30 : 0;
     copyPose(pose, want);
     applyPose(pose, false);
     if (roll) camera.rotateZ(roll);
@@ -2506,11 +3116,19 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }
     posed = true;
     lastPosition = stage.position;
-    car?.cinematic(s - DROP, s, dt, aspect, clamp(aspect / 1.6, 0.4, 1));
+    if (drive === null) car?.cinematic(s - DROP, s, dt, aspect, clamp(aspect / 1.6, 0.4, 1));
+    // The drop: all of it green, outward from the car, and next to stopped.
+    const { flow, green } = driveWorld(s);
+    shared.uGreen.value.set(car?.car.position.x ?? 0, car?.car.position.z ?? 0, green, green >= 0 ? 1 : 0);
+    // And the screens, once it has gone through the name of the place.
+    if (takeover) {
+      if (s >= CUT.screens && s < CUT.roof && !takeover.any) takeover.turn(car?.car.position.x ?? 0, car?.car.position.z ?? 0);
+      else if ((s < CUT.screens || s >= CUT.roof + 0.5) && takeover.any) takeover.clear();
+    }
     const ink = post.grade.uniforms.get("uInk");
     const { smoothstep } = THREE.MathUtils;
     ink.value = s < DROP
-      ? 0.4 + 0.52 * (1 - smoothstep(s, CITY_IN, IGNITION))
+      ? 0.4 + 0.52 * (1 - smoothstep(s, CITY_IN, IGNITION)) + (driveShot(s) ? 0.36 : 0)
       : 0.83 * (1 - smoothstep(s - DROP, 0.72, 2.11));
     const dose = post.grade.uniforms.get("uSandevistan");
     dose.value = s < DROP ? 0 : 1 - THREE.MathUtils.smoothstep(s - DROP, 1.56, 2.86);
@@ -2521,14 +3139,15 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     const visible = extras?.visible;
     if (extras) extras.visible = false;
     try {
-      draw(dt);
+      draw(dt, dt * flow);
     } finally {
       if (extras) extras.visible = visible;
+      shared.uGreen.value.w = 0;
       dose.value = 0;
       ink.value = 0;
       cineGlitch = -1;
     }
-    if (car && s >= IGNITION && s < HANDOFF) return car.inkMarks(camera, s - DROP);
+    if (car && drive === null && s >= DROP && s < HANDOFF) return car.inkMarks(camera, s - DROP);
   };
 
   /**
@@ -2583,6 +3202,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     }
     if (crownsFallbackTimer !== null) {
       clearTimeout(crownsFallbackTimer);
+      clearTimeout(behindTimer);
       crownsFallbackTimer = null;
     }
     idleUploads.dispose();
@@ -2609,13 +3229,36 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     else building.then((c) => c.dispose()).catch(() => {});
     skyline?.dispose();
     rain?.dispose();
+    splash?.dispose();
     cover?.dispose();
+    daylight?.dispose();
     bolt?.dispose();
     traffic?.dispose();
     car?.dispose();
     shafts?.dispose();
     koi?.dispose();
     plazaKoi?.dispose();
+    ncart?.dispose();
+    megabuilding?.dispose();
+    trauma?.dispose();
+    heroes?.dispose();
+    bulbs?.dispose();
+    crew?.dispose();
+    faraday?.dispose();
+    crossing?.dispose();
+    pursuers?.dispose();
+    takeover?.dispose();
+    maelstrom?.dispose();
+    works?.dispose();
+    academy?.dispose();
+    kangTao?.dispose();
+    kabuki?.dispose();
+    doc?.dispose();
+    clearTimeout(sending);
+    ncpd?.dispose();
+    arasaka?.dispose();
+    smasher?.dispose();
+    streetScreens?.dispose();
     crowd?.dispose();
     steam?.dispose();
     searchlights?.dispose();
@@ -2742,6 +3385,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     beginIntro,
     renderCinematic,
     endIntro() {
+      filmDrive(-1, 0);
+      if (trauma) trauma.clearOf = 0;
+      shared.uGreen.value.w = 0;
+      if (takeover?.any) takeover.clear();
+      behindFilm = false;
+      clearTimeout(behindTimer);
       releaseFilm();
       // A skip or a deep link should land on the requested shot immediately.
       if (cineLast < REVEAL - 0.1 || stage.position > 0.01) posed = false;
@@ -2750,9 +3399,24 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     },
     renderDirected,
     placeCamera,
+    /** Go to "night", "day" or "dusk" (the drawn city's alone, daylight.js);
+     *  with nothing given, which it is. */
+    light(name) {
+      if (name) daylight?.go(name, performance.now() / 1000);
+      return daylight?.name ?? "night";
+    },
+    /** How hard it rains by night: -1 dry, 0 to 1 light to heavy (rain.js). */
+    rain(k) {
+      pour = k;
+    },
+    /** Only these are drawn, a room's own (roam/rooms.js); or all, with null. */
+    inside(meshes) {
+      indoors = meshes && new Set(meshes);
+    },
     pause,
     resume,
     setQuality,
+    setSharpness,
     stats,
     dispose,
     get info() {
@@ -2760,7 +3424,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     },
     /** The pieces the braindance draws over and reads from. */
     get parts() {
-      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, quality, mirrorLayer: MIRROR_LAYER };
+      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, splash, heroes, crew, smasher, crossing, takeover, quality, mirrorLayer: MIRROR_LAYER };
     },
     /**
      * The garage's visit, for the section, the film, Look and the

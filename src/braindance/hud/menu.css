@@ -1,0 +1,148 @@
+/* src/braindance/hud/menu.css: the play menu (Menu.jsx). By the same hand as
+   the rest of the interface (hand.css): flat ink, one colour, hard edges, and
+   what is chosen has a pull of paint under it. */
+.pm { position: absolute; inset: 0; z-index: 70; overflow: hidden; color: #fff; font-family: "Barlow", system-ui, sans-serif; user-select: none; }
+.pm :is(p, h2, h3, ul, ol) { margin: 0; padding: 0; list-style: none; }
+.pm button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.pm button:disabled { cursor: default; }
+.pm .night-poster::after { background: linear-gradient(to right, rgb(2 4 14 / 82%), rgb(2 4 14 / 45%) 34%, transparent 56%), linear-gradient(to bottom, transparent 77%, rgb(0 0 0 / 68%)); }
+.pm.is-front.has-pane .night-poster::after { background: rgb(2 4 14 / 74%); }
+/* Over the city, a sheet of ink down the left with its edge cut on the slant,
+   and its paint a little out of true. */
+.pm.is-over { background: rgb(2 4 14 / 0.38); }
+.pm.is-over.has-pane { background: rgb(2 4 14 / 0.8); }
+.pm.is-over::before, .pm.is-over::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 33rem; background: var(--sheet); clip-path: polygon(0 0, 100% 0, 87% 100%, 0 100%); }
+.pm.is-over::before { width: 33.9rem; background: var(--bd-volt); }
+@media (prefers-reduced-motion: no-preference) {
+  .pm.is-over::before, .pm.is-over::after { animation: pm-sheet 0.25s steps(3, start); }
+  .pm-list li { animation: pm-in 0.25s steps(3, start) backwards; animation-delay: calc(var(--n, 0) * 0.04s); }
+  .pm-pane { animation: pm-in 0.25s steps(3, start); }
+  .pm-plate { animation: pm-in 0.17s steps(2, start); }
+  .pm.is-leaving { animation: pm-off 0.3334s steps(4, start) forwards; }
+}
+@keyframes pm-sheet { from { transform: translateX(-100%); } }
+@keyframes pm-in { from { transform: translateX(-1.6rem); opacity: 0; } }
+@keyframes pm-off { from { clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); transform: translateX(-112%); } }
+.pm.is-leaving { pointer-events: none; }
+/* (What the city says waits with it.) */
+.bd-root:has(.pm.is-over) .bd-hud { visibility: hidden; }
+
+/* ---- the list -------------------------------------------------------------- */
+.pm-list { position: absolute; z-index: 1; left: clamp(2rem, 4.7vw, 6.75rem); top: 50%; width: 22rem; transform: translateY(-50%); }
+.pm-title { display: block; width: clamp(17rem, 25vw, 27rem); height: auto; margin: 0 0 2.6vh -1.4rem; }
+.pm-paused { position: relative; width: fit-content; margin: 0 0 4vh !important; font: italic 700 3.4rem/1 "Chakra Petch", sans-serif; text-transform: uppercase; }
+.pm-paused .pm-slash { fill: #ff2e88; opacity: 1; }
+.pm-paused > span { position: relative; -webkit-text-stroke: 0.14em var(--ink); paint-order: stroke fill; }
+.pm-list ul { display: grid; gap: 0.2rem; }
+.pm-list .pm-item { position: relative; display: inline-flex; align-items: baseline; gap: 0.9rem; min-height: 3rem; padding: 0.3rem 0.8rem 0.35rem 0; font: italic 700 1.95rem/1.1 "Chakra Petch", sans-serif; text-transform: uppercase; text-align: left; white-space: nowrap; }
+.pm-item > :is(span, small) { position: relative; }
+.pm-item > span { -webkit-text-stroke: 0.16em var(--ink); paint-order: stroke fill; }
+.pm-item small { font: 600 1rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; text-transform: none; color: var(--bd-volt); max-width: 21rem; overflow: hidden; text-overflow: ellipsis; }
+.pm-list .pm-item.is-quiet { margin-top: 1rem; font-size: 1.25rem; color: #cfd3e6; }
+.pm-slash { position: absolute; left: -9%; top: -4%; width: 116%; height: 112%; fill: var(--bd-volt); transform: rotate(-1.4deg); opacity: 0; }
+.pm-item:is(:focus, .is-open) { color: var(--ink) !important; outline: none; box-shadow: none; }
+.pm-item:is(:focus, .is-open) > span { -webkit-text-stroke: 0; }
+.pm-item:is(:focus, .is-open) small { color: var(--ink); }
+.pm-item .pm-slash { left: -6%; top: -26%; width: 112%; height: 150%; }
+.pm-item:is(:focus, .is-open) .pm-slash { opacity: 1; }
+/* (With something open, only what it is stays painted.) */
+.pm.has-pane .pm-item.is-open:not(:focus) .pm-slash { fill: #fff; }
+.pm-item[aria-busy="true"] .pm-slash { opacity: 1; animation: pm-wait 0.6s steps(3) infinite alternate; }
+@keyframes pm-wait { to { transform: rotate(-1.4deg) translateX(1rem); } }
+
+/* ---- what it opens --------------------------------------------------------- */
+.pm-pane { position: absolute; z-index: 1; left: max(31rem, 35vw); right: clamp(1.5rem, 4vw, 6rem); top: 50%; max-width: 66rem; max-height: calc(100% - 9rem); padding: 1.6rem 1.8rem 1.8rem; display: flex; flex-direction: column; background: var(--sheet); box-shadow: 0 0 0 5px var(--ink), 9px 10px 0 5px var(--bd-volt); translate: 0 -52%; }
+.pm-pane.is-chapters { box-shadow: 0 0 0 5px var(--ink), 9px 10px 0 5px #ff2e88; }
+.pm-pane.is-free { box-shadow: 0 0 0 5px var(--ink), 9px 10px 0 5px #27dcf2; }
+.pm-pane.is-gigs { box-shadow: 0 0 0 5px var(--ink), 9px 10px 0 5px #7dff2e; }
+.pm-pane h2 { font: italic 700 2.4rem/1 "Chakra Petch", sans-serif; text-transform: uppercase; margin: 0 0 1rem; }
+.pm-line { max-width: 62ch; margin: -0.4rem 0 1.1rem !important; font-size: 1.125rem; line-height: 1.4; color: #dde0ec; }
+.pm-pane :is(button, input, [tabindex]):focus-visible { outline: 3px solid var(--bd-volt); outline-offset: 2px; box-shadow: none; }
+.pm-btn { padding: 0.7rem 1.25rem 0.75rem !important; font: 700 1.125rem/1.1 "Chakra Petch", sans-serif !important; background: var(--sheet-2) !important; white-space: nowrap; }
+.pm-btn.is-main { color: var(--ink); background: var(--bd-volt) !important; }
+.pm-btn:hover:not(:disabled) { color: var(--ink); background: #fff !important; }
+.pm-btn:disabled { color: #9298b6; background: #12162f !important; }
+
+.pm-chapters { display: grid; grid-template: "list plate" auto "list acts" auto / minmax(14.5rem, 17rem) minmax(0, 1fr); gap: 1.1rem 1.5rem; min-height: 0; }
+.pm-chapters ol { grid-area: list; display: grid; gap: 3px; align-content: start; }
+.pm-chapters li button { display: grid; grid-template-columns: 2.4rem 1fr; align-items: center; gap: 0 0.6rem; width: 100%; min-height: 2.75rem; padding: 0.35rem 0.8rem; text-align: left; background: var(--sheet-2); }
+.pm-chapters li b { grid-row: 1 / 3; font: 700 1.35rem/1 "Chakra Petch", sans-serif; color: #aab2d6; }
+.pm-chapters li span { font: 700 1.0625rem/1.15 "Chakra Petch", sans-serif; }
+.pm-chapters li i { font: 600 0.8125rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; font-style: normal; color: var(--bd-volt); }
+.pm-chapters li .is-done b { color: #7dff2e; }
+.pm-chapters li button[aria-current="true"] { color: var(--ink); background: #fff; }
+.pm-chapters li button[aria-current="true"] :is(b, i) { color: var(--ink); }
+.pm-plate { grid-area: plate; position: relative; align-self: start; }
+.pm-plate img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; box-shadow: 0 0 0 4px var(--ink); }
+.pm-plate-name { position: relative; width: fit-content; margin: -2.1rem 0 0 1.2rem !important; font: italic 700 2.7rem/1 "Chakra Petch", sans-serif; text-transform: uppercase; white-space: nowrap; }
+.pm-plate-name .pm-slash { fill: #e0162f; opacity: 1; }
+.pm-plate-name > span { position: relative; -webkit-text-stroke: 0.14em var(--ink); paint-order: stroke fill; }
+.pm-plate-line { margin: 0.7rem 0 0 1.2rem !important; font-size: 1.1875rem; line-height: 1.35; }
+.pm-acts { grid-area: acts; display: flex; flex-wrap: wrap; justify-content: flex-end; align-self: end; gap: 0.7rem; }
+
+.pm-lights { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; min-height: 0; }
+.pm-lights button { position: relative; display: grid; align-content: end; aspect-ratio: 8 / 9; max-height: 56vh; width: 100%; padding: 1rem 1.1rem 1.1rem; overflow: hidden; text-align: left; background: var(--sheet-2); }
+.pm-lights img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pm-lights button::before { content: ""; position: absolute; z-index: 1; inset: auto 0 0; height: 6.4rem; background: var(--ink); clip-path: polygon(0 1.4rem, 100% 0, 100% 100%, 0 100%); }
+.pm-lights :is(b, span) { position: relative; z-index: 1; }
+.pm-lights b { font: italic 700 1.9rem/1.1 "Chakra Petch", sans-serif; text-transform: uppercase; }
+.pm-lights span { font-size: 1rem; line-height: 1.3; color: #dde0ec; }
+.pm-lights button:focus::before { background: var(--bd-volt); }
+.pm-lights button:focus :is(b, span) { color: var(--ink); }
+
+.pm-gigs { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.45rem; padding: 4px !important; margin: -4px !important; overflow: auto; }
+.pm-gigs button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 0.8rem; width: 100%; height: 100%; padding: 0.5rem 0.8rem 0.5rem 0.5rem; text-align: left; background: var(--sheet-2); }
+.pm-gigs .bd-face { grid-row: 1 / 3; }
+.pm-gigs b { align-self: end; font: 700 1.125rem/1.15 "Chakra Petch", sans-serif; }
+.pm-gigs span:not(.bd-face) { grid-column: 2; align-self: start; font-size: 0.9375rem; line-height: 1.25; color: #dde0ec; }
+.pm-gigs em { grid-area: 1 / 3 / 3 / 4; font: 700 0.9375rem/1.5 "JetBrains Mono Variable", ui-monospace, monospace; white-space: nowrap; }
+.pm-gigs button:focus { color: var(--ink); background: #fff; }
+.pm-gigs button:focus span:not(.bd-face) { color: var(--ink); }
+
+.pm-settings { display: grid; gap: 0.3rem; overflow: auto; padding: 4px; margin: -4px; }
+.pm-row { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.5fr); align-items: center; gap: 1.2rem; min-height: 3.1rem; font-size: 1.1875rem; }
+.pm-row > span { line-height: 1.25; }
+.pm-choice { display: flex; gap: 4px; }
+.pm-choice button { flex: 1; min-height: 2.5rem; padding: 0.3rem 0.8rem; font: 700 1.0625rem/1.15 "Chakra Petch", sans-serif; background: var(--sheet-2); white-space: nowrap; }
+.pm-choice button:hover { background: #39427a; }
+.pm-choice button[aria-pressed="true"] { color: var(--ink); background: var(--bd-volt); }
+.pm-slide { display: grid; grid-template-columns: 1fr 3.4rem; align-items: center; gap: 0.9rem; }
+.pm-slide output { font: 700 1.125rem/1 "JetBrains Mono Variable", ui-monospace, monospace; text-align: right; }
+.pm-slide input { appearance: none; width: 100%; height: 2.5rem; margin: 0; background: linear-gradient(var(--bd-volt), var(--bd-volt)) 0 50% / calc(var(--k) * (100% - 1.1rem) + 0.55rem) 0.7rem no-repeat, linear-gradient(var(--sheet-2), var(--sheet-2)) 0 50% / 100% 0.7rem no-repeat; cursor: pointer; }
+.pm-slide input::-webkit-slider-thumb { appearance: none; width: 1.1rem; height: 1.9rem; background: #fff; border: 3px solid var(--ink); }
+.pm-slide input::-moz-range-thumb { width: 1.1rem; height: 1.9rem; border-radius: 0; background: #fff; border: 3px solid var(--ink); }
+.pm-row.is-forget { margin-top: 0.8rem; padding-top: 0.9rem; border-top: 3px solid var(--ink); }
+.pm-row.is-forget .pm-choice { justify-content: flex-end; }
+.pm-row.is-forget button { flex: none; padding-inline: 1.2rem; }
+.pm-row .is-sure { background: #e0162f !important; }
+
+.pm-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem; overflow: auto; outline: none !important; }
+.pm-controls h3 { margin: 0 0 0.6rem; font: 700 1.0625rem/1 "Chakra Petch", sans-serif; color: var(--bd-volt); }
+.pm-controls section + section { margin-top: 1.5rem; }
+.pm-controls li { display: grid; grid-template-columns: 7.6rem 1fr; align-items: baseline; gap: 0.8rem; padding: 0.28rem 0; font-size: 1.0625rem; line-height: 1.3; }
+.pm-controls li > span { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
+
+.pm kbd { display: inline-grid; place-items: center; min-width: 1.7rem; height: 1.6rem; padding: 0 0.45rem; font: 700 0.8125rem/1 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #fff; }
+
+/* ---- the foot --------------------------------------------------------------- */
+.pm-foot { position: absolute; z-index: 1; left: clamp(2rem, 4.7vw, 6.75rem); right: clamp(2rem, 4.7vw, 6.75rem); bottom: 1.6rem; font: 600 1rem/1.3 "Barlow", system-ui, sans-serif; }
+.pm-foot kbd { margin: 0 0.35rem 0 1.4rem; }
+.pm-foot kbd:first-child { margin-left: 0; }
+.pm-load { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.2rem; }
+.pm-load span { font: 700 1.0625rem/1 "Chakra Petch", sans-serif; }
+.pm-load.is-wanted span { color: var(--bd-volt); }
+.pm-load i { height: 0.7rem; background: rgb(255 255 255 / 0.2); }
+.pm-load b { display: block; height: 100%; background: var(--bd-volt); transform-origin: 0 50%; }
+
+@media (max-width: 1180px), (max-height: 740px) {
+  .pm { font-size: 0.9rem; }
+  .pm-list { width: 17rem; }
+  .pm-title { width: 15rem; margin-bottom: 1rem; }
+  .pm-list .pm-item { min-height: 2.5rem; font-size: 1.5rem; }
+  .pm-paused { font-size: 2.6rem; margin-bottom: 1.2rem !important; }
+  .pm-pane { left: 22rem; padding: 1.1rem 1.2rem 1.2rem; max-height: calc(100% - 6rem); overflow: auto; }
+  .pm.is-over::after { width: 25rem; }
+  .pm.is-over::before { width: 25.8rem; }
+  .pm-controls { grid-template-columns: 1fr 1fr; }
+  .pm-plate-name { font-size: 2rem; }
+}

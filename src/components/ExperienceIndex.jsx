@@ -32,7 +32,8 @@ import { experiences } from "../data/experience";
 import { hasWorkPage } from "../data/work";
 import { hexToRgbTriplet } from "../lib/image";
 import Panel from "./ui/Panel";
-import Glitch from "./ui/Glitch";
+import SectionTitle from "./ui/Hand";
+import { inDrawings } from "../lib/hand";
 import { setActiveRole } from "../world/stage";
 
 const reveal = {
@@ -67,15 +68,7 @@ export default function ExperienceIndex() {
     <section id="experience" data-shot="experience" className="relative gutter py-28 md:py-36 bg-ink world-clear">
       <header className="rail-clear mb-14 md:mb-16">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <div>
-            <p className="mono-label text-volt mb-4">02 // Experience</p>
-            <Glitch
-              as="h2"
-              className="font-display uppercase text-display-1 text-primary block"
-            >
-              Experience
-            </Glitch>
-          </div>
+          <SectionTitle id="experience" label="02 // Experience">Experience</SectionTitle>
           <Panel glass className="max-w-[46ch]" innerClassName="px-5 py-4">
             <p className="prose-dark">
               Three jobs at once right now, newest first. The Philips and the
@@ -166,7 +159,7 @@ function ExperienceCard({ exp, index, featured = false }) {
 
       {metrics && (
         <dl
-          className={`mt-7 grid gap-px bg-ink-line border-y border-ink-line ${
+          className={`hand-numbers mt-7 grid gap-px bg-ink-line border-y border-ink-line ${
             featured ? "grid-cols-2 md:grid-cols-4" : "grid-cols-2"
           }`}
         >
@@ -248,7 +241,7 @@ function ExperienceCard({ exp, index, featured = false }) {
   return (
     <motion.li
       {...reveal}
-      transition={{ duration: 0.5, delay: Math.min(index, 3) * 0.05 }}
+      transition={inDrawings({ duration: 0.5, delay: Math.min(index, 3) * 0.05 })}
       data-role={exp.slug}
       style={{ "--accent": hexToRgbTriplet(exp.accent) }}
       className={`h-full ${featured ? "lg:col-span-2" : ""}`}

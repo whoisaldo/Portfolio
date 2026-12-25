@@ -18,6 +18,9 @@
 // The page's shots are composed without it: world-scene.js draws it only
 // while the page is put away (Look, Cinema) or in a directed frame that asks
 // for it (`spec.searchlights`).
+//
+// Drawn as cel animation (uCel 1) there are two at most, white and flat: one
+// thin tone of paint between two hard edges, cut off square at its end.
 import * as THREE from "three";
 
 const NAME = /^anchor_searchlight_[a-z0-9]+_(\d+)$/;
@@ -38,6 +41,11 @@ export function createSearchlights(scene, shared, anchors) {
     lamps.push({ at: a.position, n: +m[1], yaw: +x.yaw || 0, pitch: +x.pitch || 0, length: +x.length, color: new THREE.Color(`#${String(x.color ?? "ffffff").replace("#", "")}`) });
   }
   if (!lamps.length) return null;
+  const drawn = shared.uCel.value > 0;
+  if (drawn) {
+    lamps.length = Math.min(lamps.length, 2);
+    for (const l of lamps) l.color.set("#a9c4ee");
+  }
 
   const card = new THREE.PlaneGeometry(1, 1, 1, ROWS);
   const geometry = new THREE.InstancedBufferGeometry();
@@ -67,11 +75,13 @@ export function createSearchlights(scene, shared, anchors) {
       uniform float uTime;
       uniform float uHaze;
       uniform vec3 uCam;
+      uniform float uCel;
       attribute vec4 aLamp;
       attribute vec3 aAim;
       attribute vec3 aColor;
       varying float vAcross;
       varying float vLight;
+      varying float vAlong;
       varying vec3 vColor;
       void main() {
         const float TAU = 6.2831853;
@@ -98,15 +108,26 @@ export function createSearchlights(scene, shared, anchors) {
         float far = 1.0 - smoothstep(600.0, 1200.0, dist);
         float down = 1.0 - smoothstep(0.85, 0.98, abs(dot(eye, d)) / max(dist, 1e-3));
         vLight = ${GAIN.toFixed(4)} * fall * far * down * uHaze * smoothstep(2.0, 12.0, dist);
+        if (uCel > 0.5) vLight = 0.085 * far * down * smoothstep(2.0, 12.0, dist);
+        vAlong = along / aAim.z;
         vColor = aColor;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uCel;
       varying float vAcross;
       varying float vLight;
+      varying float vAlong;
       varying vec3 vColor;
       void main() {
+        if (uCel > 0.5) {
+          float edge = max(fwidth(vAcross), 1e-4);
+          float beam = clamp((0.5 - abs(vAcross)) / edge + 0.5, 0.0, 1.0) * step(vAlong, 0.96);
+          if (beam * vLight < 1e-4) discard;
+          gl_FragColor = vec4(vColor * beam * vLight, 0.0);
+          return;
+        }
         // Gaussian across (vAcross is metres over the width there): an
         // eighth of the middle's at the stated width, nothing at the card's
         // edge.

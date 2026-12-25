@@ -21,7 +21,7 @@ try {
     },
     outfile: file, bundle: true, platform: "node", format: "esm", logLevel: "silent",
     define: { "import.meta.env": JSON.stringify({ DEV: false, BASE_URL: "/", VITE_STATS_ENDPOINT: "" }) },
-    loader: { ".avif": "empty", ".jpg": "empty", ".png": "empty", ".webp": "empty", ".svg": "empty", ".mp4": "empty", ".webm": "empty" },
+    loader: { ".avif": "empty", ".jpg": "empty", ".png": "empty", ".webp": "empty", ".svg": "empty", ".mp4": "empty", ".webm": "empty", ".m4a": "empty" },
   });
   const { garageIsReady, createGarageGate, createGaragePresentation, THREE } = await import(pathToFileURL(file).href);
   const body = (carId, empty = false) => ({ carId, box: empty ? new THREE.Box3() : new THREE.Box3(new THREE.Vector3(-1, 0, -2), new THREE.Vector3(1, 1.5, 2)) });

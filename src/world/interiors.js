@@ -62,12 +62,130 @@ export const SHOP_ROOM = /* glsl */ `
     return s.x * s.y;
   }
 
-  // Somebody standing at x0, feet on the floor.
-  float person(vec2 q, float x0) {
-    float fx = q.x - x0;
-    float fy = q.y - FLOOR_Y;
-    float body = step(abs(fx), 0.21 - 0.05 * smoothstep(1.05, 1.45, fy)) * step(fy, 1.48) * step(0.0, fy);
-    return max(body, step(length(vec2(fx, fy - 1.63)), 0.11));
+  // How far p is outside a limb from a to b, r thick.
+  float limb(vec2 p, vec2 a, vec2 b, float r) {
+    vec2 ab = b - a;
+    return length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0)) - r;
+  }
+
+  // Somebody at x0, feet on the floor, drawn as the show draws who is behind
+  // the people it is about: flat clothes in two values with a hard edge
+  // between, hair with a shape to it, a line round each piece. who (0 to 1)
+  // is their build, their hair, what they wear and what their hands do; one
+  // over it is somebody in white, at work. pose: 0 stands and looks out, 1
+  // works at a counter and looks out, 2 stands with their back to the street,
+  // 3 sits with their back to it (the seat 0.86 up). From the front the light
+  // is on half of them; from behind it is a rim. Its alpha is whether they
+  // are there at all, and nothing is worked out where they cannot be.
+  const float SEAT = 0.86;
+  vec4 person(vec2 q, float x0, float who, float pose, vec3 lit, vec3 dim, float fine) {
+    vec2 p = vec2(q.x - x0, q.y - FLOOR_Y);
+    if (abs(p.x) > 0.46 || p.y < 0.0 || p.y > 2.0) return vec4(0.0);
+    float white = step(1.0, who);
+    who = fract(who);
+    float a = fract(who * 7.0);
+    float b = fract(who * 23.0);
+    float k = floor(fract(who * 11.0) * 7.0);
+    float back = step(1.5, pose);
+    float sits = step(2.5, pose);
+    p /= sits > 0.5 ? 1.0 : 0.94 + 0.12 * a;
+    float wide = 0.86 + 0.3 * b;
+    float sun = b < 0.5 ? -1.0 : 1.0;
+    // (They lean: over a counter, on one leg.)
+    p.x -= (fract(who * 41.0) - 0.5) * (sits > 0.5 ? 0.3 : 0.1) * max(p.y - SEAT, 0.0);
+    float s = p.x < 0.0 ? -1.0 : 1.0;
+    vec2 m = vec2(abs(p.x), p.y);
+    float one = s * sun; // the busy hand's side, 1, and the other's
+
+    vec3 skin = a < 0.4 ? vec3(0.95, 0.66, 0.5) : (a < 0.75 ? vec3(0.66, 0.4, 0.27) : vec3(0.34, 0.2, 0.15));
+    float hue = fract(who * 17.0);
+    vec3 hair = hue < 0.3 ? vec3(0.05, 0.06, 0.12) : (hue < 0.48 ? vec3(0.26, 0.11, 0.06) : (hue < 0.62 ? vec3(0.95, 0.8, 0.36) : (hue < 0.76 ? vec3(0.9, 0.24, 0.46) : (hue < 0.88 ? vec3(0.12, 0.56, 0.6) : vec3(0.82, 0.84, 0.9)))));
+    vec3 top = mix(max(clothOf(who * 13.0), vec3(0.09, 0.1, 0.14)), vec3(0.92, 0.91, 0.86), white);
+    vec3 legs = b < 0.4 ? vec3(0.07, 0.075, 0.11) : (b < 0.75 ? vec3(0.13, 0.19, 0.36) : vec3(0.3, 0.26, 0.2));
+    bool coat = fract(who * 29.0) < 0.3 && sits < 0.5;
+
+    vec3 c = vec3(0.0);
+    float d = 1.0;   // how far outside the piece on top
+    float own = 1.0; // 0: in shade whichever way it faces
+
+    // Two legs, and what is on their feet.
+    float foot = 0.1 + (one > 0.0 ? 0.07 * a : 0.0);
+    float leg = sits > 0.5 ? max(limb(m, vec2(0.13, 0.84), vec2(0.1, 0.36), 0.062), -1.0) : limb(m, vec2(0.082 * wide, 0.82), vec2(foot, 0.08), 0.052 + 0.03 * m.y);
+    if (leg < 0.0) { c = legs; d = leg; own = back > 0.5 ? step(0.1, m.x) : step(0.0, one); }
+    float shoe = sits > 0.5 ? limb(m, vec2(0.1, 0.33), vec2(0.12, 0.32), 0.045) : limb(m, vec2(foot, 0.045), vec2(foot + 0.045, 0.035), 0.042);
+    if (shoe < 0.0) { c = hue < 0.4 ? vec3(0.85, 0.84, 0.8) : vec3(0.08, 0.08, 0.1); d = shoe; own = 1.0 - back; }
+
+    // The arms: folded, on a hip, at a phone, hung; before them at a counter.
+    vec2 elbow = vec2(0.235, 1.12);
+    vec2 hand = vec2(0.235, 0.87);
+    float phone = 0.0;
+    if (pose > 2.5) { elbow = vec2(0.225, 1.12); hand = vec2(0.15, 1.08); }
+    else if (pose > 1.5) { if (b < 0.4 && one > 0.0) { elbow = vec2(0.27, 1.27); hand = vec2(0.24, 1.5); } else { elbow = vec2(0.22, 1.11); hand = vec2(0.17, 1.02); } }
+    else if (pose > 0.5) { elbow = vec2(0.23, 1.12); hand = one > 0.0 ? vec2(0.1, 1.17) : vec2(0.17, 1.05); }
+    else if (a < 0.25) { elbow = vec2(0.24, 1.13); hand = vec2(0.05, one > 0.0 ? 1.2 : 1.15); }
+    else if (a < 0.5 && one > 0.0) { elbow = vec2(0.33, 1.15); hand = vec2(0.17, 0.97); }
+    else if (a < 0.8 && one > 0.0) { elbow = vec2(0.24, 1.13); hand = vec2(0.09, 1.27); phone = 1.0; }
+    elbow.x *= wide;
+    float thick = 0.046 + 0.012 * b;
+    float upper = limb(m, vec2(0.16 * wide, 1.36), elbow, thick + 0.006);
+    float fore = limb(m, elbow, hand, thick - 0.006);
+    float palm = length(m - hand) - 0.042;
+    vec3 sleeve = hue > 0.55 && white < 0.5 ? skin : top;
+    // The body, its shoulders sloped to the neck; a coat goes to the knee.
+    float hw = wide * mix(mix(0.15, 0.13, smoothstep(0.84, 1.02, p.y)), 0.178, smoothstep(1.02, 1.3, p.y));
+    hw += sits * 0.035 * smoothstep(1.0, 0.86, p.y);
+    float up = clamp((p.y - 1.33) / 0.15, 0.0, 1.0);
+    hw = hw * sqrt(1.0 - up * up) + max(0.86 - p.y, 0.0) * 0.14;
+    float body = max(m.x - hw, max((coat ? 0.44 : 0.8) - p.y, p.y - 1.48));
+    for (int i = 0; i < 2; i++) {
+      // (Seen from behind, the back is over the arms.)
+      if ((i == 0) == (back < 0.5)) {
+        if (body < 0.0) {
+          c = top;
+          d = body;
+          own = 1.0;
+          if (back < 0.5) c = m.x < 0.05 * step(0.96, p.y) * step(0.35, b) && white < 0.5 ? vec3(0.86, 0.84, 0.78) : c;
+          // A band across it, on some; a belt.
+          if (white < 0.5 && hue > 0.3 && hue < 0.55 && abs(p.y - 1.17) < 0.028) c = vec3(0.86, 0.88, 0.5);
+          if (!coat && p.y < 0.85) c = vec3(0.05, 0.05, 0.07);
+        }
+      } else {
+        if (palm < 0.0) { c = skin; d = palm; own = 1.0 - back; }
+        if (fore < 0.0) { c = sleeve; d = fore; own = 1.0 - back; }
+        if (upper < 0.0) { c = top; d = upper; own = back > 0.5 ? step(mix(elbow.x, 0.16 * wide, (p.y - elbow.y) / (1.36 - elbow.y)), m.x) : 1.0; }
+      }
+    }
+    if (phone > 0.5 && s * sun > 0.0 && abs(m.x - 0.09) < 0.032 && abs(p.y - 1.33) < 0.055) return vec4(vec3(0.5, 0.95, 1.0) * max(lit.r, max(lit.g, lit.b)) * 1.6, 1.0);
+
+    // Neck, head, and seven ways to wear it: short, in spikes, a bob, long, a
+    // bun, a crest, a cap.
+    vec2 h = (p - vec2(0.012 * sun, 1.63 - 0.03 * sits)) / 1.07;
+    float neck = max(abs(h.x) - 0.045, max(-0.2 - h.y, h.y));
+    if (neck < 0.0) { c = skin; d = neck; own = 0.0; }
+    float head = (length(h / vec2(0.088, 0.115)) - 1.0) * 0.09;
+    if (head < 0.0) { c = skin; d = head; own = 1.0; }
+    float zig = abs(fract(h.x * 13.0 + who * 5.0) - 0.5) * 2.0;
+    float mop = (length((h - vec2(0.0, 0.026)) / vec2(0.106, 0.122)) - 1.0) * 0.1;
+    float fall = k == 2.0 ? 0.115 : (k == 3.0 ? 0.34 : 0.0);
+    if (k == 1.0) mop -= 0.055 * zig * step(0.02, h.y) * step(abs(h.x), 0.1);
+    if (fall > 0.0) mop = min(mop, max(abs(h.x) - 0.112 + 0.02 * smoothstep(-0.05, -0.34, h.y), max(-h.y - fall + 0.03 * zig, h.y - 0.03)));
+    if (k == 4.0) mop = min(mop, length(h - vec2(0.03, 0.165)) - 0.052);
+    if (k == 5.0) mop = max(abs(h.x) - 0.026, max(-h.y - 0.02, h.y - 0.17 - 0.03 * zig));
+    // The face is where the hair is not: under a fringe, between its sides.
+    float face = step(h.y, 0.045 - 0.03 * zig + (k == 6.0 ? 0.03 : 0.0)) * step(abs(h.x), 0.074) * step(-0.12, h.y);
+    float nape = step(h.y, -0.075) * step(fall, 0.05);
+    if (mop < 0.0 && (back > 0.5 ? nape : face) < 0.5) { c = k == 6.0 ? (white > 0.5 ? top : legs * 1.6) : hair; d = mop; own = 1.0; }
+    if (k == 6.0 && back < 0.5 && abs(h.y - 0.062) < 0.014 && abs(h.x) < 0.125) { c = legs; d = -0.02; }
+    if (d > 0.0) return vec4(0.0);
+
+    // The light: a hard edge down the front of them, or along one side.
+    float x = p.x * sun;
+    float on = back > 0.5 ? step(-0.03, d) * step(0.02, x) * own : step(-0.02 + 0.05 * abs(fract(p.y * 2.7 + who) - 0.5), x) * own;
+    vec3 col = mix(c * dim, (c * 0.86 + 0.06) * lit, on);
+    // The line round each piece, and two eyes.
+    float eyes = (1.0 - back) * step(abs(h.y + 0.012), 0.009) * step(abs(abs(h.x) - 0.036), 0.017);
+    col = mix(col, dim * 0.04, max(step(-0.0085, d), eyes) * fine);
+    return vec4(col, 1.0);
   }
 
   // A ray from p along d in a room W wide and D deep: where it lands (h),
@@ -169,7 +287,10 @@ export const SHOP_ROOM = /* glsl */ `
     }
     t = 0.8 / d.z;
     w = p + d * t;
-    if (t < tm && fract(seed * 29.0) < 0.5 && person(w.xy, W * (0.25 + 0.5 * fract(seed * 37.0))) > 0.5) col = lit * vec3(0.09, 0.08, 0.11);
+    if (t < tm && fract(seed * 29.0) < 0.6) {
+      vec4 who = person(w.xy, W * (0.25 + 0.5 * fract(seed * 37.0)), fract(seed * 61.0), 2.0, lit, lit * vec3(0.3, 0.32, 0.46), fine);
+      col = mix(col, who.rgb, who.a);
+    }
     return col;
   }
 
@@ -210,7 +331,8 @@ export const SHOP_ROOM = /* glsl */ `
     float bar = FLOOR_Y + 1.08;
     float t = 3.0 / d.z;
     vec3 w = p + d * t;
-    if (t < tm && person(w.xy, W * (0.3 + 0.4 * fract(seed * 19.0))) > 0.5) { col = warm * 0.012; tm = t; }
+    vec4 man = person(w.xy, W * (0.3 + 0.4 * fract(seed * 19.0)), fract(seed * 61.0), 1.0, warm * 0.4 + acc * 0.12, warm * 0.09 + acc * 0.03, fine);
+    if (t < tm && man.a > 0.5) { col = man.rgb; tm = t; }
     // The counter's top, the lamps' pools on it.
     t = (bar - p.y) / min(d.y, -1e-4);
     w = p + d * t;
@@ -235,8 +357,12 @@ export const SHOP_ROOM = /* glsl */ `
     w = p + d * t;
     float sx = (fract(w.x / 0.75) - 0.5) * 0.75;
     float stool = max(step(abs(sx), 0.17) * step(abs(w.y - FLOOR_Y - 0.74), 0.04), step(abs(sx), 0.025) * step(w.y, FLOOR_Y + 0.74));
-    float sat = step(0.55, hash12(vec2(floor(w.x / 0.75), seed * 53.0))) * person(vec2(sx, w.y - 0.34), 0.0);
-    if (t < tm && w.x > 0.3 && w.x < W - 0.3 && max(stool, sat) > 0.5) col = warm * 0.008;
+    if (t < tm && w.x > 0.3 && w.x < W - 0.3) {
+      if (stool > 0.5) col = warm * 0.008;
+      float here = hash12(vec2(floor(w.x / 0.75), seed * 53.0));
+      man = here < 0.55 ? vec4(0.0) : person(vec2(sx, w.y - 0.74 + SEAT), 0.0, fract(here * 57.0), 3.0, acc * 0.7 + warm * 0.25, warm * 0.07 + acc * 0.05, fine);
+      col = mix(col, man.rgb, man.a);
+    }
     return col;
   }
 
@@ -309,9 +435,9 @@ export const SHOP_ROOM = /* glsl */ `
     float t = (D - 0.25) / d.z;
     vec3 w = p + d * t;
     float cook = W * (0.3 + 0.4 * fract(seed * 19.0)) + 0.12 * sin(uTime * 0.6 + seed * 30.0);
-    if (t < tm && w.y > FLOOR_Y + 1.1 && w.y < FLOOR_Y + 1.88 && abs(w.x - W * 0.5) < W * 0.36 && person(w.xy, cook) > 0.5) {
-      col = (w.y - FLOOR_Y > 1.52 ? vec3(0.8, 0.56, 0.44) : vec3(0.92, 0.9, 0.85)) * 0.6;
-      tm = t;
+    if (t < tm && w.y > FLOOR_Y + 1.1 && w.y < FLOOR_Y + 1.88 && abs(w.x - W * 0.5) < W * 0.36) {
+      vec4 man = person(w.xy, cook, 1.0 + fract(seed * 61.0), 1.0, vec3(0.92, 0.84, 0.7) * 0.8, vec3(0.5, 0.36, 0.3) * 0.6, fine);
+      if (man.a > 0.5) { col = man.rgb; tm = t; }
     }
     // The counter before the pass: its top with bowls on it, its slatted front.
     t = (bar - p.y) / min(d.y, -1e-4);
@@ -329,19 +455,17 @@ export const SHOP_ROOM = /* glsl */ `
     }
     // Stools and who sits on them, backs to the street, the kitchen's light
     // on their shoulders.
-    // (Dressed, as the crowd on the pavement outside is: a jacket in one
-    // of the clothes' dyes, hair over it. In one shade of a neon they
-    // were cut-outs a step from the dressed figures passing the glass.)
     t = 1.4 / d.z;
     w = p + d * t;
     float sx = (fract(w.x / 0.7) - 0.5) * 0.7;
     float stool = max(step(abs(sx), 0.16) * step(abs(w.y - FLOOR_Y - 0.7), 0.04), step(abs(sx), 0.025) * step(w.y, FLOOR_Y + 0.7));
     float who = hash12(vec2(floor(w.x / 0.7), seed * 53.0));
-    float sat = step(0.45, who) * person(vec2(sx, w.y - 0.32), 0.0);
-    if (t < tm && w.x > 0.3 && w.x < W - 0.3 && max(stool, sat) > 0.5) {
-      vec3 worn = w.y - FLOOR_Y > 1.82 ? vec3(0.05, 0.035, 0.025) * (1.0 + 3.0 * step(0.75, fract(who * 17.0))) : clothOf(who * 13.0);
-      col = mix(vec3(0.02, 0.015, 0.012), worn * warm * (0.06 + 0.34 * smoothstep(0.9, 1.6, w.y - FLOOR_Y)) + neonOf(who * 7.0) * 0.02, sat);
-      tm = t;
+    if (t < tm && w.x > 0.3 && w.x < W - 0.3) {
+      vec4 man = who < 0.45 ? vec4(0.0) : person(vec2(sx, w.y - 0.7 + SEAT), 0.0, fract(who * 57.0), 3.0, warm, warm * 0.3, fine);
+      if (max(stool, man.a) > 0.5) {
+        col = mix(vec3(0.02, 0.015, 0.012), man.rgb, man.a);
+        tm = t;
+      }
     }
     // Lanterns.
     t = 0.5 / d.z;
@@ -419,7 +543,11 @@ export const SHOP_ROOM = /* glsl */ `
     float t = (D - 0.8) / d.z;
     vec3 w = p + d * t;
     float at = (floor(W * fract(seed * 19.0) / 0.8) + 0.5) * 0.8;
-    if (t < tm && (person(w.xy, at) > 0.5 || (fract(seed * 43.0) < 0.5 && person(w.xy, at + 1.6) > 0.5))) { col = amb * 0.012; tm = t; }
+    float two = step(at + 0.8, w.x);
+    if (t < tm && (two < 0.5 || fract(seed * 43.0) < 0.5)) {
+      vec4 man = person(w.xy, at + two * 1.6, fract(seed * 61.0 + two * 0.37), 2.0, neonOf(seed * 7.0 + two * 0.3) * 0.8, amb * 0.22, fine);
+      if (man.a > 0.5) { col = man.rgb; tm = t; }
+    }
     // The island: backs, slotted, their marquees' light over the top.
     t = 2.0 / d.z;
     w = p + d * t;
@@ -522,10 +650,8 @@ export const SHOP_ROOM = /* glsl */ `
     float bar = FLOOR_Y + 1.0;
     float t = (D - 0.8) / d.z;
     vec3 w = p + d * t;
-    if (t < tm && person(w.xy, W * (0.55 + 0.25 * fract(seed * 19.0))) > 0.5) {
-      col = lit * (w.y - FLOOR_Y > 1.52 ? vec3(0.75, 0.55, 0.45) : vec3(0.85)) * 0.75;
-      tm = t;
-    }
+    vec4 man = person(w.xy, W * (0.55 + 0.25 * fract(seed * 19.0)), 1.0 + fract(seed * 61.0), 1.0, lit * 0.9, lit * vec3(0.4, 0.46, 0.5), fine);
+    if (t < tm && man.a > 0.5) { col = man.rgb; tm = t; }
     t = (bar - p.y) / min(d.y, -1e-4);
     w = p + d * t;
     if (d.y < 0.0 && t < tm && w.z > 2.3 && w.z < 2.75 && w.x > W * 0.36) { col = lit * 0.5; tm = t; }
@@ -552,8 +678,11 @@ export const SHOP_ROOM = /* glsl */ `
     float sx = (fract(w.x / 0.62) - 0.5) * 0.62;
     float who = hash12(vec2(floor(w.x / 0.62), seed * 53.0));
     float seat = max(step(abs(sx), 0.25) * step(abs(w.y - FLOOR_Y - 0.45), 0.035), step(abs(sx), 0.25) * step(abs(w.y - FLOOR_Y - 0.72), 0.13) * step(0.3, who));
-    float sat = step(0.6, who) * person(vec2(sx, w.y - 0.3), 0.0);
-    if (w.x > W * 0.45 && w.x < W - 0.3 && max(seat, sat) > 0.5) col = mix(lit * vec3(0.05, 0.2, 0.16) * 0.5, lit * 0.02, sat);
+    if (w.x > W * 0.45 && w.x < W - 0.3) {
+      man = who < 0.6 ? vec4(0.0) : person(vec2(sx, w.y - 0.45 + SEAT), 0.0, fract(who * 57.0), 3.0, lit * 0.8, lit * vec3(0.16, 0.22, 0.24), fine);
+      col = mix(col, man.rgb, man.a);
+      if (seat > 0.5) col = lit * vec3(0.05, 0.2, 0.16) * 0.5;
+    }
     // A band of green film across the glass, a cross cut out of it a pane.
     t = 0.02 / d.z;
     w = p + d * t;
@@ -737,7 +866,10 @@ export const SHOP_ROOM = /* glsl */ `
     }
     t = (D - 1.3) / d.z;
     w = p + d * t;
-    if (t < tm && fract(seed * 29.0) < 0.6 && person(w.xy, W * 0.42) > 0.5) { col = lit * vec3(0.1, 0.11, 0.16) * 0.5; tm = t; }
+    if (t < tm && fract(seed * 29.0) < 0.6) {
+      vec4 man = person(w.xy, W * 0.42, fract(seed * 61.0), 2.0, lit * 0.8, lit * vec3(0.16, 0.17, 0.24), fine);
+      if (man.a > 0.5) { col = man.rgb; tm = t; }
+    }
     // The tube on its two cords, and its halo.
     t = 2.3 / d.z;
     w = p + d * t;

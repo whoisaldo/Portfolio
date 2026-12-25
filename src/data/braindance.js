@@ -26,6 +26,14 @@ export const BOOT = {
   canvasLabel: "A braindance of Night City at night. The clues in it are listed in the journal.",
 };
 
+/** Straight into the car (/braindance?drive): its card. */
+export const DRIVE_CARD = {
+  title: "Drive the S4",
+  loading: "Loading the city",
+  failed: "This browser could not build the city",
+  back: "Back to the page",
+};
+
 /**
  * The braindance rewords a few of the avenue's signs with Ali's own work,
  * in each sign's own colour and style (src/world/signs.js). Keyed by the
@@ -103,8 +111,7 @@ export const CONTROLS = [
   { keys: ["Drag"], what: "Look around (orbit in the editor)" },
   { keys: ["J"], what: "Journal" },
   { keys: ["P"], what: "Photo mode" },
-  { keys: ["R"], what: "Radio: the song on or off" },
-  { keys: ["M"], what: "Mute" },
+  { keys: ["M", "R"], what: "Music on or off. The city keeps its sound" },
   { keys: ["H"], what: "Hide the interface" },
   { keys: ["?"], what: "This list" },
 ];

@@ -29,6 +29,8 @@
 //   surface  everything else: paint, concrete, metal, roofs, lit by the spill.
 import * as THREE from "three";
 import { COMMON, LAMPS, VERT_WORLD, VERT_WORLD_COLOR, WINDOWS } from "./glsl.js";
+import { TAKEN } from "./takeover.js";
+import { CEL_GROUND } from "./cel-key.js";
 import { GROUND, VNOISE } from "./ground.js";
 import { KIND, KIND_SOURCE } from "./kinds.js";
 import { SHOP_ROOM, HALL, PLAZA_ROOMS } from "./interiors.js";
@@ -38,6 +40,7 @@ import { MIRROR_UNIFORMS } from "./road.js";
 import { MARKS } from "./marks.js";
 import { createWetFloor } from "./wet.js";
 import { bitmapTexture } from "./pictures.js";
+import { paintElevation } from "./facade-paint.js";
 
 const advertAtlasCache = new Map();
 export function preloadAdverts(small = false) {
@@ -113,14 +116,17 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
   // roller shutter; `paving` and `kerb` lay it as a
   // pavement and its kerb (src/world/ground.js). All of that is near work:
   // it fades by the metres a pixel covers and is skipped past that.
-  const surface = (key, { color = "#444444", map = null, ambient = 0.03, spill = 1, rough = 1, detail = null, tinted = false, sky = 1, wall = null, door = false, shutter = false, paving = false, lane = false, kerb = false } = {}) => {
+  const surface = (key, { color = "#444444", map = null, ambient = 0.03, spill = 1, rough = 1, detail = null, tinted = false, sky = 1, wall = null, door = false, shutter = false, paving = false, lane = false, kerb = false, both = false } = {}) => {
     if (made.has(key)) return made.get(key);
     const marks = wall !== null || shutter;
+    // (both: drawn from both sides. The builder's trim over the shops has no
+    // underside, and from the pavement was a slot through the building.)
     // (Each of those is a uniform, not a define: every surface is one
     // program, so a frame's surfaces are one render pipeline a vertex
     // layout and not one a material (ANGLE's Metal backend keeps 96 a frame
     // and makes every one again past that: see Baked in props.js).)
     const m = keep(new THREE.ShaderMaterial({
+      side: both ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: {
         ...shared,
         uColor: { value: new THREE.Color(color) },
@@ -173,6 +179,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         ${COMMON}
         ${VNOISE}
         ${GROUND}
+        ${CEL_GROUND}
         ${MARKS}
         uniform vec3 uColor;
         uniform sampler2D uMap;
@@ -197,13 +204,22 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         void main() {
           vec3 albedo = uColor;
           if (uTinted > 0.5) albedo *= vColor.rgb;
-          if (uHasMap > 0.5) albedo *= texture2D(uMap, vUv).rgb * 2.0;
-          vec3 n = normalize(vNormalW);
+          if (uHasMap > 0.5) {
+            vec3 grain = texture2D(uMap, vUv).rgb;
+            if (uCel > 0.0) grain = mix(textureLod(uMap, vUv, 9.0).rgb, grain, celFine());
+            albedo *= grain * 2.0;
+          }
+          vec3 n = normalize(gl_FrontFacing ? vNormalW : -vNormalW);
+          sunInside = !gl_FrontFacing;
           // Metres a pixel covers here.
           float px = max(fwidth(vWorld.x) + fwidth(vWorld.z), fwidth(vWorld.y));
           vec3 glowing = vec3(0.0);
           float wear = 0.0;
-          if (uKind > 0) albedo = dress(albedo, vWorld, n, px, wear);
+          if (uKind > 0) {
+            vec3 bare = albedo * 0.85;
+            albedo = dress(albedo, vWorld, n, px, wear);
+            albedo = mix(bare, albedo, celFine());
+          }
           vec3 nh = vec3(0.0);
           vec2 q = vec2(0.0);
           float id = 0.0;
@@ -216,6 +232,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             id = floor(dot(vWorld, nh) * 0.37 + 0.123) + (floor(nh.x * 1.5 + 1.77) * 3.0 + floor(nh.z * 1.5 + 1.77)) * 7.0;
             reach = vProp < 0.5 && abs(n.y) < 0.3 && vWorld.y < 4.6 && px < 0.15;
           }
+          // What is pasted, stuck and sprayed on it, a wall or a shutter.
+          vec4 mk = vec4(0.0);
+          float spray = tidy(vWorld.xz) > 0.5 ? -1.0 : uSpray;
+          if (uShutter > 0.5 ? vProp < 0.5 && abs(n.y) < 0.3 : reach && uDoor < 0.5) mk = wallMarks(q, uShutter > 0.5 ? id + 50.0 : id, px, spray);
           if (uWall > 0.5) {
             if (reach) {
               if (uDoor > 0.5) {
@@ -230,20 +250,19 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
                 albedo *= 1.0 - 0.5 * step(abs(q.y - 2.2), 0.012) - 0.3 * step(abs(q.y - 0.49), 0.01);
               }
               // Dirt to knee height, splashed up from the pavement; rain run
-              // down from the ledge overhead; what is fixed to it; what is
-              // pasted, stuck and sprayed on it.
+              // down from the ledge overhead; what is fixed to it; and its
+              // marks.
               float low = smoothstep(0.75, 0.25, q.y + 0.3 * vnoise(vec2(q.x * 2.7, id)));
               float run = smoothstep(0.5, 0.8, vnoise(vec2(q.x * 8.0, q.y * 0.3 + id))) * smoothstep(1.6, 4.2, q.y);
+              low *= celFine();
+              run *= celFine();
               albedo *= (1.0 - 0.5 * low) * (1.0 - 0.45 * run);
               vec3 fit = wallFittings(q, id, px);
               albedo = mix(albedo, vec3(0.2, 0.09, 0.04) * 0.5, fit.z * 0.7);
               albedo = mix(albedo, vec3(0.15, 0.16, 0.18), fit.x * 0.8) * fit.y;
               // (Not on a door's leaf: a piece sprayed across the wall ran on
               // over the door as if the door were painted into it.)
-              if (uDoor < 0.5) {
-                vec4 mk = wallMarks(q, id, px, tidy(vWorld.xz) > 0.5 ? -1.0 : uSpray);
-                albedo = mix(albedo, mk.rgb * 0.5 * (1.0 - 0.4 * low), mk.a * (1.0 - fit.x));
-              }
+              if (uDoor < 0.5) albedo = mix(albedo, mk.rgb * 0.5 * (1.0 - 0.4 * low), mk.a * (1.0 - fit.x));
             } else if (vProp < 0.5 && n.y > 0.7 && vWorld.y < 0.4 && px < 0.06) {
               // Flat on the pavement, in yellow: a tactile strip's studs, and
               // the paint worn off it and off a painted kerb.
@@ -263,7 +282,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float mq = abs(dFdx(q.x)) + abs(dFdy(q.x));
               float mu = abs(dFdx(vUv.x)) + abs(dFdy(vUv.x));
               bool own = mu > 0.8 * mq && mu < 1.25 * mq;
-              albedo = shutterAt(albedo, q, id, px, tidy(vWorld.xz) > 0.5 ? -1.0 : uSpray, own ? q.y - 1.0 + vUv.y : 0.15, own ? vec2(vUv.x, 1.0 - vUv.y) : vec2(-1.0), leak);
+              albedo = shutterAt(albedo, q, id, px, spray, own ? q.y - 1.0 + vUv.y : 0.15, own ? vec2(vUv.x, 1.0 - vUv.y) : vec2(-1.0), mk, leak);
               glowing = mix(vec3(1.0, 0.72, 0.42), vec3(0.75, 0.9, 1.0), step(0.7, fract(id * 0.37))) * leak;
             }
           }
@@ -372,6 +391,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float weed = step(1.0 - mix(0.22, 0.5, santoAt(p)) * verge * (1.0 - tidy(p)), hw) * (1.0 - smoothstep(0.03 + 0.05 * blades * fract(hw * 3.0 + 0.4), 0.06 + 0.07 * blades, length(wd))) * fine;
               albedo = mix(albedo, vec3(0.035, 0.055, 0.02) * (0.7 + 0.6 * blades), weed);
               scrap = max(scrap, weed);
+              albedo = mix(mix(mix(vec3(0.075), vec3(0.088, 0.09, 0.096), band), vec3(0.05, 0.052, 0.06), sett), albedo, celFine());
               // The wet: water standing in the low places, more of it in a
               // yard or a lane than on laid flags, thinning to damp at its
               // shore; damp everywhere else, evenly, as rain leaves it.
@@ -398,7 +418,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float stone = hash12(vec2(floor(along / 0.9), floor(vWorld.x * 0.11 + vWorld.z * 0.13)));
               float fine = 1.0 - smoothstep(0.02, 0.08, px);
               float joint = (1.0 - smoothstep(0.006, 0.012 + px, (0.5 - abs(fract(along / 0.9) - 0.5)) * 0.9)) * fine;
-              albedo *= (0.8 + 0.4 * stone) * (0.85 + 0.3 * vnoise(vWorld.xz * 40.0) * fine) * (1.0 - 0.6 * joint);
+              albedo *= mix(1.0, (0.8 + 0.4 * stone) * (0.85 + 0.3 * vnoise(vWorld.xz * 40.0) * fine) * (1.0 - 0.6 * joint), celFine());
               albedo *= 1.0 - 0.5 * (1.0 - step(0.7, n.y)) * smoothstep(0.13, 0.0, vWorld.y);
               sheen = 0.6 * step(0.7, n.y);
             }
@@ -410,6 +430,14 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // spillWall, glsl.js.)
           bool upright = abs(n.y) < 0.3 && vWorld.y < 7.0 && vProp < 0.5;
           vec3 spill = (uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 ? spillGround(vWorld) : (upright ? spillWall(vWorld) : spillAt(vWorld));
+          // (A shed's lamp is under its eave: its light stops there.)
+          if (upright && uCel > 0.0) {
+            float shed = celSodium(vWorld.xz);
+            if (shed > 0.0) {
+              float hung = texture2D(uSpill, (vWorld.xz - uSpillBounds.xy) * uSpillBounds.zw).a * 15.94;
+              spill *= 1.0 - 0.85 * shed * step(hung + 1.15, vWorld.y);
+            }
+          }
           float laneDim = 1.0;
           if (uWall > 0.5 || uShutter > 0.5 || uLane > 0.5) {
             // A lane off the street is dark, and lit where its tubes and its
@@ -483,7 +511,37 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // from each pool of light and the dark between them is dark.
           float santo = santoAt(vWorld.xz) * uHaze;
           light += SODIUM * santo * (0.5 + 0.5 * up) * exp(-max(vWorld.y, 0.0) * 0.02) * 1.6 * mix(0.3, 1.0, smoothstep(0.02, 0.3, dot(spill, vec3(0.5, 0.4, 0.1))));
-          vec3 col = albedo * light + glowing;
+          if (uShutter > 0.5) light = celShut(light);
+          bool floored = (uPaving > 0.5 || uKerb > 0.5) && n.y > 0.7 && uCel > 0.0;
+          if (floored) light = celFloorLight(light, vWorld);
+          vec3 col = celLit(albedo, light, vWorld);
+          if (uKind == ${KIND.tank} && vProp < 0.5 && vWorld.x > 300.0) {
+            float on;
+            vec3 round_ = farmTank(col, albedo, vWorld, n, on);
+            col = mix(col, round_, on);
+          }
+          if (uTinted > 0.5 && uCel > 0.0 && vProp < 0.5 && vWorld.y > 0.55 && vWorld.y < 2.7 && isHedge(vColor.rgb)) col = hedgePaint(col, vWorld, n);
+          if (floored) col *= celFloorHold(col, light);
+          // A street post (props.js, markPost) has a thin rim in its
+          // district's colour down each side, two pixels in from its edge:
+          // as dark as a sign's board, it read as a stroke missing from the
+          // name behind it.
+          if (uCel > 0.0 && uTinted > 0.5 && vColor.a < 0.5 && abs(n.y) < 0.5) {
+            vec2 to = uCam.xz - vWorld.xz;
+            float far = length(to);
+            to /= max(far, 1e-3);
+            float edge = abs(n.x * to.y - n.z * to.x);
+            float round_ = vColor.a / 0.4;
+            float in2 = (n.x * to.y > n.z * to.x ? round_ : 1.0 - round_) * 0.08 * abs(dot(n.xz, to));
+            vec3 key;
+            vec3 dim;
+            celPlace(vWorld.xz, 0.0, key, dim);
+            col = mix(col, key * 0.55, step(0.5, edge) * step(in2, far * 0.0024) * (1.0 - smoothstep(45.0, 80.0, far)) * (1.0 - sunOut(vWorld)) * uCel);
+          }
+          col += (dot(glowing, vec3(1.0)) > 0.0 ? celGlow(glowing, vWorld, 0.0) : glowing);
+          // (A manhole's lid, drawn, is one tone up from the tar round it: lit
+          // as steel is it was a black hole in the road.)
+          if (uCel > 0.0 && uKind > 0 && vProp < 0.5 && n.y > 0.9 && vWorld.y > 0.01 && vWorld.y < 0.03) col = mix(vec3(0.0660, 0.0720, 0.0890), col, sunOut(vWorld));
           // And at a grazing angle every edge holds a little of the haze
           // behind it, so a dark shape stands off the dark behind it.
           vec3 V = normalize(uCam - vWorld);
@@ -496,12 +554,12 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // (Less of it away from the hero's lens: there the air's own depth
           // is in the fog, and a body seen at a glance was a flat mid teal
           // where the show keeps it blue-black and lets its lights carry it.)
-          col += (hazeV * 1.5 + glowV * 0.45) * rim * 0.5 * uHaze * (1.0 - up) * smoothstep(12.0, 50.0, length(uCam - vWorld)) * mix(1.0, 0.45, freeEye());
+          col += (hazeV * 1.5 + glowV * 0.45) * rim * 0.5 * uHaze * (1.0 - up) * smoothstep(12.0, 50.0, length(uCam - vWorld)) * mix(1.0, 0.45, freeEye()) * (1.0 - uCel);
           // No roof is a hole: whatever it is made of, the rain on it holds
           // the lit cloud, a little from overhead and more at a glance.
           float top = up * smoothstep(2.5, 6.0, vWorld.y) * (1.0 - vProp) * (1.0 - onDeck);
-          col += (skyLight * 4.0 + SODIUM * santo * 0.5) * top * (0.045 + 0.5 * rim);
-          if (uKind > 0) {
+          col += (skyLight * 4.0 + SODIUM * santo * 0.5) * top * (0.045 + 0.5 * rim) * (1.0 - uCel);
+          if (uKind > 0 && uCel < 1.0) {
             // Wet sheet metal: it gives back the lit sky at a glancing angle
             // and a highlight of every lamp near it, both broken by the seams
             // and the grime (the panel's wear), which is what shows it at night.
@@ -518,7 +576,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float hl = pow(max(dot(R, d * inversesqrt(d2)), 0.0), 40.0);
               glint += uLampColors[i] * hl * (1.0 - d2 / r2);
             }
-            col += (skyR * F * 0.9 + glint * 0.9) * (0.35 + 0.65 * shine) * (1.0 - onDeck);
+            col += (skyR * F * 0.9 + glint * 0.9) * (0.35 + 0.65 * shine) * (1.0 - onDeck) * (1.0 - uCel);
           }
           if (uPaving > 0.5 || uKerb > 0.5) {
             if (sheen + water > 0.0) {
@@ -551,7 +609,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
                 float poolK = mix(1.0, smoothstep(0.06, 0.32, bl) * 1.5, freeEye());
                 if (water > 0.01) give = mix(give, (back * (bl / (0.5 * bl + 0.07)) * 1.3 * poolK + sky * mix(0.1, 0.55, santoAt(vWorld.xz))) * (0.25 + 0.75 * graze) * (0.9 + 0.2 * vnoise(vWorld.xz * 6.0 + uTime * 0.7)), water * water);
               }
-              col += give / (1.0 + 0.35 * max(give.r, max(give.g, give.b)));
+              col += give / (1.0 + 0.35 * max(give.r, max(give.g, give.b))) * (1.0 - uCel);
             }
           }
           col = cityFog(col, vWorld, 0.0);
@@ -567,6 +625,9 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
 
   const painted = (key, map, { tiled = true } = {}) => {
     if (made.has(key)) return made.get(key);
+    // (Drawn as cel animation the photograph gives way to the same flats in
+    // flat paint: facade-paint.js.)
+    if (tiled && shared.uCel.value) textures.push(map = paintElevation(key, map));
     const m = keep(new THREE.ShaderMaterial({
       // (Where each elevation's picture has piers between its bays, as
       // shares of a tile: measured from the pictures' lit columns.)
@@ -605,6 +666,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // Lit rooms stay light and push past the bloom's threshold; the
           // concrete between them is lit by the street.
           float room = smoothstep(0.12, 0.45, lum);
+          // (Painted, a room is whatever is warm: its light, and who stands in
+          // it. By brightness its edge was half a room, a glowing outline
+          // round every dark window.)
+          if (uTiled > 0.5) room = mix(room, smoothstep(0.004, 0.02, tex.r - tex.b * 1.3), uCel);
           if (uTiled > 0.5) {
             // The picture's own lit rooms are the same in every tile, and a
             // megablock's face is five tiles wide: the same lamps bay after
@@ -621,9 +686,15 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             float run = floor((tile.x + floor(hash12(vec2(storey, 2.7)) * 3.0)) / 3.0);
             float busy = hash12(vec2(storey * 1.3, run + 5.1));
             float share = busy > 0.4 ? 0.92 : (busy > 0.15 ? 0.45 : 0.05);
+            // (Painted, a lit room is a whole flat shape, and a wall of them
+            // is a chequerboard: one in three, for the dark to be the wall's.)
+            if (uCel > 0.0) share *= 0.4;
             float on = step(hash12(vec2(tile.x * 4.0 + bay, storey) + 1.7), share);
             float office = step(0.72, hash12(vec2(floor(storey / 3.0), floor(tile.x / 2.0) + 9.4)));
             vec3 shut = tex * 0.1 + vec3(0.004, 0.006, 0.01);
+            // (And its dark glass is glass, not the room's amber turned low,
+            // which a green sign made a green room.)
+            shut = mix(shut, vec3(0.007, 0.010, 0.017) * (0.7 + lum), uCel);
             vec3 open = mix(tex, tex.bgr * vec3(0.9, 1.1, 1.05), office) * 1.22;
             tex = mix(tex, mix(shut, open, on), room);
             room *= on;
@@ -637,7 +708,18 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           }
           vec3 col = tex * uGain * lit * (0.9 + 1.6 * room * room * (1.0 - 0.8 * far));
           col += tex * spillAt(vWorld) * 2.2 * (1.0 - room) + spillAt(vWorld) * 0.02;
-          col += tex * lampsAt(vWorld, normalize(vNormalW)) * 3.0 * (1.0 - room);
+          vec3 lamps = lampsAt(vWorld, normalize(vNormalW)) * 3.0;
+          col += tex * lamps * (1.0 - room);
+          if (uCel > 0.0) {
+            vec3 light = vec3(0.03) + spillAt(vWorld) * 2.2 + lamps;
+            vec3 flats = celLit(tex, light, vWorld);
+            // (A whole street wall in its signs' light stays under the signs.)
+            if (uTiled > 0.5) flats *= mix(1.0, mix(0.55, 1.0, min(uSun.x + uSun.y, 1.0)), smoothstep(CEL_WALL - 0.0125, CEL_WALL + 0.0125, dot(light, vec3(0.2126, 0.7152, 0.0722))));
+            // (And glass and the dark behind a rail hold little of it.)
+            if (uTiled > 0.5) flats *= mix(0.45, 1.0, smoothstep(0.008, 0.03, dot(tex, vec3(0.2126, 0.7152, 0.0722))));
+            col = mix(col, mix(flats, tex * uGain * lit * mix(2.2, 1.35, uTiled), room), uCel);
+          }
+          if (room > 0.0) col = mix(col, celGlow(col, vWorld, 0.0), room);
           col = cityFog(col, vWorld, room * 0.7);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -680,6 +762,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // Fog at uFogK of its density: the same curve from a point that
           // far nearer the lens along the same line.
           vec3 p = uCam + (vWorld - uCam) * uFogK;
+          if (w.a > 0.0) w.rgb = mix(w.rgb, celGlow(w.rgb, vWorld, 0.0), min(w.a * 1.5, 1.0));
           vec3 col = cityFog(w.rgb, p, w.a * 0.7);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -784,8 +867,11 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // Shut: a roller shutter (src/world/marks.js), the street's light
             // along its slats, and at its foot a line of the shop's own.
             float leak;
-            vec3 steel = shutterAt(vec3(0.1, 0.1, 0.115), vec2(along, vWorld.y), wall * 7.0 + floor(dot(vWorld, n) * 0.37 + 0.123), px, tidy(vWorld.xz) > 0.5 ? -1.0 : 0.4, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), leak);
-            col = steel * (vec3(0.14) + street * 1.15) + L * leak * 0.9;
+            vec2 sq = vec2(along, vWorld.y);
+            float sid = wall * 7.0 + floor(dot(vWorld, n) * 0.37 + 0.123);
+            float spray = tidy(vWorld.xz) > 0.5 ? -1.0 : 0.4;
+            vec3 steel = shutterAt(vec3(0.1, 0.1, 0.115), sq, sid, px, spray, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), wallMarks(sq, sid + 50.0, px, spray), leak);
+            col = celLit(steel, celShut(vec3(0.14) + street * 1.15), vWorld) + L * leak * 0.9;
           } else if (px > 0.6) {
             // Too far to see into: the light in its window.
             col = away * power * 0.52;
@@ -798,7 +884,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // Now and then somebody standing at the window, against the
             // light (not in a shop that is shut).
             vec3 f = p + d * (mix(0.5, 1.2, fract(seed * 43.0)) / d.z);
-            col = mix(col, col * 0.05, person(f.xy, roomW * mix(0.2, 0.8, fract(seed * 53.0))) * step(fract(seed * 59.0), 0.3) * step(kind, 6.5));
+            if (fract(seed * 59.0) < 0.3 && kind < 6.5) {
+              vec4 who = person(f.xy, roomW * mix(0.2, 0.8, fract(seed * 53.0)), fract(seed * 97.0), 0.0, away * 0.35 + street * 0.6, away * 0.08 + street * 0.08, fine);
+              col = mix(col, who.rgb, who.a);
+            }
             col = mix(away, col, 1.0 - smoothstep(0.25, 0.6, px)) * power * 0.52;
             // What is on the glass itself, each shop's own, so that no lit
             // pane is bare whatever lies behind it and however the eye
@@ -841,7 +930,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
               float foot = GLASS * (0.45 + 0.3 * fract(drop * 31.0));
               if (drop < 0.14 && py > foot) {
                 vec3 slat = vec3(0.1, 0.1, 0.115) * (0.7 + 0.3 * smoothstep(0.0, 0.6, fract(py / 0.085))) * (1.0 + 0.5 * step(py, foot + 0.06));
-                col = mix(col, slat * (vec3(0.14) + street * 1.15), gl);
+                col = mix(col, celLit(slat, celShut(vec3(0.14) + street * 1.15), vWorld), gl);
               }
             }
             // Mullions down the glass and a transom rail across it.
@@ -860,6 +949,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 across = spillAt(vWorld + Rg * 7.0);
           vec3 cloud = (uHazeColor * 1.2 + uGlowColor * 0.5) * uHaze * smoothstep(-0.05, 0.35, Rg.y);
           col += (across / (1.0 + dot(across, vec3(0.3, 0.5, 0.2))) * 0.1 + cloud * 0.3) * (0.2 + 0.8 * fres);
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.8);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1173,6 +1263,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // The towers behind stand back in the wet air's blue.
             float lit = clamp(onR * (1.0 - slab) + strip * 3.0, 0.0, 1.0);
             col = mix(col, hazeAt(vWorld - uCam) * 1.8 + uGlowColor * 0.1, smoothstep(130.0, 430.0, dist) * 0.5 * freeEye() * (1.0 - 0.4 * lit));
+            col = celGlow(col, vWorld, 0.0);
             col = cityFog(col, vWorld, lit * 0.5);
             gl_FragColor = vec4(col, 1.0);
             ${OUT}
@@ -1272,6 +1363,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             vec3 avg = mix(avgRoom * (1.0 - F) + env * F, spandrel, mode < 1.5 ? 0.0 : 0.28);
             if (mode > 3.5) avg = mix(avg, paleAvg, 0.75);
             col = mix(col, avg, smoothstep(0.25, 0.6, fwP));
+            col = celGlow(col, vWorld, 0.0);
             col = cityFog(col, vWorld, litP * (1.0 - slabP) * 0.6);
             gl_FragColor = vec4(col, 1.0);
             ${OUT}
@@ -1469,6 +1561,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 avg = mix(avgRoom * 0.8 * (1.0 - F) + env * F + wash * 0.3, spandrel, SILL / STOREY);
           col = mix(col, avg, smoothstep(0.25, 0.6, fw));
 
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, on * (1.0 - slab) * 0.6);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1524,6 +1617,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 sky = uHazeColor * 0.6 + uGlowColor * 0.4;
           float wash = exp(-fromTop / 2.8) * (0.12 + 0.9 * lit) + exp(-fromFoot / 3.5) * (0.08 + 0.5 * lit);
           vec3 col = vec3(0.008, 0.009, 0.013) + sky * F * 0.8 + accent * wash * (0.35 + 0.65 * ribLine);
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.4);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1607,7 +1701,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             hc = mix(hc, vec3(0.015), clamp(step(bar, 0.02) + step(0.98, bar), 0.0, 1.0));
             float glance = pow(1.0 - abs(dot(V, n)), 4.0);
             hc = hc * (1.0 - 0.5 * glance) + (spillAt(vWorld) * 0.3 + uHazeColor * 0.1) * glance;
-            gl_FragColor = vec4(cityFog(hc, vWorld, 0.8), 1.0);
+            gl_FragColor = vec4(cityFog(celGlow(hc, vWorld, 0.0), vWorld, 0.8), 1.0);
             ${OUT}
             return;
           }
@@ -1736,6 +1830,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           col = mix(col, vec3(0.015), clamp(frame, 0.0, 1.0));
           float fres = pow(1.0 - abs(dot(V, n)), 4.0);
           col = col * (1.0 - 0.5 * fres) + (spillAt(vWorld) * 0.3 + uHazeColor * 0.1) * fres;
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.8);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1768,6 +1863,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 dye = vColor.rgb;
           vec3 col = dye * mix(0.05, 0.42, under) * (0.45 + 0.9 * hem) * stripe;
           col += dye * spillAt(vWorld) * 0.35;
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.6);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1801,6 +1897,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 col = uColor * (0.22 + 1.25 * belly * belly) * ribs * (1.0 + 0.3 * uBass);
           col += vec3(1.0, 0.75, 0.4) * pow(belly, 6.0) * 0.35;
           col *= 1.0 - 0.9 * step(0.5, abs(vNormalW.y));
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 1.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1841,6 +1938,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           float cut = step(0.992, hash12(vec2(t, floor(vWorld.x * 0.3 + vWorld.z * 0.2) + uSeed))) * uFlicker;
           float breathe = 1.0 + 0.45 * uBass + 0.15 * uLevel;
           vec3 col = uColor * uIntensity * breathe * (1.0 - 0.8 * cut) * uLit;
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 1.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -1894,6 +1992,10 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             float tubeL = step(0.25, hv) * step(hv, 0.5) * step(abs(vWorld.y - 2.6), 0.05) * step(0.3, fract(along / 1.25));
             col = tone * lum * uIntensity * breathe * (fall + 1.5 * tubeL) * (1.0 - 0.8 * cut) * (0.75 + 0.5 * fract(hv * 7.0));
           }
+          col = celGlow(col, vWorld, 0.0);
+          // (A pool of a lamp's light laid on the page's rooftop, where next to
+          // none falls, is a patch of felt and not a hole.)
+          if (uCel > 0.0 && nn.y > 0.9 && max(vColor.r, max(vColor.g, vColor.b)) < 0.12 && roofTop(vWorld)) col = ROOF_FELT;
           col = cityFog(col, vWorld, 1.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -2016,6 +2118,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           vec3 tone = mix(uColor, vec3(0.72, 0.86, 1.0), step(0.8, pane));
           vec3 col = tone * (0.3 + 0.55 * pane) * (1.0 - 0.6 * smoothstep(0.2, 0.5, max(f.x, f.y)) * (1.0 - aa));
           col = mix(col, vec3(0.012, 0.013, 0.016), bar);
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 0.8);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -2096,6 +2199,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         uniform sampler2D uAds;
         uniform float uHasAds;
         uniform sampler2D uPosters;
+        ${TAKEN}
         varying vec3 vWorld;
         varying vec3 vNormalW;
         varying vec2 vUv;
@@ -2184,6 +2288,15 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           float bars = step(row, 1.5) * step(0.5, row) * step(0.35, hash12(vec2(floor(g.x), row + slot * 7.0 + seed))) * step(0.15, fract(g.x)) * step(fract(g.y), 0.6);
           col = mix(col, vec3(1.0, 0.97, 0.92), bars * 0.85);
           float px = max(fwidth(uv.x), fwidth(uv.y));
+          vec2 step_ = fwidth(st);
+          float frame = 1.0 - step(0.03, uv.x) * step(uv.x, 0.97) * step(0.04, uv.y) * step(uv.y, 0.96);
+          if (takenAt(vWorld)) {
+            col = mix(deeOn(st, step_, size.x / max(size.y, 1e-5), fract(seed * 0.618 + board * 0.37)), vec3(1.0, 0.05, 0.24), frame * smoothstep(0.2, 0.06, px));
+            col = cityFog(col, vWorld, 0.85);
+            gl_FragColor = vec4(col, 1.0);
+            ${OUT}
+            return;
+          }
           if (uHasAds > 0.5) {
             // A drawn advert in place of the shapes. The art covers the
             // face uncropped in one direction and is never stretched: a
@@ -2221,7 +2334,6 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             col = mix(col, mix(a, b, 0.5) * 0.55, smoothstep(0.06, 0.2, px));
           }
           // The lit frame round it, and the wipe between adverts.
-          float frame = 1.0 - step(0.03, uv.x) * step(uv.x, 0.97) * step(0.04, uv.y) * step(uv.y, 0.96);
           col = mix(col, a * 1.4, frame * smoothstep(0.2, 0.06, px));
           float wipe = smoothstep(0.0, 0.04, local) * smoothstep(1.0, 0.97, local);
           col *= mix(0.15, 1.0, wipe);
@@ -2331,6 +2443,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             }
             col = face * breathe;
           }
+          col = celGlow(col, vWorld, 0.0);
           col = cityFog(col, vWorld, 1.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -2394,7 +2507,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
       // A building's ledges, slabs, pilasters, fascias and parapets, and the
       // props' painted parts: their colour on their vertices.
       case "billboard": return billboard();
-      case "trim": return surface("trim", { color: "#ffffff", ambient: 0.05, spill: 1.0, detail: "trim", tinted: true, wall: 0.12 });
+      case "trim": return surface("trim", { color: "#ffffff", ambient: 0.05, spill: 1.0, detail: "trim", tinted: true, wall: 0.12, both: true });
       // What a thing is made of, for whatever is built of it (src/world/
       // kinds.js). Each takes its paint from its vertices, as trim does.
       case "corrugated": return surface(n, { color: "#ffffff", ambient: 0.05, detail: "corrugated", tinted: true, wall: 0.3 });

@@ -12,17 +12,33 @@ import Timeline from "./Timeline";
 import Markers from "./Markers";
 import ScanCard from "./ScanCard";
 import Toasts from "./Toasts";
+import Guide from "./Guide";
+import CityMap from "./CityMap";
+import Cast from "./Cast";
+import Gig from "./Gig";
+import Worn from "./Worn";
+import Brawl from "./Brawl";
+import Touch from "./Touch";
+import Shop from "./Shop";
+import Street from "./Street";
+import Story from "./Story";
 import Journal from "./Journal";
 import Minimap from "./Minimap";
 import Radio from "./Radio";
 import PhotoMode from "./PhotoMode";
 import Call from "./Call";
-import Roam from "./Roam";
+import Roam, { Layers } from "./Roam";
+import Rearview from "./Rearview";
 import { EditHint, EndScreen, TitleCard, Tutorial } from "./Overlays";
 import { CHAPTERS, CONTROLS, LAYER_NAMES } from "../../data/braindance";
-import { ROAM, ROAM_CONTROLS } from "../roam/words";
+import { SLASH } from "../../lib/hand";
+import { mainOf } from "../../world/cel-key";
+import { ROAM, ROAM_CONTROLS, STORY } from "../roam/words";
 
-function Header() {
+// Where each chapter is: its name is painted over that district's own colour.
+const CHAPTER_PLACE = { jackin: "avenue", avenue: "avenue", plaza: "plaza", corpo: "corpo", roof: "afterlife", garage: "afterlife", moon: "santo" };
+
+function Header({ engineRef }) {
   const state = useBd();
   const ch = CHAPTERS[state.chapter];
   const roaming = state.roam !== "off";
@@ -30,16 +46,23 @@ function Header() {
     <div className="bd-header" data-bd-ui="">
       <p className="bd-rec">
         <span className={`bd-rec-dot ${state.playing ? "is-live" : ""}`} aria-hidden="true" />
-        {roaming ? ROAM.header : state.playing ? (state.direction < 0 ? "Rewinding" : "Playing") : state.mode === "edit" ? "Editor" : "Paused"}
+        {roaming ? (state.story.on ? STORY.header : ROAM.header) : state.playing ? (state.direction < 0 ? "Rewinding" : "Playing") : state.mode === "edit" ? "Editor" : "Paused"}
         <span className="bd-dim"> · ALI_YOUNES.bd</span>
       </p>
-      <p className="bd-chapter-title" key={roaming ? state.district : state.chapter}>
-        {roaming ? state.district : ch?.title}
+      <p className="bd-chapter-title" key={roaming ? (state.room?.title ?? state.district) : state.chapter}>
+        <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+          <path d={SLASH} fillRule="evenodd" />
+        </svg>
+        <span>{roaming ? (state.room?.title ?? state.district) : ch?.title}</span>
       </p>
       {!roaming && ch?.line && <p className="bd-chapter-line">{ch.line}</p>}
-      <p className={`bd-layer-name bd-layer-${state.layer}`}>
-        {LAYER_NAMES[state.layer]} layer
-      </p>
+      {roaming ? (
+        state.layer !== "visual" && <Layers engineRef={engineRef} />
+      ) : (
+        <p className={`bd-layer-name bd-layer-${state.layer}`}>
+          {LAYER_NAMES[state.layer]} layer
+        </p>
+      )}
     </div>
   );
 }
@@ -66,22 +89,37 @@ function Help() {
   );
 }
 
-export default function Hud({ engineRef }) {
+// (A finger has no mouse to give.)
+const FINE = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: fine)").matches);
+
+export default function Hud({ engineRef, drive = false }) {
   const state = useBd();
   const handlers = React.useMemo(() => pointerHandlers(engineRef), [engineRef]);
   const windows = engineRef.current?.scanner.windows ?? [];
   const roaming = state.roam !== "off";
+  const place = mainOf(roaming ? state.ward : CHAPTER_PLACE[CHAPTERS[state.chapter]?.id]);
   return (
     <>
       <div className={`bd-look ${state.mode === "edit" ? "is-edit" : ""} ${state.hover ? "is-scan" : ""} ${state.roam === "walk" ? "is-walk" : ""}`} {...handlers} aria-hidden="true" />
-      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""}`}>
-        {state.locked && <span className="bd-cross" aria-hidden="true" />}
-        <Markers engineRef={engineRef} />
+      <div className={`bd-hud ${state.hud ? "" : "is-hidden"} ${state.above ? "is-above" : ""} ${state.mode === "photo" ? "is-photo" : ""} ${roaming ? "is-roam" : ""} ${state.roof ? "is-roof" : ""} ${state.room ? "is-inside" : ""} ${state.help ? "is-help" : ""} ${state.help || state.journal ? "is-panel" : ""}`} style={{ "--place": place }}>
+        {state.locked && state.roam === "walk" && <span className="bd-cross" aria-hidden="true" />}
+        {/* (Driving, the clues are for whoever looks for them: on the other layers.) */}
+        {(!roaming || state.layer !== "visual") && <Markers engineRef={engineRef} />}
         {!roaming && <TitleCard />}
-        <Header />
+        <Header engineRef={engineRef} />
         <Minimap engineRef={engineRef} />
         <Radio engineRef={engineRef} />
-        {roaming ? <Roam engineRef={engineRef} /> : <Timeline engineRef={engineRef} clues={windows} />}
+        {roaming ? <Roam engineRef={engineRef} drive={drive} /> : <Timeline engineRef={engineRef} clues={windows} />}
+        {roaming && <Rearview engineRef={engineRef} />}
+        {roaming && <Guide engineRef={engineRef} />}
+        {roaming && <Cast />}
+        {roaming && <Gig engineRef={engineRef} />}
+        {roaming && <Street />}
+        {roaming && <Story />}
+        {roaming && <Brawl />}
+        {roaming && <Worn />}
+        {roaming && <Touch />}
+        {roaming && !state.locked && !state.pad && !state.atlas && FINE && <span className="bd-take">{ROAM.take}</span>}
         {!roaming && <Tutorial />}
         <Call />
         <EditHint />
@@ -91,9 +129,14 @@ export default function Hud({ engineRef }) {
         <Journal engineRef={engineRef} windows={windows} />
         <Toasts />
         <Help />
-        <button type="button" className="bd-help-btn" data-bd-ui="" onClick={() => set({ help: !bd.help, journal: false })} aria-label="Controls">
-          ?
-        </button>
+        {roaming && <CityMap engineRef={engineRef} />}
+        {roaming && <Shop engineRef={engineRef} />}
+        {/* (In a drive they are in the menu.) */}
+        {!drive && (
+          <button type="button" className="bd-help-btn" data-bd-ui="" onClick={() => set({ help: !bd.help, journal: false })} aria-label="Controls">
+            ?
+          </button>
+        )}
       </div>
     </>
   );

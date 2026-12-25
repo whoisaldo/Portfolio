@@ -194,6 +194,15 @@ film. Back from a work detail restores the previous scroll position.
 `/braindance` plays a recorded night in the city on desktop. Open it from
 the title screen or with `jackin` in the console.
 
+## Sound
+
+The S4's engine in the film and in the drive is cut from "2018 Audi S5 B9 X FI
+Exhaust" by [FiExhaust](https://www.youtube.com/watch?v=JZkM1eOLEFA), taken from
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Audi_S5_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_JZkM1eOLEFA).opus)
+and used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). It is
+edited: filtered, levelled, and rebuilt at other engine speeds by
+`src/lib/engine-grains.js`.
+
 ## Notes
 
 Every claim on the site is meant to be checkable against a repository, a live

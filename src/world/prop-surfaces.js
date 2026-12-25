@@ -124,6 +124,7 @@ export function createPropSurfaces(dressed) {
           vec3 albedo = vColor.rgb;
           float thin = 0.0;
           float limb = step(vColor.a, 0.19);
+          float leaf = 0.0;
           if (vColor.a > 0.9) {
             // A frond: widest a fifth of the way out, narrowing to its tip;
             // leaflets off the rib, raked toward the tip, each a blade that
@@ -175,6 +176,9 @@ export function createPropSurfaces(dressed) {
             if (r > 1.0 || cut > 1.0) discard;
             albedo *= (0.62 + 0.5 * which) * mix(0.55, 1.08, smoothstep(0.0, 1.0, uv.y * 0.55 + r * 0.6));
             albedo = mix(albedo, vec3(1.0, 0.86, 0.9), step(0.86, fract(which * 13.7)) * 0.5);
+            // (Drawn at night: one dark green clump, a leaf in six of its
+            // upper half lit.)
+            leaf = 1.0 + step(0.84, fract(which * 5.9)) * step(0.45, uv.y);
             thin = 0.9;
           } else if (vColor.a > 0.4) {
             // A palm's bark: a scar round the trunk where each old frond
@@ -228,7 +232,9 @@ export function createPropSurfaces(dressed) {
             light = vec3(0.03) * (0.7 + 0.3 * up) + spillAt(vWorld) * 0.25 + side * 0.7 + lamps + uHazeColor * 0.1 * rim * uHaze;
           }
           light += (uHazeColor * 0.22 + uGlowColor * 0.12) * (max(up, 0.0) + 0.5 * thin) * uHaze * 1.5;
-          vec3 col = cityFog(albedo * light, vWorld, 0.0);
+          vec3 col = celLit(albedo, light, vWorld);
+          if (leaf > 0.5) col = mix(col, max(col, leaf > 1.5 ? vec3(0.035, 0.150, 0.110) : vec3(0.0230, 0.0400, 0.0390)), uCel * (1.0 - min(uSun.x + uSun.y, 1.0)));
+          col = cityFog(col, vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -501,8 +507,8 @@ export function createPropSurfaces(dressed) {
             // what is over it.
             vec3 n = normalize(vNormalW) * (gl_FrontFacing ? 1.0 : -1.0);
             vec3 toward = spillAt(vWorld + vec3(n.x, 0.0, n.z) * 1.3);
-            col = albedo * (vec3(0.035) + (spill * 0.3 + toward * 0.7) * (0.6 + 0.4 * max(n.y, 0.0)) + uHazeColor * 0.05 * max(n.y, 0.0) * uHaze
-              + SODIUM * santoAt(vWorld.xz) * uHaze * (0.5 + 0.5 * max(n.y, 0.0)) * exp(-max(vWorld.y, 0.0) * 0.02));
+            col = celLit(albedo, vec3(0.035) + (spill * 0.3 + toward * 0.7) * (0.6 + 0.4 * max(n.y, 0.0)) + uHazeColor * 0.05 * max(n.y, 0.0) * uHaze
+              + SODIUM * santoAt(vWorld.xz) * uHaze * (0.5 + 0.5 * max(n.y, 0.0)) * exp(-max(vWorld.y, 0.0) * 0.02), vWorld);
           } else if (abs(kind - 8.5) < 0.1) {
             // A bin bag: plastic creased from its neck, the street's light
             // a glint on each crease. Or a heap of what was swept up.
@@ -517,7 +523,7 @@ export function createPropSurfaces(dressed) {
             vec3 n = normalize(vNormalW);
             vec3 toward = spillAt(vWorld + vec3(n.x, 0.0, n.z) * 1.3);
             vec3 light = vec3(0.03) + (spill * 0.3 + toward * 0.7) * (0.6 + 0.4 * max(n.y, 0.0));
-            col = mix(plastic * (1.0 - 0.4 * smoothstep(0.8, 0.9, uv.y)), heap, vColor.b) * light + toward * 0.035 * crease * (1.0 - vColor.b);
+            col = celLit(mix(plastic * (1.0 - 0.4 * smoothstep(0.8, 0.9, uv.y)), heap, vColor.b), light, vWorld) + toward * 0.035 * crease * (1.0 - vColor.b) * (1.0 - uCel);
           } else if (kind < 1.5) {
             // A crossing's signal: the walking figure lit, the seconds left
             // in bars over it. At a junction with lights its deal says what
@@ -596,12 +602,14 @@ export function createPropSurfaces(dressed) {
             // A guard rail: posts, a top rail and a lower one, bars between.
             vec2 size = faceSize();
             vec2 m = uv * size;
-            float px = fwidth(m.x) + fwidth(m.y);
-            float rails = max(step(size.y - 0.06, m.y), rect(m, vec2(0.0, 0.14), vec2(size.x, 0.19)));
-            float posts = max(step(m.x, 0.05), step(size.x - 0.05, m.x));
-            float bars = step(abs(fract(m.x / 0.13) - 0.5), 0.09) * step(0.14, m.y) * (1.0 - smoothstep(0.012, 0.03, px));
+            float px = fwidth(uv.x) * 2.0 + fwidth(uv.y) * 1.1;
+            float rails = max(step((1.0 - uv.y) * size.y, 0.06), rect(m, vec2(0.0, 0.14), vec2(size.x, 0.19)));
+            float posts = step(min(uv.x, 1.0 - uv.x) * size.x, 0.05);
+            // (Counted across it, fifteen to its two metres: its size is a
+            // little out from one pixel to the next, and they were specks.)
+            float bars = step(abs(fract(uv.x * 15.0) - 0.5), 0.09) * step(0.14, m.y) * (1.0 - smoothstep(0.012, 0.03, px));
             if (max(rails, max(posts, bars)) < 0.5) discard;
-            col = vec3(0.05, 0.055, 0.065) * shade * (1.0 + 1.5 * step(size.y - 0.02, m.y));
+            col = vec3(0.05, 0.055, 0.065) * shade * (1.0 + 1.5 * step((1.0 - uv.y) * size.y, 0.02));
           } else if (kind < 5.5) {
             // A food box's menu: dishes in two rows with their prices, a
             // dark band over them with its mark.
@@ -830,6 +838,7 @@ export function createPropSurfaces(dressed) {
             col = mix(col, vec3(0.2, 1.0, 0.5) * 1.4, rect(p, vec2(0.848, 0.79), vec2(0.858, 0.8)) * near);
             lit = max(max(head, win * 0.8), max(strip, screen));
           }
+          if (lit > 0.0) col = mix(col, celGlow(col, vWorld, 0.0), min(lit, 1.0));
           col = cityFog(col, vWorld, lit);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -1145,7 +1154,9 @@ export function createPropSurfaces(dressed) {
           vec3 light = vec3(0.05) * (0.6 + 0.4 * up) + spill * (0.9 + 0.1 * up) + lampsAt(vWorld, n) * 5.0;
           light += (uHazeColor * 0.22 + uGlowColor * 0.12) * uHaze * up * 1.5;
           light += SODIUM * santoAt(vWorld.xz) * uHaze * (0.5 + 0.5 * up) * exp(-max(vWorld.y, 0.0) * 0.02);
-          vec3 col = albedo * light;
+          vec3 col = celLit(albedo, light, vWorld);
+          // (Drawn as cel, none of the wet's soft lights: gloss is theirs.)
+          gloss *= 1.0 - uCel;
           // Wet: the lit sky at a glance and a glint of every lamp near it,
           // broken where it is rust.
           vec3 V = normalize(uCam - vWorld);
@@ -1166,7 +1177,7 @@ export function createPropSurfaces(dressed) {
           // roof's does: seen from over it, it is not a hole in the roof.
           float rim = pow(1.0 - abs(dot(V, n)), 3.0);
           col += (uHazeColor * 0.22 + uGlowColor * 0.12) * uHaze * 4.0 * up * (0.045 + 0.5 * rim) * gloss * 2.0;
-          col += (hazeAt(-V) * 1.5 + glowAt(-V) * 0.45) * rim * 0.5 * uHaze * (1.0 - up) * smoothstep(12.0, 50.0, length(uCam - vWorld));
+          col += (hazeAt(-V) * 1.5 + glowAt(-V) * 0.45) * rim * 0.5 * uHaze * (1.0 - up) * smoothstep(12.0, 50.0, length(uCam - vWorld)) * (1.0 - uCel);
           col = cityFog(col, vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>

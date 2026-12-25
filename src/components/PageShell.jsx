@@ -12,6 +12,7 @@ import Console from "./Console";
 import ViewModes from "./ViewModes";
 import Home from "../routes/Home";
 import { PLAYGROUND } from "../data/site";
+import "./hand.css";
 
 export default function PageShell() {
   return (

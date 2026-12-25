@@ -27,6 +27,29 @@ import * as THREE from "three";
 import { SHOTS } from "../data/world.js";
 
 const DEG = Math.PI / 180;
+
+// Where a wide screen's camera stands over the city drawn as cel animation,
+// for the shots whose picture is another one there. Composed as a cut in an
+// episode is, round where the page's type lies: `at` and `to` (and `atB`,
+// `toB` where the shot moves) stand in for the kit's empties of the same
+// shot. A shot that is not here keeps the kit's.
+//
+//   hero  low over the wet crossing, turned to the avenue's left side, so
+//         the street runs away to the right of the name, and its lens
+//         shifted well up for the sky: the moon whole over the roofs, then
+//         the hologram, ARASAKA behind her, the NCART under them both and
+//         the crossing's people along the foot, over the page's facts
+//   experience  along the employers' row from further west than the kit's
+//         stand, so the first of them opens with ARASAKA behind its shoulder
+//         and not on an empty sky
+//   contact  the kit's own view from the garage's roof, a few steps further
+//         back on it, so David and Lucy have the lift house to sit on between
+//         the lens and the moon (heroes.js)
+const DRAWN = {
+  hero: { at: [0.6, 1.2, 24], to: [-20.4, 1.2, -32.2], fov: 48, shift: -0.44 },
+  experience: { at: [60, 30, -230], to: [130, 112, -360], atB: [270, 30, -230], toB: [340, 112, -360], fov: 38 },
+  contact: { at: [454, 10.4, -208], to: [552, 48.5, -115], fov: 42 },
+};
 const APEX_Z = 5.6;
 // The flight into the visit keeps the street's waypoints as far as the door,
 // and the flight out the roof's after it.
@@ -128,9 +151,10 @@ const _one = new THREE.Vector3(1, 1, 1);
  * Shot poses from anchors. `anchors` maps a node name to
  * { position: Vector3, quaternion: Quaternion }; `clearance` is the city's
  * height field (optional); `visit()` the garage's visit while it is on, else
- * null, and `reduced` whether it cuts rather than moves.
+ * null, `reduced` whether it cuts rather than moves, and `cel` whether the
+ * city is drawn as cel animation (DRAWN).
  */
-export function createShots(anchors, clearance = null, { visit = () => null, reduced = false } = {}) {
+export function createShots(anchors, clearance = null, { visit = () => null, reduced = false, cel = false } = {}) {
   const has = (name) => anchors.has(name);
   const at = (name) => anchors.get(name).position;
 
@@ -152,6 +176,17 @@ export function createShots(anchors, clearance = null, { visit = () => null, red
       out.target.fromArray(over.target);
       out.fov = over.fov ?? shot.fov ?? 40;
       out.shift = over.shift ?? out.shift;
+      return out;
+    }
+    const drawn = cel && aspect >= 1 ? DRAWN[id] : null;
+    if (drawn) {
+      out.position.fromArray(drawn.at);
+      out.target.fromArray(drawn.to);
+      const t = easeInOut(clamp(local, 0, 1));
+      if (drawn.atB) out.position.lerp(_a1.fromArray(drawn.atB), t);
+      if (drawn.toB) out.target.lerp(_a1.fromArray(drawn.toB), t);
+      out.fov = drawn.fov;
+      out.shift = drawn.shift ?? 0;
       return out;
     }
     out.position.copy(at(aspect < 1 && has(`${cam}_portrait`) ? `${cam}_portrait` : cam));

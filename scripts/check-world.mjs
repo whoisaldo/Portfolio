@@ -13,17 +13,20 @@
 //   every garage station has paired poses and a hold on the shared route;
 //   the size budgets: the core GLB (what the hero needs and every named
 //   piece) 2.6 MB on a desktop and 1.2 MB on a phone, each streamed pack
-//   2.2 MB and 1.0 MB, no texture over 1024 px.
+//   2.2 MB and 1.0 MB, no texture over 1024 px;
+//   free roam's map is the one these files make (scripts/bake-nav.mjs).
 //
 // The data modules are loaded through Vite, as the site loads them.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { createServer } from "vite";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
 import sharp from "sharp";
+import { bakeNav, NAV_FILE } from "./bake-nav.mjs";
 
 const BUDGET = { high: 2.6e6, phone: 1.2e6 };
 const PACK_BUDGET = { high: 2.2e6, phone: 1.0e6 };
@@ -141,6 +144,11 @@ for (const tier of ["high", "phone"]) {
   for (const mesh of root.listMeshes()) for (const prim of mesh.listPrimitives()) triangles += (prim.getIndices()?.getCount() ?? 0) / 3;
   report.push(`${tier} ${(bytes / 1e6).toFixed(2)} MB, ${root.listMeshes().length} meshes, ${triangles.toLocaleString()} triangles, ${root.listTextures().length} textures, road ${pts.length} points`);
 }
+
+// ---- free roam's map ----------------------------------------------------------
+// Made again from the city as it is, it is the file the site ships, to the byte.
+const { bytes: navNow } = await bakeNav();
+assert.ok(gunzipSync(readFileSync(NAV_FILE)).equals(navNow), `${NAV_FILE} is stale: the city has changed since it was made. Run node scripts/bake-nav.mjs.`);
 
 // ---- the logos -------------------------------------------------------------------
 // Every tower carries its organisation's mark from the atlas.

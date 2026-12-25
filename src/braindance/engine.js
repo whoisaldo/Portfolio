@@ -22,16 +22,24 @@ import { loadWorld } from "../world/load.js";
 import { setStage } from "../world/stage.js";
 import { makePose, copyPose, clamp } from "../world/shots.js";
 import { createRecording, DURATION, CHAPTERS, HOLO_AT, HOLO_RING } from "./recording.js";
-import { createLayers, LAYER_COLORS } from "./layers.js";
+import { createLayers, createTape, LAYER_COLORS } from "./layers.js";
+import { UP, createRise, createShutter, drawMarks, counter, pictureRect, seesAt, stampLine } from "./camcorder.js";
 import { createAudio } from "./audio.js";
-import { bakeHeights, drawMap } from "./minimap.js";
+import { MAP_BOUNDS, blankMap, fillMap, mapReady } from "./minimap.js";
 import { createScanner } from "./scanner.js";
 import { loadJournal, unlock } from "./journal.js";
+import { SHARPNESS, loadSettings, setSetting } from "./settings.js";
+import { setVolume } from "../lib/audio.js";
 import { bd, on, set, toast } from "./store.js";
 import { createSounds } from "./sounds.js";
+import { createEngineLoops } from "./engine-loops.js";
+import { engineTape } from "../lib/engine-tape.js";
 import { createTag } from "./tag.js";
+import { createPicture } from "./roam/picture.js";
+import { createSandevistan } from "./roam/sandevistan.js";
 import { createHolocall, preloadHolocall } from "./holocall.js";
 import { SIGN_WORDS } from "../data/braindance.js";
+import { ROAM } from "./roam/words.js";
 import { fmt } from "./format.js";
 import { track } from "../lib/beacon.js";
 
@@ -139,7 +147,7 @@ export function constrainGarageCamera(collision, from, into, aspect, out) {
   return true;
 }
 
-export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false } = {}) {
+export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false, drive = false } = {}) {
   // The intro's arrangement: the scene's own loop rests while this one
   // draws (world-scene.js checks stage.mode before it runs a frame).
   setStage({ mode: "cinematic" });
@@ -149,11 +157,16 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const holoLoading = preloadHolocall().catch(() => null);
   const mod = await loadWorld("high");
   onProgress?.(0.85);
-  const layers = createLayers();
+  const layers = createLayers({ reduced });
+  // What free roam draws over the city: nothing until it is on.
+  const picture = createPicture();
+  const sandevistan = createSandevistan({ reduced });
   let firstFrame = false;
+  // Free roam's player is a long way from the workshop (frame, below).
+  let farFromWorkshop = false;
   const world = mod.createWorldScene(canvas, {
     tier: "high",
-    effects: [layers.effect],
+    effects: [layers.effect, sandevistan.effect, picture.effect],
     // Ali's work on a few of the avenue's signs, here and nowhere else.
     signs: SIGN_WORDS,
     onFirstFrame: () => {
@@ -164,6 +177,10 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     // This draws every frame until it is closed, so the city must not wait
     // for "cinematic" to end before it brings the districts in.
     alwaysDirected: true,
+    // The recording and free roam are drawn as the show draws its city.
+    cel: true,
+    // (And not in the middle of a gig, wherever that is.)
+    workshopWaits: () => farFromWorkshop || ["count", "on"].includes(bd.gig?.state),
   });
   // A braindance is a reconstruction, and the editor lights what it is
   // looking at: a soft key from over the camera's shoulder onto the car,
@@ -182,12 +199,22 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   fillMirror.layers.set(world.parts.mirrorLayer);
   world.parts.scene.add(fill, fill.target, fillMirror);
   await world.warm();
-  await trackLoading;
+  // (Straight to the car, the song is the radio: it comes on when it is in.)
+  if (!drive) await trackLoading;
   onProgress?.(1);
   const parts = world.parts;
   const { city, camera } = parts;
+  // Free roam's chunk and its map, fetched behind the recording so that G
+  // does not wait on them (a failure here is asked for again then).
+  // (Photo mode writes the district's name, in the recording too.)
+  let districts = [];
+  import("./roam/roam.js").then(({ preloadRoam }) => preloadRoam()).then((files) => {
+    districts = files[1].districts;
+  }).catch(() => {});
   const recording = createRecording(city.anchors, city.road, { garage: () => world.garage, aspect: () => camera.aspect });
   layers.setCamera(camera);
+  picture.setCamera(camera, parts.car?.toCar);
+  sandevistan.setCamera(camera);
   // The car's coloured stage rims are tuned for the page's distances.
   parts.car?.setRims(0.3);
 
@@ -203,17 +230,36 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const roofBeacon = { x: 470, y: 40, z: -291 };
   // The wall only heat can read (a secret clue, src/braindance/tag.js).
   const tag = createTag(parts.scene);
+  // Photo mode's camera (camcorder.js): what it sees, how far it is raised,
+  // and the shot it is taking.
+  const tape = createTape(parts.renderer, { reduced });
+  const rise = createRise({ reduced });
+  const shutter = createShutter(audio);
   let captureNext = null;
+  let taking = null;
   const _fwd = new THREE.Vector3();
   let lastShot = -1;
   loadJournal();
+  loadSettings();
+  world.setSharpness(SHARPNESS[bd.settings.picture]);
   const seenLayers = new Set(["visual"]);
-  // The minimap's ground, drawn from the city once.
-  const heightMap = bakeHeights(parts);
-  const map = { ...heightMap, canvas: drawMap(heightMap) };
+  let disposed = false;
+  // The S4's real engine takes the drawn one's place once it is made.
+  let engineLoops = null;
+  if (sounds) void engineTape().then((tape) => {
+    if (!tape || disposed) return;
+    engineLoops = createEngineLoops(audio.context, tape);
+    sounds.engine(engineLoops);
+  });
+  // The minimap's ground, drawn from the city once its programs are made.
+  const map = blankMap(MAP_BOUNDS);
+  const mapped = mapReady(parts, () => disposed);
+  void mapped.then(() => fillMap(parts, map, () => disposed)).catch(() => {});
   // And the whole city's, for free roam (made the first time it is asked
-  // for: the recording's map stops where the recording does).
+  // for: the recording's map stops where the recording does), drawn again
+  // once the last district is in.
   let wide = null;
+  const drawWide = () => mapped.then(() => fillMap(parts, wide, () => disposed)).catch(() => {});
 
   // ---- the clock ------------------------------------------------------------
   const clock = { t: 0, est: 0, live: false };
@@ -335,6 +381,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     if (audio?.ready && !audio.playing) audio.play(clock.t >= DURATION - 0.5 ? 0 : clock.t, 1, 1);
     clock.live = false;
   };
+  if (drive) trackLoading?.then(() => roam?.on && radioOn());
 
   // ---- the camera on top of the recording ---------------------------------
   // Edit mode: paused, orbiting the chapter's pivot (or the car) inside
@@ -396,7 +443,6 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   // ---- the loop -------------------------------------------------------------
   let raf = 0;
   let last = 0;
-  let disposed = false;
   let waveT = 0;
   let flowT = 0;
   let lastT = 0;
@@ -415,6 +461,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     return world.garage?.applyDirectedState?.(state);
   };
 
+  let rests = -1; // frames until it is not drawn: the play menu's painting is over all of it
   const intervals = new Float32Array(300);
   let nIntervals = 0;
   const frame = (now) => {
@@ -422,11 +469,13 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     if (last) intervals[nIntervals++ % intervals.length] = now - last;
     const dt = last ? clamp((now - last) / 1000, 0, 0.05) : 0;
     last = now;
-    if (document.hidden) return;
+    if (document.hidden || rests === 0) return;
+    if (rests > 0) rests--;
 
     // Time: the recording's, or held where it was while the player roams
     // (the song then loops as the radio, on its own).
     const free = Boolean(roam?.on);
+    farFromWorkshop = free && Math.hypot(roam.player.x - 452, roam.player.z + 215) > 200;
     let t = free ? clock.t : steer(dt);
     if (!free && !gate.pending && holdForGarage(t)) t = clock.t;
     if (free && (audio?.time() ?? 0) >= DURATION - 0.1) audio.play(0, 1, 1);
@@ -452,7 +501,11 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     // backwards while rewinding, a jump on a scrub.
     // (What it ran on by while the player roamed comes off as the recording
     // is taken up again, so the recording's second is the city's once more.)
-    spec.flow = free ? (bd.mode === "photo" ? 0 : dt) : t - flowT - roamed;
+    // (A hard hit in free roam all but stops the world for a moment, and so
+    // does the Sandevistan, for as long as it is held.)
+    const paced = free ? roam.pace(dt) : dt;
+    // (And not at all while a photograph is taken, or the play menu is up.)
+    spec.flow = free ? (bd.mode === "photo" || bd.atlas === "menu" ? 0 : paced) : t - flowT - roamed;
     roamed = free ? roamed + spec.flow : 0;
     flowT = t;
     clock.t = t;
@@ -490,6 +543,20 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     // The camera: the recording's, the editor's, or the photo camera's,
     // eased between them so a switch is a move and not a cut.
     const mode = bd.mode;
+    // The one the photo camera is raised in, drawing by drawing: it starts
+    // on its own tape, with nothing else open over the picture.
+    const raised = rise.step(now, mode === "photo");
+    if (raised !== bd.rise) {
+      if (raised === 1 || (raised === UP && !bd.rise)) {
+        const { x, z } = free ? roam.player : camera.position;
+        const here = districts.find(({ bounds: b }) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)?.label;
+        set({ photo: { ...bd.photo, filter: "tape" }, place: bd.district || here || "Night City", open: null, help: false, journal: false });
+      }
+      if (seesAt(raised) && !seesAt(bd.rise)) bd.countFrom = now;
+      if (!raised) tape.rest();
+      set({ rise: raised });
+    }
+    const taped = seesAt(raised) && bd.photo.filter === "tape";
     const target = !free && (mode === "edit" || mode === "photo") ? 1 : 0;
     edit.k += (target - edit.k) * (1 - Math.exp(-dt * 5));
     if (target && (!edit.ready || edit.chapter !== spec.chapter)) enterEdit();
@@ -537,7 +604,6 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
       if (bd.locked && (bd.open || bd.journal || bd.help || mode === "photo")) document.exitPointerLock?.();
       if (bd.locked) scanner.move(0, 0, true);
       roam.frame(dt, spec, shown);
-      if (roam.car.knock > 2.5 && bd.mode !== "photo") sounds?.thud(clamp(roam.car.knock / 16, 0, 1));
       // On foot, a step's sound each time a foot comes down: every 0.74 m
       // walking, every 1.15 m at a run.
       const running = roam.walker.speed > 3.5;
@@ -588,6 +654,7 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     spec.pose = shown;
     world.placeCamera(shown);
     scanner.update(dt, t, spec);
+    layers.setDay(free ? { day: 1, dusk: 0.35 }[bd.light] ?? 0 : 0);
 
     // The reconstruction: the city builds out from the car over the
     // first fourteen seconds; scrubbed past it, it is simply there.
@@ -608,14 +675,16 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     spec.levels = audio?.levels();
     layers.setOverdrive(bd.overdrive, spec.levels?.bass ?? 0);
     for (const fn of hooks) fn(dt, t, spec, shown);
-    layers.update(dt, { rewind: playing && dir < 0 ? 1 : 0, paused: playing || free ? 0 : 1 });
+    layers.update(dt, { rewind: playing && dir < 0 ? 1 : 0, paused: playing || free || taped ? 0 : 1 });
     // Roam or the pre-query application already placed the S4. Preserve
     // the recording spec for consumers without advancing the car at draw.
     const carOnRoad = spec.car;
     if (free || carPlaced) spec.car = null;
     world.renderDirected(dt, spec);
+    if (free) roam.over(parts.renderer);
     spec.car = carOnRoad;
     spec.pose = recordingPose;
+    if (taped) tape.draw(dt, canvas.clientWidth, canvas.clientHeight, pictureRect(canvas.clientWidth, canvas.clientHeight));
     if (captureNext) {
       // Read in the same task as the draw: the drawing buffer is only
       // guaranteed until the browser composites it.
@@ -627,11 +696,13 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     if (sounds) {
       camera.getWorldDirection(_fwd);
       sounds.update(dt, {
-        car: { x: spec.carPosition.x, y: spec.carPosition.y, z: spec.carPosition.z, v: playing || free ? spec.car.v : 0, slide: free ? roam.car.slide : 0 },
+        car: { x: spec.carPosition.x, y: spec.carPosition.y, z: spec.carPosition.z, v: playing || free ? spec.car.v : 0, slide: free ? roam.car.slide : 0, ...(free && { gear: roam.car.gear, rpm: roam.car.rpm, shifting: roam.car.shifting, slip: roam.car.slip, throttle: roam.car.throttle }) },
         cam: camera.position,
         fwd: _fwd,
         playing: playing || free,
         rate: free ? 1 : rate,
+        dry: bd.light !== "night",
+        ...(free && roam.sky),
         beaconAt: roofBeacon,
       });
       if (spec.shot !== lastShot && spec.glitch > 0.5 && playing && !free) sounds.cut();
@@ -811,16 +882,32 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     get edit() {
       return edit;
     },
-    /** Photo mode's shutter: the next frame, stamped, as a PNG download. */
+    /** Photo mode's shutter: the next frame as a PNG download. On the tape
+     *  it is the camera's picture alone, with what the camera writes on it;
+     *  with another filter the whole frame, stamped. One at a time, and no
+     *  more than three a second: each is a white drawing. */
     capture() {
-      return new Promise((resolve) => {
+      if (!seesAt(bd.rise)) return Promise.resolve(false);
+      taking ??= new Promise((resolve) => {
+        shutter();
         captureNext = (c) => {
-          const out = document.createElement("canvas");
-          out.width = c.width;
-          out.height = c.height;
+          const taped = bd.photo.filter === "tape";
+          let out;
+          if (taped) out = tape.save(1440);
+          else {
+            out = document.createElement("canvas");
+            out.width = c.width;
+            out.height = c.height;
+            out.getContext("2d").drawImage(c, 0, 0);
+          }
           const ctx = out.getContext("2d");
-          ctx.drawImage(c, 0, 0);
-          if (bd.photo.stamp) {
+          if (bd.photo.stamp && taped) {
+            const marks = document.createElement("canvas");
+            marks.width = out.width;
+            marks.height = out.height;
+            drawMarks(marks.getContext("2d"), out.width, out.height, api.marks());
+            ctx.drawImage(marks, 0, 0);
+          } else if (bd.photo.stamp) {
             const s = out.height / 900;
             ctx.save();
             ctx.font = `600 ${Math.round(15 * s)}px "JetBrains Mono Variable", ui-monospace, monospace`;
@@ -828,33 +915,48 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
             ctx.fillStyle = "rgba(252,238,10,0.95)";
             ctx.shadowColor = "rgba(0,0,0,0.9)";
             ctx.shadowBlur = 8 * s;
-            const line = `ALI_YOUNES.bd  ·  ${fmt(clock.t)}  ·  NIGHT CITY  ·  aliyounes.dev/braindance`;
-            ctx.fillText(line.toUpperCase(), 28 * s, out.height - 24 * s);
+            ctx.fillText(stampLine(clock.t), 28 * s, out.height - 24 * s);
             ctx.fillRect(28 * s, out.height - 50 * s, 46 * s, 3 * s);
             ctx.restore();
           }
+          set({ shot: reduced ? "saving" : "white" });
+          window.setTimeout(() => set({ shot: "saving" }), 83);
+          const lit = new Promise((done) => window.setTimeout(done, 350));
           out.toBlob((blob) => {
-            if (!blob) return resolve(false);
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = `braindance-${fmt(clock.t).replace(":", "m")}s.png`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-            unlock("shutter");
-            resolve(true);
+            if (blob) {
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = `braindance-${fmt(clock.t).replace(":", "m")}s.png`;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+              unlock("shutter");
+            }
+            lit.then(() => {
+              set({ shot: "" });
+              resolve(Boolean(blob));
+            });
           }, "image/png");
         };
+      }).finally(() => {
+        taking = null;
       });
+      return taking;
+    },
+    /** What the photo camera writes over its picture, now. (Its counter by
+     *  the second, for who asked for less motion.) */
+    marks() {
+      const ms = performance.now() - bd.countFrom;
+      return { count: counter(reduced ? Math.floor(ms / 1000) * 1000 + 1 : ms), place: bd.place, light: ROAM.light[bd.roam === "off" ? "night" : bd.light], stamp: stampLine(clock.t) };
     },
     /**
      * Free roam: put the recording down and take the S4 (true), or take the
-     * recording up again where it was left (false). The first time, its
-     * chunk and the builder's exports are fetched, with `bd.roamLoading`
-     * saying how far that has got; asking again meanwhile calls it off.
+     * recording up again where it was left (false). What is still to come
+     * of its map is waited for, with `bd.roamLoading` saying how far that has
+     * got; asking again meanwhile calls it off.
      */
-    async setRoam(want = !(roam?.on || bd.roamLoading !== null)) {
+    async setRoam(want = !(roam?.on || bd.roamLoading !== null), { wait = false } = {}) {
       const job = ++roamJob;
       if (!want) {
         set({ roamLoading: null });
@@ -874,17 +976,21 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
           const made = await createRoam({
             parts,
             world,
+            picture,
+            sandevistan,
+            audio,
             reduced,
             city: recording.city,
             onProgress: (p) => job === roamJob && set({ roamLoading: p }),
+            onDistricts: () => wide && drawWide(),
           });
           if (disposed) {
             made.dispose();
             return false;
           }
           roam = made;
-          const all = bakeHeights(parts, made.bounds);
-          wide = { bounds: all.bounds, ppm: all.ppm, canvas: drawMap(all) };
+          wide = blankMap(made.bounds);
+          drawWide();
         }
         if (job !== roamJob) return false;
         // The tape stops where it is; the radio plays on.
@@ -894,7 +1000,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
         dir = 1;
         set({ roamLoading: null, playing: false, rate: 1, direction: 1, mode: "play", open: null, ended: false, help: false, journal: false });
         gate.cancel();
-        roam.enter();
+        roam.enter({ wait });
+        if (drive) api.setRadio(bd.settings.music);
         radioOn();
         jolt = reduced ? 0 : 1;
         sounds?.cut();
@@ -919,12 +1026,42 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
     setRadio(on) {
       audio?.setRadio(on);
       set({ radio: on });
+      // (Kept for the next drive: a recording always begins with its song.)
+      if (roam?.on) setSetting("music", on);
+    },
+    setVolume(v) {
+      setVolume(v);
+      audio?.setVolume();
+    },
+    setPicture(name) {
+      setSetting("picture", name);
+      world.setSharpness(SHARPNESS[bd.settings.picture]);
+    },
+    /** The play menu is up over a city that waits; `behind` a painting, nothing
+     *  of it need be drawn once it has been. */
+    menu(is, { behind = false } = {}) {
+      rests = is && behind ? 40 : -1;
+      audio?.setHush(is);
+    },
+    /** What was chosen on the play menu before the drive began (roam.js). */
+    begin(choice) {
+      roam?.begin(choice);
+      jolt = reduced ? 0 : 1;
+      sounds?.cut();
+    },
+    /** The music alone, on or off: the car and the city keep their sound.
+     *  (Whoever came with all sound off gets all of it at the first press.) */
+    toggleMusic() {
+      const silent = bd.muted;
+      if (silent) this.setMuted(false);
+      this.setRadio(silent || !bd.radio);
     },
     setMuted(m) {
       audio?.setMuted(m);
       set({ muted: m });
     },
     dispose() {
+      engineLoops?.dispose();
       disposed = true;
       gate.cancel();
       notice.remove();
@@ -933,10 +1070,13 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
       hooks.clear();
       roamJob++;
       roam?.dispose();
+      picture.dispose();
+      sandevistan.dispose();
       unhook.forEach((u) => u());
       sounds?.dispose();
       tag.dispose();
       holocall?.dispose();
+      tape.dispose();
       audio?.dispose();
       parts.scene.remove(fill, fill.target, fillMirror);
       fill.dispose();

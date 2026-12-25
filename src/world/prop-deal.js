@@ -121,3 +121,34 @@ export function deal(data, list, rule, shapes = 1) {
   }
   return out;
 }
+
+// Santo Domingo's low wall lamps, one every nine metres on every shed: the
+// height they are at, and how near two of a row are.
+const SHED_LAMP = 2.46;
+const ROW = 14;
+/** What the builder set down and the street wants otherwise, in its records:
+ *  the lamp before the Academy's name stands at the end of its front, and one
+ *  shed lamp in three is out (no size, so no fitting, no light). Returns
+ *  where those were, [x, z] each: their light on the ground is a list of its
+ *  own (city.js lampPoints). Every reader of the records goes through here. */
+export function settle({ protos, count }, data) {
+  const packs = [];
+  for (let i = 0; i < count; i++) {
+    const o = i * 8;
+    const name = protos[data[o]]?.name;
+    const [x, y, z] = [data[o + 1] / 20, data[o + 2] / 50, data[o + 3] / 20];
+    if (name === "lamp_sodium" && x === 230 && z === -320.3) data[o + 1] = 241 * 20;
+    if (name === "wall_pack" && x > 108 && z > -186 && Math.abs(y - SHED_LAMP) < 0.05) packs.push({ o, x, z, yaw: data[o + 4] });
+  }
+  // Along each wall in turn, the middle one of every three.
+  const along = (p) => (Math.abs(Math.sin(p.yaw / 10430.2)) > 0.7 ? [p.x, p.z] : [p.z, p.x]);
+  packs.sort((a, b) => a.yaw - b.yaw || along(a)[0] - along(b)[0] || along(a)[1] - along(b)[1]);
+  let n = 0;
+  return packs.filter((p, i) => {
+    const last = packs[i - 1];
+    n = last && last.yaw === p.yaw && along(last)[0] === along(p)[0] && along(p)[1] - along(last)[1] < ROW ? n + 1 : 0;
+    if (n % 3 !== 1) return false;
+    data[p.o + 5] = data[p.o + 6] = 0;
+    return true;
+  }).map(({ x, z }) => [x, z]);
+}

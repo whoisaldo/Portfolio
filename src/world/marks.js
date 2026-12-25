@@ -447,7 +447,9 @@ export const MARKS = /* glsl */ `
   // under 0 where the shutter cannot say: with it a shutter has its guides
   // (a bay every 3.2 m), a bottom rail with its lock and lifts, a hood with
   // a strip in the shop's colour, and one in three a piece right across it.
-  vec3 shutterAt(vec3 steel, vec2 q, float id, float px, float spray, float foot, vec2 loc, out float leak) {
+  // (mk: wallMarks(q, id + 50.0, px, spray), which whoever calls this may have
+  // had to write out already.)
+  vec3 shutterAt(vec3 steel, vec2 q, float id, float px, float spray, float foot, vec2 loc, vec4 mk, out float leak) {
     float fine = 1.0 - smoothstep(0.012, 0.04, px);
     float slat = fract(q.y / 0.085);
     float curve = 0.55 + 0.5 * smoothstep(0.1, 0.6, slat);
@@ -469,7 +471,6 @@ export const MARKS = /* glsl */ `
         c = mix(c, pc.rgb * 0.45 * mix(0.85, curve, fine), pc.a * (1.0 - smoothstep(0.06, 0.15, px)) * 0.94);
       }
     }
-    vec4 mk = wallMarks(q, id + 50.0, px, spray);
     c = mix(c, mk.rgb * 0.45 * mix(0.85, curve, fine), mk.a);
     if (loc.x >= 0.0 && px < 0.12) {
       float near = 1.0 - smoothstep(0.03, 0.12, px);

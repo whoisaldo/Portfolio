@@ -9,11 +9,17 @@
 //             they stand: a box in the world tints what is inside it, with
 //             a bright rim where its surface meets the box's edge and
 //             scanlines climbing it.
-//   audio     the picture drained to a dark teal, and rings running out
-//             across every surface from each sound source, like sonar.
-//   thermal   a heat palette: everything starts cold, lit surfaces a little
-//             warmer, and the heat sources (the engine, the exhaust, the
-//             brakes, the driver, the vents) glow where they stand.
+//   audio     the picture painted again in five flat teals, its ink kept,
+//             and rings cut out of flat paint running out across every
+//             surface from each sound source, twelve drawings a second.
+//   thermal   seven flat tones from cold to white hot, with a hard edge
+//             between each and the next: lit surfaces a little warmer, lamps
+//             hot, and the heat sources (the engine, the exhaust, the
+//             brakes, the driver, the vents) where they stand.
+//
+// Colours land on the screen as they are written: the effect does not say it
+// reads the depth, which would put it before the bloom and the tone map (see
+// roam/picture.js), and every sign's halo would keep its own colour over it.
 //
 // Two waves move through the world: the reconstruction, which builds the
 // city outward from a point when the braindance starts (beyond it, only a
@@ -22,7 +28,7 @@
 // frame and drags tracking lines through it; pausing greys it a little,
 // as an editor holding a frame does.
 import * as THREE from "three";
-import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
+import { BlendFunction, Effect } from "postprocessing";
 
 export const MAX_SOURCES = 16;
 export const MAX_CLUES = 8;
@@ -34,7 +40,16 @@ export const LAYER_COLORS = {
 };
 export const LAYERS = ["visual", "audio", "thermal"];
 
+// A colour as it is on screen, in the linear light the chain works in.
+const paint = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4)).join(", ")})`;
+// Shadow to light, and the rings near to far.
+const TEALS = ["#031413", "#08302f", "#0f534d", "#2a9483", "#a4ffe4"].map(paint);
+const RINGS = ["#e2fff6", "#2ee6c8", "#168676", "#0e5a51"].map(paint);
+// Cold to white hot.
+const HEATS = ["#06041a", "#190c4a", "#4c1080", "#b3126e", "#ff4a1c", "#ffb81f", "#fff4d0"].map(paint);
+
 const FRAG = /* glsl */ `
+  uniform highp sampler2D uDepth;
   uniform mat4 uProjInv;
   uniform mat4 uCamWorld;
   uniform vec3 uCamPos;
@@ -55,26 +70,33 @@ const FRAG = /* glsl */ `
   uniform float uRewind;
   uniform float uPaused;
   uniform float uClock;
+  uniform float uDay;        // 0 at night, 1 by day
+  uniform vec4 uCar;         // where the S4 stands, w which way it faces
+  uniform float uDrawn;      // the clock on twos
   uniform float uFilter;     // photo mode: 0 off, 1 noir, 2 neon, 3 film
   uniform float uOverdrive;
   uniform float uBassK;
 
   float bdh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
-  vec3 heatRamp(float h) {
-    h = clamp(h, 0.0, 1.25);
-    vec3 c0 = vec3(0.012, 0.01, 0.05);
-    vec3 c1 = vec3(0.10, 0.03, 0.34);
-    vec3 c2 = vec3(0.52, 0.03, 0.42);
-    vec3 c3 = vec3(0.98, 0.20, 0.06);
-    vec3 c4 = vec3(1.0, 0.78, 0.16);
-    vec3 c5 = vec3(1.0, 1.0, 0.92);
-    vec3 c = mix(c0, c1, smoothstep(0.0, 0.22, h));
-    c = mix(c, c2, smoothstep(0.22, 0.45, h));
-    c = mix(c, c3, smoothstep(0.45, 0.66, h));
-    c = mix(c, c4, smoothstep(0.66, 0.86, h));
-    c = mix(c, c5, smoothstep(0.86, 1.15, h));
-    return c;
+  float bdDepth(vec2 at) { return texture2D(uDepth, at).r; }
+  // A hard edge at e, soft for as long as w.
+  float cut(float e, float x, float w) { return clamp((x - e) / w + 0.5, 0.0, 1.0); }
+
+  // (w: how much softer the edges are than on what is near.)
+  vec3 teals(float v, float w) {
+    vec3 c = mix(${TEALS[0]}, ${TEALS[1]}, cut(0.10, v, 0.02 * w));
+    c = mix(c, ${TEALS[2]}, cut(0.21, v, 0.02 * w));
+    c = mix(c, ${TEALS[3]}, cut(0.42, v, 0.03 * w));
+    return mix(c, ${TEALS[4]}, cut(0.74, v, 0.04 * w));
+  }
+  vec3 heats(float h, float w) {
+    vec3 c = mix(${HEATS[0]}, ${HEATS[1]}, cut(0.115, h, w));
+    c = mix(c, ${HEATS[2]}, cut(0.24, h, w));
+    c = mix(c, ${HEATS[3]}, cut(0.42, h, w));
+    c = mix(c, ${HEATS[4]}, cut(0.58, h, w));
+    c = mix(c, ${HEATS[5]}, cut(0.76, h, w));
+    return mix(c, ${HEATS[6]}, cut(1.0, h, w));
   }
 
   float boxDist(vec3 p, vec3 lo, vec3 hi) {
@@ -88,45 +110,88 @@ const FRAG = /* glsl */ `
   // chain works in.
   float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
-  void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+  void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
     vec3 col = inputColor.rgb;
+    float depth = bdDepth(uv);
     bool sky = depth >= 0.99999;
     vec4 ndc = vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
     vec4 view = uProjInv * ndc;
     view /= view.w;
     vec3 world = (uCamWorld * vec4(view.xyz, 1.0)).xyz;
     float camDist = sky ? 4000.0 : length(world - uCamPos);
-    float lum = luma(col);
+    // How bright it is to the eye, and how far one pixel reaches there.
+    float seen = pow(clamp(luma(col), 0.0, 1.0), 1.0 / 2.2);
+    float foot = clamp(length(fwidth(world)), 0.002, 4.0);
+    // Far off a street is a few quiet tones and not a field of chips: its
+    // lights and darks draw together, and their edges soften. By day the
+    // whole picture comes down, or it would all be the lightest.
+    float away = sky ? 0.0 : smoothstep(45.0, 260.0, camDist);
+    float value = pow(seen, 1.0 + 0.9 * uDay);
+    value = mix(value, mix(0.17, 0.46, uDay), 0.62 * away * (1.0 - smoothstep(0.7, 0.9, value)));
+    float ease = 1.0 + 7.0 * away;
+
+    // Under the S4's bumpers its fins are lost in its shadow, here too, and
+    // the road under it takes none of its heat.
+    vec3 car = world - uCar.xyz;
+    vec2 along = vec2(sin(uCar.w), cos(uCar.w));
+    float fins = sky ? 0.0 : step(1.85, abs(dot(car.xz, along))) * step(abs(dot(car.xz, along)), 2.6) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.12) * step(car.y, 0.33) * step(0.03, car.y);
+    float under = sky ? 0.0 : step(abs(car.y), 0.06) * step(abs(dot(car.xz, along)), 3.1) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.6);
 
     // ---- thermal ----
-    float heat = sky ? 0.02 : 0.08 + 0.42 * sqrt(clamp(lum, 0.0, 1.6)) * 0.8;
-    heat *= mix(1.0, 0.45, smoothstep(60.0, 700.0, camDist));
-    if (!sky) {
-      for (int i = 0; i < ${MAX_SOURCES}; i++) {
-        if (uHeatK[i] <= 0.0) continue;
-        vec3 d = world - uHeat[i].xyz;
-        float r = uHeat[i].w;
-        heat += uHeatK[i] * exp(-dot(d, d) / (r * r));
+    vec3 thermal = vec3(0.0);
+    if (uMode.z + uPrevMode.z > 0.0) {
+      float heat = 0.05 + 0.4 * value + 0.36 * smoothstep(0.86, 0.98, value);
+      heat *= sky ? 0.3 : mix(1.0, 0.8, smoothstep(60.0, 700.0, camDist));
+      // People are warm: the city's frame says who and where (WARM,
+      // src/world/crowd-cel.js).
+      float warm = clamp(2.0 - 2.0 * texture2D(inputBuffer, uv).a, 0.0, 1.0);
+      if (!sky && warm > 0.15) heat = 0.12 + 0.75 * warm;
+      if (!sky) {
+        // The edges of a hot place lick about, six drawings a second.
+        float t = floor(uDrawn * 6.0) * 2.4;
+        float lick = sin(world.x * 5.3 + world.y * 3.1 + t) + sin(world.y * 4.9 - world.z * 4.3 + t * 1.7) + sin(world.z * 6.1 + world.x * 2.7 - t * 0.6);
+        for (int i = 0; i < ${MAX_SOURCES}; i++) {
+          if (uHeatK[i] <= 0.0) continue;
+          vec3 d = world - uHeat[i].xyz;
+          float r = uHeat[i].w;
+          heat += (1.0 - under) * uHeatK[i] * exp(-dot(d, d) * (1.0 + 0.07 * lick) / (r * r));
+        }
       }
+      heat *= 1.0 - fins;
+      thermal = heats(heat, clamp(fwidth(heat), 0.002, 0.03) * ease);
     }
-    // A thermal camera's sensor: coarse bands and a little grain.
-    float grain = bdh(uv * 900.0 + floor(uClock * 30.0)) - 0.5;
-    float banded = floor((heat + grain * 0.025) * 18.0) / 18.0;
-    vec3 thermal = heatRamp(mix(heat, banded, 0.55));
-    thermal = pow(thermal, vec3(2.2)) * 1.25;
 
     // ---- audio ----
-    vec3 teal = vec3(0.10, 0.85, 0.75);
-    vec3 audio = vec3(lum) * vec3(0.10, 0.30, 0.32) * 0.9;
-    if (!sky) {
-      for (int i = 0; i < ${MAX_SOURCES}; i++) {
-        if (uSoundK[i] <= 0.0) continue;
-        float r = length(world - uSound[i].xyz);
-        float reach = uSound[i].w;
-        float fall = exp(-r / reach) * uSoundK[i];
-        float wave = sin(r * 1.35 - uClock * 7.0);
-        float ring = smoothstep(0.86, 1.0, wave) * fall;
-        audio += teal * (ring * 1.6 + fall * 0.12);
+    vec3 teal = ${RINGS[1]};
+    vec3 audio = vec3(0.0);
+    if (uMode.y + uPrevMode.y > 0.0) {
+      audio = teals(value, ease);
+      if (!sky) {
+        // The nearest source's ring wins where two cross, so no paint is
+        // laid over paint. A ring is a broad band and a thin one behind it,
+        // close together where they start and wider apart as they run.
+        float most = 0.0;
+        float gone = 1.0;
+        for (int i = 0; i < ${MAX_SOURCES}; i++) {
+          if (uSoundK[i] <= 0.0) continue;
+          float reach = uSound[i].w * (0.7 + 0.8 * uSoundK[i]);
+          float r = length(world - uSound[i].xyz);
+          float soft = clamp(fwidth(r), 0.002, 4.0);
+          float far = min(r / reach, 1.0);
+          float root = sqrt(far + 0.002);
+          float gap = root * reach / 3.5;
+          float at = (fract(root * 7.0 - uDrawn * 1.1) - 0.5) * gap;
+          float wide = gap * 0.12 * (1.0 - far);
+          float ring = max(1.0 - cut(wide, abs(at), soft), 1.0 - cut(0.22 * wide, abs(at + 2.3 * wide), soft));
+          ring *= (1.0 - smoothstep(0.25, 0.6, soft / gap)) * step(far, 0.999);
+          if (ring > most) { most = ring; gone = far; }
+        }
+        // What it crosses keeps its form: a tone down in the dark of it, a
+        // tone up in its light, and on what is all but white, dark.
+        float tone = (gone < 0.1 ? 0.0 : gone < 0.5 ? 1.0 : 2.0) + (value < 0.1 ? 1.0 : value > 0.42 && value < 0.7 ? -1.0 : 0.0);
+        if (value > 0.7) tone = max(tone, 1.0) + 1.0;
+        vec3 run = tone < 0.5 ? ${RINGS[0]} : tone < 1.5 ? ${RINGS[1]} : tone < 2.5 ? ${RINGS[2]} : ${RINGS[3]};
+        audio = mix(audio, run, most * (1.0 - fins));
       }
     }
 
@@ -137,21 +202,25 @@ const FRAG = /* glsl */ `
       float r = sky ? 3000.0 : length(world - uSwitch.xyz);
       float edge = uSwitch.w - r;
       mode = edge > 0.0 ? uMode : uPrevMode;
-      front = smoothstep(6.0, 0.0, abs(edge)) * (1.0 - smoothstep(300.0, 900.0, uSwitch.w));
+      // (One flat band, and a thin one ahead of it.)
+      float band = 0.8 + 0.012 * uSwitch.w;
+      front = sky ? 0.0 : max(1.0 - cut(band, abs(edge - band), foot), 1.0 - cut(0.18 * band, abs(edge + band), foot)) * step(uSwitch.w, 900.0);
     }
     vec3 outCol = col * mode.x + audio * mode.y + thermal * mode.z;
     vec3 layerTint = vec3(0.99, 0.93, 0.04) * mode.x + teal * mode.y + vec3(1.0, 0.23, 0.16) * mode.z;
-    outCol += layerTint * front * 1.6;
+    outCol = mix(outCol, layerTint, front);
 
     // ---- clues ----
-    // Inside a clue's box: a faint fill, scanlines climbing it, and the
-    // object's own outline, found where the depth jumps between this pixel
-    // and a neighbour (a scanner's silhouette). The fill grows under the
-    // pointer and with the scan's charge.
+    // Drawn over the city, not washed over it: the object's own outline in
+    // one flat colour, found where the depth jumps between this pixel and a
+    // neighbour (a scanner's silhouette), and one thin line climbing it
+    // twelve drawings a second. Under the pointer it is hatched, closer the
+    // further the scan has got.
     if (!sky) {
       float best = 0.0;
       float hov = 0.0;
       vec3 cc = vec3(0.0);
+      float low = 0.0;
       for (int i = 0; i < ${MAX_CLUES}; i++) {
         float k = uClueK[i].x;
         if (k <= 0.0) continue;
@@ -161,22 +230,26 @@ const FRAG = /* glsl */ `
           best = inside;
           hov = uClueK[i].y;
           cc = uClueColor[i];
+          low = uClueMin[i].y;
         }
       }
       if (best > 0.0) {
         float z0 = -getViewZ(depth);
-        float zx = -getViewZ(readDepth(uv + vec2(texelSize.x * 1.5, 0.0)));
-        float zy = -getViewZ(readDepth(uv + vec2(0.0, texelSize.y * 1.5)));
-        float zx2 = -getViewZ(readDepth(uv - vec2(texelSize.x * 1.5, 0.0)));
-        float zy2 = -getViewZ(readDepth(uv - vec2(0.0, texelSize.y * 1.5)));
-        float jump = max(max(zx, zy), max(zx2, zy2)) - z0;
-        float edge = smoothstep(0.04, 0.12, jump / max(z0, 0.5));
-        float climb = smoothstep(0.92, 1.0, fract(world.y * 0.8 - uClock * 0.5));
+        float edge = 0.0;
+        for (int i = 1; i <= 2; i++) {
+          vec2 o = texelSize * float(i) * 1.2 * max(1.0, resolution.y / 900.0);
+          float far = max(max(-getViewZ(bdDepth(uv + vec2(o.x, 0.0))), -getViewZ(bdDepth(uv - vec2(o.x, 0.0)))), max(-getViewZ(bdDepth(uv + vec2(0.0, o.y))), -getViewZ(bdDepth(uv - vec2(0.0, o.y)))));
+          edge += 0.5 * smoothstep(0.07, 0.12, (far - z0) / max(z0, 0.5));
+        }
+        // (What hangs lowest is lost in its own shadow: a car's fins there
+        // came out as drips.)
+        edge *= step(0.3, world.y - low);
+        float climb = step(0.965, fract(world.y * 0.8 - floor(uClock * 12.0) / 24.0));
         float h = min(hov, 1.0);
-        float charge = max(hov - 1.0, 0.0);
-        float fill = 0.05 + 0.09 * h + 0.2 * charge;
-        outCol = mix(outCol, cc * (0.25 + 1.3 * luma(outCol)), best * fill);
-        outCol += cc * best * (edge * (1.3 + 0.9 * h) + climb * (0.05 + 0.12 * h));
+        float charge = clamp(hov - 1.0, 0.0, 1.0);
+        vec2 px = uv * resolution * 900.0 / resolution.y;
+        float hatch = h * step(1.0 - (0.2 + 0.6 * charge), fract((px.x + px.y) / 13.0));
+        outCol = mix(outCol, cc, best * max(edge, max(0.55 * climb, 0.7 * hatch)));
       }
     }
 
@@ -198,7 +271,7 @@ const FRAG = /* glsl */ `
     // ---- the editor's state ----
     if (uPaused > 0.0) {
       float l = luma(outCol);
-      outCol = mix(outCol, vec3(l) * vec3(0.92, 0.96, 1.05), 0.28 * uPaused);
+      outCol = mix(outCol, vec3(l) * vec3(0.92, 0.96, 1.05), 0.28 * uPaused * mode.x);
     }
     if (uRewind > 0.0) {
       float band = step(0.94, fract(uv.y * 3.0 + uClock * 1.7));
@@ -215,10 +288,10 @@ const FRAG = /* glsl */ `
       float l = luma(outCol);
       vec3 lo = vec3(0.10, 0.02, 0.22);
       vec3 hi = vec3(0.15, 0.95, 0.90);
-      outCol = mix(outCol, mix(lo, hi, smoothstep(0.0, 0.7, l)) * (0.6 + l), 0.65) + vec3(0.9, 0.1, 0.6) * smoothstep(0.6, 1.4, l) * 0.4;
+      outCol = mix(outCol, mix(lo, hi, smoothstep(0.0, 0.7, l)) * (0.6 + l), 0.65) + vec3(0.9, 0.1, 0.6) * smoothstep(0.35, 0.95, l) * 0.4;
     } else if (uFilter > 2.5) {
       float g = bdh(uv * 1300.0 + uClock) - 0.5;
-      outCol = outCol * vec3(1.08, 0.98, 0.86) + g * 0.035;
+      outCol = outCol * vec3(1.08, 0.98, 0.86) + g * 0.02 * sqrt(max(luma(outCol), 0.0));
       vec2 q = uv - 0.5;
       outCol *= 1.0 - dot(q, q) * 1.1;
     }
@@ -240,8 +313,8 @@ export class LayerEffect extends Effect {
     const v3 = () => new THREE.Vector3();
     super("BraindanceLayers", FRAG, {
       blendFunction: BlendFunction.NORMAL,
-      attributes: EffectAttribute.DEPTH,
       uniforms: new Map([
+        ["uDepth", new THREE.Uniform(null)],
         ["uProjInv", new THREE.Uniform(new THREE.Matrix4())],
         ["uCamWorld", new THREE.Uniform(new THREE.Matrix4())],
         ["uCamPos", new THREE.Uniform(v3())],
@@ -262,12 +335,19 @@ export class LayerEffect extends Effect {
         ["uRewind", new THREE.Uniform(0)],
         ["uPaused", new THREE.Uniform(0)],
         ["uClock", new THREE.Uniform(0)],
+        ["uDay", new THREE.Uniform(0)],
+        ["uCar", new THREE.Uniform(new THREE.Vector4(0, -1e4, 0, 0))],
+        ["uDrawn", new THREE.Uniform(0)],
         ["uFilter", new THREE.Uniform(0)],
         ["uOverdrive", new THREE.Uniform(0)],
         ["uBassK", new THREE.Uniform(0)],
       ]),
     });
     this.camera = null;
+  }
+
+  setDepthTexture(texture) {
+    this.uniforms.get("uDepth").value = texture;
   }
 
   /** The camera's matrices as this frame has them: the city places its
@@ -289,7 +369,7 @@ const ONE_HOT = {
 };
 
 /** The effect and the handful of things the engine says to it a frame. */
-export function createLayers() {
+export function createLayers({ reduced = false } = {}) {
   const effect = new LayerEffect();
   const u = (name) => effect.uniforms.get(name);
   let layer = "visual";
@@ -317,6 +397,14 @@ export function createLayers() {
       u("uWaveOn").value = on;
       if (origin) u("uWave").value.set(origin.x, origin.y, origin.z, radius);
       u("uWaveColor").value.copy(color);
+    },
+    /** How much of it is day: 0 to 1. */
+    setDay(k) {
+      u("uDay").value = k;
+    },
+    /** Where the S4 stands and which way it faces. */
+    setCar(at, heading) {
+      u("uCar").value.set(at.x, at.y, at.z, heading);
     },
     setHeat(list) {
       const pos = u("uHeat").value;
@@ -362,7 +450,8 @@ export function createLayers() {
         cc[i].copy(c.color);
       }
     },
-    /** Photo mode's filter: "off" | "noir" | "neon" | "film". */
+    /** Photo mode's filter: "off" | "noir" | "neon" | "film". (Its "tape" is
+     *  createTape, below, and "off" here.) */
     setFilter(name) {
       u("uFilter").value = { off: 0, noir: 1, neon: 2, film: 3 }[name] ?? 0;
     },
@@ -380,6 +469,8 @@ export function createLayers() {
       state.rewind += (rewind - state.rewind) * Math.min(1, dt * 8);
       state.paused += (paused - state.paused) * Math.min(1, dt * 6);
       u("uClock").value = state.clock;
+      // (Reduced motion: the rings and the heat are one drawing, held.)
+      u("uDrawn").value = reduced ? 0 : Math.floor(state.clock * 12) / 12;
       u("uRewind").value = state.rewind;
       u("uPaused").value = state.paused;
       if (switchR >= 0) {
@@ -392,6 +483,225 @@ export function createLayers() {
         }
       }
       return switchFrom;
+    },
+  };
+}
+
+// ---- the tape ---------------------------------------------------------------
+// Photo mode's camera (camcorder.js) sees the city as a recording: a 4:3
+// picture on near black, its whites blown out to cream and its blacks lifted
+// to a dark green-grey, the colours a little faded but for red and orange,
+// fine stripes of red, green and blue down it, strongest in a band down the
+// middle, and faint lines across.
+//
+// It is not in the city's chain. It takes the frame as it came out on the
+// canvas and draws it back over it, so the chain's programs are the same with
+// it and without, the colours below land on the screen as written, and while
+// photo mode is closed there is nothing of it to run. Lengths are in the
+// page's pixels and the stripes are waves, so they do not beat when the
+// canvas is stretched over a finer screen.
+const BLOCKS = 8; // most that slip at once
+const TAPE = /* glsl */ `
+  uniform sampler2D uShot;
+  uniform vec2 uView;
+  uniform vec4 uQuad;      // what this quad covers: x, y from the bottom, w, h
+  uniform vec4 uPic;       // the picture, the same way
+  uniform float uSharp;    // drawn pixels to one of the page's
+  uniform float uBare;     // the picture alone, to its edges, top row first
+  uniform vec4 uBlocks[${BLOCKS}];  // x, y, width, slip
+  uniform int uBlockCount;
+  uniform vec3 uTear;      // y, half its height, slip
+  varying vec2 vUv;
+  const vec3 PAPER = vec3(0.949, 0.929, 0.894);
+  const vec3 SHADE = vec3(0.149, 0.200, 0.184);
+  const vec3 GLOW = vec3(0.914, 0.788, 0.627);
+  float grey(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+  vec3 shot(vec2 at) { return texture2D(uShot, at / uView).rgb; }
+  vec3 tape(vec2 p) {
+    vec2 at = p;
+    for (int i = 0; i < ${BLOCKS}; i++) {
+      if (i >= uBlockCount) break;
+      vec4 b = uBlocks[i];
+      if (p.x >= b.x && p.x < b.x + b.z && p.y >= b.y && p.y < b.y + 16.0) at.x += b.w;
+    }
+    float off = abs(p.y - uTear.x) / max(uTear.y, 1e-3);
+    if (off < 1.0) at.x += uTear.z * (1.0 - off * off);
+    at = uPic.xy + vec2(mod(at.x, uPic.z), at.y);
+    // The colours land a little apart, and what is bright spills a pixel.
+    vec3 c = vec3(shot(at + vec2(0.8, 0.0)).r, shot(at).g, shot(at - vec2(0.8, 0.0)).b);
+    vec3 soft = 0.25 * (shot(at + vec2(1.5, 0.6)) + shot(at + vec2(-0.6, 1.5)) + shot(at + vec2(-1.5, -0.6)) + shot(at + vec2(0.6, -1.5)));
+    c = max(c, mix(c, soft, 0.9 * smoothstep(0.3, 0.65, grey(soft))));
+    c = clamp(c * 1.3 - 0.025, 0.0, 1.0);
+    float warm = smoothstep(0.08, 0.38, c.r - max(c.b * 1.35, c.g * 0.85));
+    c = mix(vec3(grey(c)), c, mix(0.7, 1.0, warm));
+    float lit = grey(c);
+    // (What is all but white has no colour left in it but the paper's.)
+    c = mix(c, vec3(1.0), 0.85 * smoothstep(0.82, 0.96, lit) * (1.0 - warm));
+    vec3 low = SHADE * (1.0 - 0.6 * warm);
+    c = low + c * (PAPER - low);
+    float x = p.x / uPic.z - 0.49;
+    float k = (0.14 + 0.86 * exp(-x * x / 0.026)) * (1.0 - 0.62 * smoothstep(0.75, 1.0, lit));
+    vec3 stripe = clamp(1.3 * cos(6.2831853 * (p.x / 6.0 - vec3(0.0, 1.0, 2.0) / 3.0)), -1.0, 1.0);
+    c += k * stripe * (0.025 + 0.2 * c);
+    c *= 0.975 + 0.025 * cos(6.2831853 * p.y / 4.0);
+    return clamp(c, 0.0, 1.0);
+  }
+  void main() {
+    vec2 uv = uBare > 0.5 ? vec2(vUv.x, 1.0 - vUv.y) : vUv;
+    vec2 p = uQuad.xy + uv * uQuad.zw - uPic.xy;
+    if (uBare > 0.5) {
+      gl_FragColor = vec4(tape(p), 1.0);
+      return;
+    }
+    // How far outside the picture, its corners round.
+    vec2 q = abs(p - uPic.zw * 0.5) - uPic.zw * 0.5 + 6.0;
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 6.0;
+    float inside = clamp(0.5 - d * uSharp, 0.0, 1.0);
+    // Its edge leaks a warm light, the more the brighter the picture is there.
+    float edge = d > -4.0 ? 0.35 + 0.65 * smoothstep(0.05, 0.7, grey(shot(uPic.xy + clamp(p, vec2(3.0), uPic.zw - 3.0)))) : 0.0;
+    vec3 c = vec3(0.0);
+    if (inside > 0.0) c = mix(tape(p), GLOW, 0.55 * edge * smoothstep(-2.5, 0.0, d));
+    if (inside < 1.0) {
+      vec3 room = vec3(0.0784) + vec3(0.066, 0.062, 0.050) * exp(-max(d, 0.0) / 70.0);
+      float leak = 1.0 - smoothstep(-0.5, 3.5, d);
+      c = mix(mix(room, GLOW, leak * edge), c, inside);
+    }
+    gl_FragColor = vec4(c, 1.0);
+  }
+`;
+
+const HELD = 1 / 12; // seconds a drawing of the damage is up
+const APART = 5.2; // seconds from one to the next at least: two in any ten
+
+/** When the tape is damaged, and how: three to eight blocks of it slip
+ *  sideways, or one band tears, for two drawings. `step(dt, w, h)` gives what
+ *  is wrong with it now (null: nothing), over a picture `w` by `h`. */
+export function createDamage({ reduced = false, random = Math.random } = {}) {
+  let wait = 2 + 3 * random();
+  let left = 0;
+  let now = null;
+  const grid = (most) => 16 * Math.floor((random() * most) / 16);
+  const slip = (least, most) => (random() < 0.5 ? -1 : 1) * (least + (most - least) * random());
+  const draw = (w, h, tears) => {
+    if (tears) return { blocks: [], tear: [h * (0.1 + 0.8 * random()), 9 + 16 * random(), slip(30, 90)] };
+    // The blocks lie one on another, as a stretch of tape goes bad: a ragged
+    // patch, each row of it slipping its own way.
+    const rows = 3 + Math.floor(random() * 6);
+    const x = grid(w - 480);
+    const y = grid(h - 16 * rows);
+    return { blocks: Array.from({ length: rows }, (_, i) => [x + grid(144), y + 16 * i, 16 * (6 + Math.floor(random() * 15)), slip(24, 130)]), tear: null };
+  };
+  return {
+    step(dt, w, h) {
+      if (reduced) return null;
+      wait -= dt;
+      if (now) {
+        const before = left;
+        left -= dt;
+        if (left <= 0) now = null;
+        // Its second drawing: the same place, slipped another way.
+        else if (before > HELD && left <= HELD) {
+          for (const b of now.blocks) b[3] = slip(24, 130);
+          if (now.tear) now.tear[2] = slip(30, 90);
+        }
+      } else if (wait <= 0) {
+        now = draw(w, h, random() < 0.35);
+        left = 2 * HELD;
+        wait = APART + 3.8 * random();
+      }
+      return now;
+    },
+  };
+}
+
+/** The tape over a renderer's canvas. */
+export function createTape(renderer, { reduced = false } = {}) {
+  const damage = createDamage({ reduced });
+  const blocks = Array.from({ length: BLOCKS }, () => new THREE.Vector4());
+  const material = new THREE.ShaderMaterial({
+    name: "tape",
+    uniforms: {
+      uShot: { value: null },
+      uView: { value: new THREE.Vector2(1, 1) },
+      uQuad: { value: new THREE.Vector4() },
+      uPic: { value: new THREE.Vector4() },
+      uSharp: { value: 1 },
+      uBare: { value: 0 },
+      uBlocks: { value: blocks },
+      uBlockCount: { value: 0 },
+      uTear: { value: new THREE.Vector3(-1e4, 0, 0) },
+    },
+    vertexShader: "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: TAPE,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const u = material.uniforms;
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  const scene = new THREE.Scene();
+  scene.add(quad);
+  const eye = new THREE.Camera();
+  const size = new THREE.Vector2();
+  let shot = null;
+  // Its program, built with the city's and not on the first P.
+  renderer.compile(scene, eye);
+
+  return {
+    /** The canvas as it stands, taken and drawn back as the tape has it: a
+     *  view of `w` by `h` of the page's pixels, `pic` the picture in it. */
+    draw(dt, w, h, pic) {
+      renderer.getDrawingBufferSize(size);
+      if (shot?.image.width !== size.x || shot.image.height !== size.y) {
+        shot?.dispose();
+        shot = new THREE.FramebufferTexture(size.x, size.y);
+        shot.minFilter = shot.magFilter = THREE.LinearFilter;
+        u.uShot.value = shot;
+      }
+      u.uView.value.set(w, h);
+      u.uQuad.value.set(0, 0, w, h);
+      u.uPic.value.set(pic.x, h - pic.y - pic.h, pic.w, pic.h);
+      u.uSharp.value = size.x / w;
+      u.uBare.value = 0;
+      const wrong = damage.step(dt, pic.w, pic.h);
+      u.uBlockCount.value = wrong?.blocks.length ?? 0;
+      wrong?.blocks.forEach((b, i) => blocks[i].fromArray(b));
+      if (wrong?.tear) u.uTear.value.fromArray(wrong.tear);
+      else u.uTear.value.set(-1e4, 0, 0);
+      renderer.setRenderTarget(null);
+      renderer.copyFramebufferToTexture(shot);
+      renderer.render(scene, eye);
+    },
+    /** The picture alone, as last drawn, on a canvas `wide` or more across. */
+    save(wide) {
+      const w = Math.max(wide, Math.round(u.uPic.value.z * u.uSharp.value));
+      const h = Math.round((w * 3) / 4);
+      const target = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
+      const pixels = new Uint8ClampedArray(w * h * 4);
+      u.uQuad.value.copy(u.uPic.value);
+      u.uBare.value = 1;
+      renderer.setRenderTarget(target);
+      renderer.render(scene, eye);
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+      renderer.setRenderTarget(null);
+      target.dispose();
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h;
+      out.getContext("2d").putImageData(new ImageData(pixels, w, h), 0, 0);
+      return out;
+    },
+    /** Photo mode has closed: what it took of the graphics card goes back. */
+    rest() {
+      shot?.dispose();
+      shot = null;
+      u.uShot.value = null;
+    },
+    dispose() {
+      shot?.dispose();
+      material.dispose();
+      quad.geometry.dispose();
     },
   };
 }

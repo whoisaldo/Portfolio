@@ -10,17 +10,42 @@
 // it up again. While roaming, the keys that move the recording move the
 // player instead: W A S D and the arrows, Space, Shift, F and R are roam's
 // (it is told of each by its code, down and up), and the rest (the layers,
-// the journal, photo mode, mute, the interface) stay as they are.
+// the journal, photo mode, mute, the interface) stay as they are. A
+// controller drives it too (src/braindance/gamepad.js).
 import { useEffect } from "react";
-import { bd, set } from "./store";
+import { bd, set, useBd } from "./store";
 import { DURATION } from "./recording";
 import { LAYERS } from "./layers";
 import { unlock } from "./journal";
+import { createPad } from "./gamepad";
 
 const SPEEDS = [1, 2, 4];
+/** Up over the city: the play menu. */
+const openMenu = (engine) => {
+  if (engine?.roam?.on) engine.roam.openMenu();
+};
+/** Whether the city has the player, and nothing is open over it. */
+const playing = (s) => s.roam !== "off" && !s.atlas && !s.journal && !s.help && s.open === null && s.mode !== "photo" && s.hud && !s.finale;
 const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 
-export function useControls(engineRef, on) {
+export function useControls(engineRef, on, { drive = false } = {}) {
+  const roaming = useBd().roam !== "off";
+  // The controller, read once a frame and only while roaming.
+  useEffect(() => {
+    if (!on || !roaming) return undefined;
+    const pad = createPad({ roam: () => engineRef.current?.roam, onUse: (used) => set({ pad: used }), settings: () => bd.settings });
+    let last = performance.now();
+    let raf = requestAnimationFrame(function read(now) {
+      raf = requestAnimationFrame(read);
+      pad.poll(Math.min(0.05, Math.max(0, now - last) / 1000), { afoot: bd.roam === "walk", still: bd.mode === "photo", menu: bd.atlas === "menu" });
+      last = now;
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      pad.letGo();
+    };
+  }, [engineRef, on, roaming]);
+
   useEffect(() => {
     if (!on) return undefined;
     const engine = () => engineRef.current;
@@ -38,6 +63,8 @@ export function useControls(engineRef, on) {
     let konami = 0;
     const onKey = (event) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      set({ pad: false });
+      if (bd.atlas === "menu") return; // (it has its own: hud/Menu.jsx)
       // Up, up, down, down, left, right, left, right, B, A: overdrive.
       const k = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       konami = k === KONAMI[konami] ? konami + 1 : k === KONAMI[0] ? 1 : 0;
@@ -64,7 +91,8 @@ export function useControls(engineRef, on) {
       }
       if (key === "g" || key === "G") {
         handled();
-        if (!event.repeat && bd.mode !== "photo") {
+        // (Whoever came to drive has no recording to go back to.)
+        if (!drive && !event.repeat && bd.mode !== "photo") {
           // A button left in focus would take Space and Enter for itself.
           document.activeElement?.blur?.();
           e.setRoam();
@@ -72,6 +100,24 @@ export function useControls(engineRef, on) {
         return;
       }
       if (e.roam?.on) {
+        if (key === "Tab" && bd.mode !== "photo") {
+          handled();
+          if (!event.repeat) e.roam.toggleMap();
+          return;
+        }
+        if (bd.atlas) {
+          if (key === "Escape") {
+            handled();
+            e.roam.toggleMap();
+          }
+          return;
+        }
+        // (Put away with H, the interface is no reason for no menu.)
+        if (key === "Escape" && playing({ ...bd, hud: true })) {
+          handled();
+          openMenu(e);
+          return;
+        }
         if (bd.mode !== "photo" && e.roam.key(event.code, true, event.repeat)) {
           handled();
           return;
@@ -131,13 +177,10 @@ export function useControls(engineRef, on) {
           break;
         case "r":
         case "R":
-          handled();
-          e.setRadio(!bd.radio);
-          break;
         case "m":
         case "M":
           handled();
-          e.setMuted(!bd.muted);
+          e.toggleMusic();
           break;
         case "h":
         case "H":
@@ -166,9 +209,15 @@ export function useControls(engineRef, on) {
       if (roam?.on && roam.key(event.code, false)) event.preventDefault();
     };
     const onBlur = () => engine()?.roam?.release();
-    // On foot a click on the city holds the mouse (pointer lock); the
-    // browser lets it go on Esc, and the store is told either way.
-    const onLock = () => set({ locked: Boolean(document.pointerLockElement) });
+    // In free roam the mouse is the player's head (pointer lock, asked for
+    // as they start and by a click on the city); the browser lets it go on
+    // Esc, and the store is told either way. (That Esc is the browser's, and
+    // never gets here as a key: the mouse gone with nothing open is it.)
+    const onLock = () => {
+      const had = bd.locked;
+      set({ locked: Boolean(document.pointerLockElement) });
+      if (had && !bd.locked && playing(bd)) openMenu(engine());
+    };
     document.addEventListener("keydown", onKey);
     document.addEventListener("keyup", onKeyUp);
     document.addEventListener("pointerlockchange", onLock);
@@ -180,7 +229,33 @@ export function useControls(engineRef, on) {
       window.removeEventListener("blur", onBlur);
       if (document.pointerLockElement) document.exitPointerLock?.();
     };
-  }, [engineRef, on]);
+  }, [engineRef, on, drive]);
+}
+
+/** Take the mouse for looking with. The browser may say no (it wants a click
+ *  first): then the next click on the city asks again. */
+export function takeMouse() {
+  const city = document.querySelector(".bd-look");
+  if (!city || document.pointerLockElement || !window.matchMedia?.("(pointer: fine)").matches) return;
+  try {
+    city.requestPointerLock?.()?.catch?.(() => {});
+  } catch {
+    // No lock here: a drag looks instead.
+  }
+}
+
+/** The mouse is the player's for as long as they play: taken as free roam
+ *  begins and as a panel over it closes, given back while one is up. */
+export function useMouse(on) {
+  const state = useBd();
+  const taken = on && playing(state);
+  useEffect(() => {
+    if (!taken) {
+      if (document.pointerLockElement) document.exitPointerLock?.();
+      return;
+    }
+    takeMouse();
+  }, [taken]);
 }
 
 /**
@@ -189,34 +264,42 @@ export function useControls(engineRef, on) {
  * zoom the editor's orbit. Returns the handlers for the canvas's overlay.
  */
 export function pointerHandlers(engineRef) {
+  // The one press that has the view; a second finger waits its turn.
   let down = null;
+  const up = (event) => {
+    if (down && down.id !== event.pointerId) return;
+    down = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    engineRef.current?.press(false);
+    engineRef.current?.hold(false);
+  };
   const toNdc = (event) => [(event.clientX / window.innerWidth) * 2 - 1, -(event.clientY / window.innerHeight) * 2 + 1];
   return {
     onPointerDown(event) {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || down) return;
+      set({ pad: false });
       const e = engineRef.current;
       // A press on a clue scans it; anywhere else it grabs the view.
-      down = { x: event.clientX, y: event.clientY, scanning: Boolean(bd.hover) };
-      // On foot, a click that is not a scan holds the mouse for looking
+      down = { id: event.pointerId, x: event.clientX, y: event.clientY, scanning: Boolean(bd.hover) };
+      // In free roam a click that is not a scan takes the mouse for looking
       // (Esc lets it go). Held, a click only scans.
-      if (bd.roam === "walk" && bd.mode !== "photo" && !document.pointerLockElement && !down.scanning) {
-        try {
-          const asked = event.currentTarget.requestPointerLock?.();
-          asked?.catch?.(() => {});
-        } catch {
-          // No lock here: a drag looks instead.
-        }
+      if (bd.roam !== "off" && bd.mode !== "photo" && !down.scanning) takeMouse();
+      try {
+        if (!document.pointerLockElement) event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {
+        // The lock just asked for is on its way: it has the mouse already.
       }
-      if (!document.pointerLockElement) event.currentTarget.setPointerCapture?.(event.pointerId);
       e?.press(true);
       if (!down.scanning) e?.hold(true);
     },
     onPointerMove(event) {
       const e = engineRef.current;
       if (document.pointerLockElement) {
-        e?.look(event.movementX, event.movementY);
+        const { mouse, invert } = bd.settings;
+        e?.look(event.movementX * mouse, event.movementY * (invert ? -mouse : mouse));
         return;
       }
+      if (down && down.id !== event.pointerId) return;
       const [x, y] = toNdc(event);
       // In free roam a press on a clue that then moves is a look, not a
       // scan: up close a tower is a clue from edge to edge of the view, and
@@ -234,12 +317,8 @@ export function pointerHandlers(engineRef) {
       down.y = event.clientY;
       e?.drag(dx, dy);
     },
-    onPointerUp(event) {
-      down = null;
-      if (!document.pointerLockElement) event.currentTarget.releasePointerCapture?.(event.pointerId);
-      engineRef.current?.press(false);
-      engineRef.current?.hold(false);
-    },
+    onPointerUp: up,
+    onPointerCancel: up,
     onPointerLeave() {
       if (!down) engineRef.current?.pointer(0, 0, false);
     },

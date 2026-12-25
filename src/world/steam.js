@@ -42,8 +42,15 @@
 // time (no dice: a still is the same still). A vent's puffs are dealt by
 // its place among the vents as the kit lists them (by name), a bank's by
 // where it lies. Under reduced motion the steam hangs where it is.
+//
+// In the drawn city a plume is two flat tones of the vent's own light, a deep
+// one and a paler heart, dragged by the rain and with no edge (a cut-out was a
+// grey slug beside the S4), drawn twelve times a second. The puffs of a plume
+// are one shape: where they overlap the paler one is seen and they do not add
+// up. (The banks of haze over the works are in a draw of their own.)
 import * as THREE from "three";
 import { COMMON, LAMPS } from "./glsl.js";
+import { ROOF_STEAM } from "./roof-paint.js";
 
 // Per kind of vent: puffs in the stream, seconds a puff lives, how high it
 // gets, its width leaving the vent and at the end, the wind (x, z, m/s), how
@@ -113,45 +120,49 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
   const vents = [...anchors]
     .filter(([name]) => name.startsWith("anchor_steam_"))
     .map(([name, a], v) => ({ kind: kindOf(name, a.position), at: a.position, key: [v, 0] }));
-  const all = [...vents, ...smogBanks(vents)];
-  const count = all.reduce((n, v) => n + v.kind.puffs, 0);
-  if (!count) return null;
+  const banks = smogBanks(vents);
+  if (!vents.length) return null;
+  const drawn = shared.uCel.value > 0;
 
   const card = new THREE.PlaneGeometry(1, 1);
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.index = card.index;
-  geometry.setAttribute("position", card.attributes.position);
-  geometry.setAttribute("uv", card.attributes.uv);
-  const vent = new Float32Array(count * 4);
-  const shape = new Float32Array(count * 4);
-  const motion = new Float32Array(count * 4);
-  const look = new Float32Array(count * 4);
-  const form = new Float32Array(count * 4);
-  let i = 0;
-  const bounds = new THREE.Box3();
-  const reach = new THREE.Vector3();
-  for (const { kind, at, key } of all) {
-    const [v, w] = key;
-    for (let k = 0; k < kind.puffs; k++, i++) {
-      vent.set([at.x, at.y, at.z, k / kind.puffs + dice(v, k + w, 1) * 0.04], i * 4);
-      shape.set([kind.size[0], kind.size[1], kind.rise, kind.life], i * 4);
-      motion.set([kind.wind[0], kind.wind[1], dice(v, k + w, 2), dice(v, k + w, 3) * Math.PI * 2], i * 4);
-      look.set([kind.density, kind.tall, kind.lift, kind.hide], i * 4);
-      form.set([kind.fade, kind.glow, kind === SMOG ? 1 : 0, 0], i * 4);
+  const deal = (all) => {
+    const count = all.reduce((n, v) => n + v.kind.puffs, 0);
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.index = card.index;
+    geometry.setAttribute("position", card.attributes.position);
+    geometry.setAttribute("uv", card.attributes.uv);
+    const vent = new Float32Array(count * 4);
+    const shape = new Float32Array(count * 4);
+    const motion = new Float32Array(count * 4);
+    const look = new Float32Array(count * 4);
+    const form = new Float32Array(count * 4);
+    let i = 0;
+    const bounds = new THREE.Box3();
+    const reach = new THREE.Vector3();
+    for (const { kind, at, key } of all) {
+      const [v, w] = key;
+      for (let k = 0; k < kind.puffs; k++, i++) {
+        vent.set([at.x, at.y, at.z, k / kind.puffs + dice(v, k + w, 1) * 0.04], i * 4);
+        shape.set([kind.size[0], kind.size[1], kind.rise, kind.life], i * 4);
+        motion.set([kind.wind[0], kind.wind[1], dice(v, k + w, 2), dice(v, k + w, 3) * Math.PI * 2], i * 4);
+        look.set([kind.density, kind.tall, kind.lift, kind.hide], i * 4);
+        form.set([kind.fade, kind.glow, kind === SMOG ? 1 : 0, kind === KINDS.roof ? 1 : 0], i * 4);
+      }
+      const pad = kind.size[1];
+      bounds.expandByPoint(reach.set(at.x + kind.wind[0] * kind.life, at.y + kind.rise, at.z + kind.wind[1] * kind.life).addScalar(pad));
+      bounds.expandByPoint(reach.set(at.x, at.y - 1, at.z).subScalar(pad));
+      bounds.expandByPoint(reach.set(at.x + kind.wind[0] * kind.life, at.y - 1, at.z + kind.wind[1] * kind.life).subScalar(pad));
+      bounds.expandByPoint(reach.set(at.x, at.y + kind.rise, at.z).addScalar(pad));
     }
-    const pad = kind.size[1];
-    bounds.expandByPoint(reach.set(at.x + kind.wind[0] * kind.life, at.y + kind.rise, at.z + kind.wind[1] * kind.life).addScalar(pad));
-    bounds.expandByPoint(reach.set(at.x, at.y - 1, at.z).subScalar(pad));
-    bounds.expandByPoint(reach.set(at.x + kind.wind[0] * kind.life, at.y - 1, at.z + kind.wind[1] * kind.life).subScalar(pad));
-    bounds.expandByPoint(reach.set(at.x, at.y + kind.rise, at.z).addScalar(pad));
-  }
-  geometry.setAttribute("aVent", new THREE.InstancedBufferAttribute(vent, 4));
-  geometry.setAttribute("aShape", new THREE.InstancedBufferAttribute(shape, 4));
-  geometry.setAttribute("aMotion", new THREE.InstancedBufferAttribute(motion, 4));
-  geometry.setAttribute("aLook", new THREE.InstancedBufferAttribute(look, 4));
-  geometry.setAttribute("aForm", new THREE.InstancedBufferAttribute(form, 4));
-  geometry.instanceCount = count;
-  geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+    geometry.setAttribute("aVent", new THREE.InstancedBufferAttribute(vent, 4));
+    geometry.setAttribute("aShape", new THREE.InstancedBufferAttribute(shape, 4));
+    geometry.setAttribute("aMotion", new THREE.InstancedBufferAttribute(motion, 4));
+    geometry.setAttribute("aLook", new THREE.InstancedBufferAttribute(look, 4));
+    geometry.setAttribute("aForm", new THREE.InstancedBufferAttribute(form, 4));
+    geometry.instanceCount = count;
+    geometry.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+    return geometry;
+  };
 
   const material = new THREE.ShaderMaterial({
     uniforms: {
@@ -181,6 +192,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
       varying float vRise;
       varying float vFade;
       varying float vSmog;
+      varying float vRoof;
       varying vec3 vAmbient;
       varying vec3 vLight;
       varying vec3 vLightDir;
@@ -190,6 +202,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
         // Still under reduced motion: each puff where it would be at a
         // moment of its own.
         float t = uMotion > 0.5 ? uTime : aMotion.z * 40.0;
+        if (uCel > 0.0 && aForm.z < 0.5) t = floor(t * 12.0) / 12.0;
         float age = fract(t / aShape.w + aVent.w);
         // Out of the vent fast, then drifting: the rise slows as it spreads.
         float up = aShape.z * (1.0 - pow(1.0 - age, 1.8));
@@ -270,6 +283,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
         vDensity = aLook.x * smoothstep(reach + 2.0, reach * 1.6 + 6.0, distance(centre, uCam)) * sqrt(fog);
         vFade = aForm.x;
         vSmog = aForm.z;
+        vRoof = aForm.w;
         // (A bank of haze has no mouth.)
         vRise = aForm.z > 0.5 ? 9.0 : world.y - aVent.y;
         // A bank of haze thins out where it meets the ground, and seen from
@@ -299,6 +313,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
       varying float vRise;
       varying float vFade;
       varying float vSmog;
+      varying float vRoof;
       varying vec3 vAmbient;
       varying vec3 vLight;
       varying vec3 vLightDir;
@@ -333,7 +348,7 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
         // the billows (never a disc) and a little taller than wide; the
         // card's own edge never shows. Its billows thin it here and there,
         // and as it ages the thin places open into gaps.
-        float r = length((q + bendBy * 0.25 * (1.0 - vSmog)) * vec2(1.0, 0.85)) * 2.0 + (n - 0.5) * mix(0.7, 0.3, vSmog);
+        float r = length((q + bendBy * 0.25 * (1.0 - vSmog)) * vec2(1.0, 0.85)) * 2.0 + (n - 0.5) * mix(uCel > 0.0 ? 1.5 : 0.7, 0.3, vSmog);
         float body = max(exp(-r * r * 2.4) - 0.03, 0.0) * (1.0 - smoothstep(0.7, 1.0, length(q) * 2.0));
         float open = mix(0.15, 0.5, vAge) * (1.0 - vSmog);
         float held = smoothstep(open - 0.2, open + 0.45, n);
@@ -345,6 +360,22 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
         float life = smoothstep(0.0, 0.15, vAge) * pow(1.0 - vAge, vFade);
         float tau = 1.8 * body * held * life * smoothstep(-0.2, 0.5, vRise);
         float density = (1.0 - exp(-tau)) * vDensity * vHigh;
+        float paler = 0.0;
+        if (uCel > 0.0 && vSmog < 0.5) {
+          float thickness = body * held * life * smoothstep(-0.2, 0.5, vRise);
+          // (Vapour and not a cut-out: it comes out of the dark softly,
+          // dragged by the rain, and is pale only at its heart.)
+          float drag = vnoise(vAt * vec2(5.0, 1.3)) * 0.6 + vnoise(vAt * vec2(11.0, 2.6)) * 0.4;
+          thickness *= 0.55 + 0.9 * drag;
+          density = smoothstep(0.0, 0.34, thickness) * min(1.0, vDensity * 2.4);
+          paler = smoothstep(0.16, 0.5, thickness);
+          // (Over a roof there is nothing behind it to lose a round puff in.)
+          if (vRoof > 0.5) {
+            thickness *= 0.25 + 1.5 * smoothstep(0.35, 0.7, drag);
+            density = smoothstep(0.03, 0.42, thickness) * min(1.0, vDensity * 1.7);
+            paler = smoothstep(0.3, 0.7, thickness);
+          }
+        }
         if (density < 0.003) discard;
         float thick = smoothstep(0.1, 0.7, body * held);
         // A dome bent by its lobes, in the camera's terms (the card faces
@@ -362,8 +393,17 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
         col /= 1.0 + 1.3 * max(col.r, max(col.g, col.b));
         float l = dot(col, vec3(0.3, 0.5, 0.2));
         col = mix(vec3(l) * vec3(0.96, 1.0, 1.05), col, 0.4 + 0.45 * smoothstep(0.03, 0.15, l));
+        if (uCel > 0.0 && vSmog < 0.5) {
+          // (What is seen of it, not what it adds.)
+          vec3 one = vAmbient + vLight * 0.7;
+          one /= 1.0 + 1.3 * max(one.r, max(one.g, one.b));
+          float grey = dot(one, vec3(0.3, 0.5, 0.2));
+          one = mix(vec3(grey) * vec3(0.8, 1.0, 1.22), one, 0.22);
+          col = one * (0.34 + 0.22 * paler);
+          if (vRoof > 0.5) col = mix(${ROOF_STEAM[0]}, ${ROOF_STEAM[1]}, paler);
+        }
         // It gives light more than it hides what is behind it.
-        gl_FragColor = vec4(col * density, density * vAbsorb);
+        gl_FragColor = vec4(col * density, uCel > 0.0 && vSmog < 0.5 ? 0.0 : density * vAbsorb);
       }
     `,
     transparent: true,
@@ -371,10 +411,21 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
     depthWrite: false,
   });
   material.name = "steam";
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = "steam";
-  mesh.renderOrder = 6;
-  scene.add(mesh);
+  const flat = drawn ? material.clone() : material;
+  if (drawn) {
+    flat.uniforms = material.uniforms;
+    flat.blending = THREE.CustomBlending;
+    flat.blendEquation = THREE.MaxEquation;
+  }
+  const add = (all, name, by) => {
+    const mesh = new THREE.Mesh(deal(all), by);
+    mesh.name = name;
+    mesh.renderOrder = 6;
+    scene.add(mesh);
+    return mesh;
+  };
+  const mesh = add(drawn ? vents : [...vents, ...banks], "steam", flat);
+  const haze = drawn && banks.length ? add(banks, "steam_haze", material) : null;
 
   return {
     mesh,
@@ -397,10 +448,14 @@ export function createSteam(scene, shared, anchors, { reduced = false } = {}) {
       }
     },
     dispose() {
-      scene.remove(mesh);
-      geometry.dispose();
+      for (const m of [mesh, haze]) {
+        if (!m) continue;
+        scene.remove(m);
+        m.geometry.dispose();
+      }
       card.dispose();
       material.dispose();
+      flat.dispose();
     },
   };
 }

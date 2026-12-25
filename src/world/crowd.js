@@ -53,12 +53,24 @@
 // pace and a half clear and whoever stands free steps back from it, and
 // nobody is ever drawn within 1.2 m of it (an umbrella's holder a little
 // further): whoever cannot keep that far is gone, whole and all at once.
+//
+// Where the city is drawn as cel animation (uCel, glsl.js) they are flat
+// shapes with a line round them, in clothes of their own: crowd-cel.js.
+import { RULES, deal, settle } from "./prop-deal.js";
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { preloadProps } from "./props.js";
 import { createStreetLight, PROP_LIGHTS } from "./crowd-light.js";
 import { crossingsOf, createCrossers } from "./crowd-cross.js";
+import { CEL_BEARING, CEL_FRAGMENT, CEL_FRAGMENT_HEAD, CEL_VERTEX_HEAD, CEL_SHAPE, CEL_VERTEX_HULL, CEL_VERTEX_PAINT, CEL_WORN, dressed, gearOf, LEGS, outfit, POT, pots, WARM } from "./crowd-cel.js";
 import { figureGeometry, RIG, PART, TAG, STYLE, STYLE_COUNT, CARRIED, HOLD, POSES, POSE_TABLE, PHONE_AT, EMBER_AT, RIM_HALF, CANOPY } from "./crowd-people.js";
+import { CREW_SOLIDS, KEPT_CLEAR } from "./crew-places.js";
+import { NCPD_SOLIDS } from "./ncpd-places.js";
+import { WORKS_SOLIDS } from "./works-places.js";
+import { ACADEMY_SOLIDS } from "./academy-places.js";
+import { KANG_TAO_SOLIDS } from "./kang-tao-places.js";
+import { KABUKI_SOLIDS, KABUKI_STALLS, inMarket } from "./kabuki-places.js";
+import { DOC_SOLIDS, inClinic } from "./inside/doc-places.js";
 
 const RIMS = ["#27dcf2", "#ff2e88", "#eceae4", "#fcee0a"];
 // The top of every pavement (the builder's PAVE_Y).
@@ -353,7 +365,7 @@ const bits = (...tags) => tags.reduce((m, t) => m + 2 ** t, 0);
 // a seed) and their colours (jacket, trousers, skin, hair).
 const STRIDE = 20;
 /** Who is in the city: every walker of every walk, then everyone standing. */
-function populate({ phone, walks, standers, benches = [], rails = [], bare = false, ahead = [], crossings = [] }) {
+export function populate({ phone, walks, standers, benches = [], rails = [], bare = false, ahead = [], crossings = [], cel = false }) {
   const people = [];
   const FREE_TALK = POSES.indexOf("talk");
   // One of a list of [what, odds] pairs, of those `ok` lets through.
@@ -460,12 +472,27 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
     worn.build = build;
     worn.hair = hairColour;
     const tall = (r() + r()) * 0.5;
-    return {
+    const d = {
       height: (kid ? 1.02 + 0.42 * tall : old ? 1.52 + 0.26 * tall : 1.6 + 0.38 * tall) / RIG.height,
       build,
       look: [mask, flags, Math.floor(r() * RIMS.length) + 4 * bagColour, r()],
       wear: [jacket, trousers + 8 * shirt, Math.floor(r() * SKINS.length), hairColour],
     };
+    if (cel) {
+      // (Out of a draw of its own, so the rest of them is who they were.)
+      const own = rng(Math.floor(d.look[3] * 2 ** 32));
+      const district = where < corpo ? "corpo" : where < corpo + santo ? "santo" : "street";
+      const [top, legs, under] = outfit(district, near.slice(0, -1), own);
+      worn.top = top;
+      d.wear[0] = top;
+      d.wear[1] = legs + 16 * under;
+      if (!kid && !old) {
+        d.wear[3] += 16 * gearOf(district, { free: Boolean(HAIR[cut].mask.includes(TAG.hair)) && !hair.hat && cut !== "hardhat", garment, umbrella }, own);
+        // (More arms of steel than anywhere the street is only lit.)
+        if (!(d.look[1] & FLAG.arm) && own() < 0.1) d.look[1] += FLAG.arm + (garment === GARMENTS.vest && !(d.look[1] & 32) ? 32 : 0);
+      }
+    }
+    return d;
   };
 
   // The walks: this module's own, then the rest of the network's pavements
@@ -475,6 +502,8 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
   const lines = bare ? [] : WALKS.map((w) => ({ ...w }));
   const first = lines.length;
   for (let i = 0; i + 6 < walks.length; i += 7) lines.push({ from: [walks[i], walks[i + 1]], dir: [walks[i + 2], walks[i + 3]], len: walks[i + 4], n: [walks[i + 5], walks[i + 6]] });
+  // (The boulevard's end at Kang Tao's wall, not in it.)
+  if (cel) for (const w of lines) if (w.dir[0] === 1 && Math.abs(w.from[1] + 330) < 14 && w.from[0] + w.len > 449) w.len = 449 - w.from[0];
   for (let i = first; i + 1 < lines.length; i += 2) {
     // A pavement's two lines go opposite ways, and the kerb's keeps a step
     // further in, clear of the lamps along the kerb.
@@ -564,8 +593,8 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
     if (!paves.has(key)) paves.set(key, { ref: w, span: w.span ?? [Math.min(...files) - 0.6, Math.max(...files) + 0.6], files: [], worn: [] });
     const pave = paves.get(key);
     const shift = (w.from[0] - pave.ref.from[0]) * pave.ref.dir[1] - (w.from[1] - pave.ref.from[1]) * pave.ref.dir[0];
-    const lanes = files.map((off) => {
-      pave.files.push({ row: rows.length, u: shift + off });
+    const lanes = files.map((off, k) => {
+      pave.files.push({ row: rows.length, u: shift + off, second: k === 1 });
       rows.push(w);
       return rows.length - 1;
     });
@@ -619,6 +648,8 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
   for (const list of [ahead, standers]) {
     for (let i = 0; i + 4 < list.length; i += 5) {
       if (phone && hashAt(list[i], list[i + 2], 3) & 1) continue;
+      // (A stall is there, or the clinic's door, or somebody with a name.)
+      if (cel && (inMarket(list[i], list[i + 2]) || inClinic(list[i], list[i + 2]) || KEPT_CLEAR.some(({ min, max }) => list[i] > min[0] && list[i] < max[0] && list[i + 2] > min[2] && list[i + 2] < max[2]))) continue;
       spots.push({ x: list[i], y: list[i + 1], z: list[i + 2], yaw: list[i + 3], pose: Math.min(POSES.length - 1, Math.max(0, Math.round(list[i + 4]))) });
     }
   }
@@ -917,7 +948,7 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
       p.d.look[0] = bits(TAG.hair, TAG.brim, TAG.collar, TAG.trim, TAG.hivis);
       p.d.look[1] = GARMENTS.jacket + 4 + FLAG.gloves;
       p.d.look[2] = 0;
-      p.d.wear = [17, 0 + 8 * 1, p.d.wear[2], 0];
+      p.d.wear = cel ? [9, 13 + 16 * 13, p.d.wear[2], 0] : [17, 0 + 8 * 1, p.d.wear[2], 0];
       p.d.build = Math.max(p.d.build, 1.04);
       p.d.height = Math.max(p.d.height, 1.8 / RIG.height);
     } else if (p.officer === "guard") {
@@ -926,7 +957,7 @@ function populate({ phone, walks, standers, benches = [], rails = [], bare = fal
       p.d.look[1] = GARMENTS.jacket + 8;
       p.d.look[2] = 0;
       p.d.look[3] = 0.031;
-      p.d.wear = [16, 0 + 8 * 0, p.d.wear[2], 0];
+      p.d.wear = cel ? [13, 13 + 16 * 8, p.d.wear[2], 0] : [16, 0 + 8 * 0, p.d.wear[2], 0];
     }
     p.worn = worn[worn.length - 1];
     if (Math.floor(p.d.look[0] / 2 ** TAG.umbrella) % 2 === 1) sheltered.add(i);
@@ -988,6 +1019,14 @@ const LANE_W = 512;
 const BODY = 0.3;
 const GAP = 0.46;
 const EASE = 2;
+// The ways to get by, dearest last: with that much room, a shoulder turned
+// (how much nearer they go, and what it costs), and then minding only what
+// they are beside and not what comes next; and what going through a thing is
+// reckoned at against going round it.
+const SQUEEZE = [[0, 0, false], [0.14, 6, false], [0.28, 14, false], [0.14, 50, true], [0.28, 60, true]];
+const THROUGH = 900;
+// As far to the side of its line as the lanes' map can say a file runs.
+const FARTHEST = 2.1;
 // How far to the side of the eye a walker passes it, how far to either side
 // of it a file gives way at all, how far off someone standing free has
 // stepped back to by the time the eye is where they stood, and how near the
@@ -996,6 +1035,9 @@ const EASE = 2;
 // An umbrella wants that much more room than its holder.
 const CLEAR = 1.45;
 const CLEAR_REACH = 2.9;
+// And how far from the middle of free roam's car, moving, they get to either
+// side of it: its half width and a pace and a half.
+const FLANK = 2.4;
 const BACK = 1.4;
 const NEAREST = 1.2;
 const BROLLY = 0.3;
@@ -1006,15 +1048,19 @@ const BROLLY = 0.3;
  *  it faces; and the
  *  lamps (src/world/crowd-light.js says which things are one): x, y, z of
  *  its light and its colour, six floats each. */
-function footprints(buffer) {
+// What somebody on foot can put a hand to (roam/touch.js), by what it is.
+const THINGS = { vending: "can", vending_warm: "coffee", bench: "bench", food_cart: "skewer", jt_cart: "skewer", cy_stall: "bowl", jt_stall: "bowl", jt_stall_b: "bowl", jt_stall_c: "bowl", jt_stall_d: "bowl" };
+export function footprints(buffer) {
   const view = new DataView(buffer);
   const hl = view.getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, hl)));
   const data = new Int16Array(buffer, 4 + hl, header.count * 8);
+  settle(header, data);
   const out = [];
   const benches = [];
   const rails = [];
   const lamps = [];
+  const things = [];
   for (let i = 0; i < header.count; i++) {
     const o = i * 8;
     const box = header.protos[data[o]]?.box;
@@ -1022,6 +1068,7 @@ function footprints(buffer) {
     if (box && (called === "railing" || called === "jt_rail")) rails.push({ x: data[o + 1] / 20, y: data[o + 2] / 50, z: data[o + 3] / 20, yaw: data[o + 4] / 10430.2, half: (box[0] * data[o + 6]) / 1000 });
     const lamp = PROP_LIGHTS[header.protos[data[o]]?.name];
     if (lamp) lamps.push(data[o + 1] / 20, data[o + 2] / 50 + (lamp[4] * 2 * (box?.[1] ?? 1) * data[o + 5]) / 100, data[o + 3] / 20, lamp[0] * lamp[3], lamp[1] * lamp[3], lamp[2] * lamp[3]);
+    if (THINGS[called]) things.push({ i, what: THINGS[called], x: data[o + 1] / 20, y: data[o + 2] / 50, z: data[o + 3] / 20, yaw: data[o + 4] / 10430.2, deep: ((box?.[2] ?? 0.4) * data[o + 6]) / 1000 });
     if (header.protos[data[o]]?.name === "bench") benches.push({ x: data[o + 1] / 20, y: data[o + 2] / 50, z: data[o + 3] / 20, yaw: data[o + 4] / 10430.2 });
     // On a pavement, and more than a kerb high. Wider than a metre is
     // leaves overhead, not the tub they grow from.
@@ -1030,8 +1077,21 @@ function footprints(buffer) {
     const yaw = data[o + 4] / 10430.2;
     out.push({ x: data[o + 1] / 20, z: data[o + 3] / 20, cos: Math.cos(yaw), sin: Math.sin(yaw), hx: Math.min(box[0] * k, 1), hz: Math.min(box[2] * k, 0.55) });
   }
-  return { solid: out, benches, rails, lamps: new Float32Array(lamps) };
+  // (A machine sells what its front shows: one in four is capsules. Dealt
+  // here as the city deals them, props.js.)
+  const rule = RULES.find((r) => r.protos.includes("vending"));
+  const machines = Array.from({ length: header.count }, (_, i) => i).filter((i) => rule.protos.includes(header.protos[data[i * 8]]?.name));
+  const { deal: fronts } = deal(data, machines, rule);
+  const capsules = new Set(machines.filter((_, j) => Math.floor(fronts[j]) === 2));
+  for (const t of things) if (capsules.has(t.i)) t.what = "capsule";
+  return { solid: out, benches, rails, things, lamps: new Float32Array(lamps) };
 }
+
+/** What stands on the pavements and is drawn elsewhere: Maine's crew, the
+ *  police, the market's stalls and the rest of the show's places. (Of what is
+ *  kept clear before D, a metre down the middle: it is wider than the
+ *  pavement, and nobody could go by.) */
+export const BUILT = [...CREW_SOLIDS, ...NCPD_SOLIDS, ...WORKS_SOLIDS, ...ACADEMY_SOLIDS, ...KANG_TAO_SOLIDS, ...KABUKI_SOLIDS, ...KABUKI_STALLS, ...DOC_SOLIDS, ...KEPT_CLEAR].map((b) => ({ x: (b.min[0] + b.max[0]) / 2, z: (b.min[2] + b.max[2]) / 2, cos: 1, sin: 0, hx: (b.max[0] - b.min[0]) / 2, hz: b === KEPT_CLEAR[0] ? 0.55 : (b.max[2] - b.min[2]) / 2 }));
 
 /** The files of one pavement at one point along it: as near where each
  *  wants to be as the free stretch [l, r] and each other allow. */
@@ -1045,9 +1105,9 @@ function fit(want, l, r) {
   return x;
 }
 
-function layLanes(paves, rows, solid) {
+export function layLanes(paves, rows, solid) {
   // A texel a point along a file: how far to the side of its line it runs
-  // there (centimetres about 128), and how much room a walker has to move
+  // there (sixtieths of a metre about 128), and how much room a walker has to move
   // off it to either side before the kerb, the wall or something standing.
   const out = new Uint8Array(Math.max(1, rows) * LANE_W * 4);
   const sums = new Float32Array(LANE_W + 1);
@@ -1075,68 +1135,94 @@ function layLanes(paves, rows, solid) {
       const a = rx * dir[0] + rz * dir[1];
       if (a < -1.2 - EASE || a > len + 1.2 + EASE) continue;
       const u = rx * dir[1] - rz * dir[0];
-      if (u < lo - 0.55 - BODY || u > hi + 0.55 + BODY) continue;
       const c = Math.abs(o.cos * dir[0] - o.sin * dir[1]);
       const sn = Math.abs(o.sin * dir[0] + o.cos * dir[1]);
       const ha = o.hx * c + o.hz * sn + EASE;
-      const hu = Math.min(o.hx * sn + o.hz * c, 0.55) + BODY;
+      const hu = o.hx * sn + o.hz * c + BODY;
       if (u + hu < lo || u - hu > hi) continue;
       const k0 = Math.max(0, Math.floor(((a - ha) / len) * LANE_W));
       const k1 = Math.min(LANE_W - 1, Math.ceil(((a + ha) / len) * LANE_W));
-      for (let k = k0; k <= k1; k++) (cells[k] ??= []).push([u - hu, u + hu]);
+      for (let k = k0; k <= k1; k++) (cells[k] ??= []).push([u - hu, u + hu, Math.abs(((k + 0.5) / LANE_W) * len - a) < ha - EASE + 0.7]);
     }
-    const at = new Float32Array(n * LANE_W);
-    for (let k = 0; k < LANE_W; k++) {
-      free[k * 2] = lo;
-      free[k * 2 + 1] = hi;
-      const blocks = cells[k];
-      if (!blocks) continue;
-      // Of the free stretches between what stands here, the one that moves
-      // the files least and squeezes them least.
+    // The free stretches between what stands at a point, each with where the
+    // files run in it and what that moves and squeezes them.
+    const whole = [{ l: lo, r: hi, x: want, cost: 0 }];
+    const ways = (blocks) => {
       blocks.sort((p, q) => p[0] - q[0]);
-      let best = want;
-      let least = Infinity;
-      let l = lo;
-      for (let j = 0; j <= blocks.length; j++) {
-        const r = j < blocks.length ? Math.min(hi, blocks[j][0]) : hi;
-        if (r - l > 0.02) {
-          const x = fit(want, l, r);
-          let cost = 0;
-          for (let i = 0; i < n; i++) {
-            cost += (x[i] - want[i]) ** 2;
-            if (i) cost += 12 * Math.max(0, Math.min(GAP, want[i] - want[i - 1]) - (x[i] - x[i - 1])) ** 2;
+      const out = [];
+      for (const [give, dear, beside] of SQUEEZE) {
+        const by = beside ? blocks.filter((b) => b[2]) : blocks;
+        let l = lo;
+        for (let j = 0; j <= by.length; j++) {
+          const r = j < by.length ? Math.min(hi, by[j][0] + give) : hi;
+          if (r - l > 0.1) {
+            const x = fit(want, l, r);
+            let cost = dear;
+            for (let i = 0; i < n; i++) {
+              cost += (x[i] - want[i]) ** 2;
+              if (Math.abs(x[i] - own[i]) > FARTHEST) cost += THROUGH;
+              if (i) cost += 12 * Math.max(0, Math.min(GAP, want[i] - want[i - 1]) - (x[i] - x[i - 1])) ** 2;
+            }
+            out.push({ l, r, x, cost });
           }
-          if (cost < least) {
-            least = cost;
-            best = x;
-            free[k * 2] = l;
-            free[k * 2 + 1] = r;
-          }
+          if (j < by.length) l = Math.max(l, by[j][1] - give);
         }
-        if (j < blocks.length) l = Math.max(l, blocks[j][1]);
       }
-      for (let i = 0; i < n; i++) at[i * LANE_W + k] = best[i] - want[i];
+      return out.length ? out : whole;
+    };
+    // The least of it from one end of the walk to the other, and never from
+    // one side of a thing to the other while they are beside it.
+    const at = new Float32Array(n * LANE_W);
+    const steps = new Array(LANE_W);
+    for (let k = 0; k < LANE_W; k++) {
+      steps[k] = (cells[k] ? ways(cells[k]) : whole).map((way) => {
+        let sum = k ? Infinity : way.cost;
+        let from = null;
+        for (const b of steps[k - 1] ?? []) {
+          const c = b.sum + way.cost + (Math.min(b.way.r, way.r) - Math.max(b.way.l, way.l) > 0.02 ? 0 : THROUGH);
+          if (c < sum) [sum, from] = [c, b];
+        }
+        return { way, sum, from };
+      });
+    }
+    let last = steps[LANE_W - 1].reduce((a, b) => (b.sum < a.sum ? b : a));
+    for (let k = LANE_W - 1; k >= 0; k--, last = last.from) {
+      free[k * 2] = last.way.l;
+      free[k * 2 + 1] = last.way.r;
+      for (let i = 0; i < n; i++) at[i * LANE_W + k] = last.way.x[i] - want[i];
     }
     // Eased along the walk: two passes of a running mean, together as long
-    // as the stretch each block was given.
+    // as the stretch each block was given; then out of whatever that left a
+    // file in, and the corner of it taken off. (Past either end the walk goes
+    // on as it ended.)
     const reach = Math.max(1, Math.round(EASE / 2 / (len / LANE_W)));
+    const ease = (line, by) => {
+      for (let k = 0; k < LANE_W; k++) sums[k + 1] = sums[k] + line[k];
+      for (let k = 0; k < LANE_W; k++) {
+        const k0 = Math.max(0, k - by);
+        const k1 = Math.min(LANE_W - 1, k + by);
+        line[k] = (sums[k1 + 1] - sums[k0]) / (k1 + 1 - k0);
+      }
+    };
     for (let i = 0; i < n; i++) {
       const line = at.subarray(i * LANE_W, (i + 1) * LANE_W);
-      for (let pass = 0; pass < 2; pass++) {
-        for (let k = 0; k < LANE_W; k++) sums[k + 1] = sums[k] + line[k];
-        for (let k = 0; k < LANE_W; k++) {
-          const k0 = Math.max(0, k - reach);
-          const k1 = Math.min(LANE_W - 1, k + reach);
-          // Past either end the walk runs straight: nothing stands there.
-          line[k] = (sums[k1 + 1] - sums[k0]) / (2 * reach + 1);
-        }
-      }
+      ease(line, reach);
+      ease(line, reach);
+      for (let k = 0; k < LANE_W; k++) if (cells[k]?.some((b) => b[2])) line[k] = Math.min(free[k * 2 + 1], Math.max(free[k * 2], want[i] + line[k])) - want[i];
+      ease(line, 1);
+    }
+    for (let i = 0; i < n; i++) {
+      const line = at.subarray(i * LANE_W, (i + 1) * LANE_W);
+      // (Who the second file walks beside: where they are pressed together
+      // it goes on ahead, by as much as keeps the two of them apart.)
+      const m = files[i].second ? files.findIndex((o) => o.row === files[i].row - 1) : -1;
       for (let k = 0; k < LANE_W; k++) {
         const o = (files[i].row * LANE_W + k) * 4;
         const x = want[i] + line[k];
-        out[o] = Math.round(128 + Math.min(1.27, Math.max(-1.27, x - own[i])) * 100);
+        out[o] = Math.round(128 + Math.min(FARTHEST, Math.max(-FARTHEST, x - own[i])) * 60);
         out[o + 1] = Math.round(Math.min(2.55, Math.max(0, x - free[k * 2])) * 100);
         out[o + 2] = Math.round(Math.min(2.55, Math.max(0, free[k * 2 + 1] - x)) * 100);
+        if (m >= 0) out[o + 3] = Math.round(100 * Math.max(0, Math.sqrt(Math.max(0, 0.42 - (x - want[m] - at[m * LANE_W + k]) ** 2)) - 0.3));
       }
     }
   }
@@ -1184,6 +1270,22 @@ const HEAD = /* glsl */ `
   // its side people keep and how far along their walk they start to. All
   // zero, and it is nobody.
   uniform vec4 uAvoid;
+  // Which way that car goes, and 1 while it does (0 stood still).
+  uniform vec3 uAvoidTo;
+  // Something worth looking at: where, and from how far off (0: nothing).
+  uniform vec3 uWatch;
+  // Where nobody is just now, and how far round it (0: nowhere).
+  uniform vec3 uClear;
+  // How far someone at p gets out of the way of a car that is moving: to the
+  // side of it they are on. (Moved along its way instead, whoever crossed
+  // before it was drawn at its nose and, once it had gone by, at its boot, as
+  // if it had driven through them.)
+  vec2 aside(vec2 p) {
+    vec2 car = p - uAvoid.xy;
+    vec2 flank = vec2(uAvoidTo.y, -uAvoidTo.x);
+    float side = dot(car, flank);
+    return flank * (side < 0.0 ? -1.0 : 1.0) * max(${f(FLANK)} - abs(side), 0.0) * (1.0 - smoothstep(uAvoid.w, uAvoid.w + 3.0, abs(dot(car, uAvoidTo.xy))));
+  }
   ${COMMON}
 
   const float STRIDE = ${f(RIG.stride)};
@@ -1282,10 +1384,16 @@ const HEAD = /* glsl */ `
     return uCoverScale.x - texture2D(uCover, cuv).r * uCoverScale.y;
   }
   // A file at a point along it: how far to the side of its line it runs,
-  // and the room to move off it toward either side.
-  vec3 laneAt(float u, float row) {
-    vec3 l = texture2D(uLanes, vec2(u, row)).rgb * 2.55;
-    return vec3(l.r - 1.28, l.g, l.b);
+  // the room to move off it toward either side, and how far ahead of the
+  // file beside it whoever is in it goes.
+  vec4 laneAt(float u, float row) {
+    vec4 l = texture2D(uLanes, vec2(u, row)) * 2.55;
+    return vec4((l.r - 1.28) / 0.6, l.gba);
+  }
+  // How far they have walked by then: a little ahead of the walk's pace and
+  // then behind, by their own drift and in their own time, a pair's the same.
+  float walkedAt(float t) {
+    return abs(aWalk.z) * t + (0.3 + 0.15 * floor(aWalk.w * 0.5)) * sin(t * 0.21 + fract(aWalk.w * 2.0) * 6.2832);
   }
   // Where they stand, which way they look, how much of them a walk's end
   // or the lens leaves, how far they have walked, how far the eye is.
@@ -1293,9 +1401,7 @@ const HEAD = /* glsl */ `
     float t = uTime * uMotion;
     bool walking = aBody.z < -0.5;
     float way = aWalk.z < 0.0 ? -1.0 : 1.0;
-    // (A little ahead of the walk's pace and then behind, by their own drift
-    // and in their own time: a pair's the same.)
-    gone = walking ? abs(aWalk.z) * t + (0.3 + 0.15 * floor(aWalk.w * 0.5)) * sin(t * 0.21 + fract(aWalk.w * 2.0) * 6.2832) : 0.0;
+    gone = walking ? walkedAt(t) : 0.0;
     // (Someone standing keeps other things where a walker keeps a pace, a
     // step and a place along the walk.)
     float s = walking ? mod(aPath.w + way * gone, aPath.z) : 0.0;
@@ -1316,7 +1422,10 @@ const HEAD = /* glsl */ `
       // Along the walk their file bends round what stands in it.
       float row = (-aBody.z - 0.5) / uLaneRows;
       float u = s / aPath.z;
-      vec3 lane = laneAt(u, row);
+      vec4 lane = laneAt(u, row);
+      s += lane.w;
+      gone += way * lane.w;
+      at += aPath.xy * lane.w;
       float o0 = lane.x;
       float o1 = laneAt(u + 0.6 / aPath.z, row).x;
       vec2 across = vec2(aPath.y, -aPath.x);
@@ -1350,7 +1459,7 @@ const HEAD = /* glsl */ `
       if (uAvoid.z > 0.0) {
         vec2 car = at - uAvoid.xy;
         float side = dot(car, across);
-        at += across * (side < 0.0 ? -1.0 : 1.0) * max(uAvoid.z - abs(side), 0.0) * (1.0 - smoothstep(uAvoid.w, uAvoid.w + 3.0, abs(dot(car, aPath.xy))));
+        at += mix(across * (side < 0.0 ? -1.0 : 1.0) * max(uAvoid.z - abs(side), 0.0) * (1.0 - smoothstep(uAvoid.w, uAvoid.w + 3.0, abs(dot(car, aPath.xy)))), aside(at), uAvoidTo.z);
       }
     } else if (aBody.z < 1.5 || (aBody.z > 6.5 && aBody.z < 7.5) || (aBody.z > ${f(POSES.indexOf("queue") - 0.5)} && aBody.z < ${f(POSES.indexOf("queue") + 0.5)})) {
       // Standing with nothing to keep them where they are (not on a seat,
@@ -1362,7 +1471,7 @@ const HEAD = /* glsl */ `
       at += rel / d * max(${f(BACK)} + brolly - d * ${f(BACK / 2)}, 0.0) * among;
       // And back from free roam's car.
       vec2 car = at - uAvoid.xy;
-      at += car / (length(car) + 1e-4) * max(uAvoid.z - length(car), 0.0);
+      if (uAvoid.z > 0.0) at += mix(car / (length(car) + 1e-4) * max(uAvoid.z - length(car), 0.0), aside(at), uAvoidTo.z);
     }
     // Nobody free to choose stands looking at a blank wall a step off: idle,
     // on a phone or smoking, they turn their back to it, unless what is in
@@ -1381,6 +1490,11 @@ const HEAD = /* glsl */ `
       float street = dot(signsAt(at - face * 1.5), vec3(0.3, 0.5, 0.2));
       if (wall && !back && (abs(aBody.z - 2.0) < 0.5 || shop < street * 1.3 + 0.002)) face = -face;
     }
+    // And whoever is free to stand as they like turns to what is going on.
+    if (!walking && uWatch.z > 0.0 && (aBody.z < 1.5 || (aBody.z > 6.5 && aBody.z < 7.5))) {
+      vec2 to = uWatch.xy - at;
+      if (dot(to, to) < uWatch.z * uWatch.z) face = normalize(to);
+    }
     root = vec3(at.x, ground, at.y);
     eye = distance(uCam, vec3(root.x, clamp(uCam.y, root.y, root.y + 1.8 * aBody.x + brolly), root.z));
     // Where a walk's loop starts again they come and go through a dither:
@@ -1391,11 +1505,15 @@ const HEAD = /* glsl */ `
     // on a pavement with no room) is gone before they fill it, whole, with
     // whatever they hold: a lens is never inside a head or an umbrella.
     fade *= step(${f(NEAREST)} + brolly, eye);
+    if (uClear.z > 0.0 && distance(at, uClear.xy) < uClear.z) fade = 0.0;
   }
 `;
 
 const VERTEX = /* glsl */ `
   attribute vec4 aRig;
+  #ifdef CEL
+  uniform float uTwos;
+  #endif
   // Which figure this draw is: 2 the closest, 1 the one with a face, 0 the
   // far one (a uniform, not a define: the three are one program, see
   // materials.js surface()).
@@ -1405,11 +1523,18 @@ const VERTEX = /* glsl */ `
   varying vec2 vFade;
   ${HEAD}
 
-  const float HIP_Y = ${f(RIG.hipY)};
-  const float KNEE_Y = ${f(RIG.kneeY)};
-  const float ANKLE_Y = ${f(RIG.ankleY)};
-  const float THIGH = ${f(RIG.thigh)};
-  const float SHIN = ${f(RIG.shin)};
+  // How much longer than built a leg is.
+  #ifdef CEL
+  ${CEL_VERTEX_HEAD}
+  const float LEGS = ${f(LEGS)};
+  #else
+  const float LEGS = 1.0;
+  #endif
+  const float HIP_Y = ${f(RIG.hipY)} * LEGS;
+  const float KNEE_Y = ${f(RIG.kneeY)} * LEGS;
+  const float ANKLE_Y = ${f(RIG.ankleY)} * LEGS;
+  const float THIGH = ${f(RIG.thigh)} * LEGS;
+  const float SHIN = ${f(RIG.shin)} * LEGS;
 
   // Forward by a about the x axis through o: what hangs swings toward +z.
   void swing(inout vec3 p, inout vec3 n, vec3 o, float a) {
@@ -1502,6 +1627,11 @@ const VERTEX = /* glsl */ `
     // An umbrella's edge is a line of light only on the few that have one.
     else if (int(aRig.y + 0.5) == ${PART.rim} && bit(aLook.y, 14.0) < 0.5) worn = false;
     else if (tag > 31.5) worn = bit(aLook.x, ${f(TAG.hair)}) > 0.5 && bit(aLook.y, 2.0) + bit(aLook.y, 3.0) + bit(aLook.x, ${f(TAG.hardhat)}) < 0.5 && abs(styleOf(aLook.w) + ${f(STYLE.parted)} - tag) < 0.5;
+    #ifdef CEL
+    ${CEL_WORN}
+    // (A nostril is not drawn.)
+    if (int(aRig.y + 0.5) == ${PART.line} && position.y > 1.612 && position.y < 1.64) worn = false;
+    #endif
     if (!worn) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vColor = vec3(0.0);
@@ -1528,6 +1658,19 @@ const VERTEX = /* glsl */ `
     float gone;
     float eye;
     place(root, face, fade, gone, eye);
+    #ifdef CEL
+    // Drawn on twos, twelve poses a second (each person on a frame of their
+    // own), while they go along the ground as smoothly as ever: 'lag' is
+    // how far the body is ahead of its pose, and the feet are
+    // put back by it, so they stay where they were put.
+    float lag = gone;
+    if (uMotion > 0.0 && eye > uTwos) {
+      if (walking) gone -= walkedAt(t);
+      t = (floor(t * 12.0 + seed) + 0.5 - seed) / 12.0;
+      if (walking) gone += walkedAt(t);
+    }
+    lag = (lag - gone) / h;
+    #endif
     // Standing under cover they have put the umbrella away (a walker passing
     // under an awning keeps theirs up, as people do).
     if (umbrella > 0.5 && !walking && coveredAt(root) > 0.5) {
@@ -1579,6 +1722,9 @@ const VERTEX = /* glsl */ `
       // bob more than others, a child most.
       drop = mix(0.048, 0.012, 0.5 - 0.5 * cos(12.5664 * ph)) * (0.75 + 0.6 * rnd(seed * 31.7) + 0.3 * kid);
       vec3 fall = footfall(fract(ph + (side > 0.0 ? 0.5 : 0.0)), q);
+      #ifdef CEL
+      fall.x -= lag;
+      #endif
       vec2 T = vec2(fall.x, fall.y - (HIP_Y - drop));
       float d = min(length(T), THIGH + SHIN - 0.004);
       knee = 3.14159 - acos(clamp((THIGH * THIGH + SHIN * SHIN - d * d) / (2.0 * THIGH * SHIN), -1.0, 1.0));
@@ -1731,6 +1877,9 @@ const VERTEX = /* glsl */ `
       // Lying down, a straight leg's foot points up, not along the ground.
       if (lean > 1.0 && knee < 0.5) ankle += 1.3;
     }
+    #ifdef CEL
+    ${CEL_BEARING}
+    #endif
     if (side > 0.0 && umbrella > 0.5) {
       sp = ${f(HOLD.umbrella.pitch)};
       sr = ${f(HOLD.umbrella.roll)};
@@ -1754,7 +1903,13 @@ const VERTEX = /* glsl */ `
     // The normal's length is the shade the figure was built with: a socket,
     // an armpit, the inside of a hood.
     float shade = length(normal);
+    #ifdef HULL
+    vec3 n = aHull;
+    #elif defined(CEL)
+    vec3 n = aForm;
+    #else
     vec3 n = normal / shade;
+    #endif
     float wide = aBody.y;
     float garment = mod(aLook.y, 4.0);
     float px = uPass.y * eye / h;
@@ -1762,6 +1917,19 @@ const VERTEX = /* glsl */ `
     float frame = rnd(seed * 11.3) * 2.0 - 1.0;
     // (Square in the shoulder: a grown-up's are a little wider than built.)
     float shoulderX = side * ${f(RIG.shoulderX)} * (1.0 + (wide - 1.0) * 0.9) * (1.0 + 0.1 * frame) * (1.0 + 0.05 * (1.0 - kid));
+    #ifdef CEL
+    // Drawn, not measured: shoulders a little wider on the broad ones, a
+    // head a little smaller (below), eyes larger than life.
+    float square = 1.0 + 0.04 * step(0.2, frame) * (1.0 - kid);
+    shoulderX *= square;
+    if ((part == ${PART.sclera} || part == ${PART.eye} || part == ${PART.line}) && p.y > 1.65) {
+      float ex = side * 0.031;
+      p = vec3(ex + (p.x - ex) * 1.12, 1.667 + (p.y - 1.667) * 1.4, p.z + 0.0012);
+    }
+    if (seg > 4.5) p.y *= LEGS;
+    ${CEL_SHAPE}
+    drop *= LEGS;
+    #endif
     float elbowX = shoulderX + side * ${f(RIG.elbowX - RIG.shoulderX)} * wide;
     if (part == ${PART.rim}) p.y += aux * max(0.75 * px - ${f(RIM_HALF)}, 0.0);
     else if (part == ${PART.phone}) p = ${v3(PHONE_AT)} + (p - ${v3(PHONE_AT)}) * clamp(1.3 * px / 0.036, 1.0, 5.0);
@@ -1790,11 +1958,20 @@ const VERTEX = /* glsl */ `
       // sixth.
       p = vec3(0.0, ${f(RIG.headY)}, 0.0) + (p - vec3(0.0, ${f(RIG.headY)}, 0.0)) * (pow(h, -0.35) * (0.92 + 0.08 * kid) + 1.1 * max(0.86 - h, 0.0));
       p.xz *= mix(1.0, wide, 0.3);
-    } else if ((tag < ${f(TAG.umbrella - 0.5)} || tag > ${f(TAG.umbrella + 0.5)}) && tag < ${f(CARRIED - 0.5)}) {
+      #ifdef CEL
+      p = vec3(0.0, ${f(RIG.headY)}, 0.0) + (p - vec3(0.0, ${f(RIG.headY)}, 0.0)) * (1.0 - 0.04 * (1.0 - kid));
+      #endif
+    } else if ((tag < ${f(TAG.umbrella - 0.5)} || tag > ${f(TAG.umbrella + 0.5)}) && (tag < ${f(CARRIED - 0.5)} || tag > 48.5)) {
       if (garment > 1.5 && garment < 2.5 && part == ${PART.jacket}) p.xz += normalize(p.xz + 1e-5) * 0.024 * aux;
       p.x *= wide * (1.0 + 0.1 * frame * (smoothstep(1.1, 1.35, p.y) - 1.0 + smoothstep(0.95, 1.15, p.y)));
       if (kid < 0.5) p.x *= 1.0 + 0.05 * smoothstep(1.25, 1.4, p.y) + 0.1 * smoothstep(1.4, 1.44, p.y) * (1.0 - smoothstep(1.455, 1.475, p.y)) - 0.075 * exp(-pow((p.y - 1.06) / 0.08, 2.0));
       p.z *= mix(1.0, wide, 0.85) * 0.93;
+      #ifdef CEL
+      p.x *= mix(1.0, square, smoothstep(1.2, 1.38, p.y));
+      // (A strap lies on the cloth, and a jacket's hem clear of the legs.)
+      if (part == ${PART.dark} && seg > 0.5) p.xz += normalize(p.xz + 1e-5) * 0.014;
+      if (part == ${PART.jacket} || part == ${PART.band}) p.xz *= 1.0 + 0.07 * (1.0 - smoothstep(0.86, 1.02, p.y));
+      #endif
       // A paunch on some, under the jacket's front, and on everyone heavy.
       p.z += max(p.z, 0.0) * 9.0 * min(max(rnd(seed * 13.7) - 0.62, 0.0) * 0.2 + max(wide - 1.12, 0.0) * 0.22, 0.08) * smoothstep(0.86, 1.02, p.y) * (1.0 - smoothstep(1.12, 1.34, p.y));
       // A coat's skirt goes with the leg under it; a long one on past the
@@ -1834,6 +2011,10 @@ const VERTEX = /* glsl */ `
       lift(p, n, vec3(0.0, ${f(RIG.waistY)}, 0.0), tilt);
       p.y += rise * smoothstep(1.05, 1.4, p.y);
     }
+    #ifdef CEL
+    // (The trunk sits on the longer legs.)
+    if (seg < 4.5) p.y += ${f(RIG.hipY)} * (LEGS - 1.0);
+    #endif
     turn(p, n, vec3(0.0), hips);
     p.x += shift;
     p.y -= drop;
@@ -1844,6 +2025,10 @@ const VERTEX = /* glsl */ `
     vec3 world = root + vec3(face.y * p.x + face.x * p.z, p.y, face.y * p.z - face.x * p.x);
     vec3 N = normalize(vec3(face.y * n.x + face.x * n.z, n.y, face.y * n.z - face.x * n.x));
 
+    #ifdef HULL
+    #elif defined(CEL)
+    ${CEL_VERTEX_PAINT}
+    #else
     // What it is made of.
     float flags = aLook.y;
     vec3 jacket = uPal[${PAL.jacket} + int(aWear.x + 0.5)];
@@ -2033,6 +2218,7 @@ const VERTEX = /* glsl */ `
     col *= min(1.0, 0.84 / max(max(col.r, max(col.g, col.b)), 1e-4));
     col = mix(col, lit, glow);
     vColor = cityFog(col, world, glow);
+    #endif
 
     // The trades: the near figure keeps the pixels the far one has not
     // taken yet, and the far one those the card has not.
@@ -2041,10 +2227,16 @@ const VERTEX = /* glsl */ `
     else if (uFigure == 1) vFade = vec2(min(fade, smoothstep(uClose.x - uClose.y, uClose.x + uClose.y, eye)), trade);
     else vFade = vec2(min(fade, trade), smoothstep(uLod.z - uLod.w, uLod.z + uLod.w, eye));
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+    #ifdef HULL
+    ${CEL_VERTEX_HULL}
+    #endif
   }
 `;
 
 const FRAGMENT = /* glsl */ `
+  #ifdef CEL
+  ${CEL_FRAGMENT_HEAD}
+  #endif
   varying vec3 vColor;
   varying vec2 vFade;
   float hash12(vec2 p) {
@@ -2055,7 +2247,12 @@ const FRAGMENT = /* glsl */ `
   void main() {
     float dither = hash12(floor(gl_FragCoord.xy));
     if (dither > vFade.x || dither < vFade.y) discard;
+    #if defined(CEL) && !defined(HULL)
+    ${CEL_FRAGMENT}
+    gl_FragColor = vec4(col, ${WARM});
+    #else
     gl_FragColor = vec4(vColor, 1.0);
+    #endif
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -2085,6 +2282,9 @@ const CARD_VERTEX = /* glsl */ `
   // An umbrella's cloth, and whether its edge is lit.
   varying vec4 vCloth;
   ${HEAD}
+  #ifdef CEL
+  uniform vec3 uPot[${POT.size}];
+  #endif
 
   void main() {
     vec3 root;
@@ -2131,6 +2331,13 @@ const CARD_VERTEX = /* glsl */ `
     float dist = length(away);
     vec3 fog = mix(uFogColor, uHazeColor, uHaze * exp(-max(mid.y, 0.0) * 0.01) * smoothstep(40.0, 360.0, dist));
     vFog = vec4(fog + cityGlow(away, mid.y) * smoothstep(120.0, 900.0, dist), 1.0 - exp(-dist * uFogDensity));
+    #ifdef CEL
+    // As cel, the air everything else out there is in: what it leaves of
+    // black, and how much less than a mid grey stays of one.
+    vec3 dark = cityFog(vec3(0.0), mid, 0.0);
+    float thick = clamp(1.0 - (cityFog(vec3(0.4), mid, 0.0).g - dark.g) / 0.4, 0.0, 1.0);
+    vFog = vec4(dark / max(thick, 1e-3), thick);
+    #endif
 
     float mask = aLook.x;
     float flags = aLook.y;
@@ -2138,7 +2345,7 @@ const CARD_VERTEX = /* glsl */ `
     vec3 skin = uPal[${PAL.skin} + int(aWear.z + 0.5)];
     float facing = dot(face, toEye);
     // The top of the head, and all of it from behind: hair, a hat, a hood.
-    vec3 top = bit(mask, ${f(TAG.hardhat)}) > 0.5 ? uPal[${PAL.helmet} + int(mod(floor(aLook.z / 4.0), 3.0) + 0.5)] : bit(mask, ${f(TAG.hood)}) > 0.5 ? uPal[${PAL.shirt} + int(floor(aWear.y / 8.0) + 0.5)] : bit(flags, 2.0) > 0.5 ? uPal[${PAL.bag} + int(floor(aLook.z / 4.0) + 0.5)] : uPal[${PAL.hair} + int(aWear.w + 0.5)];
+    vec3 top = bit(mask, ${f(TAG.hardhat)}) > 0.5 ? uPal[${PAL.helmet} + int(mod(floor(aLook.z / 4.0), 3.0) + 0.5)] : bit(mask, ${f(TAG.hood)}) > 0.5 ? uPal[${PAL.shirt} + int(floor(aWear.y / 8.0) + 0.5)] : bit(flags, 2.0) > 0.5 ? uPal[${PAL.bag} + int(floor(aLook.z / 4.0) + 0.5)] : uPal[${PAL.hair} + int(mod(aWear.w, 16.0) + 0.5)];
     vJacket = vec4(jacket, bit(mask, ${f(TAG.umbrella)}) * (pose < -0.5 ? 1.0 : 1.0 - coveredAt(root)));
     vLegs = vec4(uPal[${PAL.trousers} + int(mod(aWear.y, 8.0) + 0.5)], bit(mask, ${f(TAG.skirt)}) * (1.0 + bit(flags, 11.0)));
     vSkin = vec4(skin, abs(facing));
@@ -2147,10 +2354,22 @@ const CARD_VERTEX = /* glsl */ `
     float kind = mod(floor(flags / 128.0), 4.0);
     vCloth = vec4(kind > 2.5 ? vec3(0.035, 0.04, 0.05) : uPal[${PAL.canopy} + int(mod(floor(flags / 32768.0), 8.0) + 0.5)], bit(flags, 14.0));
     if (vCloth.a > 0.5 && abs(mod(aLook.z, 4.0) - 2.0) < 0.5) vTint.rgb = uPal[${PAL.rim}];
+    #ifdef CEL
+    // As cel, their flat colours; the side the light is not on is dark.
+    vJacket.rgb = uPot[int(aWear.x + 0.5)];
+    vLegs.rgb = uPot[int(mod(aWear.y, 16.0) + 0.5)];
+    vSkin.rgb = uPot[${POT.skin} + int(aWear.z + 0.5)];
+    vHair.rgb = uPot[bit(mask, ${f(TAG.hardhat)}) > 0.5 ? ${POT.helmet} + int(mod(floor(aLook.z / 4.0), 3.0) + 0.5) : bit(mask, ${f(TAG.hood)}) > 0.5 ? int(floor(aWear.y / 16.0) + 0.5) : bit(flags, 2.0) > 0.5 ? ${POT.bag} + int(floor(aLook.z / 4.0) + 0.5) : ${POT.hair} + int(mod(aWear.w, 16.0) + 0.5)];
+    vCloth.rgb = uPot[${POT.canopy} + int(mod(floor(flags / 32768.0), 8.0) + 0.5)];
+    vLight.rgb = vec3(dot(dir, right) < 0.0 ? -1.0 : 1.0);
+    #endif
     // The card keeps the pixels the far figure has given up; in the mirror
     // it has them all.
     float trade = uPass.x > 0.5 ? 1.0 : smoothstep(uLod.z - uLod.w, uLod.z + uLod.w, eye);
     vAt = vec4(local, min(fade, trade), 0.0);
+    #ifdef CEL
+    vAt.w = mod(floor(aWear.w / 16.0 + 0.001), 8.0);
+    #endif
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   }
 `;
@@ -2190,6 +2409,12 @@ const CARD_FRAGMENT = /* glsl */ `
     float gap = 0.09 * front;
     float reach = 0.3 * (1.0 - front) * sin(vLight.a);
     float dHead = length((p - vec2(0.0, 1.645)) / vec2(0.8, 1.0)) - 0.112;
+    #ifdef CEL
+    // A crest or spikes stand up off it, a cloud is rounder than it.
+    if (vAt.w > 0.5 && vAt.w < 1.5) dHead = min(dHead, limb(p, vec2(0.0, 1.74), vec2(0.0, 1.97), 0.05 + 0.07 * (1.0 - front), 0.015 + 0.09 * (1.0 - front)));
+    else if (vAt.w > 2.5 && vAt.w < 3.5) dHead = min(dHead, min(limb(p, vec2(0.0, 1.72), vec2(0.11, 1.9), 0.07, 0.01), limb(p, vec2(0.0, 1.72), vec2(-0.1, 1.88), 0.07, 0.01)));
+    else if (vAt.w > 4.5) dHead = min(dHead, length(p - vec2(0.0, 1.76)) - 0.145);
+    #endif
     float dBody = limb(p, vec2(0.0, 1.36), vec2(0.0, 1.0), 0.215 * w, 0.17 * w);
     float dCoat = vLegs.a > 0.5 ? limb(p, vec2(0.0, 1.0), vec2(0.0, vLegs.a > 1.5 ? 0.37 : 0.58), 0.18 * w, (vLegs.a > 1.5 ? 0.23 : 0.215) * w) : 1e3;
     float dLegs = min(limb(p, vec2(-gap, 0.95), vec2(reach - gap, 0.06), 0.085, 0.05), limb(p, vec2(gap, 0.95), vec2(gap - reach, 0.06), 0.085, 0.05));
@@ -2209,14 +2434,23 @@ const CARD_FRAGMENT = /* glsl */ `
     if (dBody <= 0.0 || dCoat <= 0.0) albedo = vJacket.rgb;
     if (dHead <= 0.0) albedo = lit > 3.5 || p.y > 1.7 ? vHair.rgb : vSkin.rgb;
     if (canopy <= 0.0) albedo = vCloth.rgb;
+    #ifdef CEL
+    vec3 col = p.y < 0.1 ? vec3(0.03) : albedo * (p.x * vLight.r < -0.04 ? 0.24 : 1.0);
+    #else
     vec3 col = byNight(albedo, vLight.rgb) * vLight.rgb;
+    #endif
     float glow = 1.0;
     if (rim <= 0.0) col = vTint.rgb * 3.2 * (1.0 + 0.2 * uBass);
     else if (mod(lit, 2.0) > 0.5 && dBody <= 0.0 && abs(p.y - 0.93) < max(0.007, 0.5 * px)) col = vTint.rgb * 1.25;
     else if (mod(floor(lit / 2.0), 2.0) > 0.5 && length(p - vec2(0.07, 1.27)) < max(0.045, 0.8 * px)) col = vec3(0.6, 0.85, 1.0) * 2.2;
     else glow = 0.0;
     col = mix(col, vFog.rgb, glow > 0.5 ? 1.0 - pow(1.0 - vFog.a, 0.45) : vFog.a);
+    #ifdef CEL
+    // (How warm they are: WARM, crowd-cel.js.)
+    gl_FragColor = vec4(col, glow > 0.5 || canopy <= 0.0 ? 1.0 : 0.65);
+    #else
     gl_FragColor = vec4(col, 1.0);
+    #endif
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -2263,8 +2497,14 @@ const GROUND_VERTEX = /* glsl */ `
 const GROUND_FRAGMENT = /* glsl */ `
   varying vec3 vAt;
   void main() {
+    #ifdef CEL
+    // (A flat shape, as every shadow is.)
+    float r = length(vAt.xy);
+    float a = 0.72 * (1.0 - smoothstep(0.72 - fwidth(r), 0.72, r)) * vAt.z;
+    #else
     float a = 1.0 - smoothstep(0.16, 1.0, length(vAt.xy));
     a *= sqrt(a) * 0.82 * vAt.z;
+    #endif
     if (a < 0.004) discard;
     gl_FragColor = vec4(0.0, 0.001, 0.004, a);
   }
@@ -2274,6 +2514,12 @@ const _frustum = new THREE.Frustum();
 // The frustum's six planes as numbers (normal x, y, z, constant).
 const _planes = new Float64Array(24);
 const _vp = new THREE.Matrix4();
+// As cel animation: the line round everyone within LINE_TO metres (it is
+// gone by then, crowd-cel.js), in pixels at 900 tall, and how near the eye
+// a pose stops being drawn on twos.
+const LINE = 1.6;
+const LINE_TO = 41;
+const TWOS = 0;
 const NAMES = ["aWalk", "aPath", "aBody", "aLook", "aWear"];
 
 export function createCrowd(scene, shared, { phone = false, reduced = false, reflectLayer = 2, walks = [], standers = [], cover = null, traffic: given = null, visibleSphere = null } = {}) {
@@ -2282,6 +2528,8 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // kerb and never cross.
   let traffic = given;
   const motion = reduced ? 0 : 1;
+  // Whether they are drawn as cel animation: as the city is (glsl.js).
+  const cel = shared.uCel.value > 0;
   // What is overhead: the scene's cover map if it was handed over, or else
   // the one the rain was given (its uniforms are found in the scene).
   const overhead = { uCover: { value: null }, uCoverBox: { value: new THREE.Vector4() }, uCoverScale: { value: new THREE.Vector2() } };
@@ -2323,10 +2571,18 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     uLod: { value: new THREE.Vector4(TRADES[0], TRADES[0] * BAND, TRADES[1], TRADES[1] * BAND) },
     uClose: { value: new THREE.Vector2(TRADES[2], TRADES[2] * BAND) },
     uAvoid: { value: new THREE.Vector4() },
+    uAvoidTo: { value: new THREE.Vector3(0, 1, 0) },
+    uWatch: { value: new THREE.Vector3() },
+    uClear: { value: new THREE.Vector3() },
   };
+  if (cel) {
+    const { lit, shade } = pots();
+    Object.assign(base, { uPot: { value: lit }, uPotShade: { value: shade }, uLine: { value: 1 }, uTwos: { value: TWOS } });
+  }
   const material = (name, vertexShader, fragmentShader, figure = 0) => {
     const m = new THREE.ShaderMaterial({ uniforms: { ...base, uPass: { value: new THREE.Vector2(0, 0.001) }, uFigure: { value: figure } }, vertexShader, fragmentShader });
     m.name = name;
+    if (cel) m.defines = { CEL: 1 };
     return m;
   };
   // The draws: the closest figure, the figure with a face, the far figure,
@@ -2335,21 +2591,32 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // (load: the closest figure is a few dozen milliseconds to build and
   // nobody is that near the hero's lens, so the figure with a face stands in
   // for it until the city's first frame is drawn and the page is idle.)
-  const near = figureGeometry(false);
-  const shapes = [near, near, figureGeometry(true), flat, flat];
+  const figure = (far, close) => (cel ? dressed(figureGeometry(far, close), far) : figureGeometry(far, close));
+  const PARTS = cel ? ["position", "normal", "aRig", "aForm", "aHull"] : ["position", "normal", "aRig"];
+  const near = figure(false);
+  const shapes = [near, near, figure(true), flat, flat];
   let closeMade = 0;
   const makeClose = () => {
     if (over || closeMade > 1) return;
     closeMade = 2;
-    const g = figureGeometry(false, true);
+    const g = figure(false, true);
     shapes[0] = g;
     const d = drawn[0];
     if (!d) return;
     d.geometry.index = g.index;
-    for (const name of ["position", "normal", "aRig"]) d.geometry.setAttribute(name, g.attributes[name]);
+    for (const name of PARTS) d.geometry.setAttribute(name, g.attributes[name]);
     d.triangles = g.index.count / 3;
   };
   const materials = [material("crowd_close", VERTEX, FRAGMENT, 2), material("crowd", VERTEX, FRAGMENT, 1), material("crowd_far", VERTEX, FRAGMENT, 0), material("crowd_card", CARD_VERTEX, CARD_FRAGMENT), material("crowd_ground", GROUND_VERTEX, GROUND_FRAGMENT)];
+  // Their lines (crowd-cel.js): each figure's draw once more, inside out.
+  const lines = cel
+    ? [2, 1, 0].map((which) => {
+        const m = material("crowd_line", VERTEX, FRAGMENT, which);
+        m.defines = { CEL: 1, HULL: 1 };
+        m.side = THREE.BackSide;
+        return m;
+      })
+    : [];
   Object.assign(materials[4], { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const group = new THREE.Group();
   group.name = "crowd";
@@ -2358,6 +2625,8 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // Everyone, and each draw's own list of them, packed again as it changes.
   // Nobody until the street furniture's file is in (it is the city's own,
   // fetched before any of this is made): who sits where waits on the benches.
+  // How high the city is so far (ground, below), while it is coming in.
+  let built = null;
   let people = { data: new Float32Array(0), count: 0, rows: 0, paves: [], standing: 0, crossers: [] };
   let crossing = null;
   let drawn = [];
@@ -2366,12 +2635,13 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   const fill = () => {
     for (const d of drawn) {
       group.remove(d.mesh);
+      if (d.line) group.remove(d.line);
       d.geometry.dispose();
     }
     drawn = shapes.map((shape, k) => {
       const geometry = new THREE.InstancedBufferGeometry();
       geometry.index = shape.index;
-      for (const name of k < 3 ? ["position", "normal", "aRig"] : ["position"]) geometry.setAttribute(name, shape.attributes[name]);
+      for (const name of k < 3 ? PARTS : ["position"]) geometry.setAttribute(name, shape.attributes[name]);
       const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(Math.max(1, people.count) * STRIDE), STRIDE, 1).setUsage(THREE.DynamicDrawUsage);
       NAMES.forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
       geometry.instanceCount = 0;
@@ -2389,11 +2659,25 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
         const main = (camera.layers.mask & 1) === 1;
         if (main) eye = camera;
         const target = renderer.getRenderTarget();
-        materials[k].uniforms.uPass.value.set(main ? 0 : 1, 2 / (camera.projectionMatrix.elements[5] * (target ? target.height : renderer.domElement.height)));
+        const tall = target ? target.height : renderer.domElement.height;
+        materials[k].uniforms.uPass.value.set(main ? 0 : 1, 2 / (camera.projectionMatrix.elements[5] * tall));
+        if (cel) base.uLine.value = (LINE * tall) / 900;
         materials[k].uniformsNeedUpdate = true;
         geometry.instanceCount = main ? d.count : d.all;
       };
       group.add(mesh);
+      if (cel && k < 3) {
+        // The same people out of the same buffers; of the far figure only
+        // those near enough to have a line, who are first in its list.
+        d.line = new THREE.Mesh(geometry, lines[k]);
+        Object.assign(d.line, { name: "crowd_line", frustumCulled: false, matrixAutoUpdate: false, raycast: () => {} });
+        d.line.onBeforeRender = () => {
+          lines[k].uniforms.uPass.value.copy(materials[k].uniforms.uPass.value);
+          lines[k].uniformsNeedUpdate = true;
+          geometry.instanceCount = k === 2 ? d.na : d.count;
+        };
+        group.add(d.line);
+      }
       return d;
     });
     drawn[3].mesh.layers.enable(reflectLayer);
@@ -2419,6 +2703,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     d.count = na;
     d.all = na + nb;
     d.mesh.visible = d.all > 0;
+    if (d.line) d.line.visible = na > 0;
     if (sig === d.sig) return;
     d.sig = sig;
     const out = d.buffer.array;
@@ -2463,11 +2748,12 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     base.uLod.value.set(t0, t0 * BAND, t1, t1 * BAND);
     base.uClose.value.set(tc, tc * BAND);
     const { data, count } = people;
-    if (!lists.length || lists[0].length < count) lists = [0, 1, 2, 3, 4].map(() => new Uint16Array(Math.max(1, count)));
-    const [near, far, cards, rest, close] = lists;
+    if (!lists.length || lists[0].length < count) lists = [0, 1, 2, 3, 4, 5].map(() => new Uint16Array(Math.max(1, count)));
+    const [near, far, cards, rest, close, outlined] = lists;
     let nx = 0;
     let nn = 0;
     let nf = 0;
+    let no = 0;
     let nc = 0;
     let nr = 0;
     for (let i = 0; i < count; i++) {
@@ -2501,6 +2787,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
         if (out) continue;
       }
       if (visibleSphere && !visibleSphere(x, y + 1, z, 2.6)) continue;
+      if (built && y > 3 && built(x, z) < y - 2) continue;
       const top = y + 1.8 * data[o + 8];
       const dx = x - cam.x;
       const dz = z - cam.z;
@@ -2508,13 +2795,19 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
       const d = Math.sqrt(dx * dx + dz * dz + dy * dy);
       if (d < tc * (1 + BAND)) close[nx++] = i;
       if (d > tc * (1 - BAND) && d < t0 * (1 + BAND)) near[nn++] = i;
-      if (d > t0 * (1 - BAND) && d < t1 * (1 + BAND)) far[nf++] = i;
+      if (d > t0 * (1 - BAND) && d < t1 * (1 + BAND)) {
+        if (cel && d < LINE_TO) outlined[no++] = i;
+        else far[nf++] = i;
+      }
       if (d > t1 * (1 - BAND)) cards[nc++] = i;
       else rest[nr++] = i;
     }
     pack(drawn[0], close, nx, rest, 0);
     pack(drawn[1], near, nn, rest, 0);
-    pack(drawn[2], far, nf, rest, 0);
+    if (cel) {
+      pack(drawn[2], outlined, no, far, nf);
+      drawn[2].count = no + nf;
+    } else pack(drawn[2], far, nf, rest, 0);
     // The cards' list ends with everyone nearer: the mirror draws to its end.
     pack(drawn[3], cards, nc, rest, nr);
     pack(drawn[4], rest, nr, rest, 0);
@@ -2537,11 +2830,12 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // of this is made).
   let furniture = [];
   let benches = [];
+  let things = [];
   let rails = [];
   let over = false;
   const lay = () => {
     const { data, count, rows, paves } = people;
-    const solid = [...furniture];
+    const solid = [...furniture, ...(cel ? BUILT : [])];
     for (let i = 0; i < Math.min(count, people.standing); i++) if (data[i * STRIDE + 10] > -0.5) solid.push({ x: data[i * STRIDE], z: data[i * STRIDE + 1], cos: 1, sin: 0, hx: 0.2, hz: 0.2 });
     base.uLanes.value?.dispose();
     const texels = layLanes(paves, rows + 1, solid);
@@ -2558,13 +2852,13 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   // street's middle.
   const crossingsNow = () => {
     const streets = traffic?.cars?.().net?.streets;
-    return streets ? crossingsOf(streets, (jx, jz, arm, mid) => (jx === 0 && jz === 1) || (jx === -80 && mid[1] > -232 && mid[1] < -64)) : [];
+    return streets ? crossingsOf(streets, (jx, jz, arm, mid) => (jx === 0 && jz === 1) || (jx === -80 && mid[1] > -232 && mid[1] < -64) || (cel && jx === 120 && jz === 1 && arm === "e")) : []; // (the last: D's, crew-places.js)
   };
   const begin = () => {
     crossing = people.crossers.length ? createCrossers(people.crossers, people.rows, PAVE_Y) : null;
     crossing?.start(shared.uTime.value * motion, people.data, STRIDE);
   };
-  base.uLanes.value = new THREE.DataTexture(new Uint8Array([128, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
+  base.uLanes.value = new THREE.DataTexture(new Uint8Array([128, 0, 0, 0]), 1, 1, THREE.RGBAFormat);
   base.uLanes.value.needsUpdate = true;
   const nextFrame = () =>
     typeof document !== "undefined" && document.documentElement.dataset.intro === "true" && !document.hidden && typeof requestAnimationFrame === "function"
@@ -2573,14 +2867,14 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   preloadProps(phone ? "phone" : "high", undefined, { priority: "low" })
     .then(async (buffer) => {
       let lamps;
-      ({ solid: furniture, benches, rails, lamps } = footprints(buffer));
+      ({ solid: furniture, benches, rails, things, lamps } = footprints(buffer));
       light.setLamps(lamps);
       await nextFrame();
     })
     .catch(() => {})
     .then(async () => {
       if (over) return;
-      const nextPeople = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow() });
+      const nextPeople = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow(), cel });
       await nextFrame();
       if (over) return;
       people = nextPeople;
@@ -2606,27 +2900,48 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
       eye = camera;
       refresh();
     },
+    /** How high the city is so far, height(x, z), as the props are told
+     *  (props.js, ground): nobody on a roof or a deck before it is there. */
+    ground(height = null) {
+      built = height;
+      last.fill(NaN);
+    },
     /** (load) The people's light, if a bake of it is under way, finished now
      *  (crowd-light.js, finish). */
     lightNow() {
       light.finish();
     },
     /** Free roam: the car people step out of the way of, at (x, z), `side`
-     *  metres to either flank from `along` metres off; no arguments, no car. */
+     *  metres to either flank from `along` metres off, on its way (tx, tz)
+     *  at `v` m/s; no arguments, no car. */
     /** The traffic, if it was not handed over when the crowd was made:
      *  whoever waits at a crossing then crosses when it can be walked. */
     setTraffic(t) {
       const had = traffic;
       traffic = t;
       if (!had && t && people.count && !people.crossers.length) {
-        people = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow() });
+        people = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow(), cel });
         fill();
         lay();
         begin();
       }
     },
-    avoid(x = 0, z = 0, side = 0, along = 0) {
+    avoid(x = 0, z = 0, side = 0, along = 0, tx = 0, tz = 1, v = 0) {
       base.uAvoid.value.set(x, z, side, along);
+      base.uAvoidTo.value.set(tx, tz, THREE.MathUtils.smoothstep(Math.abs(v), 1.5, 3));
+    },
+    /** What those standing within `r` of (x, z) look at; nothing given, none. */
+    watch(x = 0, z = 0, r = 0) {
+      base.uWatch.value.set(x, z, r);
+    },
+    /** Nobody within `r` of (x, z): somebody is being introduced there, or
+     *  talked with. Nothing given, everybody is back. */
+    clear(x = 0, z = 0, r = 0) {
+      base.uClear.value.set(x, z, r);
+    },
+    /** The machines, benches and food stalls: [{ what, x, y, z, yaw, deep }]. */
+    get things() {
+      return things;
     },
     /** People in the city, and how many each draw held last frame. */
     stats() {
@@ -2637,7 +2952,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
       scene.remove(group);
       for (const d of drawn) d.geometry.dispose();
       for (const g of new Set(shapes)) g.dispose();
-      for (const m of materials) m.dispose();
+      for (const m of [...materials, ...lines]) m.dispose();
       base.uLanes.value?.dispose();
       light.dispose();
       over = true;
@@ -2649,7 +2964,7 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     // rest of the network out, `bare` this module's own people too.
     api.debugStand = (list, { only = false, bare = false, ahead = [] } = {}) => {
       const t0 = performance.now();
-      people = populate({ phone, walks: only || bare ? [] : walks, standers: [...(only || bare ? [] : standers), ...list], benches: only || bare ? [] : benches, rails: only || bare ? [] : rails, bare, ahead, crossings: only || bare ? [] : crossingsNow() });
+      people = populate({ phone, walks: only || bare ? [] : walks, standers: [...(only || bare ? [] : standers), ...list], benches: only || bare ? [] : benches, rails: only || bare ? [] : rails, bare, ahead, crossings: only || bare ? [] : crossingsNow(), cel });
       const t1 = performance.now();
       lay();
       const t2 = performance.now();

@@ -1,7 +1,8 @@
 import {
-  ALIGN, CHROME, CITY_IN, DAVID, DIVE, DROP, EXTEND, GLANCE, KICK, LINK, LIVE_S4,
-  LUCY, LUNGE, PLANT, PURSUIT, RAIL, REACH, SHARD, SHORT_START, SMILE, SPRINT, TOSS,
+  ALIGN, CHROME, CITY_IN, DAVID, DIVE, DROP, EXTEND, GLANCE, KICK, LINK,
+  LUCY, LUNGE, PLANT, PURSUIT, RAIL, REACH, SHARD, SHORT_START, SMILE, SPRINT, TOSS, WIPE_START,
 } from "./cues.js";
+import { CUT } from "./intro-cut.js";
 
 // Web Audio advances in render quanta. Use the frame timestamp for smooth
 // motion and let the track trim the error. A suspended tab can skip ahead.
@@ -19,6 +20,9 @@ export function createIntroClock(offset, timestamp) {
   };
 }
 
+/** The first of the crew (components/intro/crew.js). */
+export const CREW = CUT.crew.maine;
+
 // The illustrated encore packs the run into the last bar.
 // The last relay resolves on the first kick. Keep the picture and its
 // sound effects in sync by using the same edit in both directions.
@@ -30,7 +34,7 @@ const condensed = [
   [KICK, SPRINT],
   [32.5, EXTEND],
   [33.04, LUNGE],
-  [33.54, CITY_IN],
+  [33.54, CREW],
   [33.54, DAVID],
   [34.1, DROP],
 ];
@@ -69,17 +73,21 @@ export function frameFor(s, { illustrated, short }) {
   if (s < SPRINT) return "chrome";
   if (s < EXTEND) return "sprint";
   if (s < LUNGE) return "extend";
-  if (s < CITY_IN) return "lunge";
+  if (s < CREW) return "lunge";
+  if (s < CITY_IN) return "crew";
   if (s < DAVID) return illustrated ? "avenue" : "world";
   if (s < DROP) return "david";
-  if (condensed || s < LIVE_S4) return "rush";
+  if (condensed) return "rush";
+  // The drop is the live city's own; then the name, and through it.
+  if (s < KICK) return illustrated ? "rush" : "world";
+  if (s < WIPE_START) return "title";
   return illustrated ? "drift" : "world";
 }
 
 export function impactAt(s) {
-  // A short, damped impulse on the bass drum. Camera displacement is in
+  // A short, damped impulse as the street comes back from behind the name. Camera displacement is in
   // CSS pixels, independent of the renderer's quality tier.
-  const t = s - KICK;
+  const t = s - WIPE_START;
   if (t < 0 || t > 0.42) return null;
   const magnitude = 9 * Math.exp(-9 * t);
   return { x: magnitude * Math.sin(68 * t), y: magnitude * Math.cos(87 * t) };

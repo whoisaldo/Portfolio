@@ -89,6 +89,20 @@ const latin = {
   U: "M6 5 44 -13 17 92Q15 116 43 88L67 5 104 -11 73 107Q32 148 1 135L7 128Q-20 121 -10 80Z",
   C: "M90 40 67 54 73 25Q30 48 24 97 22 121 90 67L70 109 94 88Q68 131 7 142L11 136Q-22 127 1 76 39 -4 103 -8Z",
   Y: "M-8 3 26 -5 40 47 78 -9 139 -33 109 -8 51 71 32 130 22 119 5 153 20 71Z",
+  // (The crew's: crew.js.)
+  M: "M-14 140 12 8 40 -8 58 62 94 -6 122 -16 112 118 94 140 90 46 64 104 47 100 34 42 14 130Z",
+  N: "M-12 138 10 6 40 -10 66 80 78 -2 106 -16 88 126 62 143 32 54 14 126Z",
+  E: "M-6 8 96 -16 80 16 33 25 29 54 80 43 67 69 26 78 21 107 90 90 66 124 -14 143Z",
+  O: "M54 -12Q112 -14 98 62 82 130 28 142 -20 140 -7 76 8 6 54 -12ZM51 24Q22 36 21 84 24 115 41 110 69 98 71 52 70 22 51 24Z",
+  R: "M-14 141 8 8 62 -13Q110 -8 86 44L64 64 118 122 80 142 39 78 22 84 13 128ZM34 22 28 56Q63 48 62 24 56 14 34 22Z",
+  B: "M-12 141 6 6 66 -13Q100 -4 76 44L61 55Q99 62 79 104 56 139 -12 141ZM32 20 30 46Q57 40 55 22ZM28 70 22 110Q53 106 55 82 50 66 28 70Z",
+  K: "M-12 141 10 4 38 -10 31 48 86 -14 124 -22 60 56 116 116 74 142 35 76 24 88 14 130Z",
+  W: "M-12 6 22 -11 26 86 57 20 75 16 79 82 110 -9 146 -26 94 130 70 140 57 68 28 135 3 142Z",
+  P: "M-14 144 8 8 64 -13Q115 -6 86 50 62 82 24 86L12 134ZM34 22 28 62Q65 54 65 26 58 14 34 22Z",
+  F: "M-12 144 4 8 104 -18 86 17 34 26 30 57 82 46 66 73 26 82 14 130Z",
+  S: "M104 -14 84 25Q40 14 34 36L73 62Q94 84 65 116 36 143 -22 134L-4 104Q45 116 51 92L14 66Q-9 44 18 14 42 -14 104 -14Z",
+  T: "M-18 12 118 -20 96 15 63 22 42 126 12 146 32 28 -10 37Z",
+  H: "M-14 141 10 4 40 -10 31 50 66 43 74 -7 106 -20 86 124 58 142 64 72 28 80 16 130Z",
   テ: "M6 4 75 -2 70 15 11 19ZM1 31 90 23 80 42 54 45Q48 84 5 95L11 86 -1 90Q30 69 34 48L-4 53Z",
   イ: "M-5 56Q35 37 72 -6L91 4 54 40 56 91 35 98 35 55 0 68Z",
   ヒ: "M5 0 26 0 24 34 78 15 85 32 24 53 24 72 83 68 76 89 17 92 4 83Z",
@@ -173,5 +187,54 @@ export function title(g, david, x, y, size, t, tint) {
   g.fill();
   g.fillStyle = BLACK;
   g.fill(kana);
+  g.restore();
+}
+
+// How far each letter takes the pen.
+const PEN = { A: 92, B: 94, C: 90, D: 104, E: 88, F: 80, H: 104, I: 44, K: 102, L: 78, M: 128, N: 106, O: 100, P: 92, R: 100, S: 92, T: 88, U: 104, V: 104, W: 132, Y: 100 };
+/** A name in the same hand, any of them, `size` across, centred on (x, y);
+ *  `t` how far through its time on the screen it is. */
+export function callsign(g, word, x, y, size, t, tint) {
+  const { path, long } = (artwork[`call ${word}`] ??= (() => {
+    const p = new Path2D();
+    let at = 0;
+    for (const letter of word) {
+      p.addPath(new Path2D(letter === "I" ? "M-10 141 8 8 42 -10 28 124Z" : latin[letter]), new DOMMatrix([1, -0.05, -0.27, 1, at, -0.05 * at]));
+      at += PEN[letter];
+    }
+    return { path: p, long: at };
+  })());
+  const snap = out(ramp(0, 0.2, t));
+  const scale = (size / Math.max(long, 104)) * (1.3 - 0.3 * snap + 0.05 * t);
+  g.save();
+  g.translate(x, y);
+  g.rotate(-0.06 + 0.02 * t);
+  g.scale(scale, scale);
+  g.translate(-long / 2 + 16, -66 + long * 0.025);
+  g.lineJoin = "round";
+  g.translate(9, 13);
+  g.fillStyle = tint;
+  g.fill(path, "evenodd");
+  g.lineWidth = 13;
+  g.strokeStyle = tint;
+  g.stroke(path);
+  g.translate(-9, -13);
+  g.strokeStyle = BLACK;
+  g.lineWidth = 17;
+  g.stroke(path);
+  g.fillStyle = WHITE;
+  g.fill(path, "evenodd");
+  // Two breaks in it, where the nib ran dry.
+  g.save();
+  g.clip(path, "evenodd");
+  g.fillStyle = BLACK;
+  for (const [a, b, c] of [[88, 60, 3.2], [36, 14, 2.2]]) {
+    g.beginPath();
+    g.moveTo(-40, a + 12);
+    g.lineTo(long + 40, b - long * 0.05);
+    g.lineTo(long * 0.6, (a + b) / 2 + c - long * 0.02);
+    g.fill();
+  }
+  g.restore();
   g.restore();
 }

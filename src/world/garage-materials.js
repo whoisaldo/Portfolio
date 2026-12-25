@@ -22,6 +22,7 @@
 // through the kit) and adds none.
 import * as THREE from "three";
 import { COMMON, VERT_WORLD } from "./glsl.js";
+import { SHOP_ROOM } from "./shop-paint.js";
 
 const MAX_RECTS = 8;
 
@@ -107,6 +108,7 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
       vertexShader: VERT_WORLD,
       fragmentShader: /* glsl */ `
         ${COMMON}
+        ${SHOP_ROOM}
         uniform sampler2D uMap;
         uniform sampler2D uRough;
         uniform sampler2D uNormal;
@@ -171,6 +173,7 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
           // A satin floor holds a light as a soft pool, never a mirror.
           float sheen = (1.0 - rough) * 0.55;
           vec3 col = albedo * light + refl * fres * sheen;
+          if (uCel > 0.0) col = mix(col, roomFloor(vWorld) * roomLit(), uCel);
           col = cityFog(col, vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
@@ -189,13 +192,16 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
       uniforms: {
         ...shared,
         uMap: { value: maps.baseColor ?? null },
+        uField: { value: /poster/.test(name) ? 0 : 1 },
         uBase: { value: new THREE.Color(params.baseTint ?? "#ffffff") },
         uUvScale: { value: new THREE.Vector2(...(params.uvScale ?? [1, 1])) },
       },
       vertexShader: VERT_WORLD,
       fragmentShader: /* glsl */ `
         ${COMMON}
+        ${SHOP_ROOM}
         uniform sampler2D uMap;
+        uniform float uField;
         uniform vec3 uBase;
         uniform vec2 uUvScale;
         varying vec3 vWorld;
@@ -205,7 +211,15 @@ export function createGarageMaterials(shared, { kit, maxAnisotropy = 8 } = {}) {
           vec3 albedo = texture2D(uMap, vUv * uUvScale).rgb * uBase;
           vec3 n = normalize(vNormalW);
           vec3 light = vec3(0.03) + spillAt(vWorld) * 1.4 + lampsAt(vWorld, n) + garageRoom(vWorld) * 1.8;
-          vec3 col = cityFog(albedo * light, vWorld, 0.0);
+          vec3 col = celLit(albedo, light);
+          // Drawn, the wall is its paint and its lamps' light as shapes
+          // (shop-paint.js). (The print hung on it keeps its own light.)
+          if (uCel * uField > 0.0) {
+            vec3 mean = textureLod(uMap, vUv * uUvScale, 6.0).rgb * uBase;
+            float grain = clamp(dot(albedo, vec3(0.333)) / max(dot(mean, vec3(0.333)), 1e-3), 0.6, 1.3);
+            col = mix(col, roomWall(vWorld, n, grain) * roomLit(), uCel);
+          }
+          col = cityFog(col, vWorld, 0.0);
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
         }

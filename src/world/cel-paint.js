@@ -1,0 +1,57 @@
+// src/world/cel-paint.js: a painter's pot for the city drawn as cel
+// animation (uCel 1, glsl.js): the colour a flat shape should land on the
+// screen as, and the linear colour a shader has to write for the tone map
+// and the grade (post.js) to bring it out as that.
+//
+// No three.js in here: hex in, plain numbers out.
+
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const smooth = (a, b, v) => {
+  const u = clamp((v - a) / (b - a));
+  return u * u * (3 - 2 * u);
+};
+const mix = (a, b, k) => a + (b - a) * k;
+const encode = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+
+/** What post.js makes of a linear colour, at rest: Khronos PBR Neutral, then
+ *  its grade. In sRGB, 0 to 1. */
+export function landed(rgb) {
+  const low = Math.min(...rgb);
+  const under = low < 0.08 ? low - 6.25 * low * low : 0.04;
+  let c = rgb.map((v) => v - under);
+  const peak = Math.max(...c);
+  if (peak >= 0.76) {
+    const top = 1 - 0.24 ** 2 / (peak + 0.24 - 0.76);
+    const pale = 1 - 1 / (0.15 * (peak - top) + 1);
+    c = c.map((v) => mix((v * top) / peak, top, pale));
+  }
+  c = c.map((v) => Math.max(v * 0.98, 0) ** (1 / 2.2));
+  const l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+  const mid = 1 - (l * 2 - 1) ** 2;
+  const dark = 1 - smooth(0, 0.42, l);
+  const high = smooth(0.55, 1, l);
+  return c.map((v, i) => {
+    v = mix(l, v, 1 + 0.3 * mid) + [-0.008, 0.006, 0.016][i] * dark + [0.024, 0.006, 0.004][i] * high;
+    v = mix(v, v * v * (3 - 2 * v), 0.35);
+    const lift = [0.008, 0.012, 0.021][i];
+    return clamp(encode(Math.max(lift + Math.max(v, 0) * (1 - lift), 0) ** 2.2));
+  });
+}
+
+const parse = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+/** The linear colour to write for `want` (sRGB, 0 to 1, or a hex) to land. */
+export function pot(want) {
+  if (typeof want === "string") want = parse(want);
+  const g = [...want];
+  for (let k = 0; k < 80; k++) {
+    const got = landed(g.map((v) => v ** 2.2));
+    for (let i = 0; i < 3; i++) g[i] = clamp(g[i] + 0.6 * (want[i] - got[i]));
+  }
+  return g.map((v) => v ** 2.2);
+}
+
+/** A colour's flat shadow: 45 % of its brightness, 15 % of the way to the
+ *  night's blue. In sRGB. */
+const NIGHT = parse("#141a40");
+export const shadowOf = (hex) => parse(hex).map((v, i) => mix(v * 0.45, NIGHT[i], 0.15));

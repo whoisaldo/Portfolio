@@ -136,6 +136,7 @@ export function createScanner({ parts, recording, layers, holocall = null }) {
     // The car's own heat and sound, always.
     const speed = Math.abs(spec.car.v);
     for (const h of CAR_HEAT) {
+      if (h.seat && (free ? spec.afoot : h.seat === 2)) continue;
       const p = inCar(h.car, new THREE.Vector3());
       heat.push({ x: p.x, y: p.y, z: p.z, r: h.r, k: h.brakes ? h.k + Math.min(0.5, speed * 0.02) : h.k });
     }
@@ -225,6 +226,7 @@ export function createScanner({ parts, recording, layers, holocall = null }) {
     }));
     layers.setClues(boxes);
     heat.sort((a, b) => b.k - a.k);
+    layers.setCar(car.p, spec.carHeading);
     layers.setHeat(heat.slice(0, 16));
     layers.setSound(sound.slice(0, 16));
     labels.sort((a, b) => b.dist - a.dist);
