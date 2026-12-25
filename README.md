@@ -91,9 +91,12 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
   the products' screens, and the S6 drives in and out. What the cars do in each
   chapter is `story.js`, how that follows the scroll is `useStory.js`, drawing
   it is `src/three/teardown/`, and the layout is `teardown.css`, whose look the
-  other pages share (`pages.css`, `parts.jsx`). Without WebGL, or with reduced
-  motion, the chapters are pictures (`npm run teardown:posters`). Its words and
-  work history are `src/data/home.js`. `posts.js` reads every Markdown file in
+  other pages share (`pages.css`, `parts.jsx`). The work history is a road at
+  night the S6 drives (`road.js`, and its headlights in `beams.js`). Without
+  WebGL, or with reduced motion, the chapters are pictures
+  (`npm run teardown:posters`), and a machine that cannot keep up is drawn
+  less sharp (`governor.js`). Its words and work history are
+  `src/data/home.js`. `posts.js` reads every Markdown file in
   `src/blog/`; the filename is the address
 - `src/App.jsx` the router, and the split between the two shells: the
   cinematic (entry gate, intro, navbar, reticle cursor, console, footer) with

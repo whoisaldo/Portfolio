@@ -110,10 +110,10 @@ async function take(port, { name: size, width, height, scale }) {
       .toBuffer();
     // The road's grain is all in how much of the page shows through it, which
     // is what a webp keeps worst: smaller, it goes, and the light stays.
-    const png = whole ? await sharp(cut).resize({ width: Math.round(width * scale * 0.6) }).blur(1.4).png().toBuffer() : cut;
+    const png = whole ? await sharp(cut).resize({ width: Math.min(960, Math.round(width * scale * 0.6)) }).blur(2).png().toBuffer() : cut;
     let webp;
     for (const quality of [80, 70, 60, 50, 40]) {
-      webp = await sharp(png).webp({ quality, alphaQuality: whole ? 60 : 80, effort: 6 }).toBuffer();
+      webp = await sharp(png).webp({ quality, alphaQuality: whole ? 95 : 80, effort: 6 }).toBuffer();
       if (webp.length <= LIMIT) break;
     }
     if (webp.length > LIMIT) throw new Error(`${chapter}-${size}: ${webp.length} bytes even at the lowest quality.`);
