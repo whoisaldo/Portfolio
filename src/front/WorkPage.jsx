@@ -18,6 +18,7 @@
 // every entry its address.
 import React, { useId, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { ArrowUpRight, BookOpen, Globe } from "lucide-react";
 import { profile } from "../data/profile";
 import { findWork, nameOf, neighbours, RENAMED_SLUGS } from "../data/work";
 import { workPhotos } from "../data/life";
@@ -27,6 +28,7 @@ import Picture from "../components/Picture";
 import ProjectImage from "../components/projects/ProjectImage";
 import { useTitle } from "./lib";
 import { GiantName, Page, StudioLine } from "./parts";
+import { BrandIcon } from "./icons";
 import { StarCount, StudioStars } from "./Stars";
 import { sizeOf } from "./letters";
 import Lightbox from "./Lightbox";
@@ -321,8 +323,8 @@ function ProjectWords({ entry }) {
       {entry.studio && <StudioStars studio={entry.studio} />}
       {(entry.live || entry.github || entry.moreSource) && (
         <div className="td-actions mt-7">
-          {entry.live && <a href={entry.live} target="_blank" rel="noreferrer" className="td-button">Visit {host(entry.live)}</a>}
-          {entry.github && <a href={entry.github} target="_blank" rel="noreferrer" className="td-link">Source on GitHub</a>}
+          {entry.live && <a href={entry.live} target="_blank" rel="noreferrer" className="td-button"><Globe aria-hidden="true" /> Visit {host(entry.live)}</a>}
+          {entry.github && <a href={entry.github} target="_blank" rel="noreferrer" className="td-link"><BrandIcon name="github" /> Source on GitHub</a>}
           {entry.moreSource?.map((s) => (
             <a key={s.href} href={s.href} target="_blank" rel="noreferrer" className="td-link">{s.label}</a>
           ))}
@@ -341,9 +343,9 @@ function RoleWords({ entry }) {
       {entry.subtitle && <p className="td-small mt-2">{entry.subtitle}</p>}
       {(entry.github || entry.links) && (
         <div className="td-actions mt-5">
-          {entry.github && <a href={entry.github} target="_blank" rel="noreferrer" className="td-link">{host(entry.github)}</a>}
+          {entry.github && <a href={entry.github} target="_blank" rel="noreferrer" className="td-link"><BrandIcon name="github" /> {host(entry.github)}</a>}
           {/* Public pages about the role's work, such as AWS's own launch post. */}
-          {entry.links?.map((l, i) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={i === 0 ? "td-button" : "td-link"}>{l.label}</a>)}
+          {entry.links?.map((l, i) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={i === 0 ? "td-button" : "td-link"}>{i === 0 ? <ArrowUpRight aria-hidden="true" /> : <BookOpen aria-hidden="true" />} {l.label}</a>)}
         </div>
       )}
     </div>

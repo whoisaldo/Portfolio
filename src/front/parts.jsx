@@ -3,7 +3,7 @@
 // after the homepage use.
 import React, { Fragment } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, FileText } from "lucide-react";
 import { profile, links } from "../data/profile";
 import { playgroundCard } from "../data/home";
 import { PLAYGROUND } from "../data/site";
@@ -11,6 +11,7 @@ import carsWide from "../assets/front/teardown/end-wide.webp";
 import carsTall from "../assets/front/teardown/end-tall.webp";
 import { formatDate } from "./posts";
 import { handle } from "./lib";
+import Cover from "./covers";
 import { BrandIcon } from "./icons";
 import { piecesOf, sizeOf } from "./letters";
 import { AY, TILE } from "./mark";
@@ -72,10 +73,10 @@ export function Contact() {
       <h2 id="contact" className="td-sub">Get in touch</h2>
       <a href={links.email} className="td-email"><span className="sr-only">Email </span>{links.email.replace("mailto:", "")}</a>
       <div className="td-actions mt-5">
-        <a href={links.x} target="_blank" rel="noreferrer" className="td-link">X</a>
-        <a href={links.github} target="_blank" rel="noreferrer" className="td-link">GitHub</a>
-        <a href={links.linkedin} target="_blank" rel="noreferrer" className="td-link">LinkedIn</a>
-        <a href={resume} target="_blank" rel="noreferrer" className="td-link">Résumé</a>
+        <a href={links.x} target="_blank" rel="noreferrer" className="td-link"><BrandIcon name="x" /> X</a>
+        <a href={links.github} target="_blank" rel="noreferrer" className="td-link"><BrandIcon name="github" /> GitHub</a>
+        <a href={links.linkedin} target="_blank" rel="noreferrer" className="td-link"><BrandIcon name="linkedin" /> LinkedIn</a>
+        <a href={resume} target="_blank" rel="noreferrer" className="td-link"><FileText aria-hidden="true" /> Résumé</a>
       </div>
     </div>
   );
@@ -141,19 +142,27 @@ export function FollowOnX() {
   );
 }
 
-/** The posts, one to a row, the whole row the link. The private blog lists
- *  its drafts with it too, under its own address. */
-export function PostList({ posts, base = "/blog" }) {
+// The grounds the posts are on in turn, so no two that touch are alike.
+const GROUNDS = ["ink", "volt", "white"];
+
+/** The posts, each a field of its own colour with its picture, the whole of
+ *  it the link. The newest has the full width when it opens on a picture. */
+export function PostList({ posts, lead = true }) {
+  const wide = lead && Boolean(posts[0]?.cover);
   return (
-    <ul>
-      {posts.map((post) => (
-        <li key={post.slug} data-rise="">
-          <Link to={`${base}/${post.slug}`}>
-            <h3>{post.title}</h3>
-            <p className="td-when">
-              <time dateTime={post.date}>{formatDate(post.date)}</time>, {post.minutes} min read
-            </p>
-            <p className="td-body">{post.summary}</p>
+    <ul className="td-posts">
+      {posts.map((post, i) => (
+        <li key={post.slug} data-rise="" data-lead={(wide && i === 0) || undefined}>
+          <Link to={`/blog/${post.slug}`} data-ground={GROUNDS[i % GROUNDS.length]}>
+            <Cover post={post} />
+            <div className="td-post-words">
+              <h3>{post.title}</h3>
+              <p className="td-body">{post.summary}</p>
+              <p className="td-when">
+                <span><time dateTime={post.date}>{formatDate(post.date)}</time>, {post.minutes} min read</span>
+                <ArrowRight aria-hidden="true" />
+              </p>
+            </div>
           </Link>
         </li>
       ))}

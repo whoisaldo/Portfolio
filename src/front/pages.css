@@ -26,7 +26,7 @@
    move, and the rest comes up as it is reached, as on the homepage. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    :is(.pg-part > h2, .pg-text > *, .pg-screens li, .pg-facts:not(.is-large) > div, .pg-next .pg-name, .pg-lead, .pg .td-writing li) {
+    :is(.pg-part > h2, .pg-text > *, .pg-screens li, .pg-facts:not(.is-large) > div, .pg-next .pg-name, .pg .td-writing li) {
       animation: pg-rise linear both; animation-timeline: view(); animation-range: cover 0% cover 14%;
     }
     .pg-end picture { animation: pg-arrive linear both; animation-timeline: view(); animation-range: cover 0% cover 45%; }
@@ -51,9 +51,6 @@
 
 .pg-posts { padding-top: calc(var(--gap) * .6); }
 .pg-posts ul { margin-top: 1.5rem; }
-.td-writing a.pg-lead { display: grid; grid-template-columns: 8fr 4fr; gap: .5rem clamp(2rem, 6vw, 6rem); padding-block: var(--edge) 2rem; }
-.pg-lead img { grid-column: 1 / -1; width: 100%; height: auto; aspect-ratio: 21 / 9; object-fit: cover; margin-bottom: 1.5rem; }
-.td-writing .pg-lead h3 { grid-row: span 2; font-size: clamp(1.875rem, 4.2vw, 4.25rem); line-height: 1; letter-spacing: -.03em; text-wrap: balance; }
 
 /* ---- a post --------------------------------------------------------------- */
 
@@ -175,8 +172,10 @@
 .pg-end .td-play { text-align: right; }
 
 .pg-drafts { padding-block: 0; }
-.pg-drafts ul { margin-top: 0; }
-.td-writing[data-ground="ink"] a:hover { color: var(--ink); --soft: #35320a; }
+.pg-drafts ul { display: grid; gap: .75rem; }
+.pg-drafts a { display: grid; grid-template-columns: 8fr 4fr; gap: .5rem clamp(2rem, 6vw, 6rem); padding: 1.5rem var(--edge); margin-inline: calc(-1 * var(--edge)); transition: background-color .15s; }
+.pg-drafts a:hover { background: var(--volt); color: var(--ink); --soft: #35320a; }
+.pg-drafts h3 { grid-row: span 2; font-family: "Chakra Petch", ui-sans-serif, system-ui, sans-serif; font-weight: 700; font-size: clamp(1.625rem, 2.6vw, 2.75rem); line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; }
 
 @media (max-width: 1023px) {
   .pg-writing-car { margin-left: 17cqi; }
@@ -192,9 +191,8 @@
   .pg-writing .pg-fit { display: block; padding-bottom: 2.5rem; }
   .pg-writing-car { width: 112cqi; margin: -7cqi -6cqi 0; }
   .pg-writing-words { width: auto; padding: 1.5rem 0 0; }
-  .td-writing a.pg-lead { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
-  .pg-lead img { aspect-ratio: 16 / 9; margin-bottom: .75rem; }
-  .td-writing .pg-lead h3 { grid-row: auto; }
+  .pg-drafts a { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+  .pg-drafts h3 { grid-row: auto; }
 
   .pg-read .post-body { font-size: 1.125rem; }
   .pg-split, .pg-hero-grid { grid-template-columns: minmax(0, 1fr); }

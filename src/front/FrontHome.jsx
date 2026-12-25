@@ -14,7 +14,7 @@
 // of its panels lands on.
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Globe, Mail } from "lucide-react";
 import ProjectImage from "../components/projects/ProjectImage";
 import { featuredProjects, frontProjects } from "../data/projects";
 import { profile, links } from "../data/profile";
@@ -96,9 +96,9 @@ function Hero({ onFlash }) {
               <BrandIcon name="x" className="size-4" /> Follow {handle}
             </a>
             {social.map(({ name, label, href }) => (
-              <a key={name} href={href} target="_blank" rel="noreferrer" className="td-link">{label}</a>
+              <a key={name} href={href} target="_blank" rel="noreferrer" className="td-link"><BrandIcon name={name} /> {label}</a>
             ))}
-            <a href={links.email} className="td-link">Email</a>
+            <a href={links.email} className="td-link"><Mail aria-hidden="true" /> Email</a>
           </div>
         </div>
       </div>
@@ -184,26 +184,34 @@ function Intro() {
   );
 }
 
+/** A company's logo on a square of its own, dark or light. */
+function Logo({ src, plate = "ink" }) {
+  return <img src={src} alt="" className="td-plate" data-plate={plate} decoding="async" />;
+}
+
 // One stop on the road: what the job was, in front of the car's lights. Its
 // name is painted on the road behind it (`data-sign`), and here for a page
 // without the car and for a reader who is read to.
-function Stop({ id, stop: { org, slug, when, role, note, links: out = [], more, figure } }) {
+function Stop({ id, stop: { org, logo, plate, slug, when, role, note, links: out = [], more, figure } }) {
   return (
     <li id={id} data-stop="" className="td-stop">
       <h3 style={sizeOf(org)}><span>{org}</span></h3>
       <div className="td-stop-role">
-        <p className="td-role">{role}</p>
-        <p className="td-body">{when}</p>
+        <Logo src={logo} plate={plate} />
+        <div>
+          <p className="td-role">{role}</p>
+          <p className="td-body">{when}</p>
+        </div>
       </div>
       <div className="td-stop-what">
         <p className="td-body">{note}</p>
         {(out.length > 0 || slug || more) && (
           <p className="td-stop-links">
-            {out.map(({ label, href }) => (
-              <a key={href} href={href} target="_blank" rel="noreferrer" className="td-link">{label}</a>
+            {out.map(({ label, href }, i) => (
+              <a key={href} href={href} target="_blank" rel="noreferrer" className="td-link">{i === 0 ? <ArrowUpRight aria-hidden="true" /> : <BookOpen aria-hidden="true" />} {label}</a>
             ))}
-            {more && <Link to={`/work/${more.slug}`} className="td-link">{more.label}</Link>}
-            {slug && <Link to={`/work/${slug}`} className="td-link">The full story<span className="sr-only">: {role}</span></Link>}
+            {more && <Link to={`/work/${more.slug}`} className="td-link"><ArrowRight aria-hidden="true" /> {more.label}</Link>}
+            {slug && <Link to={`/work/${slug}`} className="td-link"><ArrowRight aria-hidden="true" /> The full story<span className="sr-only">: {role}</span></Link>}
           </p>
         )}
       </div>
@@ -227,13 +235,14 @@ function Work() {
         <div className="td-work-top">
           <div>
             <h2 id="experience" className="td-title">Experience</h2>
-            <p className="td-statement">Twice at Amazon, twice at Philips, and I’m at Philips now.</p>
+            <p className="td-statement">Twice at AWS, twice at Philips, and I’m at Philips now.</p>
           </div>
           <ol className="td-route" aria-label="Every stop">
-            {timeline.map(({ sign, when, year }, i) => (
+            {timeline.map(({ sign, logo, plate, when, year }, i) => (
               <li key={sign + when}>
                 <a href={`#stop-${i + 1}`} data-to="">
-                  <span>{sign}</span> <span><span className="td-when-long">{when}</span><span className="td-when-short" aria-hidden="true">{year}</span></span>
+                  <Logo src={logo} plate={plate} />
+                  <strong>{sign}</strong> <span><span className="td-when-long">{when}</span><span className="td-when-short" aria-hidden="true">{year}</span></span>
                 </a>
               </li>
             ))}
@@ -271,10 +280,10 @@ function Product({ project, first }) {
             {project.stars != null && <StarCount stars={project.stars} name={project.title} href={project.github} />}
             <div className="td-actions mt-8">
               <Link to={`/work/${project.slug}`} className="td-button">
-                View project<span className="sr-only">: {project.title}</span>
+                <span>View project<span className="sr-only">: {project.title}</span></span> <ArrowRight aria-hidden="true" />
               </Link>
-              {project.live && <a href={project.live} target="_blank" rel="noreferrer" className="td-link">Website</a>}
-              {project.github && <a href={project.github} target="_blank" rel="noreferrer" className="td-link">GitHub</a>}
+              {project.live && <a href={project.live} target="_blank" rel="noreferrer" className="td-link"><Globe aria-hidden="true" /> Website</a>}
+              {project.github && <a href={project.github} target="_blank" rel="noreferrer" className="td-link"><BrandIcon name="github" /> GitHub</a>}
             </div>
           </div>
           <div data-screen="" data-slot="" className="td-screen">

@@ -10,6 +10,13 @@
 // Its own file rather than read out of experience.js, because that file is
 // mostly case-study prose and the homepage would download all of it to show
 // a few lines.
+import awsLogo from "../assets/PreviousExperience/awslogosvg.norm.png";
+import philipsLogo from "../assets/PreviousExperience/PhilipsLogo.norm.png";
+import topChoiceLogo from "../assets/PreviousExperience/Topchoicerealtylogo.norm.png";
+import neuLogo from "../assets/PreviousExperience/NEULOGO.norm.png";
+// The wordmark's square mark on its own: the full lockup is three times wider
+// than it is tall, and at this size it was an unreadable line.
+import pinnatecMark from "../assets/front/logos/pinnatec-mark.png";
 
 // Ali's own words, from his GitHub profile README, without the emoji.
 export const intro = {
@@ -25,26 +32,29 @@ export const intro = {
 // In two halves, which a narrow screen wraps between and never inside.
 export const headline = ["Software Engineer,", "applied AI and systems"];
 
-// The work history, newest first, one entry a stint: Amazon and Philips are
+// The work history, newest first, one entry a stint: AWS and Philips are
 // here twice because he went back to both. `sign` is the name as the homepage
 // paints it on the road and `year` the date where there is no room for `when`.
+// `logo` stands on a dark plate, or a light one (`plate`) where it is dark.
 // `slug` is the role's page (src/data/work.js), `figure` the one number to
 // remember it by, each of them on that page too, `links` what is out in the
 // world to see, and `more` another role's page worth going to from this one.
 export const timeline = [
   {
-    org: "Amazon",
-    sign: "Amazon",
+    org: "Amazon Web Services",
+    sign: "AWS",
+    logo: awsLogo,
     when: "Starts Jul 2027",
     year: "2027",
     role: "Software Development Engineer, ADC",
     note: "I interned here in summer 2026. Next July I’m back, full time.",
     more: { label: "The internship", slug: "aws-cloudformation" },
-    figure: { value: "2×", label: "at Amazon: intern, then engineer" },
+    figure: { value: "2×", label: "at AWS: intern, then engineer" },
   },
   {
     org: "Pinnatec Auto",
     sign: "Pinnatec",
+    logo: pinnatecMark,
     slug: "pinnatec-auto",
     when: "Sep 2026 to now",
     year: "Now",
@@ -55,6 +65,8 @@ export const timeline = [
   {
     org: "Philips",
     sign: "Philips",
+    logo: philipsLogo,
+    plate: "bone",
     slug: "philips-zero-touch",
     when: "Aug 2026 to now",
     year: "Now",
@@ -63,8 +75,9 @@ export const timeline = [
     figure: { value: "2×", label: "at Philips: co-op, then part-time" },
   },
   {
-    org: "Amazon",
-    sign: "Amazon",
+    org: "Amazon Web Services",
+    sign: "AWS",
+    logo: awsLogo,
     slug: "aws-cloudformation",
     when: "Jun to Sep 2026",
     year: "2026",
@@ -79,6 +92,8 @@ export const timeline = [
   {
     org: "Philips",
     sign: "Philips",
+    logo: philipsLogo,
+    plate: "bone",
     slug: "philips-zero-touch",
     when: "Jan to Jun 2026",
     year: "2026",
@@ -89,6 +104,7 @@ export const timeline = [
   {
     org: "Top Choice Realty",
     sign: "Top Choice",
+    logo: topChoiceLogo,
     slug: "top-choice-realty",
     when: "Apr to Aug 2024",
     year: "2024",
@@ -99,6 +115,8 @@ export const timeline = [
   {
     org: "Northeastern University",
     sign: "Northeastern",
+    logo: neuLogo,
+    plate: "bone",
     slug: "northeastern",
     when: "2023 to May 2027",
     year: "2023",

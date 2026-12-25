@@ -33,7 +33,8 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams } from "react-
 import { ArrowLeft, LockKeyhole, PencilLine } from "lucide-react";
 import { profile } from "../../data/profile";
 import { COLUMN, useTitle } from "../lib";
-import { FrontHeader, PageEnd, PostList } from "../parts";
+import { FrontHeader, PageEnd } from "../parts";
+import { formatDate } from "../posts";
 import { DraftPage } from "../BlogPost";
 import { API, ApiError, mediaUrl, request } from "./api";
 import DraftComments from "./DraftComments";
@@ -350,8 +351,18 @@ function Index({ session }) {
         )}
         {state.status === "ready" && state.drafts.length === 0 && <p className="text-sm text-dim">No drafts right now.</p>}
         {state.status === "ready" && state.drafts.length > 0 && (
-          <div className="td td-chapter td-writing pg-drafts" data-ground="ink">
-            <PostList posts={state.drafts} base="/privateblog" />
+          <div className="td td-chapter pg-drafts" data-ground="ink">
+            <ul>
+              {state.drafts.map((draft) => (
+                <li key={draft.slug}>
+                  <Link to={`/privateblog/${draft.slug}`}>
+                    <h3>{draft.title}</h3>
+                    <p className="td-when"><time dateTime={draft.date}>{formatDate(draft.date)}</time>, {draft.minutes} min read</p>
+                    <p className="td-body">{draft.summary}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>

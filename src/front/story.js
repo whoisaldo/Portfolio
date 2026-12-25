@@ -14,8 +14,8 @@
 // history (road.js), has Virtual Link to itself, and pulls in beside the S4 at
 // the end.
 //
-// Plain functions of numbers: no DOM and no three.js, so test/story.test.mjs
-// can walk the page end to end.
+// Plain functions of numbers: no DOM and no three.js, so
+// test/homepage-story.test.mjs can walk the page end to end.
 
 // The S4 whole, in front of you, and the S6 not there. Angles in degrees; `az` round from the
 // nose toward the driver's side. `d` is how far off the camera is, in

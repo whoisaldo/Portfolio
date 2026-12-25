@@ -88,7 +88,7 @@ function PostPage({ post, share }) {
         <nav aria-label="More writing" data-ground="bone" className="td-chapter td-writing">
           <div className="td-wrap">
             <h2 className="td-title">More writing</h2>
-            <PostList posts={more} />
+            <PostList posts={more} lead={false} />
           </div>
         </nav>
       )}

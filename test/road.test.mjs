@@ -62,12 +62,12 @@ test("it drives off as the next chapter comes up, its lights with it, before the
   assert.ok(!empty(at(0.99)));
 });
 
-test("Amazon and Philips are there twice, and every stop has what the section shows", () => {
+test("AWS and Philips are there twice, and every stop has what the section shows", () => {
   const count = (org) => home.timeline.filter((s) => s.org === org).length;
-  assert.deepEqual([count("Amazon"), count("Philips")], [2, 2]);
+  assert.deepEqual([count("Amazon Web Services"), count("Philips")], [2, 2]);
   assert.ok(home.timeline.some((s) => s.org === "Philips" && /to now$/.test(s.when)));
   for (const s of home.timeline) {
-    assert.ok(s.sign && s.when && s.year && s.role && s.note && s.figure.value && s.figure.label, s.org);
+    assert.ok(s.logo && s.sign && s.when && s.year && s.role && s.note && s.figure.value && s.figure.label, s.org);
     if (s.slug) assert.ok(work.hasWorkPage(s.slug), s.slug);
   }
   const launch = home.timeline.flatMap((s) => s.links ?? []).find((l) => /cloudformation-registry-org-sharing/.test(l.href));
