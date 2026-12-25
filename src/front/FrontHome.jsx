@@ -14,7 +14,7 @@
 // of its panels lands on.
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Star } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import ProjectImage from "../components/projects/ProjectImage";
 import { featuredProjects, frontProjects } from "../data/projects";
 import { profile, links } from "../data/profile";
@@ -29,7 +29,7 @@ import boston from "../assets/front/photos/large/boston.webp";
 import { posts } from "./posts";
 import { handle, useTitle } from "./lib";
 import { BrandIcon } from "./icons";
-import { formatCount, readCalendar } from "./github-year";
+import { readCalendar } from "./github-year";
 import { Movable, PickupBoard } from "./Pickup";
 import { Sticker } from "./Stickers";
 import AskBox from "./AskBox";
@@ -37,8 +37,9 @@ import Cities from "./Cities";
 import Clip from "./Clip";
 import GithubYear from "./GithubYear";
 import Lightbox from "./Lightbox";
-import OpenSource from "./OpenSource";
+import OpenSource, { MyProjects } from "./OpenSource";
 import { Contact, FrontHeader, PlaygroundLink, PostList } from "./parts";
+import { StarCount, StudioStars } from "./Stars";
 import StickerSection from "./StickerSection";
 import { hello } from "./hello";
 import { sizeOf } from "./letters";
@@ -252,7 +253,7 @@ function Work() {
 // The three products, by the panel each arrives on: the windscreen, the hood
 // and the back window.
 const pool = [...frontProjects, ...featuredProjects];
-const PANELS = ["eternal-monitor", "clawtrate", "eternal-rich-presence"];
+const PANELS = ["eternal-monitor", "clawtrate", "sideband"];
 const products = PANELS.map((slug) => ({ ...pool.find((p) => p.slug === slug), line: built.find((b) => b.slug === slug).line }));
 const others = pool.filter((p) => !PANELS.includes(p.slug));
 
@@ -265,21 +266,14 @@ function Product({ project, first }) {
             <ProjectImage image={project.logo} alt="" sizes="64px" loading="lazy" className="td-logo" />
             <h3 className="td-title">{project.title}</h3>
             <p className="td-statement mt-5">{project.line}</p>
+            {project.studio && <StudioStars studio={project.studio} />}
+            {project.stars != null && <StarCount stars={project.stars} name={project.title} href={project.github} />}
             <div className="td-actions mt-8">
               <Link to={`/work/${project.slug}`} className="td-button">
                 View project<span className="sr-only">: {project.title}</span>
               </Link>
               {project.live && <a href={project.live} target="_blank" rel="noreferrer" className="td-link">Website</a>}
-              {project.github && (
-                <a href={project.github} target="_blank" rel="noreferrer" className="td-link">
-                  GitHub
-                  {project.stars != null && (
-                    <span className="td-stars">
-                      <Star className="size-4 fill-current" aria-hidden="true" /> {formatCount(project.stars)}
-                    </span>
-                  )}
-                </a>
-              )}
+              {project.github && <a href={project.github} target="_blank" rel="noreferrer" className="td-link">GitHub</a>}
             </div>
           </div>
           <div data-screen="" data-slot="" data-product={project.slug} className="td-screen">
@@ -490,10 +484,11 @@ function Open() {
     <section data-chapter="open" data-ground="ink" aria-labelledby="open-source" className="td-chapter td-open">
       <div className="td-front td-wrap">
         <h2 id="open-source" className="td-title">Open source</h2>
+        <MyProjects />
         <div className="td-open-grid">
           <div data-rise=""><OpenSource groups={github.contributions} /></div>
           <div data-rise="">
-            {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} starTotal={github.starTotal} profile={links.github} linkClass="td-link" />}
+            {readCalendar(github.calendar) && <GithubYear calendar={github.calendar} starTotal={github.starTotal} profile={links.github} />}
             <section aria-labelledby="ask" className="td-ask" data-nosnippet="">
               <h2 id="ask" className="td-sub">Ask AI</h2>
               <AskBox api={SITE_API || "/_portfolio"} />

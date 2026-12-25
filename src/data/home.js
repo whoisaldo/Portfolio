@@ -107,11 +107,11 @@ export const timeline = [
   },
 ];
 
-// The featured products, in the order their pages link to one another.
+// The homepage's three products, a line each.
 export const built = [
   { slug: "clawtrate", line: "A desktop app for your OpenClaw bots, in beta on the Mac." },
   { slug: "eternal-monitor", line: "Turns an iPad into a second display for Windows." },
-  { slug: "eternal-rich-presence", line: "Shows your Apple Music or Spotify song on Discord." },
+  { slug: "sideband", line: "The software studio I co-founded in Boston. Five of us ship our own products under its name." },
 ];
 
 // The question box and prompts under the intro.

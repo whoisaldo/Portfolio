@@ -27,6 +27,7 @@ import Picture from "../components/Picture";
 import ProjectImage from "../components/projects/ProjectImage";
 import { useTitle } from "./lib";
 import { GiantName, Page, StudioLine } from "./parts";
+import { StarCount, StudioStars } from "./Stars";
 import { sizeOf } from "./letters";
 import Lightbox from "./Lightbox";
 import Clip from "./Clip";
@@ -278,7 +279,7 @@ function Shot({ shot, alt, name, onOpen, sizes, frame, crop = false }) {
 const STAT_LABELS = {
   role: "Role",
   since: "Since",
-  founders: "Founders",
+  people: "People",
   web: "Web",
   ios: "iOS",
   api: "API",
@@ -315,6 +316,10 @@ function ProjectWords({ entry }) {
       {entry.logo && <Picture sources={entry.logo} alt="" loading="eager" sizes="64px" className="td-logo" />}
       <p className="td-statement">{entry.pitch ?? entry.description}</p>
       {entry.sideband && <StudioLine className="mt-3" />}
+      {/* Large on the homepage's products, as in their chapters; a page
+          without a chapter has its stars among its facts. */}
+      {CHAPTERS[entry.slug] && entry.stars != null && <StarCount stars={entry.stars} name={entry.title} href={entry.github} />}
+      {entry.studio && <StudioStars studio={entry.studio} />}
       {(entry.live || entry.github || entry.moreSource) && (
         <div className="td-actions mt-7">
           {entry.live && <a href={entry.live} target="_blank" rel="noreferrer" className="td-button">Visit {host(entry.live)}</a>}

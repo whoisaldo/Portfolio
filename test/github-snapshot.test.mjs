@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import {
-  CALENDAR_QUERY, CLAWTRATE_REPO, LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, calendarRange, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar, keptNotes, keptStarTotal, nextLink, reposAll, starTotalFrom,
+  CALENDAR_QUERY, CLAWTRATE_REPO, LEVELS, MONITOR_REPO, PRODUCT_REPOS, SnapshotError, allProducts, calendarFrom, calendarRange, avatarOwners, downloadAvatar, imageType, isPublic, isWholeImage, keptCalendar, keptNotes, keptStarTotal, keptStudioStars, nextLink, reposAll, starTotalFrom, studioStarsFrom,
   main, monitorStats, productStats, refuseEmptied, saveAvatars, searchAll, summarize, validate, writeSnapshot,
 } from "../scripts/github-snapshot.mjs";
 import { readCalendar } from "../src/front/github-year.js";
@@ -443,10 +443,12 @@ function calendarAnswer({ from = "2025-11-30", weeks = 53, last = 7, n = (i) => 
   return { data: { viewer: { login: viewer }, user: { contributionsCollection: { restrictedContributionsCount: restricted, contributionCalendar: { totalContributions: total, weeks: out } } } } };
 }
 
-// One repository in an owner's list, as the API lists it. Names are made up.
+// One repository in an owner's list, as the API lists it. Names are made up:
+// the studio's that count are lanterns, which the file may name, and every
+// other one is a quiet harbour, which nothing may.
 const listed = (id, stars, owner = "whoisaldo", extra = {}) => ({
   id,
-  full_name: `${owner}/quiet-harbour-${id}`,
+  full_name: `${owner}/${owner === "sidebandstudio" && !extra.fork && !extra.archived && !extra.private ? "Lantern" : "quiet-harbour"}-${id}`,
   owner: { login: owner },
   fork: false,
   archived: false,
@@ -845,9 +847,9 @@ test("the star total counts his public repositories and the studio's, not forks,
   const { text, said } = await runMain(gh, previous);
   const snap = JSON.parse(text);
   assert.deepEqual(snap.starTotal, { total: 37, repositories: 3 });
-  assert.match(said[0], /; 37 stars on 3 repositories; /);
+  assert.match(said[0], /; 37 stars on 3 repositories; 32 of them on the studio's 2; /);
   assert.equal(said.length, 1);
-  // Only the sum and the count: no name from either list.
+  // No name from his own list, nor of one that does not count.
   assert.ok(!text.includes("quiet-harbour"));
   assert.ok(said.every((line) => !line.includes("quiet-harbour")));
   assert.ok(gh.asked.includes(USER_REPOS) && gh.asked.includes(ORG_REPOS));
@@ -922,9 +924,13 @@ async function keepsStarTotal(over, warning) {
   assert.ok(!("kept" in snap));
   assert.equal(snap.products.length, 3);
   assert.ok(snap.calendar);
-  assert.equal(said.length, 2);
+  // The studio's stars are read from the same list as its share of the
+  // total, and warn for themselves; see below.
+  const lines = said.filter((line) => !line.includes("warning: studio stars:"));
+  assert.equal(lines.length, 2);
+  assert.equal(said.length, ORG_REPOS in over ? 3 : 2);
   assert.match(said[0], /; 4321 stars on 9 repositories; /);
-  assert.equal(said[1], `github-snapshot: warning: ${warning}; kept the last star total in src/data/github.json`);
+  assert.equal(lines[1], `github-snapshot: warning: ${warning}; kept the last star total in src/data/github.json`);
   assert.ok(!text.includes("quiet-harbour") && said.every((line) => !line.includes("quiet-harbour")));
 
   const none = await runMain(fakeGitHub(over), previous);
@@ -974,6 +980,102 @@ test("a saved star total is kept only in the snapshot's form", () => {
 test("a failed star total does not loosen anything else: a failed product still keeps the old file", async () => {
   const { text } = await runMain(fakeGitHub({ [USER_REPOS]: {}, [`/repos/${PRODUCT_REPOS[1]}`]: {} }), withStars);
   assert.equal(text, withStars);
+});
+
+// The studio's own stars, repository by repository.
+const LANTERN = (id) => `sidebandstudio/Lantern-${id}`;
+const savedStudio = { total: 12, repositories: 3, repos: [{ repo: LANTERN(1), stars: 9 }, { repo: LANTERN(2), stars: 3 }, { repo: LANTERN(3), stars: 0 }] };
+const withStudio = `${JSON.stringify({ kept: true, studioStars: savedStudio })}\n`;
+
+test("the studio's stars are its public repositories, not forks, archived or private ones, most stars first, and their sum", async () => {
+  const org = [
+    ...studioList(),
+    listed(13, 0, "sidebandstudio"),
+    listed(14, 20, "sidebandstudio"),
+    listed(15, 70, "sidebandstudio", { fork: true }),
+    listed(16, 80, "sidebandstudio", { archived: true }),
+  ];
+  const { text, said } = await runMain(fakeGitHub({ [ORG_REPOS]: linked(ORG_REPOS, [org.slice(0, 3), org.slice(3)]) }), previous);
+  const snap = JSON.parse(text);
+  assert.deepEqual(snap.studioStars, {
+    total: 52,
+    repositories: 4,
+    // The same number of stars: by name.
+    repos: [{ repo: LANTERN(11), stars: 20 }, { repo: LANTERN(14), stars: 20 }, { repo: LANTERN(10), stars: 12 }, { repo: LANTERN(13), stars: 0 }],
+  });
+  assert.deepEqual(snap.starTotal, { total: 52 + 5, repositories: 5 }, "and his own account's are the rest of the star total");
+  assert.equal(said.length, 1);
+  assert.ok(!text.includes("quiet-harbour") && !said[0].includes("Lantern"));
+});
+
+// As keepsStarTotal: everything else is written, the saved stars are written
+// again, or none from a file with none, and nothing from the answer is said.
+async function keepsStudioStars(list, warning) {
+  const { text, said } = await runMain(fakeGitHub({ [ORG_REPOS]: list }), withStudio);
+  const snap = JSON.parse(text);
+  assert.deepEqual(snap.studioStars, savedStudio, warning);
+  assert.ok(!("kept" in snap) && snap.calendar && snap.products.length === 3);
+  assert.match(said[0], /; 12 of them on the studio's 3; /);
+  assert.equal(said.at(-1), `github-snapshot: warning: studio stars: ${warning}; kept the last studio stars in src/data/github.json`);
+  assert.ok(!text.includes("quiet-harbour") && said.every((line) => !/quiet-harbour|Lantern/.test(line)));
+
+  const none = await runMain(fakeGitHub({ [ORG_REPOS]: list }), previous);
+  assert.ok(!("studioStars" in JSON.parse(none.text)));
+  assert.match(none.said[0], /; no studio stars; /);
+  assert.equal(none.said.at(-1), `github-snapshot: warning: studio stars: ${warning}; wrote no studio stars, since the last snapshot had none`);
+}
+
+test("a studio list that failed, or with an entry that is not a whole answer, writes the rest and keeps the saved stars", async () => {
+  await keepsStudioStars(() => new Response('{"message":"quiet-harbour broke"}', { status: 502 }), "HTTP 502");
+  await keepsStudioStars({ message: "quiet-harbour" }, "incomplete answer");
+  await keepsStudioStars([], "no repositories");
+  await keepsStudioStars([listed(12, 9, "sidebandstudio", { private: true, visibility: "private" })], "no repositories");
+  await keepsStudioStars([...studioList(), listed(10, 12, "sidebandstudio")], "the same repository listed twice");
+  await keepsStudioStars([...studioList(), listed(1, 5)], "a repository of another owner");
+  for (const stars of [-1, 2.5, "5", null]) await keepsStudioStars([...studioList(), listed(20, stars, "sidebandstudio")], "a count that is not a whole number");
+  for (const key of ["id", "fork", "archived", "private", "visibility", "full_name"]) {
+    const list = studioList();
+    delete list[0][key];
+    await keepsStudioStars(list, "incomplete answer");
+  }
+  // Two ids under one name, and a name the page could not link.
+  await keepsStudioStars([...studioList(), listed(21, 1, "sidebandstudio", { full_name: LANTERN(10) })], "the same repository listed twice");
+  for (const full_name of ["sidebandstudio/..", "sidebandstudio/a/b", "sidebandstudio/a b", "example-org/quiet-harbour"]) {
+    await keepsStudioStars([...studioList(), listed(22, 1, "sidebandstudio", { full_name })], "incomplete answer");
+  }
+});
+
+test("his own account's list failing does not hold back the studio's stars", async () => {
+  const { text } = await runMain(fakeGitHub({ [USER_REPOS]: {} }), `${JSON.stringify({ starTotal: savedStars, studioStars: savedStudio })}\n`);
+  const snap = JSON.parse(text);
+  assert.deepEqual(snap.starTotal, savedStars);
+  assert.equal(snap.studioStars.total, 32);
+});
+
+test("saved studio stars are kept only whole, in their order and with their own sum, and only their own fields", () => {
+  const noted = { ...savedStudio, note: "quiet-harbour", repos: savedStudio.repos.map((r) => ({ ...r, note: "quiet-harbour" })) };
+  assert.deepEqual(keptStudioStars({ studioStars: noted }), savedStudio);
+  const { repos } = savedStudio;
+  for (const bad of [
+    undefined, null, 5, {},
+    { ...savedStudio, total: 13 },
+    { ...savedStudio, repositories: 2 },
+    { ...savedStudio, repos: [] },
+    { total: 0, repositories: 0, repos: [] },
+    { ...savedStudio, repos: [repos[1], repos[0], repos[2]] },
+    { ...savedStudio, repos: [...repos.slice(0, 2), { repo: repos[0].repo.toUpperCase(), stars: 0 }] },
+    { ...savedStudio, repos: [...repos.slice(0, 2), { repo: "example-org/quiet-harbour", stars: 0 }] },
+    { ...savedStudio, repos: [...repos.slice(0, 2), { repo: repos[2].repo, stars: "0" }] },
+  ]) assert.equal(keptStudioStars({ studioStars: bad }), undefined, JSON.stringify(bad));
+  assert.deepEqual(studioStarsFrom([listed(3, 2, "sidebandstudio")]), { total: 2, repositories: 1, repos: [{ repo: LANTERN(3), stars: 2 }] });
+});
+
+test("the committed snapshot's studio stars pass the saved check whole, and add up", () => {
+  const saved = JSON.parse(readFileSync(new URL("../src/data/github.json", import.meta.url), "utf8"));
+  assert.deepEqual(keptStudioStars(saved), saved.studioStars);
+  assert.ok(saved.studioStars.total <= saved.starTotal.total && saved.studioStars.repositories <= saved.starTotal.repositories);
+  // Eternal Monitor and Clawtrate are among them.
+  for (const repo of [MONITOR_REPO, CLAWTRATE_REPO]) assert.ok(saved.studioStars.repos.some((r) => r.repo.toLowerCase() === repo.toLowerCase()), repo);
 });
 
 test("an entry whose visibility is empty, unknown, or disagrees with its private flag keeps the saved sum and count together", async () => {

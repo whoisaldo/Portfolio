@@ -110,7 +110,7 @@ export const CHAPTERS = {
       [1, { ...NIGHT, ...BEHIND, s1: 1, az: -14, el: 20 }],
     ],
   },
-  "eternal-rich-presence": {
+  sideband: {
     ground: "ink",
     keys: [
       [0, { ...NIGHT, s2: 0.06, az: -156, el: 16, lamps: 0.5 }],

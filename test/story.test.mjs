@@ -48,7 +48,7 @@ test("nothing jumps: a few pixels of scroll move every number a little", () => {
 });
 
 test("each product's own panel lands, and only that one", () => {
-  ["eternal-monitor", "clawtrate", "eternal-rich-presence"].forEach((name, i) => {
+  ["eternal-monitor", "clawtrate", "sideband"].forEach((name, i) => {
     const s = chapterAt(name, 1);
     assert.deepEqual([s.s0, s.s1, s.s2], [0, 1, 2].map((k) => (k === i ? 1 : 0)), name);
     assert.equal(s.away, 0, "the car is there for it to leave");
@@ -87,7 +87,7 @@ test("the S6 only ever goes forwards, and is there for its own chapters", () => 
   }
   for (const [name, at] of [["hero", 1], ["work", 0.5], ["link", 1]]) assert.equal(driven(chapterAt(name, at).six), 0, name);
   assert.ok(!around(chapterAt("work", 1).six), "it has driven off by the end of the road");
-  for (const name of ["parts", "eternal-monitor", "clawtrate", "eternal-rich-presence"]) assert.ok(!around(chapterAt(name, 1).six), name);
+  for (const name of ["parts", "eternal-monitor", "clawtrate", "sideband"]) assert.ok(!around(chapterAt(name, 1).six), name);
   assert.equal(driven(2), -15);
   assert.ok(driven(1.999) > 14.9);
 });

@@ -52,6 +52,8 @@ import github from "./github.json";
 import { readableNotes } from "./release-notes";
 import moopsMark from "../assets/Products/moops.svg";
 import sidebandMark from "../assets/Sideband/SidebandMark.png";
+import sbHeroWebm from "../assets/SidebandStudio/HeroLoop.webm";
+import sbHeroMp4 from "../assets/SidebandStudio/HeroLoop.mp4";
 import exchangeMark from "../assets/Products/eternal-exchange.svg";
 import exerlyMark from "../assets/Products/exerly.webp";
 // The 2.0 brand, demo and site captures from the project's own web build.
@@ -94,6 +96,23 @@ const releaseNotesOf = (repo) =>
 const starsMetric = (repo) => {
   const stars = starsOf(repo);
   return stars === null ? [] : [{ label: "GitHub stars", value: count(stars) }];
+};
+
+// How the page names the studio's repositories; any other is named as its
+// repository is, with spaces for hyphens.
+const REPO_NAMES = { EternalMonitor: "Eternal Monitor", clawtrate: "Clawtrate", gossip: "Gossip" };
+/** The stars on every public repository of the studio's that is not a fork or
+ *  archived, from the snapshot: the sum, how many repositories that is, and
+ *  each one that has any, most first. Null when the snapshot has none. */
+const studioStars = () => {
+  const s = github.studioStars;
+  if (!s) return null;
+  const nameOf = (repo) => REPO_NAMES[repo] ?? repo.replace(/-/g, " ");
+  return {
+    total: s.total,
+    repositories: s.repositories,
+    repos: s.repos.filter((r) => r.stars > 0).map(({ repo, stars }) => ({ name: nameOf(repo.split("/")[1]), url: `https://github.com/${repo}`, stars })),
+  };
 };
 
 // Key art: generated device-mockup plates, 3:2 (1536x1024). Each is a
@@ -386,13 +405,28 @@ const facialFront = img("Facial/FacialRecognitionFrontPage");
 const facialHappy = img("Facial/FacialRecognitionHappy");
 const facialAngry = img("Facial/FacialRegocnitionAngryFace");
 
-// Sideband: sideband.studio, captured live after the rename from Eternal
-// Reverse (eternalreverse.com now redirects there). The landing and About
-// captures were retaken on 2026-12-04, at 1440 by 900; the rest are from
-// 2026-09.
+// Sideband: sideband.studio, captured live on 2026-12-25 at 1440 by 900 and
+// 2x (the projects page a little shorter). The loop is the device in its
+// first screen, framed 960 by 600 at 2x: its keys pressed one after another
+// and the site's own change between displays, a frame at a time. It leaves
+// out two of the six keys, Clawtrate's and Upflow2x's, whose displays that
+// day had an old line and an old version number in them.
+const sbFilm = {
+  webm: sbHeroWebm,
+  mp4: sbHeroMp4,
+  poster: img("SidebandStudio/HeroPoster"),
+  width: 1920,
+  height: 1200,
+  // The device fits the centre 4:3 whole, so a phone shows that.
+  crop: "4/3",
+  title: "Choosing a product on sideband.studio",
+  caption: "The device on the studio's homepage has a key for each of six products. Four of them are pressed here.",
+  // On the poster, the loop's first frame, so it describes that frame alone.
+  alt: "The device on sideband.studio, a screen over a row of six product keys and a play button. The first key is pressed, and the screen shows a Windows laptop with an iPad beside it as a second screen, over the words EternalMonitor, Live, Turn your iPad into a second screen for Windows.",
+};
 const sbLanding = img("SidebandStudio/SidebandLanding2026");
 const sbProducts = img("SidebandStudio/SidebandProducts2026");
-const sbProductEM = img("SidebandStudio/SidebandProductEternalMonitor2026");
+const sbPeople = img("SidebandStudio/SidebandPeople2026");
 const sbProductExerly = img("SidebandStudio/SidebandProductExerly2026");
 const sbAbout = img("SidebandStudio/SidebandAbout2026");
 
@@ -403,27 +437,33 @@ export const featuredProjects = [
     title: "Sideband",
     tagline: "independent software studio · sideband.studio",
     why:
-      "I want somewhere younger engineers can get mentoring for free as I get better at this. Five of us now, in Boston, shipping our own products.",
+      "I want somewhere younger engineers can get mentoring for free as I get better at this. Five of us now, shipping our own products.",
     accent: LIVE,
     status: "live",
+    pitch: "The software studio I co-founded in Boston. Five of us ship our own products under its name.",
+    // The sum of its repositories' stars, for its chapter and its page.
+    studio: studioStars(),
+    film: sbFilm,
     description:
-      "An independent software studio I co-founded in Boston, five founders now. Ships its own software and has also built client sites.",
+      "An independent software studio I co-founded in Boston. Five of us now. We ship our own software and have built apps for two local businesses.",
+    // Checked against sideband.studio on 2026-12-25.
     longDescription:
-      "What it is: an independent studio founded in Boston in 2025 as Eternal Reverse and renamed Sideband in 2026. It started as two of us and is five founders now. Its products span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video pipelines (DaVinci Resolve + OpenCV), and modern web (Next.js + a Chrome MV3 extension). The live ones include EternalMonitor, EternalRichPresence, Signature Cuts 413, Upflow2x and Eternal Summary. Exerly Fitness is still in development. Most products shipped before the rename kept their names.\n\n" +
-      "What I do here: co-founder and lead engineer. Wrote the Rust host + Swift client behind EternalMonitor (DXGI capture, hardware H.264, Metal render); the SwiftUI iOS app + Node API behind Exerly Fitness; and most of the studio site itself, which is Next.js 14 with a page per product, an engineer dossier per founder, and product previews on the homepage.",
+      "What it is: an independent studio that started in Boston in 2025 as two people under the name Eternal Reverse, and became Sideband in September 2026. There are five of us now, working from Boston and Winnipeg. The studio's site lists 16 projects, 14 of our own and 2 apps for local businesses. They span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video (a DaVinci Resolve plugin), GPU computing and the web. EternalMonitor, Upflow2x, EternalExchange, TandemCode, Eternal Summary, hushtype and the Signature Cuts 413 site are live. Clawtrate and EternalRichPresence are in beta, and Exerly Fitness is still in development.\n\n" +
+      "What I do here: co-founder and lead engineer. I work on Clawtrate, and wrote the Rust host + Swift client behind EternalMonitor (DXGI capture, hardware H.264, Metal render), the SwiftUI iOS app + Node API behind Exerly Fitness, and most of the studio site itself, which is Next.js 14 with a page for each project and each of us.",
     tech: ["Next.js 14", "TypeScript", "React", "Tailwind CSS", "Framer Motion", "Rust", "SwiftUI", "Node.js"],
     features: [
-      "Studio site: Next.js 14, a page per product",
-      "An engineer dossier for each of the five founders",
-      "Product previews on the homepage",
-      "Systems, iOS, video-pipeline and web work under one roof",
-      "Boston-based, founded 2025 as Eternal Reverse, Sideband since 2026",
+      "Studio site: Next.js 14, a page for each project",
+      "A profile for each of the five of us",
+      "A device on the homepage with a key for each of six products",
+      "Systems, iOS, video, GPU and web work under one roof",
+      "Started in Boston in 2025 as Eternal Reverse, Sideband since September 2026",
     ],
-    github: "https://github.com/sidebandstudio/sideband.studio",
+    github: "https://github.com/sidebandstudio",
+    moreSource: [{ label: "The studio site's source", href: "https://github.com/sidebandstudio/sideband.studio" }],
     live: "https://sideband.studio",
-    images: [kaSideband, sbLanding, sbProducts, sbProductEM, sbProductExerly, sbAbout],
-    imageLabels: ["Studio Index", "Landing", "Products", "Product: EternalMonitor", "Product: Exerly Fitness", "About"],
-    stats: { role: "Co-founder", since: "2025", founders: "5" },
+    images: [kaSideband, sbLanding, sbProducts, sbPeople, sbProductExerly, sbAbout],
+    imageLabels: ["Studio Index", "Landing", "Projects", "People", "Project: Exerly Fitness", "Studio"],
+    stats: { role: "Co-founder", since: "2025", people: "5" },
   },
   {
     slug: "exerly-fitness",
@@ -609,7 +649,6 @@ export const featuredProjects = [
     ],
     // From the GitHub snapshot, so they are as new as the last deploy.
     metrics: [
-      { label: "GitHub stars", value: count(monitor.stars) },
       { label: "Release downloads", value: count(monitor.downloads) },
       { label: "Forks", value: count(monitor.forks) },
       { label: `Latest of ${count(monitor.releases)} releases, ${shortDate(monitor.latest.date)}`, value: monitor.latest.tag },
@@ -799,7 +838,6 @@ export const frontProjects = [
     film: ctFilm,
     shots: ctShots,
     metrics: [
-      ...starsMetric("sidebandstudio/clawtrate"),
       { label: "Runs on", value: "macOS 13+" },
       { label: "Builds", value: "Frequent betas" },
       { label: "License", value: "MIT" },
