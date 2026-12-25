@@ -301,7 +301,8 @@ const host = (url) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 // A stat that only repeats the site's address is left out: the page already
 // links to the site twice.
 function factsOf(entry, role) {
-  if (entry.metrics?.length) return entry.metrics;
+  // Its stars are counted large beside its name.
+  if (entry.metrics?.length) return entry.metrics.filter((m) => m.label !== "GitHub stars");
   if (role || !entry.stats) return [];
   const site = entry.live ? host(entry.live).toLowerCase() : null;
   return Object.entries(entry.stats)
@@ -316,9 +317,7 @@ function ProjectWords({ entry }) {
       {entry.logo && <Picture sources={entry.logo} alt="" loading="eager" sizes="64px" className="td-logo" />}
       <p className="td-statement">{entry.pitch ?? entry.description}</p>
       {entry.sideband && <StudioLine className="mt-3" />}
-      {/* Large on the homepage's products, as in their chapters; a page
-          without a chapter has its stars among its facts. */}
-      {CHAPTERS[entry.slug] && entry.stars != null && <StarCount stars={entry.stars} name={entry.title} href={entry.github} />}
+      {entry.stars != null && <StarCount stars={entry.stars} name={entry.title} href={entry.github} />}
       {entry.studio && <StudioStars studio={entry.studio} />}
       {(entry.live || entry.github || entry.moreSource) && (
         <div className="td-actions mt-7">
@@ -415,7 +414,7 @@ function NotFound() {
 }
 
 /** The next page, begun: its name as it will be there, on its colour. */
-function Next({ kind, prev, next }) {
+function Next({ kind, from, prev, next }) {
   const name = (entry) => entry.company ?? entry.title;
   if (!next && !prev) return null;
   const to = next ?? prev;
@@ -429,7 +428,12 @@ function Next({ kind, prev, next }) {
         </Link>
         <div className="td-actions pg-back">
           {next && prev && <Link to={`/work/${prev.slug}`} className="td-link">Previous: {name(prev)}</Link>}
-          <Link to={kind === "role" ? "/#career" : "/#built"} className="td-link">All {word}s</Link>
+          {from === "pawtograder" ? (
+            // Left the work history, and still being contributed to.
+            <Link to="/#open-source" className="td-link">My open source</Link>
+          ) : (
+            <Link to={kind === "role" ? "/#career" : "/#built"} className="td-link">All {word}s</Link>
+          )}
         </div>
       </div>
     </nav>
@@ -664,7 +668,7 @@ export default function WorkPage() {
       {/* Within the same kind, so a role leads to another role and a project
           to another project; the homepage's three products in the homepage's
           order. */}
-      <Next kind={kind} prev={prev} next={next} />
+      <Next kind={kind} from={slug} prev={prev} next={next} />
       <Lightbox photos={gallery} index={shown} onChange={setShown} onClose={() => setShown(null)} />
     </Page>
   );

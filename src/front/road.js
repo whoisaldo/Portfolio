@@ -10,11 +10,7 @@
 // How much of the way from one stop to the next is spent at a stop, and how
 // much more of that the last one gets, for the hood to go up and come down.
 const REST = 0.52;
-const LAST = 1.2;
-// Then the car drives off down the page and the last stop is left behind in
-// the dark (story.js has the car's side of this).
-export const LEAVES = 0.95;
-const BEHIND = 0.4;
+const LAST = 0.95;
 // How far apart two stops are, in windows.
 const APART = 1.2;
 
@@ -22,14 +18,13 @@ const clamp = (n) => Math.min(1, Math.max(0, n));
 const ease = (t) => t * t * (3 - 2 * t);
 
 /** Which stop the car is at, `p` of the way down a road of `n`: a whole
- *  number at a stop, between two on the way, and a little past the last. `pace` is how fast it is going,
+ *  number at a stop, between two on the way. `pace` is how fast it is going,
  *  0 to 1. */
 export function drive(p, n) {
   const at = Math.min(n - 1, Math.max(0, clamp(p) * (n - 1 + REST + LAST) - REST / 2));
   const stop = Math.floor(at);
   const t = clamp((at - stop - REST / 2) / (1 - REST));
-  const off = BEHIND * ease(clamp((p - LEAVES) / (1 - LEAVES)));
-  return { at: stop + ease(t) + off, pace: 4 * t * (1 - t) };
+  return { at: stop + ease(t), pace: 4 * t * (1 - t) };
 }
 
 /** How far down the road stop `i` of `n` is, in the middle of its rest. */
@@ -65,7 +60,7 @@ export function createRoad(section) {
       measure(width, view);
       if (at === drawn) return;
       drawn = at;
-      const here = Math.min(stops.length - 1, Math.round(at));
+      const here = Math.round(at);
       stops.forEach((stop, i) => {
         const away = i - at;
         const y = `translate3d(0, ${(away * view * APART).toFixed(1)}px, 0)`;

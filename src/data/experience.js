@@ -85,7 +85,7 @@ export const experiences = [
     caseStudy: {
       tagline: "Replaced ~1,000 per-machine technician touches with a true zero-touch refresh cycle, under FDA-regulated UEFI Secure Boot constraints.",
       problem:
-        "Imaging new machines was manual end-to-end: a technician brought up each one, plugged in a USB stick, and ran scripts off a network file share. For roughly a thousand industrial PCs supporting an FDA-regulated medical-device platform, that meant a thousand technician-touches per refresh cycle. The compliance constraint is the catch. UEFI Secure Boot must stay enabled the entire time, which rules out every standard fleet-imaging shortcut at this scale. Many engineers had wanted this automated. Nobody had shipped it.",
+        "Imaging new machines was manual end-to-end: a technician brought up each one, plugged in a USB stick, and ran scripts off a network file share. For roughly a thousand industrial PCs supporting an FDA-regulated medical-device platform, that meant a thousand technician-touches per refresh cycle. The compliance constraint is the catch. UEFI Secure Boot must stay enabled the entire time, which rules out every standard fleet-imaging shortcut at this scale.",
       attempts: [
         {
           label: "Attempt 1",

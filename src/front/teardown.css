@@ -90,7 +90,7 @@ p .td-link { display: inline; text-decoration-color: currentColor; }
 }
 .td-star { flex: none; display: inline-block; width: auto; height: .74em; }
 .td-count .td-star { font-size: var(--count); }
-[data-ground="ink"] .td-star { color: #f2b632; }
+.td-chapter[data-ground="ink"] .td-star { color: var(--volt); }
 .td-count b, .td-sum b, .td-mine strong, .td-owner, .td-repo-name, .td-repo-stars, .td-year dd { font-family: "Chakra Petch", ui-sans-serif, system-ui, sans-serif; font-weight: 700; }
 .td-count b { font-size: var(--count); line-height: .8; letter-spacing: -.04em; }
 .td-count > span { font-size: 1.125rem; line-height: 1.25; font-weight: 500; }
@@ -124,6 +124,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td[data-nav="away"] .td-header:not(:focus-within) { translate: 0 -110%; }
 .td[data-ground="bone"] .td-header { background: var(--bone); }
 .td[data-ground="ink"] .td-header { background: var(--ink); color: var(--bone); --fg: var(--bone); }
+.td[data-stage="live"][data-road] .td-header { background: none; }
 .td-header :is(a) { pointer-events: auto; }
 .td-mark svg { display: block; }
 .td[data-ground="ink"] .td-mark { color: var(--volt); }
@@ -187,7 +188,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 /* The work history: a road at night, the S6 on it, and each company's name
    painted across it (road.js, beams.js). `--nose` is where the car's nose is
    in the window, and `--paint` how tall the lettering is set. */
-.td-work { --nose: 43svh; --paint: min(32svh, 27vw); --lit: calc(var(--nose) + 3.6svh); height: calc((var(--stops) * 62 + 118) * 1svh); }
+.td-work { --nose: 43svh; --paint: min(32svh, 27vw); --lit: calc(var(--nose) + 3.6svh); height: calc((var(--stops) * 62 + 129) * 1svh); }
 .td-work .td-slot { inset: 0 0 auto; height: var(--nose); }
 /* Its picture is of the whole window, night and all, over the names. */
 .td-work .td-poster { inset: 0 auto auto 0; width: 100vw; height: 100svh; object-fit: cover; object-position: 50% 0; }
@@ -209,7 +210,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-route a[aria-current] > span { color: inherit; }
 .td-when-short { display: none; }
 /* Beside the engine and not on it. */
-.td-work .td-labels li > span { display: block; width: max-content; max-width: 9.5rem; white-space: normal; text-align: right; text-wrap: balance; translate: -100% -50%; }
+.td-work .td-labels li > span { display: block; width: max-content; max-width: 11.5rem; font-size: 1.125rem; white-space: normal; text-align: right; text-wrap: balance; translate: -100% -50%; }
 .td-stop {
   position: absolute; inset: calc(var(--lit) + var(--paint) * .74 + 4svh) var(--edge) auto; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) min(30%, 25rem); gap: 1.25rem clamp(2rem, 4vw, 4rem); align-items: start;
   will-change: transform;
@@ -221,6 +222,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-role { font-size: clamp(1.375rem, 2.1vw, 2rem); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
 .td-stop-role .td-body { margin-top: .5rem; }
 .td-stop-what .td-body { max-width: 36rem; }
+.td-stop .td-body, .td-stop-figure span { font-weight: 500; }
 .td-stop-links { margin-top: .75rem; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 .td-stop-links .td-link { text-decoration-color: currentColor; }
 .td-stop-links .td-link:first-child { color: var(--volt); }
@@ -231,6 +233,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 /* Three panels of the car, three screens. The page's own film sits where the
    panel lands and shows once it has (`data-on`). */
 .td-product { height: 230svh; }
+.td[data-stage="live"] .td-product-words:not(:focus-within) { opacity: var(--come, 1); }
 .td-product .td-wrap { height: 100%; display: grid; grid-template-columns: minmax(18rem, 4fr) 8fr; gap: clamp(2rem, 4vw, 4rem); align-items: center; }
 .td-logo { width: 4rem; height: 4rem; object-fit: contain; margin-bottom: 1.75rem; }
 .td-logo { background: var(--ink); padding: .625rem; }
@@ -246,7 +249,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td[data-stage="live"] .td-screen figcaption { opacity: 0; transition: opacity .2s; }
 .td[data-stage="live"] .td-screen:is([data-on="true"], :focus-within) figcaption { opacity: 1; }
 
-.td-more { padding-block: var(--gap); }
+.td-more { min-height: 100svh; padding-block: var(--gap); }
 .td-more .td-wrap { position: relative; display: grid; grid-template-columns: 5fr 7fr; gap: clamp(2rem, 5vw, 5rem); }
 .td-more-top { position: relative; min-height: 20rem; }
 .td-more-top .td-slot { inset: 6.5rem 4% 0 0; }
@@ -258,13 +261,12 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-more a:is(:hover, :focus-visible) span { color: inherit; }
 .td-more-picture { display: none; }
 @media (hover: hover) and (min-width: 768px) {
-  /* As wide as the first column and the gap after it, and as dark as the
-     page, so nothing of the car is left beside the picture. */
+  /* The row's own yellow, carried on over the car, with the picture on it. */
   .td-more-picture {
     --gutter: clamp(2rem, 5vw, 5rem);
     position: absolute; display: grid; align-items: center; left: 0; bottom: 0; height: calc(100% - 6.5rem);
-    width: calc(var(--edge) + (100% - 2 * var(--edge) - var(--gutter)) * 5 / 12 + var(--gutter) - 1.25rem); padding: 0 calc(var(--gutter) - 1.25rem) 0 var(--edge);
-    background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .14s;
+    width: calc(var(--edge) + (100% - 2 * var(--edge) - var(--gutter)) * 5 / 12 + var(--gutter) - 1.25rem); padding: 1.5rem 1.5rem 1.5rem var(--edge);
+    background: var(--volt); opacity: 0; pointer-events: none; transition: opacity .14s;
   }
   .td-more-picture img { width: 100%; height: auto; max-height: 34rem; object-fit: cover; object-position: 50% 0; pointer-events: none; scale: .97; transition: scale .22s cubic-bezier(.16, .9, .25, 1); }
   .td-more li:is(:hover, :has(:focus-visible)) .td-more-picture { opacity: 1; }
@@ -503,7 +505,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 
 /* No room for a stop's months beside the car: the year. */
 @media (max-width: 1099px) {
-  .td-when-long { display: none; }
+  .td-when-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .td-when-short { display: inline; }
   .td-route { width: min(100%, 15rem); }
 }
@@ -599,7 +601,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td[data-stage="off"] .td-hold { height: auto; }
 .td[data-stage="off"] .td-hold .td-back, .td[data-stage="off"] .td-hold .td-front { position: relative; }
 .td[data-stage="off"] .td-product .td-front { height: auto; margin-top: 0; padding-block: calc(var(--gap) / 2); }
-.td[data-stage="off"] .td-labels { position: absolute; left: var(--edge); bottom: 10rem; max-width: 24rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.td[data-stage="off"] .td-labels { position: absolute; left: var(--edge); bottom: 11rem; display: grid; justify-items: start; gap: .375rem; }
 .td[data-stage="off"] .td-labels li { position: static; opacity: 1; }
 .td[data-stage="off"] .td-labels li > span { translate: none; }
 .td[data-stage="off"] .td-real { height: auto; padding-block: var(--gap); }

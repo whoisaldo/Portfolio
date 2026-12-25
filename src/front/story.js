@@ -16,7 +16,6 @@
 //
 // Plain functions of numbers: no DOM and no three.js, so test/story.test.mjs
 // can walk the page end to end.
-import { LEAVES } from "./road.js";
 
 // The S4 whole, in front of you, and the S6 not there. Angles in degrees; `az` round from the
 // nose toward the driver's side. `d` is how far off the camera is, in
@@ -86,10 +85,12 @@ export const CHAPTERS = {
   },
   intro: { ground: "bone", keys: [[0, GONE]] },
   // The road itself is road.js: the car only stays on it. At the last stop
-  // its hood goes up, comes down again, and it drives off (LEAVES).
+  // its hood goes up and comes down again, and it drives off down the page
+  // while the next chapter comes up, gone when that is `off` of the way in.
   work: {
     ground: "ink",
-    keys: [[0, ROAD], [0.8, ROAD], [0.86, OPEN], [0.915, OPEN], [LEAVES, ROAD], [1, { ...ROAD, six: 4 }]],
+    off: 0.55,
+    keys: [[0, ROAD], [0.815, ROAD], [0.875, OPEN], [0.945, OPEN], [1, ROAD]],
     // A phone has the whole car, beside the list of stops.
     tall: { tz: 0, w: 2.3, h: 5.35 },
   },
@@ -205,7 +206,16 @@ export function stateAt(names, steps, place, tall = false) {
   if (kind === "hold") return { ...chapterAt(names[i], t, tall), ground: CHAPTERS[names[i]].ground };
   const from = chapterAt(names[i - 1], 1, tall);
   const to = chapterAt(names[i], 0, tall);
-  return { ...mix(from, to, ease(t)), ground: CHAPTERS[names[t < 0.5 ? i - 1 : i]].ground };
+  const state = { ...mix(from, to, ease(t)), ground: CHAPTERS[names[t < 0.5 ? i - 1 : i]].ground };
+  const { off } = CHAPTERS[names[i - 1]];
+  if (off) {
+    // Moving from the first pixel, its lights with it, and out of the way of
+    // the S4's parts.
+    state.six = from.six + (to.six - from.six) * clamp(t / off);
+    state.beam = 1 - clamp((t / off - 0.75) / 0.25);
+    state.away = from.away + (to.away - from.away) * ease(clamp((t - off * 0.7) / (1 - off * 0.7)));
+  }
+  return state;
 }
 
 /** Whether nothing of either car is on the page. */

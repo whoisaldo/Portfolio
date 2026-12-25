@@ -187,7 +187,7 @@ function Intro() {
 // One stop on the road: what the job was, in front of the car's lights. Its
 // name is painted on the road behind it (`data-sign`), and here for a page
 // without the car and for a reader who is read to.
-function Stop({ id, stop: { org, slug, when, role, note, links: out = [], figure } }) {
+function Stop({ id, stop: { org, slug, when, role, note, links: out = [], more, figure } }) {
   return (
     <li id={id} data-stop="" className="td-stop">
       <h3 style={sizeOf(org)}><span>{org}</span></h3>
@@ -197,11 +197,12 @@ function Stop({ id, stop: { org, slug, when, role, note, links: out = [], figure
       </div>
       <div className="td-stop-what">
         <p className="td-body">{note}</p>
-        {(out.length > 0 || slug) && (
+        {(out.length > 0 || slug || more) && (
           <p className="td-stop-links">
             {out.map(({ label, href }) => (
               <a key={href} href={href} target="_blank" rel="noreferrer" className="td-link">{label}</a>
             ))}
+            {more && <Link to={`/work/${more.slug}`} className="td-link">{more.label}</Link>}
             {slug && <Link to={`/work/${slug}`} className="td-link">The full story<span className="sr-only">: {role}</span></Link>}
           </p>
         )}
@@ -241,8 +242,8 @@ function Work() {
         <ol className="td-stops">
           {timeline.map((stop, i) => <Stop key={stop.org + stop.when} id={`stop-${i + 1}`} stop={stop} />)}
         </ol>
-        <ul className="td-labels" data-labels="work" data-from="0.84" data-to="0.92" aria-label="Under the S6’s hood">
-          <li data-piece="s6" data-nudge="-0.98,0.9,1.25"><span>{daily.engine}</span></li>
+        <ul className="td-labels" data-labels="work" data-from="0.86" data-to="0.955" aria-label="Under the S6’s hood">
+          <li data-piece="s6" data-nudge="-0.98,0.9,1.25"><span>{daily.engine.replace("-", "\u2011")}</span></li>
           <li data-piece="s6" data-nudge="-0.98,0.8,1.75"><span>{dailyMods.find((m) => m.id === "ie-ecu-tune").name}</span></li>
         </ul>
       </div>

@@ -11,7 +11,7 @@
 // still means editing projects.js or experience.js.
 import { featuredProjects, frontProjects } from "./projects";
 import { experiences } from "./experience";
-import { timeline } from "./home";
+import { also, timeline } from "./home";
 
 /** Roles with a page of their own, which is now all of them. */
 // This used to hold three. The reasoning for leaving two out was that the
@@ -67,10 +67,10 @@ export function hasWorkPage(slug) {
 /** Every slug with a page, for prefetch hints and for the sitemap. */
 export const workSlugs = [...index.keys()];
 
-// The homepage's three products, in its order (PANELS in FrontHome.jsx):
-// their pages walk that order, so a reader who came from the list goes on
-// through the list.
-const products = ["eternal-monitor", "clawtrate", "sideband"].map((slug) => projects.find((p) => p.slug === slug));
+// The projects' pages walk the homepage's order: its three products (PANELS
+// in FrontHome.jsx) and then the rest, so a reader who came from the list
+// goes on through the list.
+const walk = ["eternal-monitor", "clawtrate", "sideband", ...Object.keys(also)].map((slug) => index.get(slug).entry);
 
 // The roles' pages walk the homepage's work history, each page once. One that
 // is not in it any more still has its page, and leads into the start of it.
@@ -78,14 +78,12 @@ const roles = [...new Set(timeline.map((stop) => stop.slug).filter(Boolean))].ma
 
 /**
  * Previous/next within the same kind, so the footer of a case study offers
- * another case study rather than dumping you into an unrelated project. The
- * homepage's three products walk the homepage's order among themselves.
+ * another case study rather than dumping you into an unrelated project.
  */
 export function neighbours(slug) {
   const hit = index.get(slug);
   if (!hit) return { prev: null, next: null };
-  const product = products.some((p) => p.slug === slug);
-  const list = product ? products : hit.kind === "project" ? projects : roles;
+  const list = hit.kind === "project" ? walk : roles;
   const i = list.findIndex((x) => x.slug === slug);
   if (i < 0) return { prev: null, next: hit.kind === "role" ? list[0] : null };
   return {

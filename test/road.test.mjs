@@ -4,14 +4,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
-import { LEAVES, drive, stopAt } from "../src/front/road.js";
-import { chapterAt, driven } from "../src/front/story.js";
+import { drive, stopAt } from "../src/front/road.js";
+import { around, chapterAt, driven, empty, stateAt } from "../src/front/story.js";
 
 const { module: home } = await runnerImport(fileURLToPath(new URL("../src/data/home.js", import.meta.url)), { configFile: false, logLevel: "silent" });
 const { module: work } = await runnerImport(fileURLToPath(new URL("../src/data/work.js", import.meta.url)), { configFile: false, logLevel: "silent" });
 const N = home.timeline.length;
 
-test("the car goes one way down the road, from the first stop to past the last", () => {
+test("the car goes one way down the road, from the first stop to the last", () => {
   assert.equal(drive(0, N).at, 0);
   let last = 0;
   for (let p = 0; p <= 1; p += 0.0005) {
@@ -20,7 +20,7 @@ test("the car goes one way down the road, from the first stop to past the last",
     assert.ok(pace >= 0 && pace <= 1);
     last = at;
   }
-  assert.ok(drive(1, N).at > N - 1 + 0.3, "the last stop is left behind");
+  assert.equal(last, N - 1);
 });
 
 test("it stands still at every stop for as long as it takes to reach the next", () => {
@@ -35,15 +35,31 @@ test("it stands still at every stop for as long as it takes to reach the next", 
   assert.ok(still / steps > 0.45, `${((still / steps) * 100).toFixed(0)}%`);
 });
 
-test("the hood is shut on the road, up only at the last stop, and shut again before it drives off", () => {
+test("the hood is shut on the road, up only at the last stop, and shut again at the end of it", () => {
   for (let p = 0; p <= 1; p += 0.001) {
     const { hood6, six, beam } = chapterAt("work", p);
     if (hood6 > 0) assert.equal(drive(p, N).at, N - 1, `at ${p}`);
-    if (p < LEAVES) assert.equal(driven(six), 0, `at ${p}`);
-    else assert.ok(hood6 < 1e-9, `at ${p}`);
+    assert.equal(driven(six), 0, `at ${p}`);
     assert.equal(beam, 1);
   }
   assert.equal(chapterAt("work", stopAt(N - 1, N) + 0.08).hood6, 1);
+  assert.equal(chapterAt("work", 1).hood6, 0);
+});
+
+test("it drives off as the next chapter comes up, its lights with it, before the S4's parts are there", () => {
+  const steps = [{ kind: "hold", i: 0 }, { kind: "enter", i: 1 }];
+  const at = (t) => stateAt(["work", "eternal-monitor"], steps, 1 + t);
+  let last = 0;
+  for (let t = 0; t < 1; t += 0.01) {
+    const s = at(t);
+    const gone = around(s.six) ? driven(s.six) : 15;
+    assert.ok(gone >= last - 1e-9, `at ${t}`);
+    last = gone;
+    if (s.away < 0.9) assert.ok(gone > 9, `the S6 is off the page before the S4 comes in, at ${t}`);
+    if (gone < 5) assert.equal(s.beam, 1);
+  }
+  assert.ok(driven(at(0.2).six) > 1.5, "and does not wait to go");
+  assert.ok(!empty(at(0.99)));
 });
 
 test("Amazon and Philips are there twice, and every stop has what the section shows", () => {
@@ -56,6 +72,12 @@ test("Amazon and Philips are there twice, and every stop has what the section sh
   }
   const launch = home.timeline.flatMap((s) => s.links ?? []).find((l) => /cloudformation-registry-org-sharing/.test(l.href));
   assert.ok(launch, "the launch at AWS is linked");
+});
+
+test("the projects' pages walk the homepage's products and then the rest", () => {
+  const seen = [];
+  for (let slug = "eternal-monitor"; slug; slug = work.neighbours(slug).next?.slug) seen.push(slug);
+  assert.deepEqual(seen, ["eternal-monitor", "clawtrate", "sideband", ...Object.keys(home.also)]);
 });
 
 test("the roles' pages walk the work history once, and one that has left it leads back in", () => {

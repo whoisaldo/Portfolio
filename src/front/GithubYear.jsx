@@ -71,7 +71,7 @@ export default function GithubYear({ calendar, starTotal, profile }) {
         <Fact value={formatCount(stats.total)} label="Contributions" />
         <Fact value={formatCount(stats.active)} label="Active days" />
         <Fact value={formatCount(stats.longest)} label="Longest streak" />
-        {stars !== null && <Fact value={<><StarMark /> {formatCount(stars)}</>} label="Stars" />}
+        {stars !== null && <Fact value={<><StarMark /> {formatCount(stars)}</>} label="Stars, all repositories" />}
       </dl>
 
       <div ref={box} className="mt-9" style={{ height: MONTHS_ROW + layout.height }}>

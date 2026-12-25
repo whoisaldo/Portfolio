@@ -207,7 +207,7 @@ const emFilm = {
   // Both screens of each pair sit in the centre 4:3, so a phone shows that.
   crop: "4/3",
   title: "Windows that move from one screen to the next",
-  caption: "A window goes from a Mac to an iPhone, then from a PC to an iPad. The desk is drawn for this demo, and the EternalMonitor windows on it are the real app.",
+  caption: "A window goes from a Mac to an iPhone, then from a PC to an iPad. The desk is drawn for this demo, and the Eternal Monitor windows on it are the real app.",
   // On the poster, the loop's first frame, so it describes that frame alone.
   alt: "A drawn desk with a PC monitor and an iPad on a stand beside it. EternalMonitor on the PC says iPad Pro is your second screen, and a document called Night coast is open on the iPad. A demo, not a photograph.",
 };
@@ -437,8 +437,8 @@ export const featuredProjects = [
       "An independent software studio I co-founded in Boston. Five of us now. We ship our own software and have built apps for two local businesses.",
     // Checked against sideband.studio on 2026-12-25.
     longDescription:
-      "What it is: an independent studio that started in Boston in 2025 as two people under the name Eternal Reverse, and became Sideband in September 2026. There are five of us now, working from Boston and Winnipeg. The studio's site lists 16 projects, 14 of our own and 2 apps for local businesses. They span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video (a DaVinci Resolve plugin), GPU computing and the web. EternalMonitor, Upflow2x, EternalExchange, TandemCode, Eternal Summary, hushtype and the Signature Cuts 413 site are live. Clawtrate and EternalRichPresence are in beta, and Exerly Fitness is still in development.\n\n" +
-      "What I do here: co-founder and lead engineer. I work on Clawtrate, and wrote the Rust host + Swift client behind EternalMonitor (DXGI capture, hardware H.264, Metal render), the SwiftUI iOS app + Node API behind Exerly Fitness, and most of the studio site itself, which is Next.js 14 with a page for each project and each of us.",
+      "What it is: an independent studio that started in Boston in 2025 as two people under the name Eternal Reverse, and became Sideband in September 2026. There are five of us now, working from Boston and Winnipeg. The studio's site lists 16 projects, 14 of our own and 2 apps for local businesses. They span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video (a DaVinci Resolve plugin), GPU computing and the web. Eternal Monitor, Upflow2x, EternalExchange, TandemCode, Eternal Summary, hushtype and the Signature Cuts 413 site are live. Clawtrate and Eternal Rich Presence are in beta, and Exerly Fitness is still in development.\n\n" +
+      "What I do here: co-founder and lead engineer. I work on Clawtrate, and wrote the Rust host + Swift client behind Eternal Monitor (DXGI capture, hardware H.264, Metal render), the SwiftUI iOS app + Node API behind Exerly Fitness, and most of the studio site itself, which is Next.js 14 with a page for each project and each of us.",
     tech: ["Next.js 14", "TypeScript", "React", "Tailwind CSS", "Framer Motion", "Rust", "SwiftUI", "Node.js"],
     features: [
       "Studio site: Next.js 14, a page for each project",
@@ -586,7 +586,7 @@ export const featuredProjects = [
       },
       {
         title: "How it works",
-        body: "The computer's side is Rust. It captures the screen through DXGI on Windows and ScreenCaptureKit on a Mac. A PC encodes on NVIDIA NVENC, AMD AMF or Intel Quick Sync, chosen by the graphics cards it finds, with libx264 as the software fallback, and a Mac encodes with VideoToolbox. H.264 by default, HEVC if you ask for it. Each frame goes out as numbered UDP fragments to a SwiftUI app that decodes on VideoToolbox and draws through Metal. A cable carries the same messages. UDP over TCP was deliberate. A late packet should not hold up everything behind it.\n\n" +
+        body: "The computer's side is Rust. It captures the screen through DXGI on Windows and ScreenCaptureKit on a Mac. A PC encodes on NVIDIA NVENC, AMD AMF or Intel Quick Sync, chosen by the graphics cards it finds, with libx264 as the software fallback, and a Mac encodes with VideoToolbox. H.264 by default, HEVC if you ask for it. Each frame goes out as numbered UDP fragments to a SwiftUI app that decodes on VideoToolbox and draws through Metal. A cable carries the same messages. UDP rather than TCP was deliberate. A late packet should not hold up everything behind it.\n\n" +
           "With the 0.4 beta on both sides, the picture, the sound and what you type are encrypted between them.",
       },
       {

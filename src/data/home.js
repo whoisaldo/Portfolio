@@ -29,8 +29,8 @@ export const headline = ["Software Engineer,", "applied AI and systems"];
 // here twice because he went back to both. `sign` is the name as the homepage
 // paints it on the road and `year` the date where there is no room for `when`.
 // `slug` is the role's page (src/data/work.js), `figure` the one number to
-// remember it by, each of them on that page too, and `links` what is out in
-// the world to see.
+// remember it by, each of them on that page too, `links` what is out in the
+// world to see, and `more` another role's page worth going to from this one.
 export const timeline = [
   {
     org: "Amazon",
@@ -39,6 +39,7 @@ export const timeline = [
     year: "2027",
     role: "Software Development Engineer, ADC",
     note: "I interned here in summer 2026. Next July I’m back, full time.",
+    more: { label: "The internship", slug: "aws-cloudformation" },
     figure: { value: "2×", label: "at Amazon: intern, then engineer" },
   },
   {

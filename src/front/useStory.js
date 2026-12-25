@@ -79,6 +79,9 @@ export function useStory(root, canvas, ride) {
         el.dataset.ground = under.dataset.ground;
         if (bar) bar.content = GROUNDS[under.dataset.ground];
       }
+      // Held under the header, the road has nothing for its ground to cover,
+      // and the car would be cut by it.
+      el.toggleAttribute("data-road", under.dataset.chapter === "work" && under.getBoundingClientRect().bottom >= window.innerHeight);
       const y = window.scrollY;
       if (y < 40 || y < last - 4) el.dataset.nav = "";
       else if (y > last + 4) el.dataset.nav = "away";
@@ -169,6 +172,7 @@ export function useStory(root, canvas, ride) {
       for (const { el: label } of labels) label.style.removeProperty("translate");
       road.undo();
       el.style.removeProperty("--gone");
+      for (const { section } of chapters) section.style.removeProperty("--come");
     };
     let flown = -1;
     let gone1 = -1;
@@ -275,6 +279,18 @@ export function useStory(root, canvas, ride) {
       if (Math.abs(set.to - down) < 0.002) down = set.to;
       state.lower = down;
 
+      // On a tall window the car comes down through where a product's words
+      // are, and off the road its parts come in from every side: the words
+      // wait until they are past.
+      chapters.forEach((chapter, i) => {
+        if (!chapter.screen) return;
+        const on = !(tall || names[i - 1] === "work") || step.i > i || (step.i === i && step.kind === "hold");
+        const come = on ? 1 : step.i === i ? Math.min(1, Math.max(0, (step.t - 0.82) / 0.14)) : 0;
+        if (chapter.come === come) return;
+        chapter.come = come;
+        chapter.section.style.setProperty("--come", come.toFixed(3));
+      });
+
       // The work history's road, and the car on it leaning a little into the
       // lane each time it pulls away.
       const { at, pace } = drive(through(steps, "work", place), road.count);
@@ -287,7 +303,7 @@ export function useStory(root, canvas, ride) {
       let ground = null;
       if (state.beam > 0) {
         const { top, bottom } = career.getBoundingClientRect();
-        ground = { at: Math.min(at, road.count - 1), gone: at * road.span(view), span: road.span(view), top: Math.max(0, top), bottom: Math.min(view, bottom) };
+        ground = { at, gone: at * road.span(view), span: road.span(view), top: Math.max(0, top), bottom: Math.min(view, bottom) };
       }
 
       // Which screens the panels are bound for, and the page's own film over

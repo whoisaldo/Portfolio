@@ -48,9 +48,9 @@ const fragmentShader = `
     float seen = clamp(max(lit * 0.92, 0.12 * ahead), 0.0, 1.0);
 
     vec2 road = vec2(vAt.x, vAt.y + uRoad);
-    float grit = lit > 0.02 ? noise(road * 38.0) * 0.6 + noise(road * 11.0) * 0.4 : 0.0;
+    float grit = lit > 0.02 ? noise(road * 74.0) * 0.62 + noise(road * 23.0) * 0.38 : 0.0;
     float dust = (hash(gl_FragCoord.xy) - 0.5) / 255.0;
-    float light = clamp(lit * (0.05 + 0.17 * grit * grit) + hot * 0.75 + dust, 0.0, 1.0);
+    float light = clamp(lit * (0.055 + 0.13 * grit * grit) + hot * 0.75 + dust, 0.0, 1.0);
 
     // The lane either side of the car, in the stretch that has no words.
     float along = mod(road.y - uFirst, uSpan);

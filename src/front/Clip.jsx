@@ -344,7 +344,7 @@ export default function Clip({ video, alt, title, children, crop, eager = false,
             type="button"
             onClick={press}
             aria-label={title ? `${NAME[control]}: ${title}` : NAME[control]}
-            className="-mx-2 -my-3 inline-flex min-h-11 min-w-[5.75rem] shrink-0 items-center gap-1.5 px-2 font-medium transition-colors duration-150"
+            className="-my-3 -mr-2 ml-auto inline-flex min-h-11 min-w-[5.75rem] shrink-0 items-center gap-1.5 px-2 font-medium transition-colors duration-150"
           >
             <Icon className={`size-3.5 ${control === "loading" ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
             {LABEL[control]}
