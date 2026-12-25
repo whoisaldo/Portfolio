@@ -1,0 +1,51 @@
+/* src/braindance/drive.css: the drive card (DriveCard.jsx).
+   Flat orange, black and white, hard edges; what moves goes in drawings,
+   twelve a second. */
+.drive-card {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: #ff8a1e;
+  color: #04050f;
+}
+.drive-card-art { position: absolute; inset: 0; width: 100%; height: 86%; overflow: visible; }
+.drive-card-foot {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(1rem, 2.5vw, 2.5rem);
+  padding: 1.5rem clamp(1.25rem, 4vw, 5rem) 1.6rem;
+  background: #04050f;
+  color: #fff;
+}
+.drive-card-title {
+  font: 700 clamp(1.5rem, 2.6vw, 2.5rem) / 1 "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  text-transform: uppercase;
+}
+.drive-card-bar { height: 22px; background: #fff; border: 4px solid #fff; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.drive-card-bar > span { display: block; height: 100%; background: #ff8a1e; transform-origin: 0 50%; transition: transform 0.25s steps(3, start); }
+.drive-card-back { display: inline-flex; align-items: center; gap: 0.6rem; color: #fff; cursor: pointer; font: 500 0.875rem/1.3 "JetBrains Mono Variable", ui-monospace, monospace; }
+.drive-card-back:hover { color: #fcee0a; }
+.drive-card-back:focus-visible { outline: 3px solid #19e6ff; outline-offset: 4px; box-shadow: none; }
+.drive-card kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.5rem;
+  background: #fff;
+  color: #04050f;
+  font: 700 0.875rem/1 "JetBrains Mono Variable", ui-monospace, monospace;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+/* Out: the sheet is pulled off to the left, in four drawings. */
+.drive-card.is-leaving { pointer-events: none; clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); animation: drive-off 0.3334s steps(4, start) forwards; }
+@keyframes drive-off { to { transform: translateX(-112%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .drive-card-bar > span { transition: none; }
+  .drive-card.is-leaving { animation: none; visibility: hidden; }
+}

@@ -123,7 +123,7 @@ const SHOTS = [
   // as the city builds out from the car. Then off the car and round it,
   // the nose, the avenue, and the tail lights waiting for the drop.
   { t: [0, 6.2], kind: "chase", offset: [0, 1.2, 0.7], offsetTo: [0, 1.22, 0.95], look: [0, 1.05, 16], fov: [54, 50] },
-  { t: [6.2, 13.4], kind: "orbit", centre: "car", look: [0, 0.75, 0.4], radius: [7.2, 5.6], height: [1.0, 1.35], angle: [-150, -95], fov: [34, 32], blend: 2.6 },
+  { t: [6.2, 13.4], kind: "orbit", centre: "car", look: [0, 0.75, 0.4], radius: [7.2, 5.6], height: [1.0, 1.35], angle: [-150, -95], fov: [34, 32], cut: true },
   { t: [13.4, 19.5], kind: "chase", offset: [-3.2, 0.6, 5.6], offsetTo: [-2.5, 0.55, 4.9], look: [0.15, 0.62, 0.3], fov: [34, 32], cut: true },
   { t: [19.5, 25.5], kind: "move", from: { position: [-0.6, 1.4, 4], target: [3, 1.2, -60], fov: 46 }, to: "cam_hero", fov: 50, shift: 0.12, ease: "out", cut: true },
   { t: [25.5, 30.1], kind: "chase", offset: [1.7, 0.5, -4.6], offsetTo: [1.3, 0.52, -4.0], look: [0, 0.62, 0], fov: [34, 32], cut: true },

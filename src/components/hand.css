@@ -1,0 +1,388 @@
+/* src/components/hand.css: the page, drawn by the hand that drew the city.
+   ---------------------------------------------------------------------------
+   Flat shapes, ink edges, one colour a section. A panel is a solid sheet with
+   a cut corner over one flat shape of the section's colour, laid down a
+   little out of true, as a second coat of paint is. Nothing here glows, fades
+   from one colour to another or is one pixel wide.
+
+   A desktop only, the city live or not: anywhere else none of this applies
+   and the page is the page it was (index.css). Imported by PageShell.jsx, so
+   it rides with the page and not with the entry every other page shares.
+
+   Two weights of selector on purpose. A colour is set at one class, after
+   index.css, so an element's own `hover:` still wins. A shape is set under
+   `#root [data-shell]`, over index.css's rules for the live city.
+   =========================================================================== */
+.hand-slash,
+.hand-torn,
+.hand-wheel,
+.hand-here,
+.hero-foot { display: none; }
+
+@media (min-width: 1024px) and (pointer: fine) {
+  /* ---- the paints -------------------------------------------------------- */
+  [data-shell] {
+    --ink: #04050f;
+    --sheet: rgb(7 10 28 / 0.94);
+    --sheet-2: #141a3c;
+    --hue: #fcee0a;
+    --on-hue: #04050f;
+    --chamfer: 18px;
+  }
+  [data-shell] :is(#experience, [data-section="experience"]) { --hue: #19e6ff; }
+  [data-shell] :is(#about, [data-section="about"]) { --hue: #ff2e88; }
+  [data-shell] :is(#stack, [data-section="stack"]) { --hue: #39ff9c; }
+  [data-shell] :is(#garage, [data-section="garage"]) { --hue: #ff8a1e; }
+  /* (Black on the violet: the ink alone is a shade under 4.5 to 1 on it.) */
+  [data-shell] :is(#contact, [data-section="contact"]) { --hue: #8a4dff; --on-hue: #000; }
+
+  /* ---- type: nothing smaller than 13px, nothing dimmer than #c3c8dc ------- */
+  :where([data-shell]) .mono-label, :where([data-shell]) .mono-micro { font-size: 0.8125rem; letter-spacing: 0.04em; }
+  :where([data-shell]) .text-dim, :where([data-shell]) .text-faint { color: #c3c8dc; }
+  :where([data-shell]) .text-muted { color: #dde0ec; }
+  :where([data-shell]) .prose-dark { color: #e8e9f1; }
+  :where([data-shell]) .prose-lede { color: #f4f4f8; }
+  :where([data-shell]) .text-fuchsia { color: #ff6aa8; }
+  #root [data-shell] :is(.text-accent, .group:hover .group-hover\:text-accent),
+  #root [data-shell] #experience dd > span:first-child { color: oklch(from rgb(var(--accent)) max(l, 0.74) c h) !important; }
+  #root [data-shell] :is(.prose-dark, .mono-label, .mono-micro, h2, h3) { text-shadow: none; }
+
+  /* Lettering in its ink: sixteen copies of it round itself, no blur in any. */
+  #root [data-shell] :is(h1.font-display, .hand-title h2, .ink-type) {
+    --o: 0.045em;
+    --d: 0.032em;
+    --i: var(--ink);
+    text-shadow:
+      var(--o) 0 var(--i), calc(-1 * var(--o)) 0 var(--i), 0 var(--o) var(--i), 0 calc(-1 * var(--o)) var(--i),
+      var(--d) var(--d) var(--i), calc(-1 * var(--d)) var(--d) var(--i), var(--d) calc(-1 * var(--d)) var(--i), calc(-1 * var(--d)) calc(-1 * var(--d)) var(--i),
+      0.017em 0.042em var(--i), -0.017em 0.042em var(--i), 0.017em -0.042em var(--i), -0.017em -0.042em var(--i),
+      0.042em 0.017em var(--i), -0.042em 0.017em var(--i), 0.06em 0.06em var(--i), 0.075em 0.075em var(--i);
+  }
+
+  /* ---- what goes: hairlines, ticks, scan lines, veils, the outlined number */
+  #root [data-shell] :is(.tick, .edge-rule, .deck-scanlines, .hazard, .ambient-plate, .hero-fade-r, .hero-fade-b, .world-scrim, .world-chapter, .hand-gone, main [class*="bg-gradient-to"]) { display: none; }
+  .paper-grain::before, .paper-grain::after { display: none; }
+  #root [data-shell] :is(main, footer) :is(.border-ink-line, section) { border-color: transparent; }
+  #root [data-shell] section { border-color: transparent; }
+
+  /* ---- the slash behind a title ------------------------------------------- */
+  .hand-title { position: relative; width: fit-content; isolation: isolate; }
+  .hand-slash { display: block; position: absolute; z-index: -1; fill: var(--hue); }
+  .hand-title > .hand-slash {
+    left: -6%;
+    top: 14%;
+    width: 122%;
+    height: 108%;
+    transform: rotate(-1.6deg);
+    clip-path: inset(-20% 100% -20% 0);
+  }
+  /* Five drawings, the first of them at once: 12 a second. */
+  .hand-title.is-in > .hand-slash { clip-path: none; animation: hand-paint 0.4167s steps(5, start); }
+  .hand-title.is-dry > .hand-slash { clip-path: none; animation: none; }
+  :is(#about, #garage) .hand-title > .hand-slash { transform: rotate(-1.2deg) scaleY(-1); }
+  #contact .hand-title > .hand-slash { left: -3%; width: 107%; top: 20%; height: 96%; }
+
+  /* ---- a label: a solid tag ----------------------------------------------- */
+  #root [data-shell] .hand-tag {
+    box-sizing: border-box;
+    display: flex;
+    width: fit-content;
+    padding: 0.3em 0.75em;
+    font-weight: 700;
+    color: var(--on-hue);
+    background: var(--hue);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+  }
+  #root [data-shell] .hand-tag :is(p, h2) { margin: 0; color: inherit; }
+  #root [data-shell] #contact .hand-tag:has(h2) { gap: 0.8em; }
+  #root [data-shell] .hand-tag .bg-volt { background: currentColor; }
+  #root [data-shell] .hand-tag .animate-signal-ping { animation: none; }
+  #root [data-shell] .hand-tag:focus-visible { outline: none; box-shadow: none; }
+
+  /* Small type laid straight on the city gets a sheet its own size. */
+  #root [data-shell] .on-city:not(.hand-tag) {
+    box-sizing: content-box;
+    width: fit-content;
+    padding: 0.5em 0.85em;
+    color: #f4f4f8;
+    background: var(--sheet);
+    border: 3px solid var(--ink);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  }
+  /* (The sound switch, small enough for the page's margin.) */
+  #root [data-shell] .sound-corner .on-city { padding: 0.45em; }
+
+  /* ---- a panel ------------------------------------------------------------ */
+  #root [data-shell] [data-glass]:not([data-glass="none"]) {
+    padding: 3px;
+    isolation: isolate;
+    opacity: 1;
+  }
+  #root [data-shell] :is([data-shot] [data-yield], [data-shot] .prose-dark, [data-shot] [data-glass]) { opacity: 1; }
+  /* The paint under it: it shows about 6px down the left and along the foot,
+     more at one end than the other. */
+  #root [data-shell] :is([data-glass]:not([data-glass="none"]), .hand-sheet)::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 -12px -12px;
+    pointer-events: none;
+    background: var(--hue);
+    clip-path: polygon(
+      8px 27px, 0 100%,
+      calc(100% - 17px) calc(100% - 7px), calc(100% - 17px) calc(100% - 13px),
+      13px calc(100% - 13px), 13px 21px
+    );
+  }
+  #root [data-shell] [data-glass]:not([data-glass="none"]) > [aria-hidden="true"]:first-child {
+    background: var(--ink);
+    clip-path: polygon(
+      evenodd,
+      var(--chamfer) 0, 100% 0, 100% calc(100% - var(--chamfer)), calc(100% - var(--chamfer)) 100%, 0 100%, 0 var(--chamfer), var(--chamfer) 0,
+      calc(var(--chamfer) + 1.3px) 3px, 3px calc(var(--chamfer) + 1.3px), 3px calc(100% - 3px),
+      calc(100% - var(--chamfer) - 1.3px) calc(100% - 3px), calc(100% - 3px) calc(100% - var(--chamfer) - 1.3px), calc(100% - 3px) 3px, calc(var(--chamfer) + 1.3px) 3px
+    );
+  }
+  #root [data-shell] [data-glass]:not([data-glass="none"]) > .glass-fill {
+    --chamfer: 16.3px;
+    background: var(--sheet);
+  }
+  #root [data-shell] .chamfer-sm { --chamfer: 10px; }
+  #root [data-shell] :is(.gw-area-nav, .gw-area-car, .gw-area-actions, .gw-area-util) > [data-glass]::before {
+    inset: 0 0 -9px -9px;
+    clip-path: polygon(3px 14px, 0 100%, calc(100% - 9px) calc(100% - 4px), calc(100% - 9px) calc(100% - 10px), 10px calc(100% - 10px), 10px 12px);
+  }
+  /* A panel that opens: the paint comes further out from under it. */
+  #root [data-shell] a[data-glass]:is(:hover, :focus-visible)::before {
+    clip-path: polygon(
+      1px 27px, -7px calc(100% + 7px),
+      calc(100% - 17px) 100%, calc(100% - 17px) calc(100% - 13px),
+      13px calc(100% - 13px), 13px 21px
+    );
+  }
+  /* What is raised inside a panel is the second value of its one colour. */
+  #root [data-shell] :where([data-glass]:not([data-glass="none"])) :is(.bg-ink-raised, .bg-ink):where(:not(.glass-fill)) { background-color: var(--sheet-2); }
+  #root [data-shell] [data-glass] .hover\:bg-ink-raised:hover { background-color: var(--sheet-2); }
+  #root [data-shell] .hand-numbers { gap: 4px; background: none; border: 0; }
+  #root [data-shell] .hand-numbers > div { background: var(--sheet-2); }
+  /* A picture or a pane inside a panel. */
+  #root [data-shell] .chamfer-br.p-px { padding: 3px; background: var(--ink); }
+
+  /* ---- a list on one sheet (Also) ----------------------------------------- */
+  .hand-sheet { position: relative; isolation: isolate; }
+  #root [data-shell] .hand-sheet [data-glass="none"] { background: var(--ink); padding: 3px; border: 0; gap: 3px; }
+  #root [data-shell] .hand-sheet > div[data-glass="none"] { padding-top: 0; }
+  #root [data-shell] .hand-sheet :is(li.bg-ink, button) { background: #070a1c; border: 0; }
+  #root [data-shell] .hand-sheet li > a:is(:hover, :focus-visible),
+  #root [data-shell] .hand-sheet button:is(:hover, :focus-visible) { background: var(--sheet-2); }
+
+  /* ---- buttons ------------------------------------------------------------- */
+  #root [data-shell] .hand-btn {
+    --face: #fcee0a;
+    position: relative;
+    isolation: isolate;
+    overflow: visible;
+    padding: 3px;
+    background: none;
+    clip-path: none;
+  }
+  #root [data-shell] .hand-btn.is-white { --face: #fff; }
+  #root [data-shell] .hand-btn.is-dark { --face: #070a1c; }
+  #root [data-shell] .hand-btn > .absolute { display: none; }
+  #root [data-shell] .hand-btn::before,
+  #root [data-shell] .hand-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    background: var(--ink);
+    animation: none;
+    clip-path: polygon(var(--chamfer) 0, 100% 0, 100% calc(100% - var(--chamfer)), calc(100% - var(--chamfer)) 100%, 0 100%, 0 var(--chamfer));
+  }
+  #root [data-shell] .hand-btn::before { z-index: -2; transform: translate(5px, 5px); }
+  #root [data-shell] .hand-btn::after { z-index: -1; transform: none; }
+  #root [data-shell] .hand-btn > .chamfer { --chamfer: 8.3px; background: var(--face); transition: none; }
+  #root [data-shell] .hand-btn:not(.is-dark) > .chamfer { color: var(--ink); }
+  #root [data-shell] .hand-btn.is-dark > .chamfer { color: #fff; font-weight: 700; }
+  #root [data-shell] .hand-btn:is(:hover, :focus-visible)::after,
+  #root [data-shell] .hand-btn:is(:hover, :focus-visible) > .chamfer { transform: translate(3px, 3px); }
+  #root [data-shell] .hand-btn:active::after,
+  #root [data-shell] .hand-btn:active > .chamfer { transform: translate(5px, 5px); }
+  #root [data-shell] .hand-btn svg { transform: none; transition: none; }
+  .hand-wheel { display: block; width: 1.375rem; height: 1.375rem; margin-block: -0.2rem; }
+  #root [data-shell] .hand-btn:is(:hover, :focus-visible) .hand-wheel { animation: hand-roll 0.5s steps(6) infinite; }
+
+  /* Links and small controls change colour in one drawing. */
+  #root [data-shell] :is(main, header, footer, nav) :is(a, button, [role="tab"]),
+  #root [data-shell] :is(main, header, footer, nav) :is(a, button, [role="tab"]) * { transition-timing-function: steps(1, start); transition-duration: 0.01s; }
+  .ink-underline { background-size: 0% 3px; }
+  a:hover .ink-underline, .ink-underline:hover { background-size: 100% 3px; }
+
+  /* ---- focus: 3px of cyan outside the ink --------------------------------- */
+  #root [data-shell] :is(main, header, footer, nav, [role="dialog"], [data-mode-keep]) :focus-visible {
+    outline: 3px solid #19e6ff;
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+  #root [data-shell] :is(main, header, footer) :is(.chamfer, .chamfer-br):focus-visible { clip-path: none; }
+  #root [data-shell] main [tabindex="-1"]:focus-visible { outline: none; }
+  #root [data-shell] main [role="tablist"] [role="tab"]:focus-visible,
+  #root [data-shell] main .hand-sheet :is(a, button):focus-visible { outline-offset: -4px; }
+
+  /* ---- a photograph: a print, set down by hand ----------------------------- */
+  .hand-print { transform: rotate(1.5deg); }
+  #root [data-shell] .hand-print > .chamfer {
+    padding: 3px;
+    background: var(--ink);
+    clip-path: none;
+  }
+  #root [data-shell] .hand-print > .chamfer > .chamfer { clip-path: none; box-sizing: content-box; width: auto; background: #fff; border: 8px solid #fff; }
+  #root [data-shell] .hand-print .w-20 { width: 6rem; }
+  #root [data-shell] .hand-print img { filter: none; transition: none; }
+  #root [data-shell] figure .hand-tag { position: relative; margin: -0.9rem 0 0 -0.75rem; }
+
+  /* ---- the hero: one picture ------------------------------------------------ */
+  /* His name stands stacked down the left and what there is to know lies along
+     the foot, so the right of the screen is the city's: the moon, whoever
+     stands beside it and the street running away under them (shots.js). */
+  #root [data-shell] #hero { justify-content: flex-start; padding-block: 7.25rem 2.75rem; }
+  .hero-page { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(1.25rem, 1fr) auto; column-gap: 2.5rem; }
+  .hero-row, .hero-left { display: contents; }
+  #root [data-shell] .hero-page > h1 { grid-area: 1 / 1 / 2 / -1; width: fit-content; font-size: clamp(5rem, min(11.6vw, 18.4svh), 13rem); }
+  .hero-page > h1 > span { display: block; }
+  #root [data-shell] .hero-line { grid-area: 2 / 1; margin-top: 1.4rem; }
+  .hero-acts { grid-area: 3 / 1; margin-top: 1.1rem; }
+  .hero-facts { position: relative; grid-area: 5 / 1; align-self: end; margin: 0; column-gap: 2.1rem; grid-template-columns: auto auto auto; justify-content: start; }
+  /* (One strip and no boxes: the city lies between two torn edges.) */
+  .hero-foot { position: relative; display: block; grid-area: 5 / 1 / 6 / -1; margin: -1.35rem -100vw -2.75rem; background: var(--ink); }
+  #root [data-shell] #hero { overflow: visible; overflow-x: clip; }
+  #root [data-shell] .hero-facts [data-glass] { padding: 0; }
+  #root [data-shell] .hero-facts [data-glass]::before { display: none; }
+  #root [data-shell] .hero-facts [data-glass]:not([data-glass="none"]) > .glass-fill { padding: 0; background: none; clip-path: none; }
+  #root [data-shell] .hero-facts [data-glass]:not([data-glass="none"]) > [aria-hidden="true"]:first-child { display: none; }
+  .hero-facts dt { margin-bottom: 0.55rem; }
+  .hero-facts dd { font-size: 0.875rem; line-height: 1.6; }
+  #root [data-shell] .hero-photo { position: relative; grid-area: 4 / 2 / 6 / 3; align-self: end; width: 12rem; }
+  .hero-photo figcaption { white-space: nowrap; }
+
+  /* ---- the header ----------------------------------------------------------- */
+  #root [data-shell] > header { background: var(--ink); border: 0; backdrop-filter: none; }
+  .hand-torn { display: block; position: absolute; left: 0; top: calc(100% - 1px); width: 100%; height: 13px; fill: var(--ink); pointer-events: none; }
+  .hand-torn.is-up { top: auto; bottom: calc(100% - 1px); transform: scale(-1); }
+  .hand-head { white-space: nowrap; }
+  .hand-link { position: relative; isolation: isolate; }
+  .hand-here { margin: 0 auto 0 1.25rem; }
+  .hand-link > .hand-slash { left: -17px; top: -10px; width: calc(100% + 34px); height: calc(100% + 20px); visibility: hidden; }
+  .hand-link[aria-current] > .hand-slash { visibility: visible; }
+  #root [data-shell] .hand-link[aria-current] { color: var(--on-hue); font-weight: 700; }
+  #root [data-shell] .hand-link[aria-current] .ink-underline { background-image: none; }
+  #root [data-shell] .hand-progress { height: 4px; }
+  #root [data-shell] .hand-progress > div { background: var(--hue); }
+
+  /* ---- the index down the right edge ----------------------------------------- */
+  /* (Over the page's first picture it waits until it is reached for: it lay
+     across the street's biggest sign there, and the top of the page is no
+     news.) */
+  #root [data-shell] .hand-rail { transition: opacity 0.2s; }
+  #root [data-shell] .hand-rail[data-section="hero"]:not(:hover, :focus-within) { opacity: 0; }
+  #root [data-shell] .hand-rail button { gap: 0.6rem; }
+  #root [data-shell] .hand-rail button > span:first-child { padding: 0.25rem 0.6rem; font-weight: 700; }
+  #root [data-shell] .hand-rail button > span:last-child { width: 14px; height: 8px; background: #c3c8dc; box-shadow: 0 0 0 3px var(--ink); transition: none; }
+  #root [data-shell] .hand-rail button:hover > span:first-child { color: #fff; background: #070a1c; }
+  #root [data-shell] .hand-rail [aria-current] > span:first-child { color: var(--on-hue) !important; background: var(--hue) !important; }
+  #root [data-shell] .hand-rail [aria-current] > span:last-child { width: 26px; background: var(--hue); }
+
+  /* ---- the deck --------------------------------------------------------------- */
+  #root [data-shell] .hand-deck [role="tab"] { background: none; }
+  #root [data-shell] .hand-deck [role="tab"] > span:first-child { display: none; }
+  #root [data-shell] .hand-deck [role="tab"]:hover { background: var(--sheet-2); }
+  #root [data-shell] .hand-deck [role="tab"][aria-selected="true"],
+  #root [data-shell] .hand-deck [role="tab"][aria-selected="true"] .mono-micro { color: var(--on-hue); }
+  #root [data-shell] .hand-deck [role="tab"][aria-selected="true"] { background: var(--hue); }
+  #root [data-shell] .hand-deck .deck-led { width: 10px; height: 10px; }
+  #root [data-shell] .hand-deck [aria-selected="true"] .deck-led { box-shadow: 0 0 0 3px var(--ink); }
+  #root [data-shell] .hand-deck [role="group"][aria-label="Screen"] { background: #070a1c; backdrop-filter: none; border: 3px solid var(--ink); }
+  #root [data-shell] .hand-deck [role="group"][aria-label="Screens"] button { border: 3px solid var(--ink); }
+  #root [data-shell] .hand-deck [role="group"][aria-label="Screens"] [aria-pressed="true"] { border-color: var(--hue); }
+  #root [data-shell] .deck-screen-on { animation: hand-screen 0.3334s steps(4, start); }
+  #root [data-shell] .hand-deck-full { background: rgb(4 5 15 / 0.96); backdrop-filter: none; }
+
+  /* The working models on its screen: flat blocks for their boxes and lines. */
+  #root [data-shell] .demo-aside { border-color: var(--ink); border-width: 0 0 0 3px; }
+  #root [data-shell] .deck-demo :is(.border-ink-line, .em-node) { border-color: transparent; background-color: var(--sheet-2); color: #eef0f7; }
+  #root [data-shell] .deck-demo .em-node:hover { border-color: #fcee0a; }
+  #root [data-shell] .deck-demo .em-node.is-on { color: var(--ink); background: #fcee0a; }
+  #root [data-shell] .deck-demo .em-side-ipad .em-node.is-on { background: #ff2e88; }
+  #root [data-shell] .deck-demo .em-node.is-on * { color: inherit; }
+  #root [data-shell] .em-wire::before { height: 3px; background: #c3c8dc; }
+  #root [data-shell] .em-packet { top: -1px; box-shadow: none; }
+
+  /* ---- the stack ----------------------------------------------------------------- */
+  #root [data-shell] #stack li .chamfer-ring { display: none; }
+  #root [data-shell] #stack li .chamfer-sm { padding: 0; }
+  #root [data-shell] #stack li .chamfer-sm > .glass-fill { --chamfer: 8px; background: var(--sheet-2); padding-block: 0.45rem; padding-inline: 0.7rem; }
+  #root [data-shell] #stack li .chamfer-sm > .glass-fill > :is(span, svg) { transition: none; }
+  #root [data-shell] #stack li .chamfer-sm > .glass-fill > span { color: #eef0f7; }
+  #root [data-shell] #stack li .chamfer-sm:hover > .glass-fill { background: var(--hue); }
+  #root [data-shell] #stack li .chamfer-sm:hover > .glass-fill > :is(span, svg) { color: var(--ink) !important; opacity: 1; }
+
+  /* ---- the terminal, and the cards of the other ways to look --------------------------- */
+  #root [data-shell] [aria-label="Console"] :is([class*="text-["], .text-xs):not(pre) { font-size: 0.8125rem; letter-spacing: 0.04em; }
+  #root [data-shell] [aria-label="Console"] [class*="text-bone/"] { color: #c3c8dc; }
+  #root [data-shell] [aria-label="Console"] [class*="border-"] { border-color: var(--ink); }
+  #root [data-shell] [aria-label="Console"] button[class*="border-"] { background: var(--sheet-2); }
+  #root [data-shell] [aria-label="Console"] .bg-ink-raised { background: var(--sheet-2); }
+  #root [data-shell] [data-mode-ui] .chamfer[class*="bg-ink/"] { background: var(--sheet); }
+
+  /* ---- the footer -------------------------------------------------------------------- */
+  #root [data-shell] > footer { background: var(--ink); border: 0; }
+  #root [data-shell] > footer a.shrink-0 { opacity: 1; }
+
+  /* ---- the pointer's own mark: no blend ----------------------------------- */
+  #root [data-shell] .reticle { mix-blend-mode: normal; }
+  #root [data-shell] .reticle-tick { border-width: 0; }
+  #root [data-shell] .reticle-tick.tl { border-width: 2px 0 0 2px; }
+  #root [data-shell] .reticle-tick.tr { border-width: 2px 2px 0 0; }
+  #root [data-shell] .reticle-tick.bl { border-width: 0 0 2px 2px; }
+  #root [data-shell] .reticle-tick.br { border-width: 0 2px 2px 0; }
+
+  @keyframes hand-paint {
+    from { clip-path: inset(-20% 100% -20% 0); }
+    to { clip-path: inset(-20% 0 -20% 0); }
+  }
+  @keyframes hand-screen {
+    from { clip-path: inset(49% 0 49% 0); }
+    to { clip-path: inset(0); }
+  }
+  @keyframes hand-roll { to { transform: rotate(144deg); } }
+}
+
+@media (min-width: 1280px) and (pointer: fine) { .hand-here { display: block; } }
+
+/* The hero on a laptop's short screen: all of it, still, on the first one. */
+@media (min-width: 1024px) and (max-height: 820px) and (pointer: fine) {
+  #root [data-shell] #hero { padding-block: 6.5rem 2.4rem; }
+  #root [data-shell] .hero-page > h1 { font-size: clamp(4.5rem, min(11.6vw, 17.4svh), 13rem); }
+  #root [data-shell] .hero-line { margin-top: 1rem; padding-block: 0.3em; }
+  .hero-acts { margin-top: 0.8rem; }
+  .hero-page { column-gap: 1.75rem; }
+  .hero-facts { column-gap: 1.5rem; }
+  .hero-foot { margin-block: -1.1rem -2.4rem; }
+  .hero-facts dd { font-size: 0.8125rem; line-height: 1.55; }
+  #root [data-shell] .hero-photo { width: 9.5rem; }
+}
+
+/* The header's one line, on the narrowest desktop. */
+@media (min-width: 1024px) and (max-width: 1279.98px) and (pointer: fine) {
+  .hand-head, .hand-head > div { gap: 1.05rem; }
+  .hero-facts { grid-template-columns: 1.45fr 1fr 1.1fr; justify-content: stretch; }
+  .hand-head .mono-label { letter-spacing: 0; }
+  .hand-head .hand-btn > .chamfer { padding-inline: 0.9rem; }
+}
+
+@media (min-width: 1024px) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  #root [data-shell] .hand-title > .hand-slash { clip-path: none; animation: none; }
+  #root [data-shell] .deck-screen-on,
+  #root [data-shell] .hand-btn:is(:hover, :focus-visible) .hand-wheel { animation: none; }
+}

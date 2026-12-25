@@ -25,6 +25,8 @@
   user-select: none;
   -webkit-user-select: none;
 }
+html[data-braindance] .paper-grain::before,
+html[data-braindance] .paper-grain::after { display: none; }
 .bd-canvas {
   position: absolute;
   inset: 0;
@@ -114,8 +116,6 @@
 .bd-boot-card, .bd-notice-card { max-width: 34rem; }
 .bd-boot-links, .bd-notice-links { margin-top: 1.8rem; display: flex; gap: 1.6rem; flex-wrap: wrap; align-items: center; }
 .bd-loading { flex-direction: column; gap: 1.2rem; }
-.bd-loading-bar { width: min(28rem, 70vw); height: 2px; background: var(--bd-line); overflow: hidden; }
-.bd-loading-bar > span { display: block; height: 100%; background: var(--bd-volt); transform-origin: left; transition: transform 0.4s ease; }
 
 /* ---- the HUD ---- */
 .bd-look {
@@ -128,6 +128,11 @@
 .bd-look.is-edit { cursor: move; }
 .bd-hud { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.3s ease; }
 .bd-hud.is-hidden { opacity: 0; }
+/* (Cut away with the picture, and back with it.) */
+.bd-hud.is-above { opacity: 0; transition: none; }
+/* On the roof the picture is theirs: the map, the clues' marks and the title
+   go, and the strip and the radio stay. */
+.bd-hud.is-roof :is(.bd-marks, .bd-minimap, .bd-header, .bd-rear, .bd-help-btn) { opacity: 0; visibility: hidden; transition: none; }
 .bd-hud.is-hidden [data-bd-ui] { pointer-events: none !important; }
 .bd-hud [data-bd-ui] { pointer-events: auto; }
 
@@ -636,32 +641,6 @@ kbd {
 .bd-roam-in:hover kbd { color: #0a0a0c; border-color: #0a0a0c; }
 .bd-roam-in.is-loading { color: var(--bd-teal); border-color: color-mix(in srgb, var(--bd-teal) 55%, transparent); background: rgba(46, 230, 200, 0.06); }
 .bd-roam-in.is-loading kbd { color: var(--bd-teal); border-color: color-mix(in srgb, var(--bd-teal) 55%, transparent); }
-/* The bar that stands where the timeline stood. */
-.bd-roam { display: flex; align-items: center; gap: 1.6rem; padding: 0.7rem 0.9rem; }
-.bd-roam-read { display: flex; align-items: baseline; gap: 0.5rem; min-width: 8.2rem; }
-.bd-roam-speed {
-  font-family: "Chakra Petch", sans-serif;
-  font-weight: 700;
-  font-size: 2.4rem;
-  line-height: 0.9;
-  font-variant-numeric: tabular-nums;
-  color: var(--bd-volt);
-}
-.bd-roam-unit, .bd-roam-foot {
-  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--bd-dim);
-}
-.bd-roam-foot { color: var(--bd-volt); font-size: 0.8rem; }
-.bd-roam-gear { margin-left: 0.5rem; padding: 0 0.3rem; color: #0a0a0c; background: var(--bd-red); opacity: 0; }
-.bd-roam-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.1rem; font-size: 0.88rem; color: rgba(236, 234, 228, 0.82); }
-.bd-roam-key { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
-.bd-roam-key > span { margin-left: 0.25rem; }
-.bd-roam-side { margin-left: auto; display: flex; align-items: center; gap: 0.4rem; }
-.bd-roam-layers { display: flex; gap: 0.9rem; }
-.bd-roam .bd-roam-out { margin-left: 0.9rem; }
 /* On foot: the eye's mark while the mouse is held, where a scan lands. */
 .bd-look.is-walk { cursor: pointer; }
 .bd-look.is-walk.is-scan { cursor: crosshair; }
@@ -676,39 +655,6 @@ kbd {
   transform: rotate(45deg);
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
 }
-/* The radio and the ? sit just over the bar, which is shorter than the timeline. */
-.bd-hud.is-roam .bd-radio, .bd-hud.is-roam .bd-help-btn { bottom: 5.6rem; }
-.bd-hud.is-roam .bd-help { bottom: 8.1rem; }
-
-/* ---- photo mode ---- */
-.bd-hud.is-photo .bd-header,
-.bd-hud.is-photo .bd-minimap,
-.bd-hud.is-photo .bd-radio,
-.bd-hud.is-photo .bd-timeline,
-.bd-hud.is-photo .bd-help-btn,
-.bd-hud.is-photo .bd-toasts { display: none; }
-.bd-photo { left: 50%; bottom: 1.4rem; transform: translateX(-50%); width: min(60rem, 92vw); }
-.bd-photo-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.bd-photo-hint { font-size: 0.8rem; }
-.bd-photo-grid { margin-top: 0.8rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.4rem; }
-.bd-photo-grid label { display: flex; align-items: center; gap: 0.6rem; font-family: "JetBrains Mono Variable", ui-monospace, monospace; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--bd-dim); }
-.bd-photo-grid input[type="range"] { width: 8rem; accent-color: var(--bd-volt); }
-.bd-photo-check input { accent-color: var(--bd-volt); }
-.bd-photo-chips { display: flex; gap: 0.25rem; }
-.bd-photo-chips button {
-  padding: 0.3rem 0.6rem;
-  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--bd-dim);
-  border: 1px solid var(--bd-line);
-  cursor: pointer;
-}
-.bd-photo-chips button:hover { color: var(--bd-text); }
-.bd-photo-chips button.is-on { color: #0a0a0c; background: var(--bd-volt); border-color: var(--bd-volt); }
-.bd-photo-shoot { margin-top: 0; margin-left: auto; }
-
 /* ---- title, tutorial, editor, end ---- */
 .bd-title-card {
   position: absolute;
@@ -771,22 +717,6 @@ kbd {
 .bd-end-stats dd { margin-top: 0.2rem; font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 2.6rem; color: var(--bd-volt); }
 .bd-end-stats dd span { font-size: 1.2rem; color: var(--bd-dim); margin-left: 0.3rem; }
 .bd-end-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
-
-/* ---- jacking in ---- */
-.bd-sync { width: 9rem; height: 9rem; margin-top: 1.2rem; transform: rotate(-90deg); }
-.bd-sync-track { fill: none; stroke: var(--bd-line); stroke-width: 2; }
-.bd-sync-bar { fill: none; stroke: var(--bd-volt); stroke-width: 3; transition: stroke-dashoffset 0.4s ease; filter: drop-shadow(0 0 6px rgba(252, 238, 10, 0.6)); }
-.bd-sync-inner { fill: none; stroke: rgba(46, 230, 200, 0.4); stroke-width: 1; stroke-dasharray: 2 6; animation: bd-spin 6s linear infinite; transform-origin: 70px 70px; }
-@keyframes bd-spin { to { transform: rotate(360deg); } }
-.bd-sync-n { margin-top: -5.9rem; height: 5.9rem; font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 1.8rem; font-variant-numeric: tabular-nums; }
-.bd-loading-title { margin-top: 0.6rem; font-size: clamp(1.8rem, 3vw, 2.6rem); text-align: center; }
-.bd-load-steps { display: flex; gap: 4px; margin-top: 1rem; }
-.bd-load-steps li { width: 26px; height: 4px; background: var(--bd-line); }
-.bd-load-steps li.is-done { background: var(--bd-volt); }
-.bd-load-steps li.is-next { background: var(--bd-teal); animation: bd-blink 0.8s steps(2, start) infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .bd-sync-inner, .bd-load-steps li.is-next { animation: none; }
-}
 
 /* ---- holocall ---- */
 .bd-call {

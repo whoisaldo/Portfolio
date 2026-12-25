@@ -174,7 +174,7 @@ export function calendarLayout(width, weeks) {
 
 // Space a month's name needs, in pixels, at the size it is set in, with room
 // to spare; a name is left out rather than drawn over the next one.
-const LABEL_ROOM = 30;
+const LABEL_ROOM = 34;
 
 /**
  * The month names over the shown weeks, as { label, x, end }. A name sits

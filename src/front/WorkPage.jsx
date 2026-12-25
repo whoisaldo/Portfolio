@@ -1,12 +1,13 @@
 // src/front/WorkPage.jsx: /work/:slug, one project or one role on a page of
 // its own.
 //
-// The homepage gives each of them a line. This is where a reader who wants
-// more goes. It reads like a product page, in this order: what the thing is
-// in one sentence, the thing itself, large, one way to get it and one way to
-// read its source, the few numbers that matter, and then the reading, in
-// short titled sections with the stack and the links beside them, and the
-// rest of the pictures after.
+// The homepage gives each of them a line, and three products a chapter. This
+// is where a reader who wants more goes. It opens on the colour its chapter
+// had, its name across the window and the thing itself in front of the name,
+// the way the cars stand in front of Ali's: what it is in one sentence, one
+// way to get it, one way to read its source, and the few numbers that matter.
+// Then the reading, in short titled sections, the rest of the pictures, and
+// the next page's name on the next page's colour.
 //
 // One component draws every page, the three products on the homepage, the
 // other projects and every role, from whatever each entry has: a part with
@@ -17,38 +18,39 @@
 // every entry its address.
 import React, { useId, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, BookOpen, Globe } from "lucide-react";
 import { profile } from "../data/profile";
 import { findWork, nameOf, neighbours, RENAMED_SLUGS } from "../data/work";
 import { workPhotos } from "../data/life";
+import s6Wide from "../assets/front/teardown/link-wide.webp";
+import s6Tall from "../assets/front/teardown/link-tall.webp";
 import Picture from "../components/Picture";
 import ProjectImage from "../components/projects/ProjectImage";
-import { WIDE, useTitle } from "./lib";
+import { useTitle } from "./lib";
+import { GiantName, Page, StudioLine } from "./parts";
 import { BrandIcon } from "./icons";
-import { FrontFooter, FrontHeader, StudioLine } from "./parts";
+import { StarCount, StudioStars } from "./Stars";
+import { sizeOf } from "./letters";
 import Lightbox from "./Lightbox";
 import Clip from "./Clip";
 import WifiFigure from "./WifiFigure";
+import { CHAPTERS } from "./story";
 import { cropsOnly, wideShots } from "./shot-rows";
 
-const backLink =
-  "inline-flex items-center gap-1.5 text-sm font-medium text-dim transition-colors duration-150 hover:text-volt active:text-bone";
-const quietLink =
-  "inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-volt active:text-bone";
+// The colour a page opens on: a product's is its chapter's on the homepage,
+// a role's is the list of roles', and the suspension he works on is the S6's
+// chapter, so its page has the S6.
+const RIDE = "pinnatec-auto";
+const groundOf = (kind, slug) => (kind === "role" ? (slug === RIDE ? "volt" : "bone") : CHAPTERS[slug]?.ground ?? "volt");
 
-// The page's measure for reading: about 70 characters of Barlow at its size.
-const MEASURE = "max-w-[38rem]";
+const WHY = "Why I built it";
 
 /** "\n\n"-separated paragraphs. */
 function Paragraphs({ text }) {
   return String(text)
     .split("\n\n")
     .filter(Boolean)
-    .map((para, i) => (
-      <p key={i} className="prose-dark text-pretty">
-        {para}
-      </p>
-    ));
+    .map((para, i) => <p key={i}>{para}</p>);
 }
 
 /**
@@ -73,12 +75,12 @@ function sectionsOf(text) {
   return out;
 }
 
-/** A titled part of the reading column. */
+/** A titled part of the reading. */
 function Part({ title, children }) {
   return (
-    <section className="mt-16 first:mt-0 lg:mt-20">
-      <h2 className="work-h2">{title}</h2>
-      <div className="mt-5 space-y-5">{children}</div>
+    <section className="pg-split pg-part">
+      <h2>{title}</h2>
+      <div className="pg-text">{children}</div>
     </section>
   );
 }
@@ -101,104 +103,42 @@ function LatestChanges({ notes }) {
   const when = formatDay(latest.date);
   return (
     <Part title="Latest changes">
-      <p className="text-sm">
-        <a href={latest.url} target="_blank" rel="noreferrer" className="text-dim transition-colors duration-150 hover:text-volt active:text-bone">
+      <p className="td-body">
+        <a href={latest.url} target="_blank" rel="noreferrer" className="td-link">
           {latest.prerelease ? `Build ${latest.label}, ${when}` : `${latest.label}, released ${when}`}
         </a>
       </p>
-      <ul className="prose-dark list-[square] space-y-[0.45em] pl-5 marker:text-bone/40">
+      <ul className="pg-list">
         {shown.map((c) => (
-          <li key={c.text} className="text-pretty">
+          <li key={c.text}>
             {c.text}
-            {/* The date wraps as a whole, with its dot. */}
-            {dated && (
-              <>
-                {" "}
-                <span className="whitespace-nowrap text-dim">· {formatDay(c.date)}</span>
-              </>
-            )}
+            {/* The date wraps as a whole. */}
+            {dated && <>{" "}<span className="td-small whitespace-nowrap">{formatDay(c.date)}</span></>}
           </li>
         ))}
       </ul>
       <div>
-        <a href={all} target="_blank" rel="noreferrer" className={quietLink}>
-          All releases
-        </a>
-        <p className="mt-2 text-xs text-dim">From the release notes on GitHub, refreshed when the site deploys.</p>
+        <a href={all} target="_blank" rel="noreferrer" className="td-link">All releases</a>
+        <p className="td-small mt-2">From the release notes on GitHub, refreshed when the site deploys.</p>
       </div>
     </Part>
   );
 }
 
-/** A list that scans: one line each, a rule between, a volt tick in front. */
-function Ticks({ items }) {
-  return (
-    <ul className="border-t border-ink-line">
-      {items.map((item) => (
-        <li key={item} className="flex gap-4 border-b border-ink-line py-3.5">
-          <span className="mt-[0.6em] size-1.5 shrink-0 bg-volt" aria-hidden="true" />
-          <span className="prose-dark text-pretty">{item}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const List = ({ items }) => <ul className="pg-list">{items.map((item) => <li key={item}>{item}</li>)}</ul>;
 
-function Chips({ items }) {
-  return (
-    <ul className="flex flex-wrap gap-2">
-      {items.map((t) => (
-        <li key={t} className="chamfer chamfer-sm bg-ink-raised px-3 py-1.5 text-sm text-muted">
-          {t}
-        </li>
-      ))}
-    </ul>
-  );
-}
+/** The tools a thing is made with, by name. */
+const Stack = ({ items }) => <ul className="pg-stack">{items.map((t) => <li key={t}>{t}</li>)}</ul>;
 
-/**
- * Which facts take a whole row. A value with a run of more than eleven
- * characters it cannot break inside (a domain, a version) does not fit half
- * a phone's column, so it takes the row; so does a long one. A fact that
- * would then be left alone in its row takes the row too, so the grid never
- * has a hole in it. Everything else sits two to a row and, if it must,
- * wraps at its own spaces.
- */
-function factSpans(items) {
-  const wide = items.map((m) => {
-    const v = String(m.value);
-    return v.length > 18 || Math.max(...v.split(/\s+/).map((t) => t.length)) > 11;
-  });
-  const spans = [];
-  let open = false; // a narrow fact is waiting for a partner in its row
-  items.forEach((_, i) => {
-    if (wide[i]) {
-      spans.push(true);
-      open = false;
-    } else if (open) {
-      spans.push(false);
-      open = false;
-    } else {
-      const alone = i === items.length - 1 || wide[i + 1];
-      spans.push(alone);
-      open = !alone;
-    }
-  });
-  return spans;
-}
-
-/** The numbers that matter, value over label, two to a row. */
-function Facts({ items, className = "" }) {
-  const spans = factSpans(items);
+/** The numbers that matter, value over label. A value longer than a word or
+ *  two steps down a size. */
+function Facts({ items, large = false }) {
   return (
-    <dl className={`grid grid-cols-2 gap-x-6 gap-y-7 ${className}`}>
-      {items.map((m, i) => (
-        <div key={m.label} className={`flex min-w-0 flex-col-reverse justify-end border-t border-ink-line pt-4 ${spans[i] ? "col-span-2" : ""}`}>
-          <dt className="mt-2 text-pretty text-sm leading-snug text-dim">{m.label}</dt>
-          {/* A value longer than a word or two steps down a size. break-words
-              is the last resort: it breaks a value only when nothing else
-              keeps it inside its cell. */}
-          <dd className={`${String(m.value).length > 14 ? "work-h3" : "work-value"} break-words tabular-nums`}>{m.value}</dd>
+    <dl className={`pg-facts ${large ? "is-large" : ""}`}>
+      {items.map((m) => (
+        <div key={m.label}>
+          <dt>{m.label}</dt>
+          <dd className={String(m.value).length > 11 ? "is-long" : undefined}>{m.value}</dd>
         </div>
       ))}
     </dl>
@@ -216,32 +156,26 @@ function shapeOf(image) {
 }
 
 /**
- * A screen, on a flat mat with the site's cut corner, at its own shape and
- * never wider than its own pixels (`maxWidth`), so nothing is drawn soft.
- * A landscape screen sits in a 16:10 box from sm up, so screens side by side
- * line up and the box is there before a byte of the picture arrives; on a
- * phone it takes the column's width at its own shape. A wide strip or a tall
- * capture keeps its own shape at every width, a tall one up to 44rem high,
- * so a phone or an iPad screen is shown large enough to read instead of as
- * a stamp in a landscape box. Pressed, it opens full size in the homepage's
- * viewer. The cut is on the mat, not the button, so the button's focus ring
- * is not clipped away.
+ * A screen, on a flat mat, at its own shape and never wider than its own
+ * pixels (`maxWidth`), so nothing is drawn soft. A landscape screen sits in a
+ * 16:10 box from sm up, so screens side by side line up and the box is there
+ * before a byte of the picture arrives; on a phone it takes the column's
+ * width at its own shape. A wide strip or a tall capture keeps its own shape
+ * at every width, a tall one up to 44rem high, so a phone or an iPad screen
+ * is shown large enough to read instead of as a stamp in a landscape box.
+ * Pressed, it opens full size in the homepage's viewer.
  */
-function Screen({ shot, alt, name, onOpen, eager = false, sizes, frame, crop = false }) {
+function Screen({ shot, alt, name, onOpen, sizes, frame, crop = false }) {
   const shape = shapeOf(shot.image);
   const box = shape === "screen";
   if (crop) return <CropScreen shot={shot} alt={alt} name={name} onOpen={onOpen} sizes={sizes} />;
   return (
     <OpenButton alt={alt} name={name} onOpen={onOpen}>
-      <span
-        style={frame ? { aspectRatio: frame } : undefined}
-        className={`chamfer flex w-full items-center justify-center bg-ink-raised p-2.5 transition-colors duration-200 group-hover:bg-ink-line/70 sm:p-5 lg:p-7 [&>picture]:contents ${box ? "sm:aspect-[16/10]" : ""}`}
-      >
+      <span style={frame ? { aspectRatio: frame } : undefined} className={`pg-mat [&>picture]:contents ${box ? "sm:aspect-[16/10]" : ""}`}>
         <ProjectImage
           image={shot.image}
           alt=""
-          loading={eager ? "eager" : "lazy"}
-          fetchPriority={eager ? "high" : undefined}
+          loading="lazy"
           sizes={sizes}
           style={{ maxWidth: shot.image?.width ? `min(100%, ${shot.image.width}px)` : "100%" }}
           className={
@@ -251,7 +185,7 @@ function Screen({ shot, alt, name, onOpen, eager = false, sizes, frame, crop = f
                 ? "h-auto max-h-full w-auto object-contain"
                 : shape === "tall"
                   ? "h-auto max-h-[44rem] w-auto object-contain"
-                : "h-auto w-full object-contain"
+                  : "h-auto w-full object-contain"
           }
         />
       </span>
@@ -289,7 +223,7 @@ function CropScreen({ shot, alt, name, onOpen, sizes }) {
   const { width } = shot.image;
   return (
     <OpenButton alt={alt} name={name} onOpen={onOpen}>
-      <span className="chamfer flex size-full items-center justify-center bg-ink-raised p-2.5 transition-colors duration-200 group-hover:bg-ink-line/70 sm:p-5 lg:p-7 [&>picture]:contents">
+      <span className="pg-mat h-full [&>picture]:contents">
         <ProjectImage
           image={shot.image}
           alt=""
@@ -308,13 +242,13 @@ function CropScreen({ shot, alt, name, onOpen, sizes }) {
 function ShotCaption({ shot }) {
   if (shot.title) {
     return (
-      <div className="text-pretty text-sm">
-        <p className="font-medium text-muted">{shot.title}</p>
-        {shot.caption && <p className="mt-1 text-dim">{shot.caption}</p>}
+      <div className="pg-caption">
+        <p><b>{shot.title}</b></p>
+        {shot.caption && <p className="td-small">{shot.caption}</p>}
       </div>
     );
   }
-  return shot.label ? <p className="text-pretty text-sm text-dim">{shot.label}</p> : null;
+  return shot.label ? <p className="pg-caption">{shot.label}</p> : null;
 }
 
 /** A screen or a loop, with what it says under it. */
@@ -341,34 +275,13 @@ function Shot({ shot, alt, name, onOpen, sizes, frame, crop = false }) {
   );
 }
 
-function Badge({ children }) {
-  return (
-    <span className="inline-flex items-center gap-2 text-sm font-semibold text-volt">
-      <span className="size-1.5 bg-volt" aria-hidden="true" />
-      {children}
-    </span>
-  );
-}
-
-/** The primary action: filled, the one volt thing on the page. The cut is on
- *  the inner span so the link's focus ring is not clipped. */
-function Primary({ href, children }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className="group inline-flex">
-      <span className="chamfer chamfer-sm inline-flex items-center gap-2 bg-volt px-5 py-3 text-sm font-semibold text-ink transition-colors duration-150 group-hover:bg-bone group-active:bg-volt-deep">
-        {children}
-      </span>
-    </a>
-  );
-}
-
 // The playground's short stats (`stats` in projects.js), named for a reader.
 // A project without `metrics` shows these in their place, so its first
 // screen is not half empty.
 const STAT_LABELS = {
   role: "Role",
   since: "Since",
-  founders: "Founders",
+  people: "People",
   web: "Web",
   ios: "iOS",
   api: "API",
@@ -390,7 +303,8 @@ const host = (url) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 // A stat that only repeats the site's address is left out: the page already
 // links to the site twice.
 function factsOf(entry, role) {
-  if (entry.metrics?.length) return entry.metrics;
+  // Its stars are counted large beside its name.
+  if (entry.metrics?.length) return entry.metrics.filter((m) => m.label !== "GitHub stars");
   if (role || !entry.stats) return [];
   const site = entry.live ? host(entry.live).toLowerCase() : null;
   return Object.entries(entry.stats)
@@ -398,100 +312,60 @@ function factsOf(entry, role) {
     .map(([key, value]) => ({ label: STAT_LABELS[key], value }));
 }
 
-/** A page's title, a size down when it is long, so a role's title takes two
- *  lines on a phone instead of four. */
-function Title({ children, className = "" }) {
-  return <h1 className={`work-title ${String(children).length > 24 ? "work-title-long" : ""} ${className}`}>{children}</h1>;
-}
-
-function ProjectHero({ entry }) {
-  const lede = entry.pitch ?? entry.description;
+/** Where a project can be had and read. */
+function ProjectWords({ entry }) {
   return (
-    <>
-      {(entry.logo || entry.badge) && (
-        <div className="flex items-center gap-5">
-          {entry.logo && (
-            <span className="chamfer chamfer-sm flex size-12 shrink-0 items-center justify-center bg-ink-raised p-1 sm:size-14 lg:size-16 lg:p-1" aria-hidden="true">
-              <Picture sources={entry.logo} alt="" loading="eager" sizes="64px" className="size-full object-contain" />
-            </span>
-          )}
-          {entry.badge && <Badge>{entry.badge}</Badge>}
-        </div>
-      )}
-      <Title className={entry.logo || entry.badge ? "mt-5 sm:mt-6" : ""}>{entry.title}</Title>
-      <p className="work-lede mt-4 max-w-[34rem] text-balance sm:mt-5">{lede}</p>
+    <div className="pg-hero-words">
+      {entry.logo && <Picture sources={entry.logo} alt="" loading="eager" sizes="64px" className="td-logo" />}
+      <p className="td-statement">{entry.pitch ?? entry.description}</p>
       {entry.sideband && <StudioLine className="mt-3" />}
+      {entry.stars != null && <StarCount stars={entry.stars} name={entry.title} href={entry.github} />}
+      {entry.studio && <StudioStars studio={entry.studio} />}
       {(entry.live || entry.github || entry.moreSource) && (
-        <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-4 sm:mt-8">
-          {/* Short on a phone, so both fit on one row. */}
-          {entry.live && (
-            <Primary href={entry.live}>
-              <span className="sm:hidden">Website</span>
-              <span className="hidden sm:inline">Visit {host(entry.live)}</span>
-            </Primary>
-          )}
-          {entry.github && (
-            <a href={entry.github} target="_blank" rel="noreferrer" className={quietLink}>
-              <BrandIcon name="github" />
-              <span className="sm:hidden">Source</span>
-              <span className="hidden sm:inline">Source on GitHub</span>
-            </a>
-          )}
+        <div className="td-actions mt-7">
+          {entry.live && <a href={entry.live} target="_blank" rel="noreferrer" className="td-button"><Globe aria-hidden="true" /> Visit {host(entry.live)}</a>}
+          {entry.github && <a href={entry.github} target="_blank" rel="noreferrer" className="td-link"><BrandIcon name="github" /> Source on GitHub</a>}
           {entry.moreSource?.map((s) => (
-            <a key={s.href} href={s.href} target="_blank" rel="noreferrer" className={quietLink}>
-              <BrandIcon name="github" /> {s.label}
-            </a>
+            <a key={s.href} href={s.href} target="_blank" rel="noreferrer" className="td-link">{s.label}</a>
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
-function RoleHero({ entry }) {
+/** What the role was, when and where. */
+function RoleWords({ entry }) {
   return (
-    <>
-      <div className="flex items-center gap-4">
-        <div className="chamfer chamfer-sm flex size-14 shrink-0 items-center justify-center bg-ink-raised p-2.5 lg:size-16">
-          <img src={entry.logo} alt="" className="size-full object-contain" />
-        </div>
-        <div className="min-w-0">
-          <p className="font-medium text-bone">{entry.company}</p>
-          {entry.badge && <Badge>{entry.badge}</Badge>}
-        </div>
-      </div>
-      <Title className="mt-5 sm:mt-6">{entry.title}</Title>
-      <p className="mt-5 text-sm tabular-nums text-muted">
-        {entry.period}
-        {entry.location && ` · ${entry.location}`}
-      </p>
-      {entry.subtitle && <p className="mt-1.5 max-w-[34rem] text-pretty text-sm text-dim">{entry.subtitle}</p>}
-      {entry.github && (
-        <a href={entry.github} target="_blank" rel="noreferrer" className={`${quietLink} mt-4`}>
-          <BrandIcon name="github" className="size-3.5" /> {entry.github.replace(/^https:\/\/github\.com\//, "github.com/")}
-        </a>
-      )}
-      {/* Public pages about the role's work, such as AWS's own launch post. */}
-      {entry.links && (
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
-          {entry.links.map((l) => (
-            <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={quietLink}>
-              {l.label} <ArrowUpRight className="size-3.5" aria-hidden="true" />
-            </a>
-          ))}
+    <div className="pg-hero-words">
+      <h1 className="td-title pg-role">{entry.title}</h1>
+      <p className="td-statement mt-5">{entry.period}{entry.location && `, ${entry.location}`}</p>
+      {entry.subtitle && <p className="td-small mt-2">{entry.subtitle}</p>}
+      {(entry.github || entry.links) && (
+        <div className="td-actions mt-5">
+          {entry.github && <a href={entry.github} target="_blank" rel="noreferrer" className="td-link"><BrandIcon name="github" /> {host(entry.github)}</a>}
+          {/* Public pages about the role's work, such as AWS's own launch post. */}
+          {entry.links?.map((l, i) => <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className={i === 0 ? "td-button" : "td-link"}>{i === 0 ? <ArrowUpRight aria-hidden="true" /> : <BookOpen aria-hidden="true" />} {l.label}</a>)}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
 /** Philips's case study, in the order it is written, at full length. */
 function CaseStudy({ cs }) {
+  const titled = (list) =>
+    list.map((d) => (
+      <div key={d.title}>
+        <h3>{d.title}</h3>
+        <p>{d.body}</p>
+      </div>
+    ));
   return (
     <>
       {cs.tagline && (
         <Part title="In one line">
-          <p className="work-lede text-pretty">{cs.tagline}</p>
+          <p className="td-statement">{cs.tagline}</p>
         </Part>
       )}
       {cs.problem && (
@@ -501,33 +375,21 @@ function CaseStudy({ cs }) {
       )}
       {cs.attempts && (
         <Part title="How it went">
-          <ol className="space-y-4">
+          <ol>
             {cs.attempts.map((a, i) => (
-              <li key={a.title} className="chamfer bg-ink-raised p-5 sm:p-6">
-                <p className="text-sm font-semibold text-volt">{a.label ?? `Attempt ${i + 1}`}</p>
-                <h3 className="work-h3 mt-1.5">{a.title}</h3>
-                <p className="prose-dark mt-3 text-pretty">{a.body}</p>
+              <li key={a.title} className="mt-9 first:mt-0">
+                <h3>{a.label ?? `Attempt ${i + 1}`}: {a.title}</h3>
+                <p>{a.body}</p>
               </li>
             ))}
           </ol>
         </Part>
       )}
-      {cs.deepDives && (
-        <Part title="Deep dives">
-          {cs.deepDives.map((d) => (
-            <div key={d.title}>
-              <h3 className="work-h3">{d.title}</h3>
-              <p className="prose-dark mt-2 text-pretty">{d.body}</p>
-            </div>
-          ))}
-        </Part>
-      )}
-      {cs.pullQuote && (
-        <blockquote className="work-h3 mt-16 border-l-2 border-volt pl-5 text-balance lg:mt-20">{cs.pullQuote}</blockquote>
-      )}
+      {cs.deepDives && <Part title="Deep dives">{titled(cs.deepDives)}</Part>}
       {cs.outcome && (
         <Part title="Outcome">
-          <Ticks items={cs.outcome} />
+          {cs.pullQuote && <blockquote className="mb-4">{cs.pullQuote}</blockquote>}
+          <List items={cs.outcome} />
         </Part>
       )}
       {cs.contributor && (
@@ -541,31 +403,42 @@ function CaseStudy({ cs }) {
 
 function NotFound() {
   return (
-    <>
-      <FrontHeader wide />
-      <main className={`${WIDE} pb-24 pt-16 sm:pt-24`}>
-        <h1 className="work-title">Nothing at this address</h1>
-        <p className="prose-dark mt-4">It may have been renamed. Every project and role is on the homepage:</p>
-        <Link to="/" className={`${backLink} mt-6`}>
-          <ArrowLeft className="size-3.5" aria-hidden="true" /> Home
-        </Link>
-      </main>
-      <FrontFooter wide />
-    </>
+    <Page ground="volt">
+      <section data-ground="volt" className="td-chapter pg-missing">
+        <div className="td-wrap">
+          <h1 className="pg-headline">Nothing at this address</h1>
+          <p className="td-statement mt-8">It may have been renamed. Every project and role is on the homepage:</p>
+          <Link to="/" className="td-button mt-8">Home</Link>
+        </div>
+      </section>
+    </Page>
   );
 }
 
-function Neighbour({ to, label, name, align }) {
-  const right = align === "right";
+/** The next page, begun: its name as it will be there, on its colour. */
+function Next({ kind, from, prev, next }) {
+  const name = (entry) => entry.company ?? entry.title;
+  if (!next && !prev) return null;
+  const to = next ?? prev;
+  const word = kind === "role" ? "role" : "project";
   return (
-    <Link to={to} className={`group block min-w-0 py-2 ${right ? "text-right" : ""}`}>
-      <span className={`flex items-center gap-1.5 text-sm text-dim ${right ? "justify-end" : ""}`}>
-        {!right && <ArrowLeft className="size-3.5 transition-transform duration-150 group-hover:-translate-x-0.5" aria-hidden="true" />}
-        {label}
-        {right && <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />}
-      </span>
-      <span className="work-h3 mt-1.5 block break-words text-balance transition-colors duration-150 group-hover:text-volt">{name}</span>
-    </Link>
+    <nav aria-label="More work" data-ground={groundOf(kind, to.slug)} className="td-chapter pg-next">
+      <div className="td-wrap">
+        <Link to={`/work/${to.slug}`} className="pg-fit">
+          <span className="td-statement">{next ? "Next" : "Previous"} {word}</span>
+          <GiantName as="span" className="block">{name(to)}</GiantName>
+        </Link>
+        <div className="td-actions pg-back">
+          {next && prev && <Link to={`/work/${prev.slug}`} className="td-link">Previous: {name(prev)}</Link>}
+          {from === "pawtograder" ? (
+            // Left the work history, and still being contributed to.
+            <Link to="/#open-source" className="td-link">My open source</Link>
+          ) : (
+            <Link to={kind === "role" ? "/#career" : "/#built"} className="td-link">All {word}s</Link>
+          )}
+        </div>
+      </div>
+    </nav>
   );
 }
 
@@ -628,148 +501,151 @@ export default function WorkPage() {
   const facts = factsOf(entry, role);
   const sections = entry.sections ?? (entry.longDescription ? sectionsOf(entry.longDescription) : []);
   const stack = entry.tech ?? entry.skills;
-  const links = !role && (entry.live || entry.github);
+  // An entry with a reason and a section of the same name has them as one.
+  const why = role ? null : entry.why;
+  const whyMore = why ? sections.find((s) => s.title === WHY) : null;
+
+  // What stands in front of the name: the product's loop or its first
+  // screen, a role's photographs, the S6 for the suspension under it, or
+  // else the role's own numbers, large.
+  const ground = groundOf(kind, slug);
+  const reading = ground === "ink" ? "bone" : "ink";
+  const screens = reading === "ink" ? "bone" : "ink";
+  const picture = film || lead || photos.length > 0 || slug === RIDE;
+  const giant = role ? entry.company : entry.title;
 
   return (
-    <>
-      <FrontHeader wide />
-      <main className={`${WIDE} pb-24`}>
-        <article>
-          <div className="pt-6 sm:pt-9" data-nosnippet="">
-            <Link to={role ? "/#career" : "/#built"} className={backLink}>
-              <ArrowLeft className="size-3.5" aria-hidden="true" /> {role ? "Experience" : "Projects"}
-            </Link>
-          </div>
-
-          {/* The first screen: who or what, the way in, the numbers and the
-              thing itself. From lg up the numbers sit beside the title and
-              the picture under both; below that the picture comes straight
-              after the way in, so a phone shows the product on its first
-              screen, and the numbers follow it. */}
-          <div className="mt-6 flex flex-col sm:mt-8 lg:grid lg:grid-cols-12 lg:items-end lg:gap-x-12">
-            <header className="order-1 lg:order-none lg:col-span-7">{role ? <RoleHero entry={entry} /> : <ProjectHero entry={entry} />}</header>
-            {facts.length > 0 && <Facts items={facts} className="order-3 mt-10 lg:order-none lg:col-span-5 lg:mt-0" />}
-            {film && (
-              <div data-product={slug} className="case-media order-2 mt-8 lg:order-none lg:col-span-12 lg:mt-12">
-                {/* Keyed by the page and its file, so a loop never carries
-                    its video, its pause or its failure to the next page. */}
-                <Clip key={`${slug}:${keyOf({ video: film })}`} video={film} alt={film.alt} title={film.title} crop={film.crop} eager sizes="(min-width: 1152px) 1064px, (min-width: 640px) 92vw, 110vw">
-                  <ShotCaption shot={film} />
-                </Clip>
+    <Page ground={ground}>
+      <article>
+        <div data-ground={ground} className="td-chapter pg-hero">
+          <div className="td-wrap">
+            <div className="pg-fit" style={sizeOf(giant)}>
+              <GiantName as={role ? "p" : "h1"} className="pg-sink">{giant}</GiantName>
+              <div className="pg-hero-grid pg-front">
+                {role ? <RoleWords entry={entry} /> : <ProjectWords entry={entry} />}
+                {film && (
+                  <div className="td-screen">
+                    {/* Keyed by the page and its file, so a loop never carries
+                        its video, its pause or its failure to the next page. */}
+                    <Clip key={`${slug}:${keyOf({ video: film })}`} video={film} alt={film.alt} title={film.title} eager sizes="(max-width: 767px) 100vw, 64vw">
+                      <ShotCaption shot={film} />
+                    </Clip>
+                  </div>
+                )}
+                {lead && (
+                  <figure className="pg-lead-shot">
+                    <OpenButton alt={altOf(lead, 0)} name={nameOfShot(lead, 0)} onOpen={() => setShown(0)}>
+                      <ProjectImage image={lead.image} alt="" loading="eager" fetchPriority="high" sizes="(max-width: 767px) 100vw, 64vw" className="block h-auto w-full" />
+                    </OpenButton>
+                  </figure>
+                )}
+                {photos.length > 0 && (
+                  <div className="pg-photos">
+                    {photos.map((p, i) => (
+                      <figure key={p.caption} style={{ "--ratio": p.image.width / p.image.height }}>
+                        <button type="button" onClick={() => setShown(i)}>
+                          <Picture sources={p.image} alt={p.alt} loading="eager" sizes="(max-width: 767px) 50vw, 32vw" />
+                        </button>
+                        <figcaption className="pg-caption mt-3">{p.caption}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                )}
+                {slug === RIDE && (
+                  <picture className="pg-ride">
+                    <source media="(max-width: 767px)" srcSet={s6Tall} width="1170" height="861" />
+                    <img src={s6Wide} width="2178" height="939" alt="Ali's grey Audi S6 from the side, sitting low." fetchPriority="high" decoding="async" />
+                  </picture>
+                )}
+                {!picture && facts.length > 0 && <Facts items={facts} large />}
               </div>
-            )}
-            {lead && (
-              <figure className="order-2 mt-8 lg:order-none lg:col-span-12 lg:mt-16">
-                <Screen shot={lead} alt={altOf(lead, 0)} name={nameOfShot(lead, 0)} eager onOpen={() => setShown(0)} sizes="(min-width: 1152px) 1064px, 92vw" />
-                {lead.label && <figcaption className="mt-3 text-pretty text-sm text-dim">{lead.label}</figcaption>}
-              </figure>
-            )}
-          </div>
-
-          {/* The reading, in one column, with the links and the stack in a
-              rail beside it from lg up, and after it on a phone. */}
-          <div className="mt-20 lg:mt-28 lg:grid lg:grid-cols-12 lg:gap-x-12">
-            <div className={`lg:col-span-8 ${MEASURE}`}>
-              {role && entry.description && (
-                <p className={`${entry.description.length > 420 ? "prose-dark" : "work-lede"} mb-16 text-pretty lg:mb-20`}>{entry.description}</p>
-              )}
-              {!role && entry.why && (
-                <Part title="Why I built it">
-                  <p className="work-lede text-pretty">{entry.why}</p>
-                </Part>
-              )}
-              {sections.map((s) => (
-                <Part key={s.title} title={s.title}>
-                  {s.body && <Paragraphs text={s.body} />}
-                  {s.list && <Ticks items={s.list} />}
-                </Part>
-              ))}
-              {entry.caseStudy && <CaseStudy cs={entry.caseStudy} />}
-              {entry.highlights && (
-                <Part title="Highlights">
-                  {entry.highlights.map((h) => (
-                    <div key={h.title}>
-                      <h3 className="work-h3">{h.title}</h3>
-                      <p className="prose-dark mt-2 text-pretty">{h.description}</p>
-                    </div>
-                  ))}
-                </Part>
-              )}
-              {entry.features && (
-                <Part title={entry.featuresTitle ?? "What it does"}>
-                  <Ticks items={entry.features} />
-                </Part>
-              )}
-              {entry.coursework && (
-                <Part title="Coursework">
-                  <Chips items={entry.coursework} />
-                </Part>
-              )}
-              {!role && entry.releaseNotes && <LatestChanges notes={entry.releaseNotes} />}
             </div>
-
-            {(links || stack) && (
-              <aside aria-label="Details" className="mt-16 lg:col-span-4 lg:mt-0">
-                <div className="space-y-10 lg:sticky lg:top-10">
-                  {links && (
-                    <div>
-                      <h2 className="text-sm font-semibold text-bone">Links</h2>
-                      <ul className="mt-3 space-y-2.5">
-                        {entry.live && (
-                          <li>
-                            <a href={entry.live} target="_blank" rel="noreferrer" className={quietLink}>
-                              {host(entry.live)}
-                            </a>
-                          </li>
-                        )}
-                        {entry.github && (
-                          <li>
-                            <a href={entry.github} target="_blank" rel="noreferrer" className={quietLink}>
-                              <BrandIcon name="github" className="size-3.5" /> {entry.github.replace(/^https:\/\/github\.com\//, "")}
-                            </a>
-                          </li>
-                        )}
-                        {entry.moreSource?.map((s) => (
-                          <li key={s.href}>
-                            <a href={s.href} target="_blank" rel="noreferrer" className={quietLink}>
-                              <BrandIcon name="github" className="size-3.5" /> {s.label}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {stack && (
-                    <div>
-                      <h2 className="text-sm font-semibold text-bone">{entry.tech ? "Stack" : "Skills"}</h2>
-                      <div className="mt-3">
-                        <Chips items={stack} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </aside>
-            )}
+            {picture && facts.length > 0 && <Facts items={facts} />}
           </div>
+        </div>
 
-          {entry.breakTheWifi && <WifiFigure key={slug} />}
+        <div data-ground={reading} className="td-chapter pg-reading">
+          <div className="td-wrap pg-parts">
+            {role && entry.description && (
+              <Part title={entry.type === "education" ? "The degree" : "What I did"}>
+                <p className={entry.description.length > 420 ? undefined : "td-statement"}>{entry.description}</p>
+              </Part>
+            )}
+            {why && (
+              <Part title={WHY}>
+                <p className="td-statement">{why}</p>
+                {whyMore && <Paragraphs text={whyMore.body} />}
+              </Part>
+            )}
+            {sections.filter((s) => s !== whyMore).map((s) => (
+              <Part key={s.title} title={s.title}>
+                {s.body && <Paragraphs text={s.body} />}
+                {s.list && <List items={s.list} />}
+              </Part>
+            ))}
+            {entry.caseStudy && <CaseStudy cs={entry.caseStudy} />}
+            {entry.highlights && (
+              <Part title="Highlights">
+                {entry.highlights.map((h) => (
+                  <div key={h.title}>
+                    <h3>{h.title}</h3>
+                    <p>{h.description}</p>
+                  </div>
+                ))}
+              </Part>
+            )}
+            {entry.features && (
+              <Part title={entry.featuresTitle ?? "What it does"}>
+                <List items={entry.features} />
+              </Part>
+            )}
+            {entry.coursework && (
+              <Part title="Coursework">
+                <List items={entry.coursework} />
+              </Part>
+            )}
+            {!role && (entry.live || entry.github) && (
+              <Part title="Links">
+                <ul className="pg-stack">
+                  {[
+                    entry.live && [entry.live, host(entry.live)],
+                    entry.github && [entry.github, entry.github.replace(/^https:\/\/github\.com\//, "")],
+                    ...(entry.moreSource ?? []).map((s) => [s.href, s.label]),
+                  ].filter(Boolean).map(([href, label]) => (
+                    <li key={href}><a href={href} target="_blank" rel="noreferrer">{label}</a></li>
+                  ))}
+                </ul>
+              </Part>
+            )}
+            {stack && (
+              <Part title={entry.tech ? "Stack" : "Skills"}>
+                <Stack items={stack} />
+              </Part>
+            )}
+            {!role && entry.releaseNotes && <LatestChanges notes={entry.releaseNotes} />}
+          </div>
+          {entry.breakTheWifi && (
+            <div className="td-wrap">
+              <WifiFigure key={slug} />
+            </div>
+          )}
+        </div>
 
-          {(rest.length > 0 || tall.length > 0) && (
-            <section aria-labelledby="screens" className="mt-24 lg:mt-32">
-              <h2 id="screens" className="work-h2">
-                More screens
-              </h2>
-              {(tallFirst ? ["tall", "rest"] : ["rest", "tall"]).map((group, g) =>
+        {(rest.length > 0 || tall.length > 0) && (
+          <section aria-labelledby="screens" data-ground={screens} className="td-chapter pg-screens">
+            <div className="td-wrap">
+              <h2 id="screens" className="td-title">More screens</h2>
+              {(tallFirst ? ["tall", "rest"] : ["rest", "tall"]).map((group) =>
                 group === "rest"
                   ? rest.length > 0 && (
-                      <ul key={group} className={`grid gap-x-8 gap-y-10 sm:grid-cols-2 ${g && tall.length ? "mt-10" : "mt-8"}`}>
+                      <ul key={group} className="grid gap-x-8 gap-y-12 sm:grid-cols-2">
                         {/* A still and its loop share a row, and where an odd
                             run would leave a hole its first one takes the whole
                             row instead. Crops share their row's two tracks, the
                             mats' and the captions', so they line up. */}
                         {rest.map((shot) => (
                           <li key={keyOf(shot)} className={[wide.has(shot) && "sm:col-span-2", crops && "sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:gap-y-3"].filter(Boolean).join(" ")}>
-                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} name={nameOfShot(shot, shots.indexOf(shot))} onOpen={open(shot)} crop={crops} sizes={wide.has(shot) ? "(min-width: 1152px) 1064px, 92vw" : "(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw"} />
+                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} name={nameOfShot(shot, shots.indexOf(shot))} onOpen={open(shot)} crop={crops} sizes={wide.has(shot) ? "92vw" : "(min-width: 640px) 46vw, 92vw"} />
                           </li>
                         ))}
                       </ul>
@@ -777,61 +653,25 @@ export default function WorkPage() {
                   : tall.length > 0 && (
                       // Phones three to a row from lg, anything else upright
                       // two; one alone takes the row, at up to 44rem high.
-                      <ul key={group} className={`grid gap-x-8 gap-y-10 ${g && rest.length ? "mt-10" : "mt-8"} ${tall.length === 1 ? "" : "sm:grid-cols-2"} ${tall.length >= 3 && tall.every((s) => s.image.height > 1.6 * s.image.width) ? "lg:grid-cols-3" : ""}`}>
+                      <ul key={group} className={`grid gap-x-8 gap-y-12 ${tall.length === 1 ? "" : "sm:grid-cols-2"} ${tall.length >= 3 && tall.every((s) => s.image.height > 1.6 * s.image.width) ? "lg:grid-cols-3" : ""}`}>
                         {tall.map((shot) => (
                           <li key={keyOf(shot)}>
-                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} name={nameOfShot(shot, shots.indexOf(shot))} onOpen={open(shot)} frame={tallFrame} sizes="(min-width: 1152px) 520px, (min-width: 640px) 46vw, 92vw" />
+                            <Shot shot={shot} alt={altOf(shot, shots.indexOf(shot))} name={nameOfShot(shot, shots.indexOf(shot))} onOpen={open(shot)} frame={tallFrame} sizes="(min-width: 640px) 46vw, 92vw" />
                           </li>
                         ))}
                       </ul>
                     ),
               )}
-            </section>
-          )}
+            </div>
+          </section>
+        )}
+      </article>
 
-          {photos.length > 0 && (
-            <section aria-labelledby="photos" className="mt-24 lg:mt-32">
-              <h2 id="photos" className="work-h2">
-                Photos
-              </h2>
-              <ul className="mt-8 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-                {photos.map((p, i) => (
-                  <li key={p.caption}>
-                    <button type="button" onClick={() => setShown(i)} className="group block w-full cursor-zoom-in">
-                      <span className="chamfer block overflow-hidden bg-ink-raised">
-                        <Picture
-                          sources={p.image}
-                          alt={p.alt}
-                          loading="lazy"
-                          sizes="(min-width: 1024px) 340px, (min-width: 640px) 46vw, 92vw"
-                          className="block h-auto w-full transition-opacity duration-200 group-hover:opacity-90"
-                        />
-                      </span>
-                    </button>
-                    <p className="mt-3 text-sm text-muted">{p.caption}</p>
-                    {p.note && <p className="mt-1 text-pretty text-sm text-dim">{p.note}</p>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </article>
-
-        {/* Within the same kind, so a role leads to another role and a
-            project to another project; the homepage's three products in the
-            homepage's order. Stacked on a phone, where one long name would
-            not fit half the width. */}
-        <nav aria-label="More work" className="mt-24 grid gap-6 border-t border-ink-line pt-8 sm:grid-cols-2 lg:mt-32">
-          {prev ? <Neighbour to={`/work/${prev.slug}`} label="Previous" name={prev.company ?? prev.title} /> : <span />}
-          {next ? (
-            <Neighbour to={`/work/${next.slug}`} label="Next" name={next.company ?? next.title} align="right" />
-          ) : (
-            <Neighbour to="/" label="Back" name="Home" align="right" />
-          )}
-        </nav>
-      </main>
-      <FrontFooter wide />
+      {/* Within the same kind, so a role leads to another role and a project
+          to another project; the homepage's three products in the homepage's
+          order. */}
+      <Next kind={kind} from={slug} prev={prev} next={next} />
       <Lightbox photos={gallery} index={shown} onChange={setShown} onClose={() => setShown(null)} />
-    </>
+    </Page>
   );
 }

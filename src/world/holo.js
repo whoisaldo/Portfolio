@@ -136,7 +136,7 @@ export async function dressHolo(mesh, shared, { reduced = false } = {}) {
         float stand = smoothstep(60.0, 180.0, far);
         float square = smoothstep(0.08, 0.3, abs(toEye.z) / max(far, 1.0));
         float seen = stand * square;
-        gl_FragColor = vec4(col * seen, cover * seen);
+        gl_FragColor = vec4(greenedFar(col) * seen, cover * seen);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

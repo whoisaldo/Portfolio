@@ -12,6 +12,7 @@ import {
   glow,
   out,
   poly,
+  put,
   ramp,
   ready,
   seed,
@@ -58,7 +59,36 @@ export function pose(film, side, index) {
     g.clip(path, "evenodd");
   }
   g.drawImage(film.images[side], 0, 0);
-  return (cache[id] = { cel, x: x - cx, y: y - cy, eye: [ex - cx, ey - cy], tip: [tipX - cx, tipY - cy] });
+  const part = (px, py) => [(px - x) / (end - x), (py - y) / (bottom - y)];
+  return (cache[id] = {
+    cel, x: x - cx, y: y - cy, eye: [ex - cx, ey - cy], tip: [tipX - cx, tipY - cy],
+    side, index, cell: [x, y, end - x, bottom - y], from: [cx, cy], eyeAt: part(ex, ey), tipAt: part(tipX, tipY), deep: DEEP[side][index],
+  });
+}
+
+// How near the eye and the fingertip of each are (assets/Intro/depth).
+const DEEP = {
+  dive: [[0.5, 0.58], [0.25, 0.51], [0.44, 0.71], [0.37, 0.55]],
+  plunge: [[0.32, 0.3], [0.5, 0.24], [0.58, 0.36], [0.84, 0.67]],
+};
+/** One of the drawings, about its own point of balance, in depth and lit. What
+ *  holds still is its eye, or the tip of its hand (`by` "tip"). */
+export function figure(film, drawing, view, by = "eye") {
+  const { g } = film;
+  const { cel, x, y, side, index, cell, from, eyeAt, tipAt, deep } = drawing;
+  const seen = film.cel(side, { cell, still: deep[by === "eye" ? 0 : 1], centre: by === "eye" ? eyeAt : tipAt, ...view(by === "eye" ? eyeAt : tipAt) });
+  if (!seen.canvas) return g.drawImage(cel, x, y);
+  g.save();
+  if (index >= 2) {
+    // (The two below share a sheet's width: each has its own side of a cut.)
+    g.translate(-from[0], -from[1]);
+    const path = new Path2D(divide[side]);
+    if (index === 3) path.rect(0, 632, 1254, 622);
+    g.clip(path, "evenodd");
+    g.translate(from[0], from[1]);
+  }
+  put(g, seen, x, y, cell[2], cell[3]);
+  g.restore();
 }
 
 // Debris shares the moving camera, so an object on the near side of the
@@ -106,14 +136,16 @@ export function abyss(film, distance, angle, live) {
   g.fillStyle = BLACK;
   g.fillRect(0, 0, w, h);
   if (ready(images.vertigo)) {
-    const side = d * (1 + 0.16 * distance);
+    // Down it: the same walls again and again, each time nearer.
+    const cel = film.cel("vertigo", { centre: [0.5, 0.5], fall: { far: 0.35 + distance * 0.85, blur: 0.055 } });
+    const side = cel.canvas ? d : d * (1 + 0.16 * distance);
     g.save();
     g.translate(w * 0.5, h * 0.5);
     g.rotate(angle);
-    g.drawImage(images.vertigo, -side / 2, -side / 2, side, side);
+    put(g, cel, -side / 2, -side / 2, side, side);
     g.restore();
   }
-  g.fillStyle = live ? "#020d32a0" : "#24032983";
+  g.fillStyle = live ? "#020d3278" : "#24032958";
   g.fillRect(0, 0, w, h);
   glow(g, w / 2, h / 2, 0.4 * d, live ? "#018784" : "#d00032", 0.63);
   shards(g, w, h, distance, angle, false);
@@ -205,7 +237,8 @@ export function flightAt(david, t, aspect) {
 function actor(film, david, t, prior) {
   const { g, w, h, expose } = film;
   const { key, x, y, angle, scale } = flightAt(david, Math.max(0, t - 0.051 * prior), w / h);
-  const { cel, x: left, y: top, eye } = pose(film, david ? "plunge" : "dive", key);
+  const drawing = pose(film, david ? "plunge" : "dive", key);
+  const { cel, x: left, y: top, eye } = drawing;
   const u = h * scale;
   const k = smooth(ramp(0.06, 0.43, t));
   const lag = prior * (0.03 + 0.07 * k);
@@ -217,7 +250,16 @@ function actor(film, david, t, prior) {
     g.globalAlpha = (1 - prior * 0.068) * ramp(0.018 * prior, 0.018 * prior + 0.19, t);
     if (g.globalAlpha) g.drawImage(expose(cel, prior - 1), left, top, cel.width, cel.height);
   } else {
-    g.drawImage(cel, left, top);
+    // Red off what winds round her; his own eyes' green on him.
+    const round = 7.4 * t;
+    figure(film, drawing, ([ex, ey]) => ({
+      move: [0.09 * Math.cos(3 * t), 0.09 * Math.sin(3 * t), david ? 0.35 * t : 0.2],
+      lamp: david
+        ? { at: [ex, ey, 0.75], ink: MINT, power: 0.5, step: 0.36, reach: 0.62 }
+        : { at: [0.5 + 0.7 * Math.cos(round), 0.5 + 0.6 * Math.sin(round), 0.75], ink: "#ff7a90", power: 0.7, step: 0.42 },
+      room: 0.08,
+      shade: { ink: david ? "#8494d0" : "#9a74c4", power: 0.34 },
+    }));
     const [ex, ey] = eye;
     if (david) {
       const arc = -80 + 36 * Math.sin(t * 21);
@@ -237,7 +279,7 @@ function actor(film, david, t, prior) {
 export function freefall(film, s, david) {
   const { g, w, h } = film;
   const t = david ? ramp(PURSUIT, REACH, s) : ramp(DIVE, PURSUIT, s);
-  const distance = david ? 1.74 + 0.086 * t : 1.74 * t;
+  const distance = david ? 1.74 + 1.9 * t : 1.74 * t;
   const angle = david ? 1.3 + 0.11 * t : -0.43 + 1.73 * smooth(t);
   const span = Math.min(w, h * 1.47);
   abyss(film, distance, angle, david);

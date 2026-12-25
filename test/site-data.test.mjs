@@ -262,22 +262,27 @@ test("the homepage's text: the intro, its experience under 'Experience', its pro
   assert.ok(text.includes("I’m a fourth year studying computer science and political science at Northeastern University in Boston."));
   const experience = lines.indexOf("Experience");
   assert.ok(experience > 0 && lines[experience - 1] === "", "Experience is a heading");
-  for (const org of ["Amazon", "Pinnatec Auto", "Pawtograder", "Philips", "Top Choice Realty", "Northeastern University", "Robert DeFalco Realty"]) {
-    assert.ok(lines.indexOf(org) > experience, `${org} under Experience`);
+  for (const org of ["Amazon Web Services", "Pinnatec Auto", "Philips", "Top Choice Realty", "Northeastern University"]) {
+    assert.ok(lines.indexOf(`- ${org}`) > experience, `${org} under Experience`);
   }
-  assert.ok(lines.includes("- SDE Intern, AWS CloudFormation"));
+  for (const org of ["Amazon Web Services", "Philips"]) assert.equal(lines.filter((l) => l === `- ${org}`).length, 2, `${org} twice`);
+  assert.doesNotMatch(text, /DeFalco/);
+  assert.ok(lines.includes("SDE Intern, AWS CloudFormation"));
   assert.ok(lines.includes("Jun to Sep 2026"));
   const built = lines.indexOf("Things I’ve built");
-  assert.ok(built > 0 && built < experience);
+  assert.ok(built > experience, "the work history, then what he built");
   assert.ok(lines.includes("- Eternal Monitor"));
-  assert.ok(lines.includes("Turns an iPad into a second display for Windows."));
+  assert.ok(lines.includes("Makes an iPad or iPhone a second screen for Windows or Mac."));
   const openSource = lines.indexOf("Open source");
   assert.ok(openSource > built);
-  const contribution = lines.indexOf("- pingdotgg/t3code");
+  // His own two first, each its count and then its name; then the projects he
+  // contributes to, the one he worked on before the rest.
+  const contribution = lines.indexOf("- pawtograder/platform");
+  assert.ok(contribution > openSource && contribution < lines.indexOf("- pingdotgg/t3code"), "Pawtograder comes first");
+  assert.match(lines[contribution + 1], /backend engineer on its grading server from August to December 2026, and I still contribute/);
   for (const title of ["Eternal Monitor", "Clawtrate"]) {
-    const project = lines.indexOf(`- ${title}`, openSource);
+    const project = lines.findIndex((l, i) => i > openSource && new RegExp(`^- \\d[\\d,]* GitHub stars?, ${title}$`).test(l));
     assert.ok(project > openSource && project < contribution, `${title} before outside contributions`);
-    assert.match(lines[project + 1], /^\d[\d,]* GitHub stars?$/);
   }
   // No clock, no controls, no pictures' words, and the list of a
   // repository's pull requests stays closed, as on the page.

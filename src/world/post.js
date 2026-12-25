@@ -48,6 +48,7 @@ import {
   ToneMappingMode,
   VignetteEffect,
 } from "postprocessing";
+import { ROOF_INK } from "./roof-paint.js";
 
 const BRAINDANCE = /* glsl */ `
   uniform float uEnvelope;
@@ -135,6 +136,7 @@ const GRADE = /* glsl */ `
   uniform float uContrast;
   uniform float uExposure;
   uniform float uSandevistan;
+  uniform float uAmber;
   uniform float uInk;
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
     vec3 c = pow(max(inputColor.rgb * uExposure, 0.0), vec3(1.0 / 2.2));
@@ -165,6 +167,16 @@ const GRADE = /* glsl */ `
       float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
       c = mix(c, mint, uSandevistan * 0.34 * (1.0 - smoothstep(0.16, 0.57, chroma)));
     }
+    // The amber rain: the whole picture in black, rust and gold, but for
+    // what is pure green, pink or crimson, which holds on to some of itself.
+    if (uAmber > 0.0) {
+      float v = dot(c, vec3(0.34, 0.5, 0.16));
+      vec3 gold = mix(vec3(0.045, 0.02, 0.02), vec3(0.42, 0.16, 0.04), smoothstep(0.03, 0.3, v));
+      gold = mix(gold, vec3(0.93, 0.55, 0.1), smoothstep(0.24, 0.56, v));
+      gold = mix(gold, vec3(1.0, 0.87, 0.55), smoothstep(0.62, 0.98, v));
+      float pure = smoothstep(0.45, 0.8, max(c.g - max(c.r, c.b), max(min(c.r, c.b * 1.6) - c.g, (c.r - max(c.g, c.b * 1.2)) * 1.05)));
+      c = mix(c, gold, uAmber * (0.9 - 0.6 * pure));
+    }
     c = uLift + max(c, 0.0) * (1.0 - uLift);
     outputColor = vec4(pow(max(c, 0.0), vec3(2.2)), inputColor.a);
   }
@@ -181,6 +193,7 @@ class GradeEffect extends Effect {
         ["uContrast", new THREE.Uniform(0.35)],
         ["uExposure", new THREE.Uniform(0.98)],
         ["uSandevistan", new THREE.Uniform(0)],
+        ["uAmber", new THREE.Uniform(0)],
         ["uInk", new THREE.Uniform(0)],
       ]),
     });
@@ -369,6 +382,191 @@ class GlassEffect extends Effect {
   }
 }
 
+// The ink: the braindance's city is drawn as cel animation (uCel, glsl.js),
+// and this draws its lines, from the depth buffer alone, before the frame is
+// anti-aliased. One over a pixel's distance runs straight across the screen
+// on any flat plane, however it is tilted, so its second difference over the
+// pixel and its neighbours is nothing there and something where one thing
+// stands in front of another (a silhouette, the heavier line) or two planes
+// meet (a crease, the lighter). Where there is one, how far the pixel is
+// from it says how much of the pixel the stroke covers, so a line is as wide
+// all along and soft for half a pixel at its edges: a silhouette by how
+// much of the ground around the pixel the nearer thing takes, a crease by
+// how the difference grows from one pixel's reach to two. Whole to 30 m,
+// three tenths by 80 and gone by 200: what is far is painted, not drawn.
+// None across what glows, and none from the rain, which leaves no depth.
+//
+// Under the lines, the page's first picture has its far street painted
+// (uInkBrush): past the crossing a pixel takes the mean of whichever of the
+// four squares about it is the most of one colour, so a wall of small signs
+// and windows is a few flat shapes with edges, as a background painter has
+// it, and not a thousand specks, all of it drawn toward the night's one blue.
+// Only the street: the towers over it keep their names, and the sky is
+// painted already. And nothing of the show's is painted over: what stands in
+// PAINTED_NOT is left as it is, and so is the Trauma Team's flyer, wherever
+// it hangs (uInkCraft: its middle and how far round that).
+export const PAINTED_NOT = {
+  "the NCART's line and its train": [[-95, 13, -88], [137, 23, -72]],
+  "STRONG ARMS and REAL WATER, under it": [[14, 0, -87], [18, 5.6, -73]],
+  "the second Kiroshi board": [[13, 5, -190], [22, 15, -185]],
+  "Jacked and Coke's corner": [[-40, 0, -215], [-5, 16, -165]],
+};
+const vec = (v) => `vec3(${v.map((n) => n.toFixed(1)).join(", ")})`;
+const INK = /* glsl */ `
+  uniform float uInkLine;
+  uniform float uInkTurn;
+  uniform mat4 uInkCar;
+  uniform vec4 uInkUp;
+  uniform float uInkPale;
+  uniform float uInkBrush;
+  uniform mat4 uInkWorld;
+  uniform vec4 uInkCraft;
+  uniform vec4 uInkLens;
+  bool inkKeeps(vec3 p, vec3 eye) {
+    // (Its jets leave no depth, so what is behind it is left alone as well.)
+    vec3 way = normalize(p - eye);
+    vec3 to = uInkCraft.xyz - eye;
+    if (uInkCraft.w > 0.0 && length(to - way * dot(to, way)) < uInkCraft.w && dot(to, way) > 0.0) return true;
+    ${Object.values(PAINTED_NOT).map(([a, b]) => `if (all(greaterThan(p, ${vec(a)})) && all(lessThan(p, ${vec(b)}))) return true;`).join("\n    ")}
+    return false;
+  }
+  ${ROOF_INK}
+  float inkOver(float d) { return (1.0 - d * (1.0 - cameraNear / cameraFar)) / cameraNear; }
+  float inkAt(vec2 uv) { return inkOver(readDepth(uv)); }
+  vec3 inkBrush(vec3 here, vec2 uv) {
+    vec2 o = max(1.0, resolution.y / 900.0) * texelSize;
+    vec4 sum[4];
+    float sq[4];
+    for (int i = 0; i < 4; i++) { sum[i] = vec4(0.0); sq[i] = 0.0; }
+    for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
+      vec3 t = texture2D(inputBuffer, uv + vec2(float(x), float(y)) * o).rgb;
+      // (A light is as bright as it shows: else one lamp is all the sum.)
+      float l = dot(t, vec3(0.2126, 0.7152, 0.0722));
+      t /= 1.0 + l;
+      l /= 1.0 + l;
+      if (x <= 0 && y <= 0) { sum[0] += vec4(t, l); sq[0] += l * l; }
+      if (x >= 0 && y <= 0) { sum[1] += vec4(t, l); sq[1] += l * l; }
+      if (x <= 0 && y >= 0) { sum[2] += vec4(t, l); sq[2] += l * l; }
+      if (x >= 0 && y >= 0) { sum[3] += vec4(t, l); sq[3] += l * l; }
+    }
+    vec3 best = here;
+    float least = 1e9;
+    for (int i = 0; i < 4; i++) {
+      vec4 m = sum[i] / 16.0;
+      float spread = sq[i] / 16.0 - m.a * m.a;
+      if (spread < least) { least = spread; best = m.rgb / max(1.0 - m.a, 0.05); }
+    }
+    return best;
+  }
+  void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+    outputColor = inputColor;
+    if (uInkBrush > 0.0 && depth < 0.99999) {
+      float off = 1.0 / inkOver(depth);
+      vec3 p = (uInkWorld * vec4((uv * 2.0 - 1.0 + uInkLens.zw) * uInkLens.xy * off, -off, 1.0)).xyz;
+      float k = uInkBrush * smoothstep(54.0, 60.0, off) * (1.0 - smoothstep(34.0, 40.0, p.y));
+      if (k > 0.0 && !inkKeeps(p, uInkWorld[3].xyz)) {
+        vec3 flat_ = inkBrush(inputColor.rgb, uv);
+        float grey = dot(flat_, vec3(0.2126, 0.7152, 0.0722));
+        flat_ = mix(vec3(grey), flat_, 0.55) * vec3(0.8, 0.98, 1.0);
+        flat_ = mix(flat_, vec3(0.0315, 0.0532, 0.0954), 0.1 + 0.14 * smoothstep(86.0, 94.0, off));
+        outputColor.rgb = mix(inputColor.rgb, flat_, k);
+      }
+    }
+    if (uInkLine <= 0.0) return;
+    // A pixel at 900 tall.
+    float s = resolution.y / 900.0;
+    vec2 o = s * texelSize;
+    float c = inkOver(depth);
+    vec4 far4 = vec4(inkAt(uv + vec2(2.0 * o.x, 0.0)), inkAt(uv - vec2(2.0 * o.x, 0.0)), inkAt(uv + vec2(0.0, 2.0 * o.y)), inkAt(uv - vec2(0.0, 2.0 * o.y)));
+    vec2 bend = abs(vec2(far4.x + far4.y, far4.z + far4.w) - 2.0 * c);
+    float most = max(bend.x, bend.y);
+    float near = max(c, max(max(far4.x, far4.y), max(far4.z, far4.w)));
+    float z = 1.0 / near;
+    // (The turn of a crease, in what one over the distance changes by.)
+    float flat_ = near * uInkTurn * resolution.y * texelSize.y;
+    if (z > 200.0 || most < min(0.03 * near, 0.5 * flat_)) return;
+    vec3 eye = vec3((uv * 2.0 - 1.0) * resolution * 0.5 * uInkTurn * z, -z);
+    // Ali's S4 is a black shape, so its outline is light on it, pale
+    // lavender and a little broader, down to its sills. (Its other lines are
+    // strokes of their own, car-lines.js.)
+    float pale = 0.0;
+    float own = 0.0;
+    float fins = 0.0;
+    if (uInkPale > 0.0 && z < 50.0) {
+      vec3 at = (uInkCar * vec4(eye, 1.0)).xyz;
+      own = step(abs(at.x), 1.12) * step(abs(at.z), 2.6) * step(-0.1, at.y) * step(at.y, 1.6) * uInkPale;
+      pale = own * step(0.5, at.y);
+      fins = own * step(at.y, 0.36) * step(1.85, abs(at.z));
+    }
+    float k = 0.0;
+    if (most > 0.03 * near) {
+      float mid = 0.5 * (near + min(c, min(min(far4.x, far4.y), min(far4.z, far4.w))));
+      float front = 0.0;
+      float all = 0.0;
+      for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+        if (x * x + y * y > 5) continue;
+        vec2 q = vec2(float(x), float(y));
+        float w = exp(-dot(q, q) * 0.35);
+        all += w;
+        front += w * step(mid, inkAt(uv + q * o));
+      }
+      float t = 2.0 * front / all - 1.0;
+      float off = 1.5 * t * (1.0 + t * t * (0.262 + 0.144 * t * t));
+      k = clamp((mix(0.8, 1.0, pale) - abs(off)) * s + 0.5, 0.0, 1.0) * smoothstep(0.03, 0.08, most / near);
+    }
+    if (k < 0.6 && own < 0.5 && z < 45.0 && depth < 0.99999) {
+      vec4 by = vec4(inkAt(uv + vec2(o.x, 0.0)), inkAt(uv - vec2(o.x, 0.0)), inkAt(uv + vec2(0.0, o.y)), inkAt(uv - vec2(0.0, o.y)));
+      vec2 close = abs(vec2(by.x + by.y, by.z + by.w) - 2.0 * c);
+      vec2 grow = max(bend - close, 1e-7);
+      float across = grow.x > grow.y ? close.x / grow.x : close.y / grow.y;
+      vec2 lean = vec2(by.x - by.y, by.z - by.w) / (2.0 * flat_ * s);
+      float turn = (grow.x + grow.y) / (flat_ * s * (1.0 + dot(lean, lean)));
+      k = max(k, 0.6 * clamp(across, 0.0, 1.0) * smoothstep(0.7, 1.2, turn) * (1.0 - smoothstep(18.0, 45.0, z)));
+    }
+    k *= z < 80.0 ? mix(1.0, 0.3, smoothstep(30.0, 80.0, z)) : 0.3 * (1.0 - smoothstep(80.0, 200.0, z));
+    // (A kerb far off is a step in the ground and not a line.)
+    k *= mix(1.0, smoothstep(0.25, 0.4, dot(uInkUp, vec4(eye, 1.0))), smoothstep(15.0, 28.0, z));
+    k *= (1.0 - smoothstep(0.6, 0.8, dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722)))) * uInkLine;
+    // (Its tail lamps are one flat shape: no line inside them. And what hangs
+    // under its bumpers is lost in its shadow, or its fins read as drips.)
+    k *= 1.0 - fins;
+    k *= 1.0 - own * step(0.4, inputColor.r) * step(4.0 * inputColor.g, inputColor.r);
+    // (On the page's rooftop, whose plant is near-black: teal, roof-paint.js.)
+    float off_ = 1.0 / near;
+    float roof = roofLine((uInkWorld * vec4((uv * 2.0 - 1.0 + uInkLens.zw) * uInkLens.xy * off_, -off_, 1.0)).xyz, uInkWorld[3].xyz, inputColor.rgb);
+    // (Only along the top of a thing, where the sky's light catches it: one
+    // line all the way round everything was a colouring book.)
+    roof *= mix(0.22, 1.0, smoothstep(0.015, 0.05, (far4.w - far4.z) / near));
+    // (#0b0d24 on screen, after the tone map and the grade.)
+    outputColor.rgb = mix(outputColor.rgb, mix(mix(vec3(0.0297, 0.0290, 0.0402), ROOF_LINE, roof), vec3(0.3064, 0.2860, 0.4515), pale), k);
+  }
+`;
+
+class InkEffect extends Effect {
+  constructor() {
+    super("InkEffect", INK, {
+      attributes: EffectAttribute.DEPTH,
+      uniforms: new Map([
+        ["uInkLine", new THREE.Uniform(1)],
+        // How far the look turns from one pixel's row to the next.
+        ["uInkTurn", new THREE.Uniform(1e-3)],
+        // From the view to the S4's own space, and how pale its lines are.
+        ["uInkCar", new THREE.Uniform(new THREE.Matrix4())],
+        ["uInkPale", new THREE.Uniform(0)],
+        // How far the far street is painted (the page's first picture), from
+        // the view to the city (through a lens that is shifted, there), and
+        // where the flyer is.
+        ["uInkBrush", new THREE.Uniform(0)],
+        ["uInkWorld", new THREE.Uniform(new THREE.Matrix4())],
+        ["uInkCraft", new THREE.Uniform(new THREE.Vector4())],
+        ["uInkLens", new THREE.Uniform(new THREE.Vector4(1, 1, 0, 0))],
+        // A point in the view, dotted with this, is its height in the city.
+        ["uInkUp", new THREE.Uniform(new THREE.Vector4())],
+      ]),
+    });
+  }
+}
+
 class BraindanceEffect extends Effect {
   /** `taps`: the most the shutter's smear takes (fewer on a phone). */
   constructor(taps = 8) {
@@ -390,13 +588,17 @@ class BraindanceEffect extends Effect {
 // The luminance past which a pixel blooms.
 const BLOOM_AT = 0.9;
 
-export function createPost(renderer, scene, camera, quality, { extra = [] } = {}) {
+export function createPost(renderer, scene, camera, quality, { extra = [], cel = false } = {}) {
   const composer = new EffectComposer(renderer, {
     frameBufferType: THREE.HalfFloatType,
     multisampling: 0,
   });
   const cityPass = new RenderPass(scene, camera);
   composer.addPass(cityPass);
+
+  // The city's lines go on before the edges are smoothed, which smooths them.
+  const ink = cel ? new InkEffect() : null;
+  if (ink) composer.addPass(new EffectPass(camera, ink));
 
   let smaa = null;
   if (quality.smaa) {
@@ -408,9 +610,10 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
   const bloom = new BloomEffect({
     luminanceThreshold: BLOOM_AT,
     luminanceSmoothing: 0.3,
-    intensity: 0.8,
+    // (As cel, a tight halo round a flat sign and its lettering.)
+    intensity: cel ? 0.55 : 0.8,
     mipmapBlur: true,
-    radius: 0.72,
+    radius: cel ? 0.5 : 0.72,
     levels: quality.name === "phone" ? 5 : 7,
   });
   bloom.resolution.scale = quality.bloomScale ?? 1;
@@ -419,13 +622,14 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
   let vignette = null;
   let streak = null;
   const bright = bloom.mipmapBlurPass?.downsamplingMipmaps?.[1];
-  if (quality.name !== "phone" && bright) {
+  if (quality.name !== "phone" && bright && !cel) {
     streak = new StreakEffect(bright);
     effects.push(streak);
   }
   const glass = new GlassEffect({ phone: quality.name === "phone" });
   effects.push(glass);
-  if (quality.name !== "phone") {
+  // (Nor grain, nor corners that darken.)
+  if (quality.name !== "phone" && !cel) {
     noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });
     noise.blendMode.opacity.value = 0.12;
     vignette = new VignetteEffect({ offset: 0.28, darkness: 0.62 });
@@ -436,6 +640,9 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
   // leaves the grade the saturation to work with.
   const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
   const grade = new GradeEffect();
+  // Cel animation has no lens: no split of the colours at rest, none on the
+  // kick, only what a glitch's own envelope brings.
+  if (cel) glitch.uniforms.get("uSplit").value = 0;
   // Anything the caller adds runs on the graded picture (the braindance's
   // layers, src/braindance/layers.js); the cinematic adds nothing.
   effects.push(tone, grade, ...extra);
@@ -460,7 +667,7 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
     },
     setGlitch(envelope, bass) {
       glitch.uniforms.get("uEnvelope").value = envelope;
-      glitch.uniforms.get("uBass").value = bass;
+      glitch.uniforms.get("uBass").value = cel ? 0 : bass;
     },
     /** The shutter's smear (see BRAINDANCE): `on` 0 for none. */
     setShutter(matrix, depth, on) {
@@ -473,7 +680,29 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
       composer.setSize(w, h, false);
       streak?.fit();
     },
+    /** The S4's lines: from the world to its own space, and how pale. */
+    setInkCar(toCar, pale) {
+      if (!ink) return;
+      camera.updateMatrixWorld();
+      ink.uniforms.get("uInkCar").value.multiplyMatrices(toCar, camera.matrixWorld);
+      ink.uniforms.get("uInkPale").value = pale;
+      const e = camera.matrixWorld.elements;
+      ink.uniforms.get("uInkUp").value.set(e[1], e[5], e[9], e[13]);
+    },
+    /** 0 to 1: the far street in flat brush shapes, but for `craft` (the
+     *  flyer, or nothing). */
+    setBrush(k, craft) {
+      if (!ink) return;
+      ink.uniforms.get("uInkBrush").value = k;
+      ink.uniforms.get("uInkWorld").value.copy(camera.matrixWorld);
+      const e = camera.projectionMatrix.elements;
+      ink.uniforms.get("uInkLens").value.set(1 / e[0], 1 / e[5], e[8], e[9]);
+      const keep = ink.uniforms.get("uInkCraft").value;
+      if (craft?.visible) keep.set(craft.position.x, craft.position.y - 1.5, craft.position.z, 7.5);
+      else keep.w = 0;
+    },
     render(dt) {
+      if (ink) ink.uniforms.get("uInkTurn").value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / composer.inputBuffer.height;
       composer.render(dt);
     },
     dispose() {
@@ -486,6 +715,7 @@ export function createPost(renderer, scene, camera, quality, { extra = [] } = {}
       vignette?.dispose();
       tone.dispose();
       grade.dispose();
+      ink?.dispose();
       glass.dispose();
     },
   };

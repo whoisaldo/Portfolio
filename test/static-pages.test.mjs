@@ -47,10 +47,12 @@ const TEMPLATE = `<!doctype html>
 const MANIFEST = {
   "index.html": { file: "assets/index-a.js", isEntry: true, css: ["assets/index-a.css"] },
   "src/front/Front.jsx": { file: "assets/Front-b.js", name: "Front", isDynamicEntry: true, css: ["assets/Front-b.css"] },
+  "src/assets/front/teardown/hero-wide.webp": { file: "assets/hero-wide-d.webp" },
+  "src/assets/front/teardown/hero-tall.webp": { file: "assets/hero-tall-e.webp" },
   "src/front/BlogPost.jsx": { file: "assets/BlogPost-c.js", name: "BlogPost", isDynamicEntry: true, css: ["assets/BlogPost-c.css"] },
 };
 const ENTRY_CSS =
-  "@font-face{font-family:'Chakra Petch';font-weight:600;src:url(/assets/chakra-600.woff2) format(\"woff2\")}" +
+  "@font-face{font-family:'Chakra Petch';font-weight:700;src:url(/assets/chakra-600.woff2) format(\"woff2\")}" +
   "@font-face{font-family:Barlow;font-weight:400;src:url(/assets/barlow-400.woff2) format(\"woff2\")}";
 
 // The post chunk's, with the magazine page's faces.
@@ -412,7 +414,22 @@ test("a plain post's page and the homepage are as they were", () => {
   assert.match(doc.querySelector("#static-copy .post-body").innerHTML, /<h2[^>]*>The second lamp<\/h2>/);
   const preloads = [...doc.querySelectorAll('link[rel="preload"][as="font"]')].map((l) => l.getAttribute("href"));
   assert.deepEqual(preloads, ["/assets/chakra-600.woff2", "/assets/barlow-400.woff2"]);
-  assert.equal(file(shown, "index.html"), TEMPLATE, "the homepage is the build's, untouched");
+});
+
+test("only the homepage asks for its own scripts and first picture in its head", () => {
+  const home = file(shown, "index.html");
+  const added = html(home).querySelectorAll('link[rel="modulepreload"], link[rel="preload"]');
+  assert.deepEqual([...added].map((l) => [l.getAttribute("href"), l.getAttribute("media")]), [
+    ["/assets/hero-tall-e.webp", "(max-width: 767px)"],
+    ["/assets/hero-wide-d.webp", "not all and (max-width: 767px)"],
+    ["/assets/Front-b.js", null],
+    ["/assets/Front-b.css", null],
+  ]);
+  const without = home.replace(/ *<link rel="(?:module)?preload"[^>]*>\n/g, "").replace(/\s+/g, " ");
+  assert.equal(without, TEMPLATE.replace(/\s+/g, " "), "and is the build's otherwise");
+  for (const route of ["playground", "blog", "blog/harbour-lights", "privateblog"]) {
+    assert.doesNotMatch(file(shown, `${route}/index.html`), /modulepreload|hero-/, route);
+  }
 });
 
 /** A JPEG's size from its frame header, read here without the build's tools. */

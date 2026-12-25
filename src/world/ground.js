@@ -18,7 +18,7 @@ import { CELL } from "./spill.js";
 
 // plan.py's STREETS: axis, centre line, from, to, half carriageway, kerbside
 // bay, lanes each way.
-const STREETS = [
+export const STREETS = [
   ["z", 0, -720, 88, 10, 2.6, 2],
   ["x", -720, -80, 60, 8, 0, 2],
   ["z", -80, -720, 1, 10, 0, 2],

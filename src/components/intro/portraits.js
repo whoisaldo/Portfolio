@@ -65,9 +65,12 @@ function eyelid(g, amount) {
   g.restore();
 }
 
-function closeUp(g, cel, box, david, t) {
+function closeUp(g, film, box, david, t) {
   const [x, y, w, h] = box;
   const zoom = 1 + (david ? 0.09 + 0.34 * t ** 2 : 0.015 + 0.26 * smooth(t));
+  const cel = david
+    ? film.cel("david", { move: [0.05 - 0.1 * t, 0.01, 0.12 * t], still: 0.51, centre: [0.53, 0.44], lamp: { at: [0.53, 0.45, 0.55], ink: MINT, power: 0.85 * out(ramp(0.22, 0.84, t)), step: 0.42, reach: 0.25 + 0.5 * t }, shade: { ink: "#8a6fc0", power: 0.3 } })
+    : film.cel("lucy", { move: [0.03 - 0.06 * t, 0.012, 0.1 * t], still: 0.2, centre: [0.52, 0.42], lamp: { at: [0.05 + 0.3 * t, -0.1, 0.9], ink: "#c4e2ff", power: 0.6 * smooth(ramp(0.05, 0.4, t)), step: 0.66 }, shade: { ink: "#6a6cc8", power: 0.25 } });
   const layout = place(g, cel, x, y, w, h, 0.5, david ? 0.48 : 0.42, zoom);
   g.save();
   g.translate(layout.left, layout.top);
@@ -105,8 +108,11 @@ function closeUp(g, cel, box, david, t) {
   g.restore();
 }
 
-function profile(g, cel, box, david, t) {
+function profile(g, film, box, david, t) {
   const [x, y, w, h] = box;
+  const cel = david
+    ? film.cel("davidFace", { move: [0.09 - 0.18 * t, 0, 0.08 * t], still: 0.56, lamp: { at: [0.42, 0.48, 0.75], ink: MINT, power: 0.8 * out(ramp(0.08, 0.88, t)), step: 0.4, reach: 0.2 + 0.4 * t }, shade: { ink: "#7a66c0", power: 0.35 } })
+    : film.cel("lucyFace", { move: [0.09 - 0.18 * t, 0, 0.06 * t], still: 0.66, lamp: { at: [-0.5 + 0.5 * t, 0.12, 0.95], ink: "#c8e6ff", power: 0.75, step: 0.6 }, shade: { ink: "#565ab8", power: 0.4 } });
   const layout = place(g, cel, x, y, w, h, david ? 0.9 : 0.1, david ? 0.48 : 0.37, 1.03 + 0.09 * t);
   g.save();
   g.translate(layout.left, layout.top);
@@ -135,13 +141,14 @@ function profile(g, cel, box, david, t) {
   if (!david) rain(g, x + w, y + h, t * 0.29, 0.49);
 }
 
-export function portraits({ g, w, h, images }, s, david) {
+export function portraits(film, s, david) {
+  const { g, w, h, images } = film;
   const t = david ? ramp(DAVID, DROP, s) : ramp(LUCY, PLANT, s);
   const face = david ? images.davidFace : images.lucyFace;
   const eye = david ? images.david : images.lucy;
   if (!ready(face) || !ready(eye)) {
-    if (ready(face)) profile(g, face, [0, 0, w, h], david, t);
-    else if (ready(eye)) closeUp(g, eye, [0, 0, w, h], david, t);
+    if (ready(face)) profile(g, film, [0, 0, w, h], david, t);
+    else if (ready(eye)) closeUp(g, film, [0, 0, w, h], david, t);
     return;
   }
 
@@ -155,22 +162,22 @@ export function portraits({ g, w, h, images }, s, david) {
     const a = david ? mix(0.42, 1.1, split) * w : mix(1.1, 0.66, split) * w;
     const b = a - w * 0.095;
     if (david) {
-      profile(g, face, [0, 0, a, h], true, t);
+      profile(g, film, [0, 0, a, h], true, t);
       panel(g, [a, 0, w, 0, w, h, b, h], gap * 2);
-      closeUp(g, eye, [b, 0, Math.max(w - b, 0.66 * w), h], true, t);
+      closeUp(g, film, [b, 0, Math.max(w - b, 0.66 * w), h], true, t);
     } else {
-      closeUp(g, eye, [0, 0, a, h], false, t);
+      closeUp(g, film, [0, 0, a, h], false, t);
       panel(g, [a, 0, w, 0, w, h, b, h], gap * 2);
-      profile(g, face, [b, 0, Math.max(w - b, 0.43 * w), h], false, t);
+      profile(g, film, [b, 0, Math.max(w - b, 0.43 * w), h], false, t);
     }
     g.restore();
     poly(g, color, [a, 0, a + gap * 0.24, 0, b, h]);
   } else {
     const a = (david ? mix(0.57, 1.14, split) : mix(-0.02, 0.64, split)) * h;
     const b = a - 0.12 * h;
-    profile(g, face, [0, 0, w, Math.max(a, 0.58 * h)], david, t);
+    profile(g, film, [0, 0, w, Math.max(a, 0.58 * h)], david, t);
     panel(g, [0, a, w, b, w, h, 0, h], gap * 2);
-    closeUp(g, eye, [0, b, w, Math.max(h - b, 0.48 * h)], david, t);
+    closeUp(g, film, [0, b, w, Math.max(h - b, 0.48 * h)], david, t);
     g.restore();
     poly(g, color, [0, a, w, b, w, b + gap * 0.28]);
   }

@@ -53,7 +53,7 @@ export default function Minimap({ engineRef }) {
       ctx.beginPath();
       ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 1, 0, Math.PI * 2);
       ctx.clip();
-      ctx.fillStyle = "rgba(6,6,10,0.78)";
+      ctx.fillStyle = "#070a1c";
       ctx.fillRect(0, 0, SIZE, SIZE);
       // The world, turned so the camera looks up the canvas. The camera's
       // yaw is atan2(dx, dz); "up" on the map is -z.
@@ -71,8 +71,31 @@ export default function Minimap({ engineRef }) {
         ctx.stroke(path);
         ctx.setLineDash([]);
       }
+      // In free roam, the way to whoever is looked for; and a gig's places.
+      const way = bd.roam !== "off" && bd.guided && e.roam?.leads?.way;
+      if (way && bd.lead.shown) {
+        ctx.lineJoin = ctx.lineCap = "round";
+        for (const [colour, wide] of [["#04050f", 17], ["#fcee0a", 9]]) {
+          ctx.strokeStyle = colour;
+          ctx.lineWidth = wide;
+          ctx.beginPath();
+          for (let i = way.i; i < way.pts.length; i += 3) ctx.lineTo((way.pts[i].x - map.bounds.x0) * map.ppm, (way.pts[i].z - map.bounds.z0) * map.ppm);
+          ctx.stroke();
+        }
+      }
+      for (const n of bd.roam !== "off" ? bd.job.nodes : []) {
+        if (n.done) continue;
+        ctx.save();
+        ctx.translate((n.x - map.bounds.x0) * map.ppm, (n.z - map.bounds.z0) * map.ppm);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = "#04050f";
+        ctx.fillRect(-14, -14, 28, 28);
+        ctx.fillStyle = "#27dcf2";
+        ctx.fillRect(-9, -9, 18, 18);
+        ctx.restore();
+      }
       // Clues in this stretch.
-      for (const c of e.scanner.activeNow()) {
+      for (const c of bd.roam !== "off" && bd.layer === "visual" ? [] : e.scanner.activeNow()) {
         const x = (c.at.x - map.bounds.x0) * map.ppm;
         const y = (c.at.z - map.bounds.z0) * map.ppm;
         ctx.save();
@@ -101,13 +124,10 @@ export default function Minimap({ engineRef }) {
       // The camera: the middle, looking up.
       ctx.save();
       ctx.translate(SIZE / 2, SIZE / 2);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 70);
-      g.addColorStop(0, "rgba(46,230,200,0.35)");
-      g.addColorStop(1, "rgba(46,230,200,0)");
-      ctx.fillStyle = g;
+      ctx.fillStyle = "rgba(46,230,200,0.3)";
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, 70, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5);
+      ctx.arc(0, 0, 58, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#2ee6c8";
@@ -115,6 +135,21 @@ export default function Minimap({ engineRef }) {
       ctx.arc(0, 0, 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+      // Whoever is looked for: where they are, or the ring's edge that way.
+      if (bd.roam !== "off" && bd.lead.shown && bd.lead.at) {
+        const dx = (bd.lead.at[0] - bd.camera.x) * map.ppm * SCALE;
+        const dz = (bd.lead.at[2] - bd.camera.z) * map.ppm * SCALE;
+        const a = bd.camera.yaw - Math.PI;
+        const [x, y] = [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
+        const k = Math.min(1, (SIZE / 2 - 12) / Math.max(1, Math.hypot(x, y)));
+        ctx.beginPath();
+        ctx.arc(SIZE / 2 + x * k, SIZE / 2 + y * k, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "#fcee0a";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#04050f";
+        ctx.stroke();
+      }
       // North.
       ctx.save();
       ctx.translate(SIZE / 2, SIZE / 2);
@@ -136,11 +171,11 @@ export default function Minimap({ engineRef }) {
   return (
     <div className="bd-minimap" data-bd-ui="">
       <canvas ref={ref} style={{ width: SIZE, height: SIZE }} aria-hidden="true" />
-      <button type="button" className="bd-gigs" onClick={() => set({ journal: !bd.journal, help: false })}>
+      {state.roam === "off" && <button type="button" className="bd-gigs" onClick={() => set({ journal: !bd.journal, help: false })}>
         <span className="bd-gigs-n">{n}</span>
         <span className="bd-dim">/ {total} clues</span>
         <span className="bd-gigs-key">J</span>
-      </button>
+      </button>}
     </div>
   );
 }

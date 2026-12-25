@@ -40,11 +40,14 @@
 }
 /* A tiny copy sits under the full-size WebP so slow decoders never
    leave the lower half of the painting blank as the rows arrive. */
-.night-poster picture img {
+.night-poster picture img, .night-poster .night-relief {
   object-fit: cover;
   object-position: var(--focus);
   background: var(--cover) var(--focus) / cover no-repeat;
 }
+/* (The same painting in depth, over it, once it can be: poster.js.) */
+.night-poster .night-relief { background: none; visibility: hidden; }
+.night-poster .night-relief[data-on] { visibility: inherit; }
 .night-poster::after {
   content: "";
   background:
@@ -118,6 +121,10 @@
 .entrance-start:hover { background: var(--paper); transform: translateY(-2px); }
 .entrance-start:hover svg, .entrance-skip:hover svg:last-child { transform: translateX(4px); }
 .entrance-start:active { transform: translateY(1px); }
+/* (Where there is a game to play, the film and the page behind it are second.) */
+.entrance-start.is-second { background: var(--paper); }
+.entrance-start.is-second:hover { background: var(--paint); }
+.entrance-play svg { fill: currentColor; }
 .entrance-start:focus-visible { outline: none; box-shadow: none; }
 .is-keyboard .entrance-start:focus-visible {
   background: var(--paper);
@@ -163,7 +170,7 @@
    vertically would lose either the moon or the Audi. */
 @media (min-aspect-ratio: 19/10) {
   .night-poster { background: #050915; }
-  .night-poster picture img {
+  .night-poster picture img, .night-poster .night-relief {
     inset: 0 0 0 auto;
     width: 182svh;
     --focus: 50% 30%;
@@ -290,9 +297,12 @@ html[data-gated] [data-shell] > :not([data-intro-layer]) { visibility: hidden; }
   top: var(--bar);
   height: calc(100% - 2 * var(--bar));
 }
+/* (The title's painting, its light and its rain keep the whole screen, bars or
+   not: they are where they were before the click.) */
+.film-art .night-poster canvas { top: 0; height: 100%; }
 .film-art .night-poster::after { background: none; }
 .night-film:not([data-cut="roof"]) .night-poster { visibility: hidden; }
-.night-film:not([data-cut="world"], [data-cut="lunge"]) .film-art { background: #030712; }
+.night-film:not([data-cut="world"], [data-cut="title"], [data-cut="crew"]) .film-art { background: #030712; }
 .film-credits {
   position: absolute;
   inset: auto var(--edge) 0;

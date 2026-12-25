@@ -35,6 +35,9 @@ export function createCover(renderer, { x0, z0, x1, z1 }, { size = 2048 } = {}) 
     fragmentShader: "void main() { gl_FragColor = vec4(0.0); }",
   });
   const hidden = [];
+  // (And what stands out there that was built here, not in the kit.)
+  const built = new THREE.Scene();
+  built.overrideMaterial = stage.overrideMaterial;
 
   return {
     texture: depth,
@@ -42,8 +45,9 @@ export function createCover(renderer, { x0, z0, x1, z1 }, { size = 2048 } = {}) 
     box: new THREE.Vector4(x0, z1, 1 / (x1 - x0), 1 / (z1 - z0)),
     /** A texel's depth d is a surface at TOP - NEAR - d * (FAR - NEAR). */
     scale: new THREE.Vector2(TOP - NEAR, FAR - NEAR),
-    /** Draw the kit under `root` from above. `root` goes back where it was. */
-    render(root) {
+    /** Draw the kit under `root` from above, and `others` (geometries, where
+     *  they stand). `root` goes back where it was. */
+    render(root, others = []) {
       const parent = root.parent;
       for (const o of root.children) {
         if (o.visible && !o.name.startsWith("kit_")) {
@@ -56,6 +60,18 @@ export function createCover(renderer, { x0, z0, x1, z1 }, { size = 2048 } = {}) 
       renderer.setRenderTarget(target);
       renderer.clear(true, true, false);
       renderer.render(stage, camera);
+      if (others.length) {
+        const { autoClear } = renderer;
+        renderer.autoClear = false;
+        for (const geometry of others) {
+          const mesh = new THREE.Mesh(geometry, stage.overrideMaterial);
+          mesh.frustumCulled = false;
+          built.add(mesh);
+        }
+        renderer.render(built, camera);
+        built.clear();
+        renderer.autoClear = autoClear;
+      }
       renderer.setRenderTarget(prev);
       parent?.add(root);
       for (const o of hidden) o.visible = true;

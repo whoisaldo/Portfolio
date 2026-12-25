@@ -230,16 +230,16 @@ export default function WifiFigure() {
   const slide = (key) => (value) => setNet((n) => (n[key] === value ? n : { ...n, [key]: value, preset: null, change: n.change + 1 }));
 
   return (
-    <section ref={section} aria-labelledby={`${id}-title`} className="mt-24 lg:mt-32">
-      <h2 id={`${id}-title`} className="work-h2">
+    <section ref={section} aria-labelledby={`${id}-title`} className="pg-wifi">
+      <h2 id={`${id}-title`} className="td-title">
         Break the Wi-Fi
       </h2>
       {/* .prose-dark sets its own colour after the utilities, so the dim one is forced. */}
-      <p className="prose-dark mt-5 max-w-[38rem] text-pretty !text-dim">
+      <p className="td-statement mt-5 max-w-[44rem]">
         Two iPads on the same bad network. The left runs the receiver from 0.3.4. The right runs the one since 0.3.5, which holds a keyframe and repairs it instead of dropping it at its deadline.
       </p>
       <figure className="mt-8">
-        <div ref={mat} className="chamfer relative bg-ink-raised p-3 sm:p-5 lg:p-7">
+        <div ref={mat} className="relative bg-ink-raised p-3 sm:p-5 lg:p-7">
           <div className={failed ? "invisible" : undefined}>
             <div className="grid grid-cols-2 gap-x-3 sm:gap-x-6 lg:gap-x-10">
               {SIDES.map((side, i) => (

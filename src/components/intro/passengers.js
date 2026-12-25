@@ -1,5 +1,5 @@
 import { GLANCE, SMILE, TOSS } from "../../lib/cues.js";
-import { BLACK, MINT, PINK, YELLOW, WHITE, flare, focus, fract, glow, out, poly, ramp, ready, seed, smooth } from "./ink.js";
+import { BLACK, MINT, PINK, YELLOW, WHITE, flare, focus, fract, glow, out, poly, put, ramp, ready, seed, smooth } from "./ink.js";
 import { title } from "./lettering.js";
 import { flecks, rake, screen } from "./print.js";
 import { skyline } from "./rail.js";
@@ -80,7 +80,7 @@ function head(sheet, david, key) {
   ink.globalCompositeOperation = "source-in";
   ink.fillStyle = david ? MINT : PINK;
   ink.fillRect(0, 0, w, h);
-  return { canvas, rim, px, py };
+  return { canvas, rim, px, py, cell: [x, y, w, h] };
 }
 
 function wind(g, key, t) {
@@ -103,12 +103,12 @@ function wind(g, key, t) {
   }
 }
 
-function actor(film, david, key, t, burst, tall) {
+function actor(film, s, david, key, t, phase, burst, tall) {
   const { g, w, h, images } = film;
   const sheet = david ? images.turn : images.windowLight;
   if (!ready(sheet)) return;
   const cast = (film.cast ??= {});
-  const { canvas, rim, px, py } = (cast[+david * 4 + key] ??= head(sheet, david, key));
+  const { canvas, rim, px, py, cell } = (cast[+david * 4 + key] ??= head(sheet, david, key));
   const lean = david ? -1 : 1;
   const turn = smooth(ramp(0.32, 0.57, t));
   const center = w * (0.5 - lean * 0.055 * (1 - turn) + lean * (0.07 * turn + (tall ? -0.04 : 0.16) * burst));
@@ -128,7 +128,21 @@ function actor(film, david, key, t, burst, tall) {
   g.globalAlpha = Math.max(burst * 0.92, change);
   if (g.globalAlpha) g.drawImage(rim, lean * (7 + 51 * change), 5);
   g.globalAlpha = 1;
-  g.drawImage(canvas, 0, 0);
+  // The lens goes round them a little, and the lamps of the line go over them
+  // one after another; on their card one light stays, from the name's side.
+  const pass = s * 1.7 + (david ? 0.32 : 0.05);
+  const lamp = burst > 0
+    ? { at: [0.5 - lean * (0.95 - 0.5 * phase), 0.1, 1.15], ink: david ? "#fff2a0" : "#ffd2f0", power: 0.5 * burst, step: 0.74 }
+    : { at: [0.5 - lean * 0.9, 0.05, 1.5], ink: Math.floor(pass) % 2 ? "#ff7cc4" : "#8df0ff", power: 0.8, step: 0.5, band: [1.05 - 2.1 * fract(pass), 0.13, 0.55] };
+  const cel = film.cel(david ? "turn" : "windowLight", {
+    cell,
+    move: [lean * (0.075 - 0.15 * t), 0.012 * Math.sin(t * 5.4), 0.05 + 0.1 * t],
+    still: 0.42 + 0.4 * burst, // (on the card the jacket runs out of the frame: it stays there)
+    lamp,
+    shade: { ink: "#7468c4", power: 0.5 - 0.22 * burst },
+  });
+  if (cel.canvas) put(g, cel, 0, 0, canvas.width, canvas.height);
+  else g.drawImage(canvas, 0, 0);
   if (!david) wind(g, key, t);
   if (david ? key > 0 : key !== 1) {
     const a = Math.sin(Math.PI * ramp(0.52, 0.91, t));
@@ -191,7 +205,7 @@ export function passengers(film, s, david) {
     cabin(film, s, david ? 0.9 - 0.3 * t : 0.1 + 0.39 * t, 1.02 + 0.1 * t);
   }
   if (burst > 0) splash(film, david, s, phase, burst);
-  actor(film, david, key, t, burst, tall);
+  actor(film, s, david, key, t, phase, burst, tall);
 
   const light = ramp(0.095, 0.405, t);
   if (light < 1) {

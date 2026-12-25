@@ -1,6 +1,6 @@
 import { ALIGN, LINK, LUCY } from "../../lib/cues.js";
 import { MINT, PINK, WHITE, disc, flare, fract, glow, mix, out, place, poly, ramp, ready, seed, smooth } from "./ink.js";
-import { pose } from "./fall.js";
+import { figure, pose } from "./fall.js";
 
 // The blast of colour dies away into high, suspended points of light.
 function stardust(g, w, h, t, near) {
@@ -71,7 +71,8 @@ function comet(g, x, y, width, turn, phase, back, color) {
 
 function linked(film, side, len, angle, t) {
   const { g } = film;
-  const { cel, x, y, tip } = pose(film, side, 3);
+  const drawing = pose(film, side, 3);
+  const { tip } = drawing;
   const david = side === "plunge";
   const settling = 1 - out(ramp(0, 0.15, t));
   const swing = Math.sin(Math.PI * t) * 0.143;
@@ -84,7 +85,18 @@ function linked(film, side, len, angle, t) {
   g.translate((david ? -1 : 1) * 132 * settling, 0);
   // Pivot about the finger, keeping the two hands locked to the same
   // world point while the rest of the bodies have separate rotations.
-  g.drawImage(cel, x - tip[0], y - tip[1]);
+  // (Their hands are what holds still, and what lights them; the moon is
+  // behind.)
+  g.translate(-tip[0], -tip[1]);
+  const flash = Math.exp(-(((t - 0.13) / 0.12) ** 2));
+  figure(film, drawing, ([tx, ty]) => ({
+    // (Little: each is cut from beside another of the same sheet.)
+    move: [0.05 * (0.5 - t), 0.05 * (t - 0.5), 0.12 * t],
+    lamp: { at: [tx, ty, 0.62], ink: "#b9f6ff", power: 0.9, step: 0.3, reach: 0.42 + 0.9 * flash },
+    far: { at: [david ? 0.75 : 0.25, 0.1, -0.12], ink: "#dff2ff", power: 0.7, step: 0.3 },
+    room: 0.08,
+    shade: { ink: "#8c98e8", power: 0.3 },
+  }), "tip");
   g.restore();
 }
 
@@ -123,9 +135,18 @@ export function orbit(film, s) {
 // A loose lock follows through, then the suspended bead of water rises.
 // Anchor everything to the original cel, including on a tall crop.
 export function promise(film, s) {
-  const { g, w, h, images } = film;
+  const { g, w, h } = film;
   const t = ramp(ALIGN, LUCY, s);
-  const cover = place(g, images.promise, 0, 0, w, h, 0.495, 0.43, 1 + Math.min(0.132, (w / h) * 0.138) * smooth(t));
+  // The lens goes round behind his shoulder, and what is between them lights
+  // them both.
+  const near = Math.sin(Math.PI * t);
+  const cover = place(g, film.cel("promise", {
+    move: [0.05 * (1 - 2 * smooth(t)), 0.012 * t, 0.12 * smooth(t)],
+    still: 0.47,
+    centre: [0.487, 0.5],
+    lamp: { at: [0.487, 0.535, 0.42], ink: "#a8f4ff", power: 0.25 + 0.6 * near, step: 0.34, reach: 0.34 + 0.4 * near },
+    shade: { ink: "#8286e0", power: 0.3 },
+  }), 0, 0, w, h, 0.495, 0.43, 1 + Math.min(0.132, (w / h) * 0.138) * smooth(t));
   g.save();
   g.translate(cover.left, cover.top);
   g.scale(cover.width / 1774, cover.height / 887);

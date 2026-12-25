@@ -3,14 +3,15 @@
 // Skip, a failed build, or a stalled connection always lets the visitor in.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useNavigationType } from "react-router-dom";
-import { ArrowUpRight, ChevronsRight, FastForward, ScanEye, Volume2, VolumeX } from "lucide-react";
+import { ArrowUpRight, ChevronsRight, FastForward, Play, ScanEye, Volume2, VolumeX } from "lucide-react";
 import { useFocusTrap, useMediaQuery, usePrefersReducedMotion } from "../hooks";
-import { atPlayground } from "../data/site";
+import { PLAY, atPlayground } from "../data/site";
 import { profile } from "../data/profile";
 import { setSoundEnabled, soundEnabled, unlockAudio } from "../lib/audio";
 import { prefetchTrack, startAmbient, stopAmbient } from "../lib/ambient";
+import { prepareIntroSfx } from "../lib/intro-sfx";
 import { deferWorldBoot, prefetchWorld, releaseWorldBoot, waitWorldBoot } from "../world/load";
-import { coverWorld, getWorld, stage, useStage } from "../world/stage";
+import { coverWorld, getWorld, heavyDrawn, stage, useStage } from "../world/stage";
 import { LOAD_STEPS, useBytes, useLoaded } from "../world/progress";
 import { backFromWork, DOOR_OPEN, introModeForThisLoad, markIntroSeen, setIntroDone, startIntro } from "../lib/intro";
 import { CRUISE_GAIN, DROP, LEAVE_SECONDS, REVEAL, startOfCut } from "../lib/cues";
@@ -21,11 +22,13 @@ import { jumpToY } from "../lib/scroll";
 import { GpuNoticeShort } from "./GpuNotice";
 import NightPoster from "./intro/NightPoster";
 import { loadCels } from "./intro/cels";
+import { drawnName } from "./intro/rail";
 import lettering from "../assets/Intro/night-title.svg";
 import "./intro/entrance.css";
 
 const MAX_WAIT = 9000;
 const MAX_OPENING_WAIT = 1400;
+const MAX_HEAVY_WAIT = 2200; // (a first visit's, clicked through in its first seconds)
 const loading = () => document.documentElement.dataset.world === "on" && stage.status === "loading";
 
 // Only this small part of the door rerenders as bytes arrive. Reserve a
@@ -61,6 +64,7 @@ function TitleScreen({ mode, onEnter }) {
   const through = useRef(false);
   const cels = useRef(null);
   const brake = useRef(false);
+  const drawn = useRef(null);
   const { status } = useStage();
   const desktop = useMediaQuery("(pointer: fine) and (min-width: 900px)");
   const accelerated = hasGpuAcceleration();
@@ -85,7 +89,11 @@ function TitleScreen({ mode, onEnter }) {
     return () => {
       delete document.documentElement.dataset.gated;
       coverWorld("door", false);
-      if (!through.current) cels.current?.cancel?.();
+      if (!through.current) {
+        // (Not to be picked up again: development mounts this twice.)
+        cels.current?.cancel?.();
+        cels.current = null;
+      }
       if (!through.current || mode !== "full") releaseWorldBoot();
     };
     // Initial mode setup on title mount; toggling sound or live status updates separately.
@@ -109,6 +117,24 @@ function TitleScreen({ mode, onEnter }) {
   useEffect(() => {
     if (sound) prefetchTrack();
   }, [sound]);
+  // The film's sound, as far as it can be made before anybody has asked to
+  // hear it.
+  useEffect(() => {
+    if (!sound || mode === "off") return;
+    const id = window.setTimeout(prepareIntroSfx, 1500);
+    return () => window.clearTimeout(id);
+  }, [sound, mode]);
+  // The name as a picture, for its going to pieces: once it stands still.
+  useEffect(() => {
+    if (mode !== "full") return;
+    const id = window.setTimeout(() => {
+      const name = panel.current?.querySelector(".entrance-title img");
+      if (!name?.naturalWidth || !name.clientWidth) return;
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      drawn.current = drawnName(name, name.clientWidth * scale, name.clientHeight * scale);
+    }, 900);
+    return () => window.clearTimeout(id);
+  }, [mode]);
 
   const launch = useCallback((skip) => {
     if (through.current) return;
@@ -129,7 +155,10 @@ function TitleScreen({ mode, onEnter }) {
       return;
     }
     setIntroDone(false);
-    startIntro({ mode, withSound: sound, audio: audio.current, cels: cels.current });
+    // The name goes at the lens as the lens goes in (intro/rail.js).
+    const name = panel.current?.querySelector(".entrance-title img");
+    const box = name?.getBoundingClientRect();
+    startIntro({ mode, withSound: sound, audio: audio.current, cels: cels.current, mark: box?.width ? { image: name, drawn: drawn.current, x: box.x, y: box.y, w: box.width, h: box.height } : null });
   }, [sound, mode, onEnter]);
 
   const enter = useCallback((skip) => {
@@ -137,13 +166,14 @@ function TitleScreen({ mode, onEnter }) {
     if (sound) audio.current ??= unlockAudio();
     // The full cut has 24 seconds of 2D manga before WebGL appears at CITY_IN.
     // Never hold the visitor on the door waiting for WebGL; only ensure the
-    // opening train cels have landed (bounded to 1.4s). The short cut begins
+    // opening train cels have landed (bounded to 1.4s), and that the graphics
+    // card is not in the middle of what would stop the film for a second. The short cut begins
     // directly on the live boulevard so it still waits for the 3D scene.
     if (!skip && mode === "full") {
       cels.current ??= loadCels();
-      if (!cels.current.hasOpening()) {
+      if (!cels.current.hasOpening() || stage.heavy === "drawing") {
         setWaiting(true);
-        cels.current.waitOpening(MAX_OPENING_WAIT).then(() => launch(false));
+        Promise.all([cels.current.waitOpening(MAX_OPENING_WAIT), heavyDrawn(MAX_HEAVY_WAIT)]).then(() => launch(false));
         return;
       }
       launch(false);
@@ -193,9 +223,27 @@ function TitleScreen({ mode, onEnter }) {
             <span>Playground</span>
           </h1>
           <div className="entrance-actions">
+            {accelerated && desktop && (
+              <Link
+                to={PLAY.to}
+                className="entrance-start entrance-play"
+                // (Its click is what lets the menu, and the drive, be heard.)
+                onClick={() => {
+                  setSoundEnabled(sound);
+                  if (sound) unlockAudio();
+                }}
+                aria-label="Play: the story, the gigs and the whole city to drive"
+              >
+                <span>{PLAY.label}</span>
+                <Play aria-hidden="true" />
+              </Link>
+            )}
             <button
               type="button"
-              className="entrance-start"
+              className={`entrance-start ${accelerated && desktop ? "is-second" : ""}`}
+              // (Opening the sound holds the page up for thirty milliseconds:
+              // as the button goes down, and not in the film's first frame.)
+              onPointerDown={() => { if (sound) audio.current ??= unlockAudio(); }}
               onPointerEnter={() => { brake.current = true; }}
               onPointerLeave={() => { brake.current = false; }}
               onFocus={() => { brake.current = keyboard; }}

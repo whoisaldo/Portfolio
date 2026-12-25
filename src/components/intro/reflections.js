@@ -9,16 +9,13 @@ import {
   flare,
   fract,
   glow,
-  mix,
   out,
   poly,
   ramp,
-  ready,
   seed,
   smooth,
   spray,
 } from "./ink.js";
-import { flecks, rake } from "./print.js";
 
 // The 3D road fills the screen. The ink only fills the space between
 // the bars. Convert projected coordinates after the camera has rolled.
@@ -269,41 +266,4 @@ export function liveInk(film, s) {
   }
   lamps(film, s);
   kickUp(film, s);
-}
-
-// The title on the cover gets the last word, above the path of the car.
-// Only its ink is drawn here. The live street continues behind the paper.
-export function imprint({ g, w, h, images }, s) {
-  const t = ramp(HANDOFF - 1.38, HANDOFF + 0.06, s);
-  if (!ready(images.lettering) || t <= 0 || t >= 1) return;
-  const punch = out(ramp(0, 0.23, t));
-  const release = smooth(ramp(0.77, 1, t));
-  const size = Math.min(w * 0.78, h * 0.94) * (1.31 - punch * 0.36 + 0.044 * t);
-  const y = h * mix(0.25, 0.29, 1 - ramp(0.65, 1.36, w / h));
-  g.save();
-  g.translate(w * 0.5, y);
-  g.rotate(-0.039 + 0.023 * t);
-  g.scale(size, size);
-  const start = -0.67 + 1.36 * release;
-  const end = -0.67 + 1.37 * punch;
-  g.beginPath();
-  g.moveTo(start, -0.4);
-  g.lineTo(end + 0.12, -0.4);
-  for (let i = 0; i <= 29; i++) {
-    const y = i / 29 - 0.5;
-    g.lineTo(end - 0.39 * y + 0.106 * seed(i), y);
-  }
-  g.lineTo(start - 0.18, 0.4);
-  for (let i = 29; i >= 0; i--) {
-    const y = i / 29 - 0.5;
-    g.lineTo(start - 0.39 * y - 0.116 * seed(i + 28), y);
-  }
-  g.closePath();
-  g.clip();
-  flecks(g, 0, 0, 0.59, 0.27 * t, 48, YELLOW);
-  rake(g, -0.48, 0.1, 1, 0.275, -0.17, BLACK);
-  g.drawImage(images.lettering, -0.5, -0.194, 1, 0.388);
-  g.restore();
-  const k = Math.sin(Math.PI * ramp(0.18, 0.76, t));
-  flare(g, w * 0.5 + size * (t - 0.4), y - size * 0.139, size * 0.058 * k ** 3, WHITE, -0.21);
 }

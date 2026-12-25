@@ -2,8 +2,7 @@
 
 Personal portfolio for Ali Younes. Computer Science and Political Science at
 Northeastern University; back at Philips part-time, lead full stack engineer
-at Pinnatec Auto, on Pawtograder's grading server, and an SDE intern on AWS
-CloudFormation in summer 2026.
+at Pinnatec Auto, and an SDE intern on AWS CloudFormation in summer 2026.
 
 Live: **[aliyounes.dev](https://aliyounes.dev)**
 
@@ -86,17 +85,25 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
 - `src/Root.jsx` the first split: `/` and `/blog` go to `src/front/`,
   everything else to `App.jsx`. Both are lazy, so the homepage never
   downloads the city's code
-- `src/front/` the homepage and the blog: who Ali is, X and the other links,
-  his photos down the page, where he has worked (with logos), the latest posts,
-  four projects that open for a little more, and the way into the playground. Tailwind on the playground's palette, no motion,
-  no audio. The homepage's words and work history are `src/data/home.js`.
-  `posts.js` reads every Markdown file in `src/blog/`; the filename is the
-  address
+- `src/front/` the homepage, the blog and the project and role pages. The
+  homepage is Ali's two cars: scrolling takes the S4 apart, its panels become
+  the products' screens, and the S6 drives in and out. What the cars do in each
+  chapter is `story.js`, how that follows the scroll is `useStory.js`, drawing
+  it is `src/three/teardown/`, and the layout is `teardown.css`, whose look the
+  other pages share (`pages.css`, `parts.jsx`). The work history is a road at
+  night the S6 drives (`road.js`, and its headlights in `beams.js`). NIGHT
+  CITY is cut out of the page (`cut.js`, `plate.js`) over a film of the
+  playground's own street (`src/data/city-film.js`), and the S4 is drawn as the
+  playground draws it wherever the city shows (`drawn.js`). Without
+  WebGL, or with reduced motion, the chapters are pictures
+  (`npm run teardown:posters`), and a machine that cannot keep up is drawn
+  less sharp (`governor.js`). Its words and work history are
+  `src/data/home.js`. `posts.js` reads every Markdown file in
+  `src/blog/`; the filename is the address
 - `src/App.jsx` the router, and the split between the two shells: the
   cinematic (entry gate, intro, navbar, reticle cursor, console, footer) with
   its scrolling page at `/playground`, and the braindance under `/braindance`
-- `src/routes/` the scrolling page and `/work/:slug` for the 15 detail pages
-  (8 projects, 7 roles)
+- `src/routes/` the scrolling page
 - `src/components/` and `src/sections/` the page sections
 - `src/components/EntryGate.jsx` and `src/components/intro/` draw the
   title screen, animated panels and running cels. `src/components/IntroCinematic.jsx`
@@ -167,7 +174,10 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
 
 ## Three ways in
 
-`/` is the homepage: plain, dark, one column, with the writing at `/blog`.
+`/` is the homepage, with the writing at `/blog` and a page for each project
+and role under `/work/`. The homepage before this one, with the garage and the
+night photograph of both cars, is at the tag `old-homepage`:
+`git checkout old-homepage` brings all of it back.
 Old links to a section of the cinematic (`/#garage`, `/#contact`) are
 forwarded to the same section under `/playground`. It replaced the plain
 version that lived at `/recruiters`; that address is on the résumé, so the
@@ -185,6 +195,15 @@ film. Back from a work detail restores the previous scroll position.
 
 `/braindance` plays a recorded night in the city on desktop. Open it from
 the title screen or with `jackin` in the console.
+
+## Sound
+
+The S4's engine in the film and in the drive is cut from "2018 Audi S5 B9 X FI
+Exhaust" by [FiExhaust](https://www.youtube.com/watch?v=JZkM1eOLEFA), taken from
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Audi_S5_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_JZkM1eOLEFA).opus)
+and used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). It is
+edited: filtered, levelled, and rebuilt at other engine speeds by
+`src/lib/engine-grains.js`.
 
 ## Notes
 

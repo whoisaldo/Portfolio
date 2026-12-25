@@ -16,34 +16,16 @@ import React, { useEffect, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { sections } from "../data/site";
 import { scrollToSection } from "../lib/scroll";
-import {
-  getVolume,
-  setSoundEnabled,
-  setVolume,
-  soundEnabled,
-  unlockAudio,
-} from "../lib/audio";
-import { applyVolume, startAmbient, stopAmbient } from "../lib/ambient";
-import { CRUISE_GAIN, DROP } from "../lib/cues";
+import { setSection } from "../lib/section";
+import { getVolume, setVolume } from "../lib/audio";
+import { applyVolume } from "../lib/ambient";
+import { useSoundToggle } from "../hooks/useSoundToggle";
 
 export default function Chrome() {
   const [active, setActive] = useState(sections[0].id);
   const [progress, setProgress] = useState(0);
-  const [sound, setSound] = useState(() => soundEnabled());
+  const [sound, toggleSound] = useSoundToggle();
   const [volume, setVol] = useState(() => getVolume());
-
-  // Toggle the soundtrack at the drop without replaying the film.
-  const toggleSound = async () => {
-    const next = !sound;
-    setSound(next);
-    setSoundEnabled(next);
-    if (next) {
-      await unlockAudio();
-      startAmbient({ offset: DROP, gain: CRUISE_GAIN });
-    } else {
-      stopAmbient();
-    }
-  };
 
   // The slider writes through to the running mix on every input event rather
   // than on release, because a volume control you cannot hear while dragging
@@ -54,11 +36,9 @@ export default function Chrome() {
     applyVolume();
   };
 
-  // The console can switch the sound and the volume too (`sound on`,
-  // `volume 40`); this control follows, so the icon never lies.
+  // The console can set the volume too (`volume 40`); the slider follows.
   useEffect(() => {
     const onSound = (e) => {
-      if (typeof e.detail?.on === "boolean") setSound(e.detail.on);
       if (typeof e.detail?.volume === "number") setVol(e.detail.volume);
     };
     window.addEventListener("aly:sound", onSound);
@@ -91,6 +71,7 @@ export default function Chrome() {
           if (r.top <= mid) current = el.id;
         }
         setActive(current);
+        setSection(current);
       });
     };
     onScroll();
@@ -99,6 +80,7 @@ export default function Chrome() {
     return () => {
       window.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
+      setSection(null);
     };
   }, []);
 
@@ -106,7 +88,8 @@ export default function Chrome() {
     <>
       {/* Reading progress. One hairline across the top of the viewport. */}
       <div
-        className="fixed top-0 left-0 right-0 z-[60] h-px bg-transparent pointer-events-none"
+        data-section={active}
+        className="hand-progress fixed top-0 left-0 right-0 z-[60] h-px bg-transparent pointer-events-none"
         aria-hidden="true"
       >
         <div
@@ -120,7 +103,8 @@ export default function Chrome() {
           all seven sections, including the two the top bar leaves out. */}
       <nav
         aria-label="Sections"
-        className="hidden xl:flex fixed right-6 top-1/2 -translate-y-1/2 z-50 flex-col gap-1 items-end"
+        data-section={active}
+        className="hand-rail hidden xl:flex fixed right-6 top-1/2 -translate-y-1/2 z-50 flex-col gap-1 items-end"
       >
         {sections.map((s) => {
           const on = s.id === active;
@@ -156,14 +140,17 @@ export default function Chrome() {
       {/* Sound. Bottom left, quiet until you look for it. It is a preference
           control on a page that has deliberately little chrome, so it stays at
           icon size and only names itself on hover. It stays when the page is
-          put away (Look, Cinema): the music is half of the film. */}
-      <div className="group fixed bottom-5 left-5 z-50 flex items-center gap-3" data-mode-keep="">
+          put away (Look, Cinema): the music is half of the film. Under
+          1280 this corner is body text, so the switch is in the header
+          there (Navbar.jsx), and here only while the page is put away
+          (`sound-corner`, index.css). */}
+      <div className="group fixed bottom-5 left-5 xl:left-1.5 sound-corner z-50 flex items-center gap-3" data-mode-keep="">
         <button
           type="button"
           onClick={toggleSound}
           aria-pressed={sound}
           aria-label={sound ? "Turn sound off" : "Turn sound on"}
-          className="p-2 text-faint transition-colors duration-200 hover:text-volt
+          className="on-city p-2 text-faint transition-colors duration-200 hover:text-volt
                      focus-visible:text-volt"
         >
           {sound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}

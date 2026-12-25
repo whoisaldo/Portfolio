@@ -10,17 +10,11 @@
 // the board as it mounts.
 import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { SectionLabel } from "./parts";
+import { AY, TILE } from "./mark";
 import { FIRST_LINE, OFFLINE_LINE } from "./sticker-board";
 
 // Its own code, or, if that cannot load, the board offline.
 const StickerBoard = lazy(() => import("./StickerBoard").catch(() => ({ default: () => <BoardFrame line={OFFLINE_LINE} dim /> })));
-
-// The site's mark, the cut-corner AY tile of public/favicon.svg, debossed:
-// the tile at 4.5% white with the letters cut out of it, and the letters at
-// 9%.
-const TILE = "M0 0H512V392L392 512H0Z";
-const AY =
-  "M49.79 381.52L141.6 130.48L186.07 130.48L277.88 381.52L228.39 381.52L207.94 325.93L119.72 325.93L99.28 381.52L49.79 381.52M130.84 285.77L197.19 285.77L163.83 190.37L163.12 190.37L130.84 285.77M325.93 381.52L325.93 278.95L236.63 130.48L290.07 130.48L349.96 233.41L350.68 233.41L410.57 130.48L464 130.48L374.7 278.95L374.7 381.52L325.93 381.52";
 
 /** The lid, seen from above, with its logo in the middle and `children`
  *  on it. */
@@ -35,6 +29,7 @@ export function Lid({ ref, label, busy = false, onClick, className = "", childre
       className={`relative mt-5 aspect-[16/10] w-full rounded-[14px] border border-white/[0.06] bg-gradient-to-b from-[#1b1b20] to-[#131317] shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] sm:rounded-[20px] ${className}`}
     >
       <svg viewBox="0 0 512 512" className="absolute left-1/2 top-1/2 w-[13%] -translate-x-1/2 -translate-y-1/2" aria-hidden="true" focusable="false">
+        {/* Debossed: the tile with the letters cut out of it, and the letters. */}
         <path d={TILE + AY} fill="rgb(255 255 255 / 0.045)" fillRule="evenodd" />
         <path d={AY} fill="rgb(255 255 255 / 0.09)" fillRule="evenodd" />
       </svg>

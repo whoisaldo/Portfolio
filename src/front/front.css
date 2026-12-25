@@ -1,5 +1,5 @@
-/* Loaded by src/front/ only. The homepage is Tailwind; this file is for the
-   two things Tailwind cannot reach. */
+/* Loaded by src/front/ only: a post's text, and the small things the
+   homepage's pieces need that its layout (teardown.css) does not cover. */
 
 /* The playground's scanlines (index.css, .paper-grain::after) are a CRT
    laid over everything, which reads as texture on a city and as a smudge
@@ -14,12 +14,12 @@ html:has(dialog[open]) {
 }
 
 /* A post's body. Its markup comes out of Markdown, so it is styled by
-   element. Barlow at the size and leading .prose-dark uses for the
-   playground's case studies, with a measure set by the 42rem column. */
+   element, always on black: on its own page (pages.css), and in the private
+   blog's narrower column. */
 .post-body {
   font-size: 1.0625rem;
-  line-height: 1.75;
-  color: rgb(236 234 228 / 0.84);
+  line-height: 1.7;
+  color: rgb(236 234 228 / 0.92);
   overflow-wrap: break-word;
 }
 @media (min-width: 768px) {
@@ -31,12 +31,12 @@ html:has(dialog[open]) {
 .post-body h2,
 .post-body h3 {
   font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
-  font-weight: 600;
+  font-weight: 700;
   color: #eceae4;
   text-wrap: balance;
 }
-.post-body h2 { font-size: 1.5rem; line-height: 1.2; margin-top: 2.2em; }
-.post-body h3 { font-size: 1.2rem; line-height: 1.3; margin-top: 1.8em; }
+.post-body h2 { font-size: 1.625rem; line-height: 1.05; letter-spacing: -0.025em; margin-top: 2em; }
+.post-body h3 { font-size: 1.25rem; line-height: 1.2; letter-spacing: -0.015em; margin-top: 1.8em; }
 .post-body h2 + *,
 .post-body h3 + * { margin-top: 0.75em; }
 
@@ -49,8 +49,8 @@ html:has(dialog[open]) {
   color: #eceae4;
   text-decoration: underline;
   text-decoration-color: #fcee0a;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
   transition: color 150ms;
 }
 .post-body a:hover { color: #fcee0a; }
@@ -59,72 +59,58 @@ html:has(dialog[open]) {
 .post-body ol { padding-left: 1.25em; }
 .post-body ul { list-style: square; }
 .post-body ol { list-style: decimal; }
-.post-body li::marker { color: rgb(236 234 228 / 0.4); }
+.post-body li::marker { color: #fcee0a; }
 .post-body li + li { margin-top: 0.45em; }
 
 .post-body code {
   font-family: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
   font-size: 0.85em;
-  background: #131316;
-  border: 1px solid #24242a;
-  padding: 0.1em 0.35em;
+  background: #1f1f24;
+  padding: 0.15em 0.4em;
 }
 
-/* Code blocks are the one place a post wears the playground's signage: a
-   volt edge, like a terminal pane. */
 .post-body pre {
-  background: #050506;
-  border: 1px solid #24242a;
-  border-left: 2px solid #fcee0a;
-  padding: 1rem 1.25rem;
+  background: #1a1a1e;
+  padding: 1.5rem 1.75rem;
   overflow-x: auto;
   font-size: 0.875rem;
   line-height: 1.6;
 }
 .post-body pre code {
   background: none;
-  border: 0;
   padding: 0;
   font-size: inherit;
   color: rgb(236 234 228 / 0.9);
 }
 
 .post-body blockquote {
-  border-left: 2px solid #24242a;
-  padding-left: 1.1rem;
-  color: rgb(236 234 228 / 0.7);
+  font-size: 1.2em;
+  line-height: 1.45;
+  font-weight: 500;
+  color: #eceae4;
 }
 
 .post-body hr {
   border: 0;
-  height: 1px;
-  background: #24242a;
-  margin: 2.5em 0;
+  width: 3rem;
+  height: 0.375rem;
+  background: #fcee0a;
+  margin: 3em 0;
 }
 
 .post-body img { max-width: 100%; height: auto; }
 
 /* A video in a post, written as raw HTML in the Markdown. The box is 16:9
    before a byte of the file arrives, so nothing below it moves when the
-   metadata loads, and it takes the site's chamfer, cut small like the
-   homepage's photos so the player's controls clear the corner. */
+   metadata loads. */
 .post-body figure { margin: 2.25em 0; }
 .post-body > figure:first-child { margin-top: 0; }
 .post-body video {
-  --chamfer: 9px;
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
   background: #050506;
-  clip-path: polygon(
-    var(--chamfer) 0,
-    100% 0,
-    100% calc(100% - var(--chamfer)),
-    calc(100% - var(--chamfer)) 100%,
-    0 100%,
-    0 var(--chamfer)
-  );
 }
 
 /* A caption in a post's figure. */
@@ -149,57 +135,6 @@ html:has(dialog[open]) {
    eddies comparison is a 4:3 stage and 60px of controls
    (embeds/eddies-compare.css). */
 .post-body [data-embed="eddies-compare"]:empty { padding-bottom: calc(75% + 60px); }
-
-/* A project or role page (src/front/WorkPage.jsx). Five sizes and no
-   others: the title, a section's title (and a number in the facts, which
-   shares it), the lede (and a heading inside a section, which shares it),
-   the body (.prose-dark) and small text (Tailwind's text-sm). Each steps
-   clearly away from the next, at both widths. */
-.work-title {
-  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
-  font-weight: 600;
-  /* 40px, down to 32px on the narrowest phones so a one-word name such as
-     EternalExchange still fits the column. */
-  font-size: clamp(2rem, 10vw, 2.5rem);
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: #eceae4;
-  text-wrap: balance;
-}
-.work-h2,
-.work-value {
-  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
-  font-weight: 600;
-  font-size: 1.5rem;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  color: #eceae4;
-  text-wrap: balance;
-}
-.work-value { line-height: 1; }
-.work-lede {
-  font-size: 1.1875rem;
-  line-height: 1.45;
-  color: rgb(236 234 228 / 0.92);
-}
-.work-h3 {
-  font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
-  font-weight: 600;
-  font-size: 1.1875rem;
-  line-height: 1.3;
-  color: #eceae4;
-}
-/* A long title (a role's, mostly) sized to the width it has: two lines on a
-   phone at 390 and at 320, and two beside the facts on a laptop. */
-.work-title-long { font-size: clamp(1.5rem, 7.6vw, 2.5rem); line-height: 1.05; }
-@media (min-width: 1024px) {
-  .work-title { font-size: 4rem; }
-  .work-title-long { font-size: 3.25rem; }
-  .work-h2,
-  .work-value { font-size: 1.75rem; }
-  .work-lede,
-  .work-h3 { font-size: 1.375rem; }
-}
 
 /* A loop's box (src/front/Clip.jsx): the video's own shape, or on a phone
    the part of it the loop was composed for, its centre 4:3, so the product

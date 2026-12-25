@@ -1,0 +1,208 @@
+/* src/braindance/hud/guide.css: who to find, where they are, and their name
+   when they are found (Guide.jsx, CityMap.jsx, Cast.jsx). By the same hand as
+   the rest (hand.css): flat ink, one colour, hard edges. */
+.bd-face { display: inline-grid; place-items: center; flex: none; background-repeat: no-repeat; background-color: var(--sheet-2); border: 3px solid var(--ink); box-sizing: content-box; }
+.bd-face.is-sign { font: 700 1rem/1 "Chakra Petch", sans-serif; }
+
+/* ---- who to look for ------------------------------------------------------- */
+.bd-lead {
+  position: absolute;
+  top: 1.4rem;
+  left: 50%;
+  display: flex;
+  align-items: stretch;
+  color: #fff;
+  background: var(--sheet);
+  box-shadow: 0 0 0 4px var(--ink), 6px 7px 0 4px var(--bd-volt);
+  opacity: 0;
+  transform: translate(-50%, -140%);
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.12s;
+}
+.bd-lead[hidden] { display: none; }
+.bd-lead.is-shown { opacity: 1; transform: translate(-50%, 0); }
+.bd-lead-body { display: grid; align-content: center; min-width: 13.5rem; padding: 0.2rem 1rem 0.3rem 0.9rem; }
+.bd-lead-kicker { font: 700 0.75rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: 0.04em; color: var(--bd-volt); }
+.bd-lead-name { font: 700 1.35rem/1.1 "Chakra Petch", sans-serif; white-space: nowrap; }
+.bd-lead-way { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.1rem; font: 600 0.875rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-lead-way svg { width: 0.95rem; height: 0.95rem; fill: var(--bd-volt); transform: rotate(var(--turn, 0deg)); transition: transform 0.16s; }
+.bd-lead-map { display: grid; grid-auto-flow: column; align-items: center; align-content: center; gap: 0.35rem; padding: 0 0.9rem; font: 600 0.875rem/1 "JetBrains Mono Variable", ui-monospace, monospace; background: var(--ink); }
+.bd-lead-map b { font-size: 1.15rem; color: var(--bd-volt); }
+.bd-lead-map kbd { margin-left: 0.4rem; }
+
+/* Their mark in the city: a face on a point, or at the picture's edge turned
+   the way they are. */
+.bd-tag { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; }
+.bd-tag.is-shown { opacity: 1; }
+.bd-tag-body { position: absolute; left: 0; bottom: 14px; display: flex; align-items: center; background: var(--bd-volt); transform: translateX(-50%); box-shadow: 0 0 0 3px var(--ink); }
+.bd-tag-far { padding: 0 0.6rem; font: 700 0.9375rem/1 "JetBrains Mono Variable", ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.bd-tag-point { position: absolute; left: -10px; top: -14px; width: 20px; height: 20px; fill: var(--bd-volt); stroke: var(--ink); stroke-width: 3; paint-order: stroke; transform: rotate(180deg); }
+.bd-tag.is-off .bd-tag-body { bottom: auto; top: 0; transform: translate(-50%, -50%); }
+.bd-tag.is-off .bd-tag-point { left: -13px; top: -13px; width: 26px; height: 26px; transform: translate(var(--px, 0), var(--py, -38px)) rotate(var(--turn, 0rad)); }
+.bd-hud.is-roof :is(.bd-lead, .bd-tag), .bd-hud:is(.is-panel, .is-photo) :is(.bd-lead, .bd-tag) { opacity: 0; visibility: hidden; transition: none; }
+
+/* ---- a name across the picture --------------------------------------------- */
+.bd-cast { position: absolute; left: 6vw; bottom: 17vh; }
+.bd-cast-name { position: relative; width: fit-content; margin: 0; font: 700 clamp(3.4rem, 8.2vw, 8rem)/0.95 "Chakra Petch", sans-serif; font-style: italic; text-transform: uppercase; color: #fff; animation: bd-paint 0.25s steps(3, start); }
+.bd-cast-name > span { position: relative; -webkit-text-stroke: 0.13em var(--ink); paint-order: stroke fill; text-shadow: 0.04em 0.05em 0 var(--ink), 0.06em 0.08em 0 var(--ink); }
+.bd-cast-name > svg { position: absolute; left: -9%; top: 8%; width: 122%; height: 108%; fill: var(--bd-volt); transform: rotate(-2deg); }
+.bd-cast-line { position: relative; width: fit-content; margin: 1.3rem 0 0 0.6rem; padding: 0.25rem 0.8rem; font: 700 1.125rem/1.3 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #fff; box-shadow: 0 0 0 3px var(--ink); animation: bd-paint 0.3334s steps(4, start) 0.08s backwards; }
+
+/* ---- the city's map -------------------------------------------------------- */
+.bd-atlas { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; gap: 1.6rem; padding: 1.6rem 2rem; background: rgb(4 5 15 / 0.86); pointer-events: auto; animation: bd-paint 0.25s steps(3, start); }
+.bd-atlas-map { position: relative; flex: none; height: min(100%, 58rem); aspect-ratio: 610 / 830; box-shadow: 0 0 0 6px var(--ink), -8px 9px 0 6px var(--bd-teal); }
+.bd-atlas-map canvas { display: block; width: 100%; height: 100%; }
+.bd-atlas-pins { position: absolute; inset: 0; }
+.bd-pin { position: absolute; left: calc(50% + var(--u) * 100%); top: calc(50% + var(--v) * 100%); padding: 0; border: 0; background: none; transform: translate(-50%, -50%); cursor: pointer; }
+.bd-pin .bd-face { display: grid; transition: transform 0.12s; }
+.bd-pin.is-met .bd-face { filter: grayscale(0.85) brightness(0.72); }
+.bd-pin.is-goal { z-index: 2; }
+.bd-pin.is-goal .bd-face { outline: 4px solid var(--bd-volt); transform: scale(1.22); }
+.bd-atlas-side { display: flex; flex-direction: column; width: min(38rem, 48vw); max-height: min(100%, 58rem); color: #fff; }
+.bd-atlas-side header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.8rem; }
+.bd-atlas-side h2 { margin: 0; font: 700 2.2rem/1 "Chakra Petch", sans-serif; }
+.bd-atlas-side header p { margin: 0; font: 600 0.9375rem/1 "JetBrains Mono Variable", ui-monospace, monospace; }
+.bd-atlas-side header b { font-size: 1.5rem; color: var(--bd-volt); }
+.bd-atlas-side ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.bd-atlas-side li { display: flex; background: var(--sheet); box-shadow: inset 0 0 0 3px var(--ink); }
+.bd-atlas-side li:is(.is-over, :focus-within) { background: var(--sheet-2); }
+.bd-atlas-side li.is-goal { box-shadow: inset 8px 0 0 var(--bd-volt); }
+.bd-atlas-who { display: grid; flex: 1; grid-template-columns: auto 1fr auto; gap: 0 0.8rem; align-items: center; padding: 0.5rem 0.8rem 0.55rem 1.1rem; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+.bd-atlas-faces { display: flex; grid-row: 1 / 3; }
+.bd-atlas-faces .bd-face + .bd-face { margin-left: -14px; }
+.bd-atlas-name { font: 700 1.15rem/1.15 "Chakra Petch", sans-serif; }
+.bd-atlas-where { grid-column: 2; font: 500 0.875rem/1.3 "Barlow", system-ui, sans-serif; color: #dde0ec; }
+.bd-atlas-state { grid-row: 1 / 3; grid-column: 3; font: 700 0.8125rem/1 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--bd-volt); white-space: nowrap; }
+.bd-atlas-side li.is-met .bd-atlas-state { color: #9fe8c8; }
+.bd-atlas-drop { align-self: center; margin-right: 0.7rem; padding: 0.45rem 0.7rem; font: 700 0.8125rem/1.15 "JetBrains Mono Variable", ui-monospace, monospace; color: #fff; background: var(--sheet-2); border: 0; white-space: nowrap; cursor: pointer; }
+.bd-atlas-drop:is(:hover, :focus-visible) { color: var(--ink); background: var(--bd-volt); }
+.bd-atlas-side footer { display: flex; align-items: center; justify-content: space-between; margin-top: 0.9rem; font: 500 0.9375rem/1.3 "Barlow", system-ui, sans-serif; }
+.bd-atlas-side footer label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.bd-atlas-side footer p { margin: 0; }
+.bd-atlas-side footer b { color: #7dff2e; white-space: nowrap; }
+.bd-atlas-side footer input { width: 1.1rem; height: 1.1rem; accent-color: var(--bd-volt); }
+.bd-atlas :focus-visible { outline: 3px solid var(--bd-volt); outline-offset: -3px; }
+
+/* The mouse let go: how to have it back. */
+.bd-take { position: absolute; left: 50%; bottom: 7.2rem; padding: 0.4rem 0.9rem; font: 700 0.9375rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: var(--bd-volt); box-shadow: 0 0 0 3px var(--ink); transform: translateX(-50%); }
+.bd-hud:is(.is-panel, .is-photo, .is-roof) .bd-take { display: none; }
+@media (prefers-reduced-motion: reduce) { .bd-lead, .bd-lead-way svg, .bd-pin .bd-face { transition: none; } .bd-cast-name, .bd-cast-line, .bd-atlas { animation: none; } }
+
+/* ---- gigs (Gig.jsx) --------------------------------------------------------- */
+.bd-offer { position: absolute; left: 50%; bottom: 7rem; display: flex; align-items: stretch; color: #fff; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink), 7px 8px 0 4px var(--bd-volt); transform: translateX(-50%); animation: bd-paint 0.25s steps(3, start); }
+.bd-offer-body { display: grid; align-content: center; padding: 0.3rem 1.2rem 0.4rem 1rem; }
+.bd-offer-who { font: 700 0.8125rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: 0.04em; color: var(--bd-volt); }
+.bd-offer-title { font: 700 1.5rem/1.1 "Chakra Petch", sans-serif; }
+.bd-offer-pitch { font: 500 0.9375rem/1.3 "Barlow", system-ui, sans-serif; color: #dde0ec; }
+.bd-offer-keys { display: grid; align-content: center; gap: 0.35rem; padding: 0 1rem; font: 700 0.875rem/1 "JetBrains Mono Variable", ui-monospace, monospace; background: var(--ink); white-space: nowrap; }
+/* (A face at the picture's edge, clear of the road.) */
+.bd-offer.is-small { left: 1.9rem; bottom: 9rem; align-items: center; transform: none; box-shadow: 0 0 0 4px var(--ink), 5px 6px 0 4px var(--bd-volt); }
+.bd-offer.is-small kbd { margin: 0 0.6rem; }
+.bd-hud:has(.bd-said) .bd-offer:not(.is-small) { visibility: hidden; }
+.bd-medal { margin-left: 0.4rem; padding: 0 0.4rem; font-style: normal; color: var(--ink); background: #e8a15c; }
+.bd-medal.is-gold { background: #ffd52e; }
+.bd-medal.is-silver { background: #cfd6e4; }
+.bd-hud:has(.bd-job, .bd-result) :is(.bd-lead, .bd-take), .bd-hud:has(.bd-offer, .bd-result) .bd-take { display: none; }
+
+.bd-job { position: absolute; top: 1.4rem; left: 50%; display: flex; align-items: stretch; color: #fff; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink), 6px 7px 0 4px #ff2e88; transform: translateX(-50%); }
+/* (The rear-view screen has the top of the picture in a chase.) */
+.bd-job.is-chase { top: auto; bottom: 7.2rem; }
+.bd-job-clock { display: grid; place-items: center; min-width: 7.2rem; color: var(--ink); background: var(--bd-volt); }
+.bd-job-clock b { font: 700 2.3rem/1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; }
+.bd-job-clock.is-short { color: #fff; background: #e0162f; }
+.bd-job-how { display: grid; align-content: center; min-width: 10.5rem; padding: 0.2rem 1rem; }
+.bd-job-title { font: 700 0.75rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: 0.04em; color: #dde0ec; }
+.bd-job-figure { font: 700 1.5rem/1.1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-job-figure.is-soft { color: var(--bd-volt); }
+.bd-job-times { position: relative; display: grid; place-items: center; min-width: 4.2rem; font: 700 1.9rem/1 "Chakra Petch", sans-serif; color: #8a90ad; background: var(--ink); }
+.bd-job-times.is-on { color: #7dff2e; }
+.bd-job-times::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 5px; background: #7dff2e; transform: scaleX(var(--alive, 0)); transform-origin: left; }
+.bd-job-lives { display: flex; align-items: center; gap: 0.3rem; padding: 0 0.9rem; background: var(--ink); }
+.bd-job-lives i { width: 0.7rem; height: 1.6rem; background: #ff2438; transform: skewX(-14deg); }
+.bd-job-lives i.is-gone { background: #333a5c; }
+
+.bd-count { position: absolute; left: 50%; top: 34%; margin: 0; font: 700 clamp(8rem, 24vw, 20rem)/0.9 "Chakra Petch", sans-serif; font-style: italic; color: var(--bd-volt); transform: translate(-50%, -50%); animation: bd-count 0.9s cubic-bezier(0.1, 0.9, 0.3, 1); }
+.bd-count > span { -webkit-text-stroke: 0.08em var(--ink); paint-order: stroke fill; }
+@keyframes bd-count { from { transform: translate(-50%, -50%) scale(1.7); } to { transform: translate(-50%, -50%) scale(1); } }
+
+/* What it is: under the count, then under the clock for its first seconds. */
+.bd-pitch { position: absolute; left: 50%; top: 52%; margin: 0; padding: 0.35rem 1.1rem 0.4rem; font: 700 1.6rem/1.2 "Chakra Petch", sans-serif; width: max-content; max-width: 88vw; box-sizing: border-box; text-align: center; color: var(--ink); background: #fff; box-shadow: 0 0 0 4px var(--ink); transform: translateX(-50%); }
+.bd-pitch.is-on { top: 7rem; font-size: 1.25rem; }
+.bd-pitch.is-on.is-chase { top: auto; bottom: 12.4rem; }
+
+.bd-result { position: absolute; left: 50%; top: 22%; display: grid; justify-items: center; transform: translateX(-50%); }
+.bd-result p { margin: 0; }
+.bd-result-word { position: relative; font: 700 clamp(4rem, 11vw, 10rem)/0.95 "Chakra Petch", sans-serif; font-style: italic; text-transform: uppercase; white-space: nowrap; color: #fff; animation: bd-paint 0.25s steps(3, start); }
+.bd-result-word > span { position: relative; -webkit-text-stroke: 0.12em var(--ink); paint-order: stroke fill; text-shadow: 0.04em 0.05em 0 var(--ink); }
+.bd-result-word > svg { position: absolute; left: -12%; top: 6%; width: 124%; height: 110%; fill: var(--bd-volt); transform: rotate(-2deg); }
+.bd-result.is-lost .bd-result-word > svg { fill: #e0162f; }
+.bd-result-line { margin-top: 0.6rem !important; padding: 0.3rem 1rem; font: 600 1.25rem/1.3 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #fff; box-shadow: 0 0 0 4px var(--ink); }
+.bd-result-line em { margin-left: 0.7rem; padding: 0 0.4rem; font-style: normal; background: #7dff2e; }
+.bd-result-pay { margin-top: 0.7rem !important; font: 700 2.4rem/1 "Chakra Petch", sans-serif; color: #7dff2e; -webkit-text-stroke: 0.14em var(--ink); paint-order: stroke fill; }
+.bd-result-keys { display: flex; gap: 1.2rem; align-items: center; margin-top: 1rem !important; padding: 0.4rem 0.9rem; font: 700 1rem/1 "JetBrains Mono Variable", ui-monospace, monospace; color: #fff; background: var(--ink); }
+.bd-result-keys button { padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; pointer-events: auto; }
+.bd-atlas-gigs { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 0.8rem 0.6rem 1.1rem; }
+.bd-atlas-gigs button { padding: 0.3rem 0.6rem; font: 700 0.8125rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: var(--bd-volt); border: 0; cursor: pointer; }
+.bd-atlas-side li { flex-wrap: wrap; }
+/* The money: a moon that fills, and what it is for. */
+.bd-moon { display: flex; align-items: center; gap: 0.6rem; }
+.bd-moon-disc { flex: none; }
+.bd-moon-disc .is-dark { fill: #2b3058; }
+.bd-moon-disc .is-lit { fill: #f4f1dc; }
+.bd-moon-disc .is-mark { fill: #cfd2dc; }
+.bd-moon-disc .is-edge { fill: none; stroke: #f4f1dc; stroke-width: 2.5; }
+.bd-moon-text { display: grid; gap: 0.18rem; text-align: left; white-space: nowrap; font: 600 0.75rem/1.1 "JetBrains Mono Variable", ui-monospace, monospace; color: #dde0ec; }
+.bd-lead-map .bd-moon-text b, .bd-moon-text b { font: 700 1.1rem/1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; color: #7dff2e; }
+.bd-moon.is-long { margin-top: 0.8rem; padding: 0.5rem 1rem 0.5rem 0.7rem; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink); }
+.bd-moon.is-long .bd-moon-text { font-size: 0.9375rem; }
+.bd-moon.is-full .bd-moon-text span { color: #fcee0a; }
+@media (prefers-reduced-motion: reduce) { .bd-offer, .bd-count, .bd-result-word { animation: none; } }
+
+/* ---- what the streets pay (Street.jsx) ---------------------------------------- */
+.bd-pot { position: absolute; left: 50%; top: 7.6rem; display: flex; align-items: center; height: 2.7rem; color: #fff; background: var(--sheet); box-shadow: 0 0 0 4px var(--ink), 5px 6px 0 4px #7dff2e; transform: translateX(-50%); animation: bd-paint 0.25s steps(3, start); }
+/* (The rear-view screen has the top of the picture in a chase.) */
+.bd-pot.is-low { top: auto; bottom: 7.2rem; }
+.bd-pot-times { position: relative; display: grid; place-items: center; align-self: stretch; min-width: 4rem; color: #7dff2e; background: var(--ink); }
+.bd-pot-times b { font: 700 1.7rem/1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; }
+.bd-pot-times.is-new b { animation: bd-pot 0.25s steps(3, start); }
+.bd-pot-times::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 5px; background: #7dff2e; transform: scaleX(var(--alive, 0)); transform-origin: left; }
+@keyframes bd-pot { from { transform: scale(1.6) rotate(-6deg); } }
+.bd-pot-sum { padding: 0 0.7rem 0 0.9rem; font: 700 1.5rem/1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-pot-what { min-width: 6.2rem; padding-right: 0.9rem; font: 700 0.875rem/1 "JetBrains Mono Variable", ui-monospace, monospace; white-space: nowrap; }
+.bd-pot:not(.is-on) .bd-pot-what { min-width: 0; }
+.bd-pot.is-on.is-cracked { box-shadow: 0 0 0 4px var(--ink), 5px 6px 0 4px #ff8a1e; }
+.bd-pot.is-cracked .bd-pot-times { color: #ff8a1e; }
+.bd-pot.is-cracked .bd-pot-times::after { background: #ff8a1e; }
+.bd-pot.is-paid { color: var(--ink); background: #7dff2e; box-shadow: 0 0 0 4px var(--ink); }
+.bd-pot.is-lost { background: #e0162f; box-shadow: 0 0 0 4px var(--ink); }
+.bd-pot.is-lost .bd-pot-sum { text-decoration: line-through; text-decoration-thickness: 4px; }
+.bd-hud:is(.is-panel, .is-photo, .is-above) .bd-pot { display: none; }
+@media (prefers-reduced-motion: reduce) { .bd-pot, .bd-pot-times.is-new b { animation: none; } }
+
+/* ---- the workshop's counter (Shop.jsx) --------------------------------------- */
+.bd-shop { position: fixed; z-index: 40; right: 2rem; top: 50%; width: min(29rem, 42vw); max-height: calc(100vh - 4rem); overflow: auto; padding: 1.3rem 1.4rem 1.1rem; color: #fff; background: var(--sheet); box-shadow: 0 0 0 5px var(--ink), -8px 9px 0 5px var(--bd-volt); transform: translateY(-50%); pointer-events: auto; animation: bd-paint 0.25s steps(3, start); }
+.bd-shop header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.bd-shop h2 { margin: 0; font: 700 1.9rem/1 "Chakra Petch", sans-serif; }
+.bd-shop header p { margin: 0; font: 700 1.5rem/1 "Chakra Petch", sans-serif; font-variant-numeric: tabular-nums; color: #7dff2e; white-space: nowrap; }
+.bd-shop h3 { margin: 1.1rem 0 0.45rem; font: 700 0.875rem/1 "JetBrains Mono Variable", ui-monospace, monospace; letter-spacing: 0.04em; color: var(--bd-volt); }
+.bd-shop section > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.bd-shop section button { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.6rem; align-items: center; padding: 0.55rem 0.7rem; font: 700 1.0625rem/1.15 "Chakra Petch", sans-serif; text-align: left; color: #fff; background: var(--sheet-2); border: 0; cursor: pointer; }
+.bd-shop section button i { grid-row: 1 / 3; width: 1.6rem; height: 2.4rem; border: 3px solid var(--ink); transform: skewX(-12deg); }
+.bd-shop section button :is(span, b, small) { grid-column: 2; }
+.bd-shop section button b { font: 600 0.875rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; color: #7dff2e; }
+.bd-shop section button small { font: 500 0.875rem/1.2 "Barlow", system-ui, sans-serif; color: #dde0ec; }
+.bd-shop section button.is-owned b { color: #cfd6e4; }
+.bd-shop section button.is-on { color: var(--ink); background: var(--bd-volt); }
+.bd-shop section button.is-on :is(b, small) { color: var(--ink); }
+.bd-shop section button:disabled { cursor: default; background: #12162f; }
+.bd-shop section button:disabled :is(span, b, small) { color: #9298b6; }
+.bd-shop section button:not(:disabled):is(:hover, :focus-visible) { outline: 3px solid var(--bd-volt); outline-offset: 2px; }
+.bd-shop footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.2rem; font: 500 0.9375rem/1.3 "Barlow", system-ui, sans-serif; color: #dde0ec; }
+.bd-shop footer button { padding: 0; font: inherit; color: #fff; white-space: nowrap; background: none; border: 0; cursor: pointer; }
+.bd-atlas-spend { padding: 0.4rem 0.8rem; font: 700 0.9375rem/1.2 "JetBrains Mono Variable", ui-monospace, monospace; color: var(--ink); background: #7dff2e; border: 0; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .bd-shop { animation: none; } }
+
+/* Beside a long district's name, not over its end. */
+@media (max-width: 1599px) {
+  .bd-lead, .bd-job:not(.is-chase), .bd-pitch.is-on:not(.is-chase), .bd-pot:not(.is-low) { left: 54%; }
+  .bd-root .bd-hud:has(.bd-lead, .bd-job) .bd-chapter-title { font-size: clamp(2.1rem, 2.9vw, 3rem); }
+}

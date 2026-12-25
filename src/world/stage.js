@@ -127,6 +127,14 @@ export function subscribeStage(fn) {
   return subscribe(fn);
 }
 
+/** Resolves once the graphics card is through with the first of its heaviest
+ *  (world-scene.js HEAVY), or after `ms`: nothing moves on the page meanwhile,
+ *  and a film begun in it would stand still for a second. */
+export async function heavyDrawn(ms) {
+  const from = performance.now();
+  while (stage.heavy === "drawing" && performance.now() - from < ms) await new Promise((r) => setTimeout(r, 30));
+}
+
 /**
  * Whether the districts, the crowd and the signs may start coming in behind
  * the core city. The door and the intro film hold them back, because both
@@ -197,3 +205,8 @@ export function getWorld() {
 export function setWorld(next) {
   world = next;
 }
+
+/** The order a drive meets the districts in, from where the S4 is parked at
+ *  the avenue's south end, and so the order the braindance's city loads them
+ *  in. (city.js PACKS is the order the page's sections look at them.) */
+export const DRIVE_PACKS = ["deck", "canyon", "south", "plaza", "japantown", "corpo", "mega", "santo", "afterlife"];

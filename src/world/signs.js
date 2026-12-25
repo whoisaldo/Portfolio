@@ -530,7 +530,11 @@ function street(ctx, spec, w, h) {
     // letters together into one shape, as it does on the street.
     const fill = panel(spec.fill ?? color, 1.6);
     const edge = spec.edge ?? color;
-    layout(ctx, spec, w, h, inset * 1.15, (text, x, y, px, weight) => {
+    // (Two words across a board leave most of it empty: one over the other,
+    // each as large as the board lets it be.)
+    const words = spec.lines[0].split(" ");
+    const stack = spec.lines.length === 1 && words.length === 2 && w > h * 1.35;
+    const paint = (text, x, y, px, weight) => {
       const size = Math.floor(px * 0.8);
       ctx.save();
       ctx.translate(x, y);
@@ -539,17 +543,27 @@ function street(ctx, spec, w, h) {
       ctx.lineJoin = "round";
       ctx.shadowColor = edge;
       ctx.shadowBlur = size * 0.5;
-      ctx.strokeStyle = edge;
-      ctx.lineWidth = size * 0.36;
-      ctx.strokeText(text, 0, 0);
-      ctx.shadowBlur = 0;
+      // (Letters this small have no room for an outline: one stroke.)
+      if (size > h * 0.3) {
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = size * 0.36;
+        ctx.strokeText(text, 0, 0);
+        ctx.shadowBlur = 0;
+      }
       ctx.strokeStyle = fill;
       ctx.lineWidth = size * 0.09;
       ctx.strokeText(text, 0, 0);
+      ctx.shadowBlur = 0;
       ctx.fillStyle = fill;
       ctx.fillText(text, 0, 0);
       ctx.restore();
-    }, 700);
+    };
+    if (stack) words.forEach((word, i) => {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      paint(word, w / 2, h * (i ? 0.735 : 0.285), fitFont(ctx, word, w * 0.98, h * 0.52, 700), 700);
+    });
+    else layout(ctx, spec, w, h, inset * 1.15, paint, 700);
     return;
   }
   if (spec.style === "outline") {
@@ -884,7 +898,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
     // A caller may reword a sign (the braindance puts Ali's work on a few of
     // the avenue's); the face, its colour and its light stay the kit's.
     const base = id.replace(/_b$/, "").replace(/_far$/, "");
-    const spec = overrides?.[base] ? { ...specOf(mesh), ...overrides[base], key: `${base}_bd` } : specOf(mesh);
+    const spec = overrides?.[base] ? { ...specOf(mesh), ...overrides[base], key: `${base}_bd`, own: true } : specOf(mesh);
     if (!spec) continue;
     const w = mesh.userData.w || 1;
     const h = mesh.userData.h || 1;
@@ -939,6 +953,10 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
   // 1,0 and 0,1, the way it faces, and its cell), for the floors that trace
   // a sign's reflection (src/world/wet.js).
   let indexBase = 0;
+  // Every face as a light over the road, a streamed district's too: its
+  // middle, how high its foot and its head are, the way it faces, half its
+  // width and its colour (road.js, the painted road's smears).
+  const shines = [];
   // (load: a few faces a step, for a district's faces built once the city
   // is live; build runs it straight through.)
   function* buildSteps(faces) {
@@ -976,7 +994,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
         U[i * 2] = (cell.x + u * cell.pw) / ATLAS;
         U[i * 2 + 1] = (cell.y + t * cell.ph) / HEIGHT;
         S[i * 2] = index;
-        S[i * 2 + 1] = spec.flicker && !reduced ? 1 : 0;
+        S[i * 2 + 1] = (spec.flicker && !reduced ? 1 : 0) + (spec.own ? 2 : 0);
       }
       // What it says its shop is, where it hangs, for the room under it.
       const mid = [0, 0, 0];
@@ -1006,6 +1024,9 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
           turn: spec.turn ?? 0,
           sign: [index, spec.flicker && !reduced ? 1 : 0],
         });
+        const { u, v, color } = frames[frames.length - 1];
+        const end = o.clone().add(u).add(v);
+        shines.push({ x: (o.x + end.x) / 2, z: (o.z + end.z) / 2, y0: Math.min(o.y, end.y), y1: Math.max(o.y, end.y), nx: normal.x, nz: normal.z, half: Math.hypot(u.x, u.z) / 2, color });
       }
       g.setAttribute("position", new THREE.BufferAttribute(P, 3));
       g.setAttribute("normal", new THREE.BufferAttribute(N, 3));
@@ -1068,7 +1089,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
         // A flickering tube cuts out for a frame or two at seeded moments,
         // and now and then stutters for longer.
         float t = floor(uTime * 14.0);
-        float cut = vSign.y * max(step(0.986, hash12(vec2(t, vSign.x * 7.13))),
+        float cut = mod(vSign.y, 2.0) * max(step(0.986, hash12(vec2(t, vSign.x * 7.13))),
                                    step(0.93, hash12(vec2(floor(uTime * 0.7), vSign.x))) * step(0.5, hash12(vec2(t, vSign.x))));
         float breathe = 1.0 + 0.5 * uBass + 0.2 * uLevel;
         // White tubes bloom far harder than coloured ones at the same gain:
@@ -1076,7 +1097,11 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
         float sat = max(tex.r, max(tex.g, tex.b)) - min(tex.r, min(tex.g, tex.b));
         float white = mix(0.62, 1.0, smoothstep(0.05, 0.4, sat / max(max(tex.r, max(tex.g, tex.b)), 1e-3)));
         vec3 col = tex * uIntensity * white * breathe * (1.0 - 0.82 * cut);
-        col = cityFog(col, vWorld, 1.0);
+        // (Drawn as cel, in its district's key, but for Ali's own work; and
+        // one sign in nine stays lit however far off it hangs.)
+        float stays = step(0.89, hash12(vec2(vSign.x, 3.7)));
+        if (vSign.y < 1.5) col = celGlow(col, vWorld, stays);
+        col = cityFog(col, vWorld, mix(1.0, max(stays, step(1.5, vSign.y)), uCel));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1098,6 +1123,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
     texture,
     sources,
     frames,
+    shines,
     // (What dealStreet dealt, every standard face of every pack: for checks.)
     dealt,
     /** More faces on the same atlas and material (a streamed district's):

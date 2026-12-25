@@ -64,8 +64,9 @@ The anime's backgrounds are paintings; for the 3D they do not show (how a
 megabuilding meets the street, what a roof holds) the secondary references
 in `design/night-city/REFERENCES.md` (CD Projekt Red's guide, the
 environment artists' pages) fill in. The city takes the show's design (its
-skyline, density, layering, colour and signage) and keeps the site's own
-renderer: this is not a cel-shading pass.
+skyline, density, layering, colour and signage). The braindance and its
+free roam are drawn as cel animation: three-band light, ink lines and flat
+neon. The rules for that drawing live in the loop's art bible.
 
 ## The frame
 

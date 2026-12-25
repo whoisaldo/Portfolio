@@ -1,0 +1,219 @@
+/* src/front/pages.css: the pages after the homepage (parts.jsx, BlogIndex,
+   BlogPost, WorkPage), in the homepage's look: its grounds, type and
+   controls are teardown.css's, under the same `.td`. */
+
+/* Their header goes by with the page. */
+.pg .td-header { position: relative; pointer-events: auto; }
+.pg .td-header a[aria-current] { text-decoration-color: currentColor; }
+
+.pg-name, .pg-headline, .pg-part > h2, .pg-facts dd, .pg-stack, .pg-text h3, .pg-text blockquote {
+  font-family: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+}
+
+/* A name across the page (GiantName), and what is set by its size. --wide is
+   the whole name's width and --word its longest word's, in ems (sizeOf). */
+.pg-fit { container-type: inline-size; }
+.pg-fit, .pg-name { --size: calc(min(100cqi / var(--wide), 20cqi)); }
+.pg-name {
+  font-size: var(--size); line-height: .8; letter-spacing: -.045em; text-transform: uppercase; white-space: nowrap;
+}
+.td-chapter[data-ground="ink"] .pg-name { color: var(--volt); }
+
+/* The movement here is the scroll's own, in CSS alone: a browser without it,
+   and a reader who asked for less, has every part in its place from the
+   start. A name sinks behind what stands in front of it as the page starts to
+   move, and the rest comes up as it is reached, as on the homepage. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.pg-part > h2, .pg-text > *, .pg-screens li, .pg-facts:not(.is-large) > div, .pg-next .pg-name, .pg .td-writing li) {
+      animation: pg-rise linear both; animation-timeline: view(); animation-range: cover 0% cover 14%;
+    }
+    .pg-end picture { animation: pg-arrive linear both; animation-timeline: view(); animation-range: cover 0% cover 45%; }
+    @media (min-width: 768px) {
+      .pg-sink { animation: pg-sink linear both; animation-timeline: scroll(root); animation-range: 0 40rem; }
+    }
+  }
+}
+@keyframes pg-rise { from { opacity: 0; translate: 0 2.5rem; } }
+@keyframes pg-arrive { from { translate: 0 7rem; } }
+@keyframes pg-sink { to { translate: 0 11rem; } }
+
+/* ---- /blog ---------------------------------------------------------------- */
+
+/* The S4's parts, in front of the word. */
+.pg-writing { padding-top: 1.5rem; }
+.pg-writing .pg-fit { display: grid; }
+.pg-writing .pg-name { --size: calc(100cqi / var(--wide)); grid-area: 1 / 1; }
+.pg-writing-car { grid-area: 1 / 1; z-index: 1; display: block; width: 92cqi; margin: 7.5cqi 0 0 12cqi; }
+.pg-writing-car img { display: block; width: 100%; height: auto; }
+.pg-writing-words { grid-area: 1 / 1; align-self: end; z-index: 2; width: 24cqi; min-width: 15rem; padding-bottom: calc(var(--edge) + .5rem); display: grid; gap: 1.75rem; justify-items: start; }
+
+.pg-posts { padding-top: calc(var(--gap) * .6); }
+.pg-posts ul { margin-top: 1.5rem; }
+
+/* ---- a post --------------------------------------------------------------- */
+
+.pg-post-top { padding-block: clamp(3rem, 7vw, 7rem) clamp(3rem, 5.5vw, 5.5rem); }
+.pg-headline { font-size: clamp(2.5rem, 7.2vw, 7.5rem); line-height: .92; letter-spacing: -.04em; text-wrap: balance; max-width: 18ch; }
+.pg-headline-long { font-size: clamp(2.125rem, 5.4vw, 5.75rem); line-height: .96; max-width: 24ch; }
+
+.pg-split { display: grid; grid-template-columns: minmax(14rem, 4fr) 8fr; gap: clamp(2rem, 4vw, 4rem); }
+.pg-read { padding-block: clamp(3.5rem, 6vw, 6rem) var(--gap); }
+
+/* Beside the text, the height of the window: the way back, and the S6 on
+   its road. It crosses as the post is read, there and back with the scroll. */
+.pg-rail-stay { position: sticky; top: 2rem; height: calc(100svh - 4rem); max-height: 60rem; display: flex; flex-direction: column; justify-content: space-between; }
+.pg-road { container-type: inline-size; overflow: hidden; }
+.pg-road img { display: block; width: 11.5rem; height: auto; }
+@supports (animation-timeline: scroll()) {
+  .pg-road img { animation: pg-drive linear both; animation-timeline: scroll(root); }
+}
+@keyframes pg-drive { to { translate: calc(100cqi - 11.5rem) 0; } }
+
+.pg-read .post-body { font-size: 1.1875rem; line-height: 1.65; }
+.pg-read .post-body h2 { font-size: clamp(1.625rem, 2.6vw, 2.375rem); }
+.pg-read .post-body h3 { font-size: clamp(1.25rem, 1.7vw, 1.5rem); }
+.pg-read .post-body > * { max-width: 44rem; }
+/* A picture, a film or code has the column to its edge, and one the post
+   opens on comes up over the title's yellow. */
+.pg-read .post-body > :is(figure, pre, [data-embed]) { max-width: none; }
+.pg-read .post-body > figure:first-child { margin-top: calc(-1 * clamp(5.5rem, 9.5vw, 9.5rem)); }
+.pg-outro { margin-top: 5rem; }
+.pg-outro > p { max-width: 34rem; }
+
+.pg-missing { padding-block: clamp(4rem, 9vw, 9rem) calc(var(--gap) * 1.4); }
+
+/* ---- a project or a role -------------------------------------------------- */
+
+.pg-hero { padding-block: clamp(1rem, 2vw, 2rem) clamp(3.5rem, 6vw, 6rem); }
+.pg-hero-grid { display: grid; grid-template-columns: minmax(18rem, 4fr) 8fr; gap: clamp(2rem, 4vw, 4rem); align-items: end; }
+/* The product stands in front of its name: up over the feet of the letters. */
+.pg-front { position: relative; z-index: 1; margin-top: calc(var(--size) * -.16); }
+.pg-hero-words, .pg-hero-grid > .pg-facts { padding-top: calc(var(--size) * .16 + 2.25rem); }
+.pg-hero-words .td-logo { margin-bottom: 1.25rem; }
+.pg-hero-words :is(.td-sum, a.td-count) { margin-top: 1.75rem; }
+.pg-hero .td-screen { position: relative; }
+.pg-hero .td-logo { background: var(--ink); }
+.pg-hero[data-ground="ink"] .td-logo { background: #1c1c21; }
+.pg-hero .pg-role { font-size: clamp(1.875rem, 3.2vw, 3rem); line-height: 1; letter-spacing: -.025em; text-wrap: balance; }
+
+/* What it measures: across the page, or beside a role's words when there is
+   no picture there. */
+.pg-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 2.25rem clamp(2rem, 4vw, 4rem); }
+.pg-facts > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: .5rem; }
+.pg-facts dt { grid-row: 2; font-size: 1rem; line-height: 1.35; color: var(--soft); text-wrap: pretty; }
+.pg-facts dd { grid-row: 1; align-self: end; font-size: clamp(2rem, 3.6vw, 3.5rem); line-height: .95; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.pg-facts dd.is-long { font-size: clamp(1.5rem, 2.2vw, 2.125rem); line-height: 1.05; }
+.pg-hero .pg-fit + .pg-facts { margin-top: clamp(3rem, 5vw, 5rem); }
+.pg-facts.is-large { grid-template-columns: 1fr 1fr; row-gap: 3.5rem; }
+.pg-facts.is-large dd { font-size: clamp(2.5rem, 6.4vw, 6.5rem); }
+.pg-facts.is-large dd.is-long { font-size: clamp(1.75rem, 3.4vw, 3.25rem); }
+
+.pg-photos { display: flex; gap: clamp(1rem, 2vw, 2rem); align-items: start; }
+.pg-photos figure { flex: var(--ratio) 1 0; }
+.pg-photos button { display: block; width: 100%; cursor: zoom-in; }
+.pg-photos img { display: block; width: 100%; height: auto; }
+
+/* The reading: each part's name on the left, staying while its text goes by. */
+.pg-reading { padding-block: var(--gap); }
+.pg-parts { display: grid; gap: clamp(4.5rem, 7.5vw, 7.5rem); }
+.pg-part > h2 { align-self: start; font-size: clamp(1.75rem, 2.9vw, 2.875rem); line-height: 1; letter-spacing: -.03em; text-wrap: balance; }
+@media (min-width: 768px) { .pg-part > h2 { position: sticky; top: 2rem; } }
+.pg-text { display: grid; gap: 1.35rem; min-width: 0; }
+.pg-text > :is(p, div, ol) { max-width: 44rem; }
+.pg-ride { display: block; margin: calc(var(--size) * -.42) calc(-2 * var(--edge)) 0 calc(-2 * var(--edge) - 5cqi); }
+.pg-ride img { display: block; width: 100%; height: auto; }
+.pg-text p:not([class]) { font-size: 1.1875rem; line-height: 1.6; text-wrap: pretty; }
+.pg-text h3 { font-size: clamp(1.25rem, 1.7vw, 1.625rem); line-height: 1.12; letter-spacing: -.015em; }
+.pg-text h3 + p { margin-top: .6rem; }
+.pg-text > div + div { margin-top: 1.4rem; }
+.pg-text blockquote { max-width: 46rem; font-size: clamp(1.75rem, 2.6vw, 2.5rem); line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
+.pg-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.1rem clamp(2rem, 4vw, 4rem); padding-left: 1.15rem; list-style: square; }
+.pg-list li { font-size: 1.125rem; line-height: 1.45; text-wrap: pretty; }
+.pg-list li::marker { color: var(--hot); }
+.pg-stack { display: flex; flex-wrap: wrap; gap: .35rem 1.6rem; font-size: clamp(1.25rem, 2vw, 1.875rem); line-height: 1.25; letter-spacing: -.02em; }
+
+.pg-stack a { text-decoration: underline 2px var(--hot); text-underline-offset: 6px; transition: color .15s; }
+.pg-stack a:hover { color: var(--hot); }
+
+/* "Break the Wi-Fi" (WifiFigure.jsx), after the reading. */
+.pg-wifi { margin-top: var(--gap); }
+
+/* The screens. A capture stands on a step of the ground's own tone, at no
+   more than its own size. */
+.pg-screens { padding-block: var(--gap); }
+.pg-screens ul { margin-top: 3.5rem; }
+.pg-screens ul + ul { margin-top: 2.5rem; }
+.pg-mat { display: flex; width: 100%; align-items: center; justify-content: center; padding: clamp(.75rem, 2.4vw, 2.25rem); background: var(--mat); transition: background-color .2s; }
+.td-chapter { --mat: #1a1a1e; --mat-over: #26262c; }
+.td-chapter[data-ground="bone"] { --mat: #dad7ce; --mat-over: #cdc9be; }
+.td-chapter[data-ground="volt"] { --mat: #e4d700; --mat-over: #d3c700; }
+.group:hover > .pg-mat { background: var(--mat-over); }
+.pg-caption { font-size: 1rem; line-height: 1.45; text-wrap: pretty; }
+.pg-caption b { font-weight: 600; }
+.pg-caption span { display: block; margin-top: .15rem; color: var(--soft); }
+.pg-screens figcaption button { color: var(--soft); }
+.pg-screens figcaption button:hover { color: var(--fg); }
+
+/* The next page, already on its own ground, its name at its size there. */
+.pg-next a.pg-fit { display: block; padding-block: clamp(3rem, 6vw, 6rem) clamp(1rem, 1.5vw, 1.5rem); }
+.pg-next .pg-name { margin-top: 1.5rem; transition: translate .3s cubic-bezier(.16, .9, .25, 1); }
+.pg-next a:hover .pg-name { translate: 1.25rem 0; }
+.pg-back { padding-bottom: clamp(2rem, 3.5vw, 3.5rem); }
+
+/* ---- the end of every page ------------------------------------------------ */
+
+.pg-end { overflow: clip; padding-top: clamp(4rem, 7vw, 7rem); }
+.pg-end .td-name { color: var(--volt); }
+.pg-end picture { display: block; position: relative; margin: -8.5vw auto 0; width: 92%; }
+.pg-end img { display: block; width: 100%; height: auto; }
+.pg-end-words { position: relative; display: flex; align-items: end; justify-content: space-between; gap: 2rem; padding-bottom: var(--edge); }
+.pg-end .td-play { text-align: right; }
+
+.pg-drafts { padding-block: 0; }
+.pg-drafts ul { display: grid; gap: .75rem; }
+.pg-drafts a { display: grid; grid-template-columns: 8fr 4fr; gap: .5rem clamp(2rem, 6vw, 6rem); padding: 1.5rem var(--edge); margin-inline: calc(-1 * var(--edge)); transition: background-color .15s; }
+.pg-drafts a:hover { background: var(--volt); color: var(--ink); --soft: #35320a; }
+.pg-drafts h3 { grid-row: span 2; font-family: "Chakra Petch", ui-sans-serif, system-ui, sans-serif; font-weight: 700; font-size: clamp(1.625rem, 2.6vw, 2.75rem); line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; }
+
+@media (max-width: 1023px) {
+  .pg-writing-car { margin-left: 17cqi; }
+  .pg-post-top + .pg-read .pg-split { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+  .pg-rail { display: none; }
+}
+
+@media (max-width: 767px) {
+  .pg-fit, .pg-name, .pg-writing .pg-name { --size: calc(min(100cqi / var(--word), 26cqi)); }
+  .pg-name { line-height: .82; }
+  .pg-name span { display: block; }
+
+  .pg-writing .pg-fit { display: block; padding-bottom: 2.5rem; }
+  .pg-writing-car { width: 112cqi; margin: -7cqi -6cqi 0; }
+  .pg-writing-words { width: auto; padding: 1.5rem 0 0; }
+  .pg-drafts a { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+  .pg-drafts h3 { grid-row: auto; }
+
+  .pg-read .post-body { font-size: 1.125rem; }
+  .pg-split, .pg-hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .pg-hero-grid { gap: 1.75rem; }
+  .pg-front { margin-top: calc(var(--size) * -.14); }
+  .pg-hero :is(.td-screen, .pg-photos, .pg-lead-shot, .pg-ride) { order: -1; }
+  .pg-ride { margin: calc(var(--size) * -.75) calc(-1.5 * var(--edge)) -13cqi; }
+  .pg-hero-words, .pg-hero-grid > .pg-facts { padding-top: 0; }
+  .pg-hero-words:first-child:not(:has(~ :is(.td-screen, .pg-photos, .pg-lead-shot, .pg-ride))) { padding-top: calc(var(--size) * .14 + 1.5rem); }
+  .pg-hero-words .td-logo { display: none; }
+  .pg-facts { grid-template-columns: 1fr 1fr; gap: 1.75rem 1.25rem; }
+  .pg-part { gap: 1.25rem; }
+  .pg-text p:not([class]) { font-size: 1.125rem; }
+  .pg-next .pg-name { margin-top: 1rem; }
+
+  .pg-end .td-name { padding-left: calc(var(--edge) - .02em); }
+  .pg-end picture { margin-top: -9vw; width: 100%; }
+  .pg-end-words { flex-direction: column; align-items: stretch; gap: 1.75rem; }
+  .pg-end .td-play { text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-road img { animation: none; }
+}

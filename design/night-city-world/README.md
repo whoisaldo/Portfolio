@@ -643,8 +643,8 @@ replaced one box with the cars painted on.
   with the viewfinder's corners, the name as the hero sets it and readouts
   that are all true (where, the lens, when, the site), and saves a PNG at
   the screen's own pixels.
-- Drive and walk (`src/braindance/roam/`, its own chunk, fetched with the
-  builder's exports the first time free roam is asked for; desktop only):
+- Drive and walk (`src/braindance/roam/`, its own chunk, fetched with its
+  map and the builder's exports once the braindance is up; desktop only):
   in the braindance, G or the timeline's "Free roam" button puts the player
   in the S4 at `spawn_drive`. W A S D or the arrows drive, Space brakes, R
   sets the car down on the nearest lane of the road graph, F gets out (on
@@ -653,12 +653,15 @@ replaced one box with the cars painted on.
   `vehicle.js` is an arcade car on the bicycle model; `chase.js` is the
   camera behind it, pulled in short of any wall, roof or deck between; on
   foot (`walker.js`) an eye 1.65 m over a 0.3 m circle, Shift to run. The
-  ground under both is a map made in a worker (`nav-build.js`,
-  `nav-worker.js`, asked through `nav.js`) by rasterising every triangle of
-  the merged kit and every box in `collision.json` into quarter-metre
+  ground under both is a map made with the city (`scripts/bake-nav.mjs`, the
+  end of `npm run world:assets`, writes `nav.bin.gz`; `npm run check:world`
+  fails if it is stale; `nav-worker.js` reads it, `nav.js` is asked of it)
+  by rasterising (`nav-build.js`) every triangle of the merged kit and every box in `collision.json` into quarter-metre
   columns, then flooding from the start over floors a step apart (0.4 m on
   foot): a kerb and a stair's tread are steps, a ledge is a wall, and there
-  is no falling. Moving cars brake for the S4 and the walker and make the
+  is no falling. The avenue is the core's and can be driven at once; each
+  four metres of any other street opens when the packs that draw it are in.
+  Moving cars brake for the S4 and the walker and make the
   time up after, and every car near the player is solid (`yield.js`);
   people step clear. The city's edges are closed by fences, gates and
   barriers (`districts/edges.py`). The bar shows the whole city's minimap
@@ -707,8 +710,8 @@ replaced one box with the cars painted on.
 The builder (`scripts/blender/ncw/exports.py`) writes five JSON files next
 to the GLBs, in `public/scenes/world/` with a copy in this folder. The page
 reads none of them; the braindance's free roam (`roam.js`) fetches
-`anchors.json`, `districts.json`, `road-graph.json` and `collision.json`
-the first time it is asked for. All are in world metres, +x east, +y up,
+`anchors.json`, `districts.json` and `road-graph.json`, and its map is made
+from those and `collision.json` (`scripts/bake-nav.mjs`). All are in world metres, +x east, +y up,
 +z south (toward the hero's lens); north is -z.
 
 - `road-graph.json`: the street network.

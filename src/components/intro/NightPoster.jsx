@@ -4,10 +4,15 @@ import { overpass } from "./overpass";
 import plateArt from "../../assets/Intro/choom.svg?inline";
 import { coverRegistration } from "./registration";
 import { covers, coverLayout, defaultCover, defaultCoverAvif } from "./cover";
+import { getPoster } from "./poster";
+import { seen } from "./relief";
+
+// The number plate's corner in the wide painting (registration.js).
+const PLATE = [1382, 638];
 
 // One inexpensive rain pass over the painted street. Drops fall through
 // three depths. Only drops that land on the near road make ripples.
-function Rain({ plate, brake }) {
+function Rain({ plate, brake, poster }) {
   const canvas = useRef(null);
   useEffect(() => {
     const el = canvas.current;
@@ -34,6 +39,7 @@ function Rain({ plate, brake }) {
     let held = 0;
     let time = 0;
     const draw = (stamp) => {
+      if (over(el)) return;
       raf = requestAnimationFrame(draw);
       if (stamp - last < 1000 / 36) return;
       const dt = Math.min(0.06, (stamp - last) / 1000);
@@ -42,7 +48,8 @@ function Rain({ plate, brake }) {
       held += ((brake?.current ? 1 : 0) - held) * (1 - Math.exp(-dt * 14));
       ctx.clearRect(0, 0, width, height);
       ctx.globalAlpha = 1;
-      details?.(ctx, time, held);
+      const view = poster.current?.view() ?? null;
+      details?.(ctx, view ? poster.current.time() : time, held, view);
       for (const d of drops) {
         const z = d.z;
         const speed = (500 + 1020 * z) / height;
@@ -84,30 +91,73 @@ function Rain({ plate, brake }) {
       window.removeEventListener("resize", resize);
       picture.removeEventListener("load", resize);
     };
-  }, [plate, brake]);
+  }, [plate, brake, poster]);
   return <canvas ref={canvas} />;
 }
 
-export default function NightPoster({ rain = false, brake }) {
+// In the film the painting is the first second's and no more.
+const over = (el) => (el.closest(".night-film")?.dataset.cut ?? "roof") !== "roof";
+const BRAKING = { current: true };
+
+/** `entering`: it is the film's, and the lens is on its way in. */
+export default function NightPoster({ rain = false, brake, entering = false }) {
   const plate = useRef(null);
+  const deep = useRef(null);
+  const poster = useRef(null);
   const reduced = usePrefersReducedMotion();
   const registration = useRef(null);
   useLayoutEffect(() => {
     const picture = plate.current;
     const enamel = registration.current;
+    let matrix;
     const fit = () => {
       // Register even the tiny cover while the main WebP decodes.
-      const matrix = coverRegistration(picture, coverLayout());
+      matrix = coverRegistration(picture, coverLayout());
       if (matrix) enamel.style.transform = "matrix(" + matrix.join(",") + ")";
     };
     fit();
     picture.addEventListener("load", fit);
     window.addEventListener("resize", fit);
+
+    // The wide painting has its depth, and is drawn over the flat one as soon
+    // as that is in.
+    const alive = rain && !reduced && coverLayout().width === 1672 ? getPoster() : null;
+    if (!alive) {
+      return () => {
+        picture.removeEventListener("load", fit);
+        window.removeEventListener("resize", fit);
+      };
+    }
+    poster.current = alive;
+    const leave = alive.into(deep.current, picture);
+    if (entering) alive.enter();
+    else alive.back();
+    const title = deep.current.closest(".entrance")?.querySelector(".entrance-title");
+    let raf;
+    const draw = (stamp) => {
+      if (over(deep.current)) return;
+      raf = requestAnimationFrame(draw);
+      const view = alive.draw(stamp);
+      if (!view || !matrix) return;
+      // The number plate goes with the boot it is on, and the name over it all
+      // a little the other way.
+      const { clientWidth: w, clientHeight: h } = picture;
+      const scale = Math.max(w / 1672, h / 941);
+      const [a, b, c, d, e, f] = matrix;
+      const [left, top] = [e - PLATE[0] * scale, f - PLATE[1] * scale];
+      const [x, y, k] = seen(view, [PLATE[0] / 1672, PLATE[1] / 941], 0.575);
+      enamel.style.transform = `matrix(${[a * k, b * k, c * k, d * k, left + x * 1672 * scale, top + y * 941 * scale].join(",")})`;
+      if (title) title.style.transform = `translate3d(${(-view.move[0] * 330).toFixed(2)}px,${(-view.move[1] * 330).toFixed(2)}px,0)`;
+    };
+    draw(performance.now());
     return () => {
+      cancelAnimationFrame(raf);
+      leave();
+      poster.current = null;
       picture.removeEventListener("load", fit);
       window.removeEventListener("resize", fit);
     };
-  }, []);
+  }, [rain, reduced, entering]);
   return (
     <div className="night-poster" aria-hidden="true">
       <picture>
@@ -120,8 +170,9 @@ export default function NightPoster({ rain = false, brake }) {
         <source type="image/avif" srcSet={defaultCoverAvif} />
         <img ref={plate} src={defaultCover} alt="" decoding="async" fetchPriority="high" />
       </picture>
+      <div ref={deep} />
       <img ref={registration} className="s4-registration" src={plateArt} alt="" />
-      {rain && !reduced && <Rain plate={plate} brake={brake} />}
+      {rain && !reduced && <Rain plate={plate} brake={entering ? BRAKING : brake} poster={poster} />}
     </div>
   );
 }

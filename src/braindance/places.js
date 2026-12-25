@@ -113,13 +113,17 @@ export function createPlaces(anchors, recording) {
   return P;
 }
 
-/** The heat a car always gives off: engine, exhaust, brakes by speed, driver. */
+/** The heat a car always gives off: engine, exhaust, brakes by speed, and who
+ *  is in it (seat 1 the driver, 2 beside them: only on a drive). */
 export const CAR_HEAT = [
   { car: [0, 0.75, 1.5], r: 1.15, k: 0.75 },
-  { car: [0, 0.35, -2.35], r: 0.55, k: 0.9 },
+  { car: [-0.56, 0.3, -2.4], r: 0.34, k: 0.95 },
+  { car: [0.56, 0.3, -2.4], r: 0.34, k: 0.95 },
+  { car: [0, 0.42, -2.2], r: 0.62, k: 0.34 },
   { car: [-0.82, 0.36, 1.4], r: 0.42, k: 0.25, brakes: true },
   { car: [0.82, 0.36, 1.4], r: 0.42, k: 0.25, brakes: true },
   { car: [-0.82, 0.36, -1.4], r: 0.42, k: 0.2, brakes: true },
   { car: [0.82, 0.36, -1.4], r: 0.42, k: 0.2, brakes: true },
-  { car: [-0.38, 0.95, -0.1], r: 0.45, k: 0.6 },
+  { car: [-0.38, 0.95, -0.1], r: 0.42, k: 0.9, seat: 1 },
+  { car: [0.38, 0.95, -0.1], r: 0.42, k: 0.9, seat: 2 },
 ];

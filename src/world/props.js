@@ -42,11 +42,21 @@ import * as THREE from "three";
 import { worldPropsUrl } from "../data/world-assets.js";
 import { fetchUnpacked } from "./fetched.js";
 import { NEON } from "./materials.js";
-import { RULES, deal } from "./prop-deal.js";
+import { RULES, deal, settle } from "./prop-deal.js";
 import { createPropSurfaces } from "./prop-surfaces.js";
 import { identityBatching } from "./merge.js";
 
 const CELL = 12;
+// What stands thin and dark between the eye and a lit name: materials.js
+// draws it a rim. Its trim's colour carries that in its alpha, under a half:
+// how far round its own side of the post a corner is, 0 to 0.4.
+const POSTS = ["lamp_sodium", "traffic_light", "traffic_light_post", "pole_utility", "jt_pole", "cctv"];
+function markPost(geometry) {
+  const color = geometry.attributes.color.clone();
+  const { position: p, normal: n } = geometry.attributes;
+  for (let i = 0; i < color.count; i++) color.setW(i, p.getZ(i) * n.getX(i) - p.getX(i) * n.getZ(i) > 0 ? 0.4 : 0);
+  geometry.setAttribute("color", color);
+}
 // The most vertices a part may have in the whole city and be written out.
 const BAKED = 6000;
 // three draws a list of runs of an index in one call for its own
@@ -76,7 +86,7 @@ export function parseProps(buffer) {
   const hl = view.getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, hl)));
   const data = new Int16Array(buffer, 4 + hl, header.count * 8);
-  return { ...header, data };
+  return { ...header, data, dark: settle(header, data) };
 }
 
 const _m = new THREE.Matrix4();
@@ -329,7 +339,7 @@ export function opaqueOrder(a, b) {
  * sources (for the light bake), dispose }.
  */
 export function createProps(protoMeshes, buffer, { phone = false, reflectLayer = 0, visibleBox = null, visibilityKey = null, exterior = null, originalBuffer = null, originalRecords = null, deferWrite = false } = {}) {
-  const { protos, data, count, sectorRuns = [] } = parseProps(buffer);
+  const { protos, data, count, dark, sectorRuns = [] } = parseProps(buffer);
   const placementSectors = new Array(count).fill("exterior");
   for (const { sector, start, count: n } of sectorRuns) placementSectors.fill(sector, start, start + n);
   const attachments = [];
@@ -346,6 +356,9 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
     const name = mesh.userData.proto ?? mesh.name.replace(/^proto_/, "").replace(/_[a-z]+(_[a-z]+)?$/, "");
     if (!parts.has(name)) parts.set(name, []);
     parts.get(name).push(mesh);
+  }
+  for (const name of POSTS) {
+    for (const mesh of parts.get(name) ?? []) if (mesh.material.name === "trim" && mesh.geometry.attributes.color) markPost(mesh.geometry);
   }
 
   // Each prototype's instances, sorted by cell, as matrices.
@@ -471,6 +484,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       }
       run.end = j + 1;
       run.box.union(placedBounds.copy(prototypeBounds).applyMatrix4(_m));
+      cellList[run.ci].foot = Math.max(cellList[run.ci].foot ?? 0, y);
       cellList[run.ci].expandByPoint(_p.set(x - r, y - r, z - r)).expandByPoint(_p.set(x + r, top, z + r));
     });
     const instance = (src) => {
@@ -691,6 +705,10 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
   // holds and how far each is, once for everyone; then each prototype's
   // instances in the cells it is drawn at (inside its reach), rebuilt only
   // if that set of cells changed since last time.
+  // The cells that stand on something so far (ground, below): the props'
+  // places are known from the start and for the whole city, and the houses
+  // some of them stand on arrive a district at a time. Null: all do.
+  let standing = null;
   let cellVis = new Uint8Array(cellList.length);
   let cellDist = new Float32Array(cellList.length);
   const runVisible = (run, reach) => cellVis[run.ci] && cellDist[run.ci] <= reach && (!visibleBox || visibleBox(run.box, run.sector));
@@ -743,7 +761,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       const cam = camera.position;
       for (let c = 0; c < cellList.length; c++) {
         cellDist[c] = cellList[c].distanceToPoint(cam);
-        cellVis[c] = _frustum.intersectsBox(cellList[c]) && (!visibleBox || visibleBox(cellList[c], cellList[c].sector)) ? 1 : 0;
+        cellVis[c] = standing?.[c] !== 0 && _frustum.intersectsBox(cellList[c]) && (!visibleBox || visibleBox(cellList[c], cellList[c].sector)) ? 1 : 0;
       }
       if (key) {
         prepared ??= { sets: new Map(), baked: new Map() };
@@ -887,6 +905,18 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       for (const child of attachments) child.update(camera);
     },
     sources,
+    dark,
+    /** How high the city is so far, height(x, z) in metres, asked again as
+     *  each district comes in: a cell with a dish or an aerial higher than
+     *  anything built there is not drawn, or it would hang in the sky. With
+     *  nothing given every cell is. */
+    ground(height = null) {
+      standing = height && Uint8Array.from(cellList, (cell) => {
+        const foot = cell.foot ?? 0;
+        return foot < 6 || height((cell.min.x + cell.max.x) / 2, (cell.min.z + cell.max.z) / 2) > foot - 4 ? 1 : 0;
+      });
+      stale = true;
+    },
     /** A pack shares material and prototype draws across its open room.
      *  Sector labels stay on the cell runs, so each camera can still cull
      *  them independently without drawing the same material per sector. */

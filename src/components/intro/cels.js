@@ -2,6 +2,13 @@
 // with automatic WebP fallback, and fetches in timeline waves so the opening
 // train starts immediately without choking audio or the 3D world.
 import { tallRush } from "./registration.js";
+import { createRelief } from "./relief.js";
+import crewAvif from "../../assets/Intro/crew.avif";
+import crewWebp from "../../assets/Intro/crew.webp";
+import crewTwoAvif from "../../assets/Intro/crew-two.avif";
+import crewTwoWebp from "../../assets/Intro/crew-two.webp";
+import dAvif from "../../assets/Intro/d.avif";
+import dWebp from "../../assets/Intro/d.webp";
 import lettering from "../../assets/Intro/night-title.svg";
 import railsWebp from "../../assets/Intro/rails.webp";
 import railsAvif from "../../assets/Intro/rails.avif";
@@ -52,6 +59,24 @@ import rushWebp from "../../assets/Intro/rush.webp";
 import rushAvif from "../../assets/Intro/rush.avif";
 import rushTallWebp from "../../assets/Intro/rush-portrait.webp";
 import rushTallAvif from "../../assets/Intro/rush-portrait.avif";
+import chromeNear from "../../assets/Intro/depth/chrome.webp";
+import plantNear from "../../assets/Intro/depth/plant.webp";
+import lucyNear from "../../assets/Intro/depth/lucy.webp";
+import lucyFaceNear from "../../assets/Intro/depth/lucy-portrait.webp";
+import davidNear from "../../assets/Intro/depth/david.webp";
+import davidFaceNear from "../../assets/Intro/depth/david-portrait.webp";
+import promiseNear from "../../assets/Intro/depth/promise.webp";
+import leapNear from "../../assets/Intro/depth/leap.webp";
+import turnNear from "../../assets/Intro/depth/turn.webp";
+import windowLightNear from "../../assets/Intro/depth/window.webp";
+import crewNear from "../../assets/Intro/depth/crew.webp";
+import crewTwoNear from "../../assets/Intro/depth/crew-two.webp";
+import crewDNear from "../../assets/Intro/depth/d.webp";
+import diveNear from "../../assets/Intro/depth/dive.webp";
+import plungeNear from "../../assets/Intro/depth/plunge.webp";
+import strideNear from "../../assets/Intro/depth/stride.webp";
+import marginsNear from "../../assets/Intro/depth/margins.webp";
+import handsNear from "../../assets/Intro/depth/hands.webp";
 
 // 1x1 AVIF feature probe (~279 bytes, settles in <1ms).
 const AVIF_PROBE =
@@ -103,11 +128,51 @@ const sprint = {
   stride: [strideAvif, strideWebp],
   leap: [leapAvif, leapWebp],
 };
+// Everybody but the two of them (crew.js).
+const crew = {
+  crew: [crewAvif, crewWebp],
+  crewTwo: [crewTwoAvif, crewTwoWebp],
+  crewD: [dAvif, dWebp],
+};
 const finale = {
   david: [davidAvif, davidWebp],
   davidFace: [davidFaceAvif, davidFaceWebp],
   lettering,
 };
+// How near every part of those is (relief.js).
+const nears = {
+  vertigo: null, // (a shaft: it is gone down, not looked round)
+  chrome: chromeNear,
+  plant: plantNear,
+  lucy: lucyNear,
+  lucyFace: lucyFaceNear,
+  david: davidNear,
+  davidFace: davidFaceNear,
+  promise: promiseNear,
+  leap: leapNear,
+  turn: turnNear,
+  windowLight: windowLightNear,
+  hands: handsNear,
+  crew: crewNear,
+  crewTwo: crewTwoNear,
+  crewD: crewDNear,
+  dive: diveNear,
+  plunge: plungeNear,
+  stride: strideNear,
+  margins: marginsNear,
+};
+/** A picture already drawn, and on the graphics card: the film's canvas has
+ *  nothing left to unpack when it puts it down. As an <img> is, to whoever asks. */
+function drawnOnce(image) {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  canvas.getContext("2d").drawImage(image, 0, 0);
+  return Object.assign(canvas, { complete: true, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, decode: () => Promise.resolve() });
+}
+/** Those of the first two seconds. */
+const FIRST = ["rails", "ncart", "coach"];
+
 const trainKeys = [...Object.keys(act1), ...Object.keys(act2)];
 
 export function loadCels() {
@@ -116,6 +181,7 @@ export function loadCels() {
   const loadedActs = new Set();
   let cancelled = false;
   let trainTimer = null;
+  let relief = null;
 
   const load = (key, entry, priority = "auto", decodeNow = true) => {
     if (cancelled) return Promise.resolve(null);
@@ -159,6 +225,17 @@ export function loadCels() {
 
     const settled = avifSupport !== null ? startWith(avifSupport) : detectAvif().then(startWith);
     promises[key] = settled;
+    if (FIRST.includes(key)) {
+      settled.then(() => {
+        // (While the title is up; not in the film's own frames.)
+        if (images[key] === image && image.naturalWidth && !document.documentElement.dataset.intro) images[key] = drawnOnce(image);
+      });
+    }
+    if (relief && key in nears) {
+      const depth = nears[key] && new Image();
+      if (depth) depth.src = nears[key];
+      Promise.all([settled, depth?.decode()]).then(() => { if (images[key] === image) relief?.take(key, image, depth); }, () => {});
+    }
     return settled;
   };
 
@@ -201,6 +278,7 @@ export function loadCels() {
     } else if (act === 3) {
       startTrain();
       for (const [key, src] of Object.entries(sprint)) load(key, src, "low", true);
+      for (const [key, src] of Object.entries(crew)) load(key, src, "low", true);
       for (const [key, src] of Object.entries(finale)) load(key, src, "low", true);
       fit(tallRush(window.innerWidth, 0.84 * window.innerHeight), "low");
     }
@@ -216,6 +294,7 @@ export function loadCels() {
   function prepare(mode, illustrated) {
     const full = mode === "full";
     if (full) {
+      if (!illustrated && !relief && !loadedActs.size) relief = createRelief();
       prepareAct(1);
       if (illustrated) prepareFallback();
       return;
@@ -250,19 +329,28 @@ export function loadCels() {
   function leaveTrain(keepFallback) {
     for (const key of trainKeys) {
       if (key === "vista" || (keepFallback && (key === "rails" || key === "vertigo"))) continue;
+      relief?.drop(key);
       delete images[key];
       delete promises[key];
     }
   }
   function leaveSprint() {
-    for (const key of Object.keys(sprint)) {
+    for (const key of [...Object.keys(sprint), ...Object.keys(crew)]) {
+      relief?.drop(key);
       delete images[key];
       delete promises[key];
     }
   }
 
+  /** The film is over: its canvas and all that is on the graphics card. */
+  function leaveRelief() {
+    relief?.dispose();
+    relief = null;
+  }
+
   function cancel() {
     cancelled = true;
+    leaveRelief();
     if (trainTimer !== null) {
       clearTimeout(trainTimer);
       trainTimer = null;
@@ -271,6 +359,8 @@ export function loadCels() {
 
   return {
     images,
+    get relief() { return relief; },
+    leaveRelief,
     prepare,
     prepareAct,
     prepareFallback,

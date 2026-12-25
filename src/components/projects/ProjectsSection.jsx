@@ -8,7 +8,7 @@
 import React from "react";
 import WorkDeck from "./WorkDeck";
 import OtherProjects from "./OtherProjects";
-import Glitch from "../ui/Glitch";
+import SectionTitle from "../ui/Hand";
 import Panel from "../ui/Panel";
 import { featuredProjects, otherProjects } from "../../data/projects";
 
@@ -19,15 +19,7 @@ export default function ProjectsSection() {
     <section id="projects" data-shot="projects" className="relative bg-ink world-clear">
       <header className="gutter rail-clear pt-28 md:pt-36 pb-14">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <div>
-            <p className="mono-label text-volt mb-4">01 // Work</p>
-            <Glitch
-              as="h2"
-              className="font-display uppercase text-display-1 text-primary block"
-            >
-              Work
-            </Glitch>
-          </div>
+          <SectionTitle id="projects" label="01 // Work">Work</SectionTitle>
 
           <Panel glass className="max-w-[46ch]" innerClassName="px-5 py-4">
             <p className="prose-dark">

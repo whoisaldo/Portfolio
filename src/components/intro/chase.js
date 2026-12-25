@@ -1,4 +1,6 @@
-import { CITY_IN, DROP, EYE_SLASH, IGNITION, KICK, LIVE_S4, LUNGE } from "../../lib/cues.js";
+import { CITY_IN, DROP, IGNITION, LIVE_S4, LUNGE, WIPE_START } from "../../lib/cues.js";
+import { CUT } from "../../lib/intro-cut.js";
+import { NEAR, SHIFT } from "../../world/intro-drive.js";
 import {
   BLACK,
   MINT,
@@ -14,6 +16,7 @@ import {
   out,
   place,
   poly,
+  put,
   ramp,
   ready,
   seed,
@@ -21,11 +24,11 @@ import {
   spray,
 } from "./ink.js";
 import { soundMark } from "./lettering.js";
-import { openStreet, tracer } from "./eyeline.js";
+import { tracer } from "./eyeline.js";
 import { rushDrawing, rushFrame } from "./registration.js";
 
 export function leap(film, s) {
-  const { g, w, h, images, condensed, expose } = film;
+  const { g, w, h, images, expose } = film;
   const t = ramp(LUNGE, CITY_IN, s);
   const strike = out(ramp(0, 0.28, t));
   const push = smooth(ramp(0.25, 0.79, t));
@@ -54,9 +57,15 @@ export function leap(film, s) {
     const a = (1 - strike * 0.88) * (i + 1);
     g.drawImage(expose(images.leap, i), -96 * a, -28 * a, 1536, 1024);
   }
-  g.drawImage(images.leap, 0, 0);
-  const tearing = !condensed && s > EYE_SLASH;
-  const iris = tearing && g.getTransform().transformPoint({ x: 792, y: 394 });
+  // He comes out of it at the lens: the fist most, his back least, and what
+  // his eyes throw is on his own face and sleeves.
+  put(g, film.cel("leap", {
+    move: [0.05 - 0.09 * strike, 0.03 * push, 0.12 + 0.5 * push],
+    still: 0.73,
+    centre: [0.47, 0.4],
+    lamp: { at: [0.47, 0.41, 0.6], ink: "#7dffa0", power: 0.75, step: 0.3, reach: 0.2 + 0.2 * strike },
+    shade: { ink: "#8a78c8", power: 0.3 },
+  }), 0, 0, 1536, 1024);
   const eyes = [
     [648, 413, -1],
     [792, 394, 1],
@@ -87,7 +96,6 @@ export function leap(film, s) {
   g.restore();
   focus(g, x, y, w, h, s, long ? 0.45 : 0.51, BLACK, 3 - strike, 82);
   focus(g, x, y, w, h, s, 0.57, WHITE, 0.79, 57);
-  if (tearing) openStreet(film, iris, ramp(EYE_SLASH, CITY_IN, s));
 }
 
 function ring(g, radius, color, line, start = 0, end = TAU) {
@@ -219,6 +227,8 @@ export function overStreet(film, s) {
     tracer(g, w, h, dive);
     return;
   }
+  // (From here to the drop: the two dimensional film only. The live one has
+  // flatOut.)
   if (s < IGNITION + 1.83) {
     const k = ramp(IGNITION + 0.43, IGNITION + 1.83, s);
     if (k > 0 && k < 1) rev(film, k);
@@ -229,9 +239,21 @@ export function overStreet(film, s) {
     focus(g, w * 0.44, h * 0.67, w, h, s, 0.54, BLACK, 2 * (1 - k), 78);
     return;
   }
-  const impulse = ramp(KICK, KICK + 0.41, s);
-  if (s >= KICK && impulse < 1) {
+  const impulse = ramp(WIPE_START, WIPE_START + 0.41, s);
+  if (s >= WIPE_START && impulse < 1) {
     focus(g, w / 2, h * 0.64, w, h, s, 0.55, MINT, 1.55 * (1 - impulse), 68);
     soundMark(g, "hit", w * 0.095, h * 0.18, Math.min(w * 0.28, h * 0.27), -0.22, impulse, YELLOW);
   }
+}
+
+/** What is drawn over the live street from the way down to the drop: air
+ *  torn past the lens, thicker as it goes by; and nothing on its paint. */
+export function flatOut(film, s) {
+  const { g, w, h } = film;
+  const by = Math.exp(-(((s - NEAR) / 0.09) ** 2));
+  const change = s > SHIFT + 0.08 ? Math.exp(-11 * (s - SHIFT - 0.08)) : 0;
+  const cut = Math.max(...[CUT.city, CUT.roll, CUT.beside, CUT.chased].map((c) => (s >= c ? Math.exp(-14 * (s - c)) : 0)));
+  const force = 0.5 + 1.3 * by + 0.9 * change + 0.8 * cut;
+  focus(g, w * 0.5, h * 0.46, w, h, s, 0.62, WHITE, force * 0.42, 46);
+  focus(g, w * 0.5, h * 0.46, w, h, s + 7, 0.66, BLACK, force * 0.75, 62);
 }

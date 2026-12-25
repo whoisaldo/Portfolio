@@ -26,6 +26,14 @@ export const BOOT = {
   canvasLabel: "A braindance of Night City at night. The clues in it are listed in the journal.",
 };
 
+/** Straight into the car (/braindance?drive): its card. */
+export const DRIVE_CARD = {
+  title: "Drive the S4",
+  loading: "Loading the city",
+  failed: "This browser could not build the city",
+  back: "Back to the page",
+};
+
 /**
  * The braindance rewords a few of the avenue's signs with Ali's own work,
  * in each sign's own colour and style (src/world/signs.js). Keyed by the
@@ -103,8 +111,7 @@ export const CONTROLS = [
   { keys: ["Drag"], what: "Look around (orbit in the editor)" },
   { keys: ["J"], what: "Journal" },
   { keys: ["P"], what: "Photo mode" },
-  { keys: ["R"], what: "Radio: the song on or off" },
-  { keys: ["M"], what: "Mute" },
+  { keys: ["M", "R"], what: "Music on or off. The city keeps its sound" },
   { keys: ["H"], what: "Hide the interface" },
   { keys: ["?"], what: "This list" },
 ];
@@ -210,7 +217,7 @@ export const CLUES = [
     layer: "visual",
     kicker: "Gig · Live",
     title: "Eternal Monitor",
-    body: "I refused to pay $40 for an iPad second-screen app that lagged, so I wrote my own. Rust on Windows, Swift on the iPad, hardware H.264 at both ends and my own UDP protocol in between.",
+    body: "I refused to pay $40 for an iPad second-screen app that lagged, so I wrote my own. Rust on Windows and Mac, Swift on the iPad and iPhone, hardware H.264 at both ends and my own UDP protocol in between.",
     links: [{ label: "eternalmonitor.dev", href: "https://eternalmonitor.dev" }, writeUp("eternal-monitor")],
   },
   {
@@ -266,16 +273,16 @@ export const CLUES = [
     layer: "visual",
     kicker: "Tower · Current",
     title: "Pinnatec Auto",
-    body: "I lead Virtual Link, Pinnatec's app-controlled lowering module: an Expo app, a PHP backend and ESP32 firmware. Seventeen pull requests merged. I built the CI too, so nothing merges until every check passes.",
+    body: "I lead Virtual Link, Pinnatec's app-controlled lowering module: an Expo app, a PHP backend and ESP32 firmware. Forty-one pull requests merged. I built the CI too, so nothing merges until every check passes.",
     facts: [["Role", "Lead Full Stack, part-time"], ["Where", "Worcester, MA"]],
     links: [writeUp("pinnatec-auto")],
   },
   {
     id: "pawtograder",
     layer: "visual",
-    kicker: "Tower · Current",
+    kicker: "Tower · Aug to Dec 2026",
     title: "Pawtograder",
-    body: "Northeastern's open-source autograder. Two other students and I own the grading server, scoring algorithm included. If your CS assignment was graded on it, the number came from us.",
+    body: "Northeastern's open-source autograder. Two other students and I owned the grading server, scoring algorithm included, and I still contribute. If your CS assignment was graded on it, the number came from us.",
     facts: [["Role", "Backend, grading server"], ["Team", "11 engineers"]],
     links: [writeUp("pawtograder")],
   },

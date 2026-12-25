@@ -2,9 +2,9 @@
 //
 // experience.js is the long form, one entry per role with a case study behind
 // each, and it is read by the playground. This is the short form for the
-// homepage: one row per stint, so Philips is two rows (the co-op, then back
-// part-time) where experience.js has one entry, and the Amazon role that has
-// not started yet is here and not there. Dates follow the résumé (the degree
+// homepage: one entry per stint, so Philips is here twice (the co-op, then
+// back part-time) where experience.js has one entry, and the Amazon role that
+// has not started yet is here and not there. Dates follow the résumé (the degree
 // is "Expected May 2027" there). A role that changes is changed in both.
 //
 // Its own file rather than read out of experience.js, because that file is
@@ -12,40 +12,11 @@
 // a few lines.
 import awsLogo from "../assets/PreviousExperience/awslogosvg.norm.png";
 import philipsLogo from "../assets/PreviousExperience/PhilipsLogo.norm.png";
-import pawtograderLogo from "../assets/PreviousExperience/Pawtograder.norm.png";
 import topChoiceLogo from "../assets/PreviousExperience/Topchoicerealtylogo.norm.png";
 import neuLogo from "../assets/PreviousExperience/NEULOGO.norm.png";
-import defalcoLogo from "../assets/PreviousExperience/RobertDefalcoRealty.norm.png";
 // The wordmark's square mark on its own: the full lockup is three times wider
-// than it is tall, and at the size of a row it was an unreadable line.
+// than it is tall, and at this size it was an unreadable line.
 import pinnatecMark from "../assets/front/logos/pinnatec-mark.png";
-// Ali's own, cropped (3:4, Boston 16:9) and re-encoded, which also drops
-// their EXIF.
-import selfie from "../assets/front/photos/selfie.webp";
-import seattle from "../assets/front/photos/seattle.webp";
-import spaceNeedle from "../assets/front/photos/space-needle.webp";
-import bostonWide from "../assets/front/photos/boston-wide.webp";
-import wrestling from "../assets/front/photos/wrestling.webp";
-import s6Night from "../assets/front/photos/s6-night.webp";
-import s4Engine from "../assets/front/photos/s4-engine.webp";
-import s6Engine from "../assets/front/photos/s6-engine.webp";
-// The same photos uncropped and bigger, for the full-size view a click
-// opens. Only downloaded when one is opened.
-import selfieLarge from "../assets/front/photos/large/selfie.webp";
-import seattleLarge from "../assets/front/photos/large/seattle.webp";
-import spaceNeedleLarge from "../assets/front/photos/large/space-needle.webp";
-import bostonLarge from "../assets/front/photos/large/boston.webp";
-import wrestlingLarge from "../assets/front/photos/large/wrestling.webp";
-import s6NightLarge from "../assets/front/photos/large/s6-night.webp";
-import s4EngineLarge from "../assets/front/photos/large/s4-engine.webp";
-import s6EngineLarge from "../assets/front/photos/large/s6-engine.webp";
-// And three the playground already carries, at the sizes it already serves.
-import amazonOrientation from "../assets/Photos/amazon-orientation-640.webp";
-import amazonOrientationLarge from "../assets/Photos/amazon-orientation-1024.webp";
-import sumoRobot from "../assets/Photos/sumo-robot-640.webp";
-import sumoRobotLarge from "../assets/Photos/sumo-robot-1024.webp";
-import audiS4 from "../assets/Photos/audi-s4-front-640.webp";
-import audiS4Large from "../assets/Photos/audi-s4-front-1024.webp";
 
 // Ali's own words, from his GitHub profile README, without the emoji.
 export const intro = {
@@ -61,104 +32,117 @@ export const intro = {
 // In two halves, which a narrow screen wraps between and never inside.
 export const headline = ["Software Engineer,", "applied AI and systems"];
 
-// Fun ones, set down the page beside the sections they go with. Ali's five
-// run top to bottom in the order he gave them; the rest sit with the section
-// they belong to. Alt text for the playground's three is life.js's and
-// garage.js's. Listed in the order they appear, which is the order the
-// full-size view steps through them.
-export const photos = {
-  aws: { src: selfie, large: selfieLarge, alt: "Ali in sunglasses and an AWS shirt" },
-  amazon: { src: amazonOrientation, large: amazonOrientationLarge, alt: "Ali Younes in a photo booth on his first day at Amazon, holding a cutout of the Amazon smile logo." },
-  seattle: { src: seattle, large: seattleLarge, alt: "Downtown Seattle from above" },
-  needle: { src: spaceNeedle, large: spaceNeedleLarge, alt: "The Space Needle over the trees" },
-  s4Engine: { src: s4Engine, large: s4EngineLarge, alt: "The engine bay of Ali's Audi S4: the V6 TFSI cover and an APR carbon intake." },
-  s6Engine: { src: s6Engine, large: s6EngineLarge, alt: "The engine bay of Ali's Audi S6 from above: the twin turbos in the V of the engine, under heat wrap." },
-  boston: { src: bostonWide, large: bostonLarge, alt: "Boston at night from high up" },
-  wrestling: { src: wrestling, large: wrestlingLarge, alt: "A wrestling match" },
-  robot: { src: sumoRobot, large: sumoRobotLarge, alt: "A sumo wrestling robot on a desk: an aluminium chassis carrying a breadboard, a microcontroller, an ultrasonic sensor and a battery pack, with two white plow blades at the front." },
-  s4: { src: audiS4, large: audiS4Large, alt: "Ali's grey Audi S4 at night in front of the Boston Public Library, seen from the front left." },
-  s6: { src: s6Night, large: s6NightLarge, alt: "Ali's grey Audi S6 at night in front of the Boston Public Library, headlights on, the Prudential tower lit behind it." },
-};
-
-// The timeline, one entry a company, newest first, laid out the way
-// hadisalman.com's journey is: the dates, the company, a line on what it is,
-// then each role there with its own dates when there was more than one.
-// `current` marks the ones still going, and the one not started yet. `slug`
-// is the entry's page (src/data/work.js), on the company or, where one
-// company had roles with and without one, on the role.
+// The work history, newest first, one entry a stint: AWS and Philips are
+// here twice because he went back to both. `sign` is the name as the homepage
+// paints it on the road and `year` the date where there is no room for `when`.
+// `logo` stands on a dark plate, or a light one (`plate`) where it is dark.
+// `slug` is the role's page (src/data/work.js), `figure` the one number to
+// remember it by, each of them on that page too, `links` what is out in the
+// world to see, and `more` another role's page worth going to from this one.
 export const timeline = [
   {
-    org: "Amazon",
+    org: "Amazon Web Services",
+    sign: "AWS",
     logo: awsLogo,
-    when: "Summer 2026, and from Jul 2027",
-    current: true,
-    roles: [
-      { title: "Software Development Engineer, ADC", when: "Starts Jul 2027", incoming: true },
-      { title: "SDE Intern, AWS CloudFormation", slug: "aws-cloudformation", when: "Jun to Sep 2026", note: "Org-wide sharing of private resource types on the CloudFormation Registry. AWS launched it in Dec 2026." },
-    ],
+    when: "Starts Jul 2027",
+    year: "2027",
+    role: "Software Development Engineer, ADC",
+    note: "I interned here in summer 2026. Next July I’m back, full time.",
+    more: { label: "The internship", slug: "aws-cloudformation" },
+    figure: { value: "2×", label: "at AWS: intern, then engineer" },
   },
   {
     org: "Pinnatec Auto",
-    slug: "pinnatec-auto",
+    sign: "Pinnatec",
     logo: pinnatecMark,
+    slug: "pinnatec-auto",
     when: "Sep 2026 to now",
-    current: true,
+    year: "Now",
     role: "Lead Full Stack Engineer, part-time",
-    note: "Virtual Link: an Expo app, a WordPress backend and ESP32 firmware.",
-  },
-  {
-    org: "Pawtograder",
-    slug: "pawtograder",
-    logo: pawtograderLogo,
-    when: "Aug 2026 to now",
-    current: true,
-    role: "Backend Engineer",
-    note: "Northeastern's open-source autograder.",
+    note: "Virtual Link, the module that lowers my S6: an Expo app, a WordPress backend and ESP32 firmware.",
+    figure: { value: "41", label: "pull requests merged" },
   },
   {
     org: "Philips",
-    slug: "philips-zero-touch",
+    sign: "Philips",
     logo: philipsLogo,
-    when: "Jan 2026 to now",
-    current: true,
-    note: "Zero-touch Windows deployment for a ~1,000-machine fleet, Secure Boot on.",
-    roles: [
-      { title: "SDE Co-op, back part-time", when: "Aug 2026 to now" },
-      { title: "SDE Co-op, System Integration", when: "Jan to Jun 2026" },
+    plate: "bone",
+    slug: "philips-zero-touch",
+    when: "Aug 2026 to now",
+    year: "Now",
+    role: "SDE Co-op, back part-time",
+    note: "Back with the same team, part-time while I finish my degree.",
+    figure: { value: "2×", label: "at Philips: co-op, then part-time" },
+  },
+  {
+    org: "Amazon Web Services",
+    sign: "AWS",
+    logo: awsLogo,
+    slug: "aws-cloudformation",
+    when: "Jun to Sep 2026",
+    year: "2026",
+    role: "SDE Intern, AWS CloudFormation",
+    note: "Policy-based resource sharing: register a private type once and one policy shares it with the whole organization. AWS launched it in Dec 2026.",
+    links: [
+      { label: "AWS launch post", href: "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudformation-registry-org-sharing/" },
+      { label: "User guide", href: "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/registry-org-shared.html" },
     ],
+    figure: { value: "8,000+", label: "accounts had each registered their own copy of one type" },
+  },
+  {
+    org: "Philips",
+    sign: "Philips",
+    logo: philipsLogo,
+    plate: "bone",
+    slug: "philips-zero-touch",
+    when: "Jan to Jun 2026",
+    year: "2026",
+    role: "SDE Co-op, System Integration",
+    note: "Zero-touch Windows deployment with Secure Boot on. I pitched it, designed it and shipped it.",
+    figure: { value: "~1,000", label: "machines a refresh, and nobody walks up to one with a USB stick" },
   },
   {
     org: "Top Choice Realty",
-    slug: "top-choice-realty",
+    sign: "Top Choice",
     logo: topChoiceLogo,
+    slug: "top-choice-realty",
     when: "Apr to Aug 2024",
+    year: "2024",
     role: "Frontend Developer Intern",
-    note: "A client management app that took a lookup from 5+ minutes to 45 seconds.",
+    note: "A client management app for twenty agents who had to ask someone else for every record.",
+    figure: { value: "45 s", label: "to look up a client, down from 5+ minutes" },
   },
   {
     org: "Northeastern University",
-    slug: "northeastern",
+    sign: "Northeastern",
     logo: neuLogo,
+    plate: "bone",
+    slug: "northeastern",
     when: "2023 to May 2027",
-    current: true,
+    year: "2023",
     role: "B.S. Computer Science and Political Science",
-  },
-  {
-    org: "Robert DeFalco Realty",
-    slug: "robert-defalco-realty",
-    logo: defalcoLogo,
-    when: "Jun to Sep 2023",
-    role: "Computer Technician Intern",
-    note: "On-site IT across three offices.",
+    note: "In Boston. The CS half is systems, algorithms and software design.",
+    figure: { value: "4th", label: "year, and I’m done in May 2027" },
   },
 ];
 
-// The featured products, in the order their pages link to one another.
+// The homepage's three products, a line each.
 export const built = [
-  { slug: "clawtrate", line: "A desktop app for your OpenClaw bots, in beta on the Mac." },
-  { slug: "eternal-monitor", line: "Turns an iPad into a second display for Windows." },
-  { slug: "eternal-rich-presence", line: "Shows your Apple Music or Spotify song on Discord." },
+  { slug: "clawtrate", line: "A Mac app for running your own team of bots." },
+  { slug: "eternal-monitor", line: "Makes an iPad or iPhone a second screen for Windows or Mac." },
+  { slug: "sideband", line: "The software studio I co-founded in Boston. Five of us ship our own products under its name." },
 ];
+
+// The rest, each in a line shorter than its page's, and which of its pictures
+// (`images` in projects.js) shows it best.
+export const also = {
+  "exerly-fitness": { line: "Fitness tracking with an AI coach, on the web, with a native iPhone app on the way.", picture: 1 },
+  "eternal-exchange": { line: "A Minecraft mod that works out what every item in the game is worth as the world loads.", picture: 1 },
+  "moops-bookstore": { line: "Shelves, reviews and clubs for keeping track of what you read.", picture: 1 },
+  "eternal-rich-presence": { line: "Shows your Apple Music or Spotify song on Discord.", picture: 2 },
+  "face-analytics": { line: "Guesses your age and mood from the camera. No frame leaves your device.", picture: 1 },
+  "signature-cuts": { line: "The site of a barbershop in Chicopee, with booking over WhatsApp.", picture: 1 },
+};
 
 // The question box and prompts under the intro.
 export const ask = {
@@ -169,6 +153,6 @@ export const ask = {
 export const playgroundCard = {
   label: "The playground",
   title: "I took my S4 to Night City.",
-  body: "A Cyberpunk: Edgerunners fan film that opens into my interactive portfolio.",
+  body: "A fan-made Night City, drawn like Cyberpunk: Edgerunners, running in your browser. Drive it, walk it, or play it through as David in ten chapters.",
   cta: "Enter the playground",
 };

@@ -1,6 +1,6 @@
 // src/braindance/minimap.js: the city from above, for the minimap.
 //
-// Drawn from the city itself, once, when the braindance starts: the kit
+// Drawn from the city itself, a strip at a time once the braindance is up: the kit
 // (not the far skyline, the rain or the traffic) rendered straight down
 // through an orthographic camera into a small target, every surface
 // writing its own height, and read back. A 2D canvas then turns the
@@ -38,11 +38,37 @@ const HEIGHT_FRAG = /* glsl */ `
   }
 `;
 
+// One material for every strip, a renderer's own: made afresh for each it was
+// a program made afresh for each.
+const materials = new WeakMap();
+const heightMaterial = (renderer) => {
+  if (!materials.has(renderer)) materials.set(renderer, new THREE.ShaderMaterial({ name: "map_heights", vertexShader: HEIGHT_VERT, fragmentShader: HEIGHT_FRAG, side: THREE.DoubleSide }));
+  return materials.get(renderer);
+};
+
 /**
- * Render the kit's heights from above. Returns { width, height, heights }
- * with heights in metres per pixel (row 0 is the north edge).
+ * Asks for the heights' programs and resolves once they and every other one
+ * asked for are made. The first thing drawn with a program waits for it, and
+ * the page with it; and on a first visit this one is behind the whole city's
+ * (eight seconds, all of them frozen, for a map nobody had looked at yet).
  */
-export function bakeHeights(parts, bounds = MAP_BOUNDS, ppm = PPM) {
+export async function mapReady({ renderer }, stop, wait = (fn) => setTimeout(fn, 120)) {
+  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3));
+  const material = heightMaterial(renderer);
+  const target = new THREE.WebGLRenderTarget(1, 1);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Mesh(geometry, material), new THREE.InstancedMesh(geometry, material, 1));
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.compile(scene, new THREE.OrthographicCamera());
+  renderer.setRenderTarget(was);
+  while (!stop() && !renderer.info.programs.every((p) => p.program === undefined || p.isReady())) await new Promise((resolve) => wait(resolve));
+  target.dispose();
+  geometry.dispose();
+}
+
+// The kit drawn from above, on the GPU still.
+function drawHeights(parts, bounds, ppm) {
   const { renderer, scene, city } = parts;
   const w = Math.round((bounds.x1 - bounds.x0) * ppm);
   const h = Math.round((bounds.z1 - bounds.z0) * ppm);
@@ -55,7 +81,6 @@ export function bakeHeights(parts, bounds = MAP_BOUNDS, ppm = PPM) {
   camera.updateMatrixWorld();
   camera.layers.enableAll();
 
-  const material = new THREE.ShaderMaterial({ vertexShader: HEIGHT_VERT, fragmentShader: HEIGHT_FRAG, side: THREE.DoubleSide });
   const target = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true });
   // Only the kit: everything else in the scene is hidden for the one draw.
   const hidden = [];
@@ -66,22 +91,22 @@ export function bakeHeights(parts, bounds = MAP_BOUNDS, ppm = PPM) {
     }
   }
   const before = { target: renderer.getRenderTarget(), override: scene.overrideMaterial, background: scene.background, clear: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
-  scene.overrideMaterial = material;
+  scene.overrideMaterial = heightMaterial(renderer);
   scene.background = null;
   renderer.setRenderTarget(target);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.render(scene, camera);
-  const pixels = new Uint8Array(w * h * 4);
-  renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
   renderer.setRenderTarget(before.target);
   renderer.setClearColor(before.clear, before.alpha);
   scene.overrideMaterial = before.override;
   scene.background = before.background;
   for (const child of hidden) child.visible = true;
-  target.dispose();
-  material.dispose();
+  return { target, pixels: new Uint8Array(w * h * 4), w, h };
+}
 
+function heightsOf({ target, pixels, w, h }, bounds, ppm) {
+  target.dispose();
   // Read back bottom-up; flip so row 0 is the north edge.
   const heights = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
@@ -91,6 +116,40 @@ export function bakeHeights(parts, bounds = MAP_BOUNDS, ppm = PPM) {
     }
   }
   return { width: w, height: h, heights, bounds, ppm };
+}
+
+/**
+ * Render the kit's heights from above, without holding a frame up for the GPU
+ * to finish. { width, height, heights }, metres per pixel (row 0 is north).
+ */
+async function bakeHeights(parts, bounds, ppm) {
+  const drawn = drawHeights(parts, bounds, ppm);
+  await parts.renderer.readRenderTargetPixelsAsync(drawn.target, 0, 0, drawn.w, drawn.h, drawn.pixels);
+  return heightsOf(drawn, bounds, ppm);
+}
+
+/** An empty map of `bounds`, for fillMap. */
+export function blankMap(bounds, ppm = PPM) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round((bounds.x1 - bounds.x0) * ppm);
+  canvas.height = Math.round((bounds.z1 - bounds.z0) * ppm);
+  return { bounds, ppm, canvas };
+}
+
+/** Draw the city as it is now onto `map`, a strip at a time between frames,
+ *  so none waits for it. `stop()` true gives up. */
+export async function fillMap(parts, { bounds, ppm, canvas }, stop) {
+  const ctx = canvas.getContext("2d");
+  const { width, height } = canvas;
+  const rows = 128;
+  for (let top = 0; top < height; top += rows) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (stop()) return;
+    // (A row over at each side: an edge is drawn from its neighbours.)
+    const strip = drawMap(await bakeHeights(parts, { ...bounds, z0: bounds.z0 + (top - 1) / ppm, z1: bounds.z0 + (top + rows + 1) / ppm }, ppm));
+    ctx.clearRect(0, top, width, rows);
+    ctx.drawImage(strip, 0, 1, width, rows, 0, top, width, rows);
+  }
 }
 
 /** The heights drawn as the minimap's base layer, on a canvas. */

@@ -22,6 +22,9 @@
 // /resume.json (site-data.mjs): each page's text as its component draws it,
 // the homepage's and the work pages' drawn here for that alone.
 //
+// index.html itself, the homepage, is asked for its own scripts and its first
+// picture in its head, once every copy of it has been made (homeHints).
+//
 // Run after `vite build`:  node scripts/static-pages.mjs dist
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -65,10 +68,39 @@ function cssOf(key, seen = new Set()) {
   return [...(chunk.imports ?? []).flatMap((k) => cssOf(k, seen)), ...(chunk.css ?? []).map((f) => `/${f}`)];
 }
 const frontCss = cssOf(chunkKey("src/front/Front.jsx", "Front"));
+
+// What the homepage's first picture waits for. The entry script would ask
+// for these in turn: the homepage's code once it has run, and the picture
+// once that has. Named in the head they are asked for together. Nothing of
+// the 3D is here: it must not share the line with the picture, and the page
+// asks for it once the picture is in (useStory.js). Only the homepage has
+// them, so they go in after the other pages, and 404.html, are copied.
+function homeHints() {
+  const scripts = new Set();
+  const walk = (key) => {
+    if (scripts.has(key) || manifest[key].isEntry) return;
+    scripts.add(key);
+    (manifest[key].imports ?? []).forEach(walk);
+  };
+  walk(chunkKey("src/front/Front.jsx", "Front"));
+  const picture = (shape) => {
+    const file = manifest[`src/assets/front/teardown/hero-${shape}.webp`]?.file;
+    if (!file) throw new Error(`static-pages: no hero-${shape}.webp in the build's manifest`);
+    return `/${file}`;
+  };
+  // The same rule as the page's own <picture> (Slot in FrontHome.jsx).
+  const phone = "(max-width: 767px)";
+  return [
+    `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${phone}" href="${picture("tall")}" />`,
+    `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="not all and ${phone}" href="${picture("wide")}" />`,
+    ...[...scripts].map((key) => `<link rel="modulepreload" crossorigin href="/${manifest[key].file}" />`),
+    ...frontCss.map((href) => `<link rel="preload" as="style" crossorigin href="${href}" />`),
+  ].map((tag) => `    ${tag}\n`).join("");
+}
 const postCss = [...new Set([...frontCss, ...cssOf(chunkKey("src/front/BlogPost.jsx", "BlogPost"))])];
 
-// The faces that set most of the top of a blog page: Chakra Petch 600 for
-// the name and the titles, and Barlow 400 for the text. Without them the
+// The faces that set most of the top of a blog page: Chakra Petch 700 for
+// the titles, and Barlow 400 for the text. Without them the
 // text is drawn first in a system face and wraps again when they come, on
 // any connection; each preload more delays the first paint on a slow one,
 // as it shares the line with the stylesheets. Barlow 500 and 600, the links
@@ -77,7 +109,7 @@ const postCss = [...new Set([...frontCss, ...cssOf(chunkKey("src/front/BlogPost.
 const entryCss = manifest["index.html"]?.css?.[0];
 if (!entryCss) throw new Error("static-pages: the build's manifest names no stylesheet for index.html");
 const fonts = fontFiles(readFileSync(join(dist, entryCss), "utf8"), [
-  ["Chakra Petch", 600],
+  ["Chakra Petch", 700],
   ["Barlow", 400],
 ]);
 // A magazine post (MagazinePost.jsx) is set in faces of its own, from its
@@ -309,6 +341,9 @@ writeFileSync(
   atomFeed({ site: SITE, name: NAME, title: `Writing · ${NAME}`, subtitle: BLOG, posts }),
 );
 console.log(`static-pages: /sitemap.xml (${listed.length} pages), /robots.txt, /feed.xml (${posts.length} posts)`);
+
+writeFileSync(join(dist, "index.html"), swap(template, /<\/head>/, () => `${homeHints().trimStart()}  </head>`, "</head>"));
+console.log("static-pages: / (its scripts and first picture asked for in its head)");
 
 // The files for assistants, from exactly the pages in the sitemap.
 if (pages.map((p) => `${SITE}${p.url}`).join("\n") !== listed.map((p) => p.url).join("\n")) {

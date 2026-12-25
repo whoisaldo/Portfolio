@@ -19,12 +19,13 @@
 // two-attempt arc that documents its own failed first approach. Preserved
 // verbatim; do not compress it.
 //
-// Three roles run at once as of September 2026: Philips (returned part-time
-// to the co-op team), Pinnatec Auto (lead, part-time) and Pawtograder. All
-// three, and the numbers on them, follow the résumé (github.com/whoisaldo/
+// Two roles run at once as of December 2026: Philips (returned part-time to
+// the co-op team) and Pinnatec Auto (lead, part-time). Pawtograder ran beside
+// them from August to December.
+// All three, and the numbers on them, follow the résumé (github.com/whoisaldo/
 // resume, private), whose AGENTS.md records where every figure came from:
 // the Pinnatec pull-request counts were taken with `gh pr list` on
-// 2026-09-16, recounted 2026-09-23 (all 17 merged), and can be re-run; the
+// 2026-09-16, recounted 2026-12-25 (41 merged), and can be re-run; the
 // Pawtograder team size and ownership are the owner's account, and its stack
 // is verified against the public repos.
 // Order is the résumé's: Philips first, then Pinnatec, then Pawtograder,
@@ -84,7 +85,7 @@ export const experiences = [
     caseStudy: {
       tagline: "Replaced ~1,000 per-machine technician touches with a true zero-touch refresh cycle, under FDA-regulated UEFI Secure Boot constraints.",
       problem:
-        "Imaging new machines was manual end-to-end: a technician brought up each one, plugged in a USB stick, and ran scripts off a network file share. For roughly a thousand industrial PCs supporting an FDA-regulated medical-device platform, that meant a thousand technician-touches per refresh cycle. The compliance constraint is the catch. UEFI Secure Boot must stay enabled the entire time, which rules out every standard fleet-imaging shortcut at this scale. Many engineers had wanted this automated. Nobody had shipped it.",
+        "Imaging new machines was manual end-to-end: a technician brought up each one, plugged in a USB stick, and ran scripts off a network file share. For roughly a thousand industrial PCs supporting an FDA-regulated medical-device platform, that meant a thousand technician-touches per refresh cycle. The compliance constraint is the catch. UEFI Secure Boot must stay enabled the entire time, which rules out every standard fleet-imaging shortcut at this scale.",
       attempts: [
         {
           label: "Attempt 1",
@@ -135,9 +136,9 @@ export const experiences = [
     accent: "#98F8C8",
     badge: "Current",
     description:
-      "I am the lead maintainer and code owner of Virtual Link, Pinnatec's app-controlled lowering module: an Expo/React Native app, a WordPress/PHP backend and ESP32 firmware. Seventeen pull requests merged so far. I built the CI both repositories run on: a pull request merges only when every check passes.",
+      "I am the lead maintainer and code owner of Virtual Link, Pinnatec's app-controlled lowering module: an Expo/React Native app, a WordPress/PHP backend and ESP32 firmware. Forty-one pull requests merged so far. I built the CI both repositories run on: a pull request merges only when every check passes.",
     metrics: [
-      { value: "17", label: "Pull requests merged" },
+      { value: "41", label: "Pull requests merged" },
       { value: "7", label: "Firmware-to-app contract checks" },
       { value: "2", label: "Repositories behind required checks" },
     ],
@@ -161,18 +162,17 @@ export const experiences = [
     title: "Backend Engineer, Grading Server",
     subtitle: "Northeastern's open-source autograder",
     company: "Pawtograder",
-    period: "Aug 2026 to present",
+    period: "Aug to Dec 2026",
     location: "Boston, MA",
     logo: pawtograderLogo,
     // Pawtograder's own colour is a navy (#080742) that vanishes on ink, so
     // this card is monochrome, like its black-and-white seal.
     accent: "#ECEAE4",
-    badge: "Current",
     description:
-      "Northeastern's open-source autograder, in production for the university's CS courses. I own the grading server end to end with two other students on an eleven-person team, in person, with standups and code review. Its scoring algorithm, the most complex part of the project, turns build, lint, instructor-test and pitest mutation-testing results into grades.",
+      "Northeastern's open-source autograder, in production for the university's CS courses. From August to December 2026 I owned the grading server end to end with two other students on an eleven-person team, in person, with standups and code review. Its scoring algorithm, the most complex part of the project, turns build, lint, instructor-test and pitest mutation-testing results into grades. The job is finished, and I still contribute to the project as open source.",
     metrics: [
       { value: "11", label: "Engineers on the team" },
-      { value: "3", label: "Own the grading server" },
+      { value: "3", label: "Owned the grading server" },
       { value: "Prod", label: "Runs at Northeastern" },
     ],
     highlights: [
@@ -203,7 +203,7 @@ export const experiences = [
     description:
       "SDE intern on the CloudFormation Registry, the control plane behind the resource types CloudFormation can provision. My project, owned end to end from low-level design through production infrastructure: policy-based sharing of private resource types across an AWS Organization. Before it, an enterprise reusing a private type re-registered it in every account, a pattern that had cloned one resource type into 8,000+ accounts across 8 regions; now the org's management account publishes one ALLOW/DENY policy for the whole org, chosen OUs or chosen accounts, and every permitted account references the type by bare name. Nothing to install, and a consumer's own type always wins, so turning sharing on can never break an existing workload. I wrote the design ahead of the usual intern schedule, then shipped it in production Java across 12 merged code reviews as two new APIs, a DynamoDB table and DAO, an IAM-style policy evaluator where deny is the default and an explicit deny beats any allow, and org-aware type resolution on four read paths. The team took it the rest of the way after my term, and AWS launched it in every commercial Region on December 9, 2026.",
     links: [
-      { label: "AWS launch post", href: "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudformation-registry-org-sharing/" },
+      { label: "Read the AWS launch post", href: "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudformation-registry-org-sharing/" },
       { label: "AWS user guide", href: "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/registry-org-shared.html" },
     ],
     metrics: [

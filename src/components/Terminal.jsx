@@ -63,7 +63,7 @@ const fileSystem = {
   "~": {
     type: "dir",
     children: {
-      "about.txt": { type: "file", content: `Ali Younes · Software Engineer\n\nCS & Political Science @ Northeastern University (Class of '27).\nCurrently: back at Philips part-time (System Integration) · Lead Full Stack Engineer at Pinnatec Auto (part-time) · Backend Engineer on Pawtograder's grading server.\nPreviously: SDE Intern at AWS CloudFormation · Seattle, WA · summer 2026.\n\nMostly systems work: Rust, capture pipelines, codecs, transports.\n\nType 'cat skills.md' or 'skills' for the full stack.` },
+      "about.txt": { type: "file", content: `Ali Younes · Software Engineer\n\nCS & Political Science @ Northeastern University (Class of '27).\nCurrently: back at Philips part-time (System Integration) · Lead Full Stack Engineer at Pinnatec Auto (part-time) \nPreviously: Backend Engineer on Pawtograder's grading server · Aug to Dec 2026 · SDE Intern at AWS CloudFormation · Seattle, WA · summer 2026.\n\nMostly systems work: Rust, capture pipelines, codecs, transports.\n\nType 'cat skills.md' or 'skills' for the full stack.` },
       "skills.md": { type: "file", content: `# Skills
 
 Grouped, not ranked. A self-assigned proficiency bar is a claim nobody can check.
@@ -80,7 +80,7 @@ TypeScript · JavaScript · C++ · Python · Java · C# · Rust · Swift · Go
         type: "dir",
         children: {
           "eternal-monitor": { type: "dir", children: {
-            "README.md": { type: "file", content: `# Eternal Monitor\niPad as a second display for Windows, over Wi-Fi or USB: Rust host + SwiftUI iPad client\n\nTech: Rust, SwiftUI, DXGI, H.264/HEVC, VideoToolbox, UDP\nLive: eternalmonitor.dev\nRepo: github.com/sidebandstudio/EternalMonitor` }
+            "README.md": { type: "file", content: `# Eternal Monitor\niPad or iPhone as a second screen for Windows or Mac, over Wi-Fi or USB: Rust host + SwiftUI client\n\nTech: Rust, SwiftUI, DXGI, H.264/HEVC, VideoToolbox, UDP\nLive: eternalmonitor.dev\nRepo: github.com/sidebandstudio/EternalMonitor` }
           }},
           "exerly-fitness": { type: "dir", children: {
             "README.md": { type: "file", content: `# Exerly Fitness\nWeb (React 19) + Node/Express API + AI coach, with a native SwiftUI iOS client built and awaiting the App Store\n\nTech: SwiftUI, React 19, Node.js, Express 5, PostgreSQL, gemini-2.0-flash-lite, JWT\n51 REST endpoints · AI capped at 5/hr · 20/day\nLive: exerlyfitness.com\nRepo: github.com/whoisaldo/Exerly-Fitness` }
@@ -106,8 +106,8 @@ TypeScript · JavaScript · C++ · Python · Java · C# · Rust · Swift · Go
         type: "dir",
         children: {
           "philips.md": { type: "file", content: `# Philips · Software Development Engineer Co-op (Current, part-time)\nSystem Integration | Jan 2026 to Jun 2026, back part-time since Aug 2026 | Cambridge, MA\n\n- Zero-touch PXE mass deployment for a ~1,000-machine fleet under FDA-regulated Secure Boot\n- FOG/TFTP on Ubuntu 24.04, PowerShell WinPE orchestrator, FastAPI config service\n- Presented to 50+ engineers and stakeholders\n- Returned to the same team part-time alongside the degree` },
-          "pinnatec.md": { type: "file", content: `# Pinnatec Auto · Lead Full Stack Engineer (Current, part-time)\nVirtual Link | Sep 2026 to Present | Worcester, MA\n\n- Lead maintainer and code owner: Expo/React Native app, WordPress/PHP backend, ESP32 firmware\n- 17 pull requests merged\n- Built CI on both repos: typecheck, lint, test, 7 firmware-to-app contract checks, firmware builds` },
-          "pawtograder.md": { type: "file", content: `# Pawtograder · Backend Engineer, Grading Server (Current)\nNortheastern's open-source autograder | Aug 2026 to Present | Boston, MA\n\n- Own the grading server end to end with two other students on an 11-person team\n- The scoring algorithm: build, lint, instructor tests and pitest mutation results into grades\n- TypeScript · Deno edge functions on Supabase · Postgres/PLpgSQL\n- github.com/pawtograder` },
+          "pinnatec.md": { type: "file", content: `# Pinnatec Auto · Lead Full Stack Engineer (Current, part-time)\nVirtual Link | Sep 2026 to Present | Worcester, MA\n\n- Lead maintainer and code owner: Expo/React Native app, WordPress/PHP backend, ESP32 firmware\n- 41 pull requests merged\n- Built CI on both repos: typecheck, lint, test, 7 firmware-to-app contract checks, firmware builds` },
+          "pawtograder.md": { type: "file", content: `# Pawtograder · Backend Engineer, Grading Server\nNortheastern's open-source autograder | Aug to Dec 2026, and still contributing | Boston, MA\n\n- Owned the grading server end to end with two other students on an 11-person team\n- The scoring algorithm: build, lint, instructor tests and pitest mutation results into grades\n- TypeScript · Deno edge functions on Supabase · Postgres/PLpgSQL\n- github.com/pawtograder` },
           "aws.md": { type: "file", content: `# AWS · SDE Intern\nCloudFormation Registry | Jun 2026 to Sep 2026 | Seattle, WA\n\n- Org-wide policy-based sharing of private resource types: retired a pattern that cloned one type into 8,000+ accounts across 8 regions\n- AWS launched it in every commercial Region on Dec 9, 2026\n- 2 new APIs, a DynamoDB table and DAO, a deny-by-default policy evaluator, 12 merged code reviews\n- ~90% of type-lookup traffic taken off a strongly consistent read\n- 100% line and branch coverage on every new class, 13/13 live end-to-end scenarios\n- Native Kiro dual-model code review tool (GPT + Claude), featured on Kiro's LinkedIn\n- Slack bot backed by an LLM agent on AWS Bedrock, AppSec-approved IAM scope` },
           "topchoice.md": { type: "file", content: `# Top Choice Realty · Frontend Developer Intern\nApr 2024 to Aug 2024 | New York, NY\n\n- Built full-stack app (React, Python, SQL)\n- 85% faster lookups, 3x query speed\n- Managed 800+ client records` },
           "defalco.md": { type: "file", content: `# Robert DeFalco Realty · Computer Technician\nJun 2023 to Sep 2023 | New York, NY\n\n- On-site support across 3+ offices\n- Configured 15+ systems (Win/Mac/Linux)\n- Maintained 95%+ system uptime` },
@@ -417,7 +417,7 @@ AUTHOR
       case "whoami":
         setHistory(prev => [...prev, { type: "output", text: `  ali_younes // operator
   ─────────────────────────────────────────────
-  rank      lead full stack @ pinnatec auto · sde co-op @ philips (part-time) · backend @ pawtograder
+  rank      lead full stack @ pinnatec auto · sde co-op @ philips (part-time)
   loc       boston, ma
   prev      sde intern @ aws cloudformation · seattle, wa · summer '26
   studying  cs & political science · northeastern '27
@@ -486,9 +486,8 @@ AUTHOR
   ───────────────────────────────────────────────
   now        Philips · SDE Co-op, back part-time · Cambridge, MA
              Pinnatec Auto · Lead Full Stack Engineer (part-time) · Worcester, MA
-             Pawtograder · Backend Engineer, grading server · Boston, MA
-  prev       SDE Intern @ AWS CloudFormation · Seattle, WA
-             Jun to Sep 2026
+  prev       Pawtograder · Backend Engineer, grading server · Aug to Dec 2026
+             SDE Intern @ AWS CloudFormation · Seattle, WA · Jun to Sep 2026
   current    CS & Political Science · Northeastern
              Class of '27
   open to    full-time '27, interesting side-quests
@@ -583,8 +582,9 @@ AUTHOR
 
   CS & Political Science · Northeastern University · Class of '27
 
-  now       Philips (part-time) · Pinnatec Auto (lead, part-time) · Pawtograder
-  prev      SDE Intern @ AWS CloudFormation · Seattle, WA · Jun to Sep 2026
+  now       Philips (part-time) · Pinnatec Auto (lead, part-time)
+  prev      Pawtograder, grading server · Aug to Dec 2026
+            SDE Intern @ AWS CloudFormation · Seattle, WA · Jun to Sep 2026
 
   I write systems software, iOS apps, and the web front-ends
   that sit on top of them. Most of it exists because something
@@ -633,12 +633,12 @@ AUTHOR
   │  Sep 2026 to Present · Worcester, MA
   │
   │  • Virtual Link: Expo app · WordPress backend · ESP32 firmware
-  │  • 17 PRs merged · built CI on both repositories
+  │  • 41 PRs merged · built CI on both repositories
   └──────────────────────────────────────────────────────
 
   ┌─ PAWTOGRADER ────────────────────────────────────────
-  │  Backend Engineer, Grading Server · Current
-  │  Aug 2026 to Present · Boston, MA
+  │  Backend Engineer, Grading Server
+  │  Aug to Dec 2026, and still contributing · Boston, MA
   │
   │  • The scoring algorithm, owned with two other students
   │  • TypeScript · Deno on Supabase · Postgres/PLpgSQL

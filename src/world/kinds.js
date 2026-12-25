@@ -335,4 +335,50 @@ export const KIND_SOURCE = /* glsl */ `
     if (uKind == ${KIND.container}) return kindContainer(c, p, n, px, wear);
     return kindPlaster(c, p, n, px, wear);
   }
+
+  // The tank farm at night (its two spheres and seven tanks, where santo.py
+  // stands them): three flat paints on a round thing, as the show has a big
+  // one. The yard's sodium from below in one hard crescent, the shell's own
+  // dark, and a thin blue rim of the moon. w: how much of it p is on.
+  vec3 farmTank(vec3 night, vec3 c, vec3 p, vec3 n, out float w) {
+    bool ball = p.x > 405.0;
+    vec3 at = ball ? vec3(414.0, 9.0, p.z < -142.0 ? -152.0 : -132.0)
+      : p.z < -129.0 ? vec3(328.0 + 29.0 * floor((p.x - 328.0) / 29.0 + 0.5), 0.0, -146.0) : vec3(324.0 + 21.0 * floor((p.x - 324.0) / 21.0 + 0.5), 0.0, -113.0);
+    vec3 d = p - at;
+    float r = ball ? 6.4 : (p.z < -129.0 ? 10.5 : 7.0);
+    w = step(300.0, p.x) * step(p.x, 422.0) * step(-168.0, p.z) * step(p.z, -92.0) * step(abs(length(ball ? d : vec3(d.x, 0.0, d.z)) - r), 0.35) * step(abs(n.y), ball ? 1.0 : 0.3) * uCel * (1.0 - min(uSun.x + uSun.y, 1.0));
+    if (w <= 0.0) return night;
+    vec3 round_ = normalize(ball ? d : vec3(d.x, 0.0, d.z));
+    // (Whichever way it is seen from, the lamps it stands over are between
+    // it and the eye, off to one side.)
+    vec3 to = normalize(vec3(uCam.x - at.x, 0.0, uCam.z - at.z));
+    vec3 lamp = normalize(to * 0.55 + vec3(to.z, 0.0, -to.x) * 0.8 - vec3(0.0, ball ? 0.75 : 0.0, 0.0));
+    float up = ball ? 0.0 : clamp(p.y / 12.0, 0.0, 1.0);
+    float rag = (vnoise(vec2(atan(d.z, d.x) * 7.0, p.y * 0.6)) - 0.5) * 0.05;
+    float on = dot(round_, lamp) + rag;
+    float paint = clamp(pow(max(c.r, max(c.g, c.b)) * 1.3, 0.6), 0.25, 1.0);
+    vec3 col = mix(vec3(0.0290, 0.0245, 0.0260), vec3(0.0420, 0.0330, 0.0330), step(0.2, on)) * mix(0.75, 1.0, paint);
+    col = mix(col, vec3(0.62, 0.235, 0.045) * paint, step((ball ? 0.8 : 0.76) + 0.2 * up * up, on));
+    float edge = 1.0 - abs(dot(round_, normalize(ball ? uCam - p : vec3(uCam.x - p.x, 0.0, uCam.z - p.z))));
+    float moon = step(0.74, edge) * step(dot(round_, lamp), -0.1) * step(ball ? -0.25 : -2.0, round_.y);
+    return mix(col, vec3(0.11, 0.24, 0.42), moon);
+  }
+  // What grows in the avenue's planters, blocks as they are built: leaves in
+  // three flat greens, the lit ones few and toward the top. col: the block
+  // as the hour has it, which by day the leaves are tones of.
+  bool isHedge(vec3 paint) {
+    return min(min(distance(paint, vec3(0.1, 0.3, 0.14)), distance(paint, vec3(0.14, 0.34, 0.1))), distance(paint, vec3(0.08, 0.26, 0.17))) < 0.012;
+  }
+  vec3 hedgePaint(vec3 col, vec3 p, vec3 n) {
+    vec2 q = vec2(dot(p, normalize(vec3(n.z, 0.0, -n.x) + 1e-5)), p.y);
+    if (abs(n.y) > 0.6) q = p.xz;
+    vec2 g = q * vec2(13.0, 9.0) + vec2(0.0, 0.5 * step(1.0, mod(floor(q.x * 13.0), 2.0)));
+    float h = hash12(floor(g));
+    vec2 f = fract(g) - 0.5;
+    // A leaf hangs from the top of its cell to a point.
+    float leaf = step(abs(f.x + (h - 0.5) * 0.3), 0.46 * smoothstep(-0.55, 0.2, f.y));
+    float lit = step(0.78 - 0.16 * smoothstep(0.8, 2.4, p.y), h);
+    vec3 night = mix(vec3(0.0220, 0.0300, 0.0300), mix(vec3(0.0270, 0.0640, 0.0460), vec3(0.0420, 0.2300, 0.1150), lit), leaf);
+    return mix(night, col * mix(0.4, mix(0.68, 1.0, lit), leaf), min(uSun.x + uSun.y, 1.0));
+  }
 `;

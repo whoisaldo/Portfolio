@@ -28,7 +28,7 @@ import { PLAYGROUND } from "../data/site";
 import { BrandIcon } from "./icons";
 import { formatDate, posts } from "./posts";
 import { COLUMN } from "./lib";
-import { FrontFooter } from "./parts";
+import { PageEnd } from "./parts";
 import "@fontsource/barlow/latin-700.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/source-serif-4/latin-400.css";
@@ -205,7 +205,7 @@ export default function MagazinePost({ post, share, outro, bare = false }) {
           <div className={`${COLUMN} pb-24`}>
             {outro}
           </div>
-          <FrontFooter />
+          <PageEnd />
         </>
       )}
     </div>

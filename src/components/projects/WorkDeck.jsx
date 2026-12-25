@@ -199,7 +199,7 @@ function Screen({ p, index, total, expanded, shot, setShot, demo, setDemo, idBas
                   model's own header instead (DemoFrame.jsx). */}
               {!showDemo && (
                 <div className="absolute inset-x-0 top-0 flex items-center gap-3 p-4">
-                  <span className="mono-micro text-dim tabular-nums">{pad(index + 1)} / {pad(total)}</span>
+                  <span className="mono-micro text-dim tabular-nums on-city">{pad(index + 1)} / {pad(total)}</span>
                   <span
                     className="chamfer chamfer-sm mono-micro px-2 py-1 text-ink font-bold"
                     style={{ backgroundColor: "rgb(var(--accent))" }}
@@ -278,7 +278,7 @@ function Screen({ p, index, total, expanded, shot, setShot, demo, setDemo, idBas
                 size="sm"
                 edge="bg-volt hover:bg-volt-deep transition-colors duration-200"
                 fill="bg-volt"
-                className="scan-beam-host group"
+                className="hand-btn scan-beam-host group"
                 innerClassName="inline-flex items-center gap-2.5 px-5 py-3 mono-ui font-bold text-ink"
               >
                 Open case study
@@ -320,13 +320,13 @@ function Deck({ projects, index, onSelect, expanded, onExpand, onClose, shot, se
   const modelled = Boolean(demo && DEMOS[p.slug]);
   const tall = expanded ? "h-full" : "";
   return (
-    <div className={`tick-frame relative ${tall}`}>
+    <div className={`hand-deck tick-frame relative ${tall}`}>
       <Panel glass fill="bg-ink" className={tall} innerClassName={`flex flex-col ${tall}`}>
         {/* The bezel. */}
         <div className="flex items-center justify-between gap-4 px-4 md:px-5 py-3 border-b border-ink-line">
           <div className="flex items-center gap-4 min-w-0">
             <span className="hazard h-1.5 w-10 opacity-40 shrink-0" aria-hidden="true" />
-            <span className="mono-label text-volt">Work deck</span>
+            <span className="hand-tag mono-label text-volt">Work deck</span>
             <span className="mono-micro text-dim hidden sm:inline tabular-nums">{pad(projects.length)} entries</span>
           </div>
           {expanded ? (
@@ -441,7 +441,7 @@ export default function WorkDeck({ projects }) {
         {expanded && (
           <motion.div
             ref={fullRef}
-            className="fixed inset-0 z-[100] bg-ink-deep/92 backdrop-blur-sm p-3 md:p-6"
+            className="hand-deck-full fixed inset-0 z-[100] bg-ink-deep/92 backdrop-blur-sm p-3 md:p-6"
             data-lenis-prevent=""
             role="dialog"
             aria-modal="true"

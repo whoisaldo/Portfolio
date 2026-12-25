@@ -130,6 +130,13 @@ export const GARAGE_POSES = {
   s4_rear: { wide: [[456.6, 1.5, -211.8], [460.2, 0.7, -215], 48], portrait: [[456.6, 1.5, -211.8], [460.2, 0.7, -215], 60] },
 };
 
+/** A wide screen's framing where the kit's own was put aside: low behind the
+ *  S6, so the cars stand up against the wall and the floor is a third of the
+ *  picture and not half. */
+export const GARAGE_FRAMED = {
+  arrival: [[455.0, 1.15, -225.5], [462.3, 1.45, -219.1], 50],
+};
+
 /** The points a path runs through between its two poses (not counting
  *  them), where the plan has any. `entry` and `exit` cross the real door. */
 export const GARAGE_ROUTES = {

@@ -52,6 +52,8 @@ import github from "./github.json";
 import { readableNotes } from "./release-notes";
 import moopsMark from "../assets/Products/moops.svg";
 import sidebandMark from "../assets/Sideband/SidebandMark.png";
+import sbHeroWebm from "../assets/SidebandStudio/HeroLoop.webm";
+import sbHeroMp4 from "../assets/SidebandStudio/HeroLoop.mp4";
 import exchangeMark from "../assets/Products/eternal-exchange.svg";
 import exerlyMark from "../assets/Products/exerly.webp";
 // The 2.0 brand, demo and site captures from the project's own web build.
@@ -94,6 +96,23 @@ const releaseNotesOf = (repo) =>
 const starsMetric = (repo) => {
   const stars = starsOf(repo);
   return stars === null ? [] : [{ label: "GitHub stars", value: count(stars) }];
+};
+
+// How the page names the studio's repositories; any other is named as its
+// repository is, with spaces for hyphens.
+const REPO_NAMES = { EternalMonitor: "Eternal Monitor", clawtrate: "Clawtrate", gossip: "Gossip" };
+/** The stars on every public repository of the studio's that is not a fork or
+ *  archived, from the snapshot: the sum, how many repositories that is, and
+ *  each one that has any, most first. Null when the snapshot has none. */
+const studioStars = () => {
+  const s = github.studioStars;
+  if (!s) return null;
+  const nameOf = (repo) => REPO_NAMES[repo] ?? repo.replace(/-/g, " ");
+  return {
+    total: s.total,
+    repositories: s.repositories,
+    repos: s.repos.filter((r) => r.stars > 0).map(({ repo, stars }) => ({ name: nameOf(repo.split("/")[1]), url: `https://github.com/${repo}`, stars })),
+  };
 };
 
 // Key art: generated device-mockup plates, 3:2 (1536x1024). Each is a
@@ -162,22 +181,20 @@ const erpFilm = {
 };
 const erpLogo = { src: erpLogoSvg, width: 1024, height: 1024 };
 
-// Eternal Monitor v0.3.6, made on 2026-12-04 from the tag: the Windows app
-// drawn by its own GUI test harness, the iPad app in the iOS Simulator, with
-// the harness's fixture data, which every caption calls demo data. The
-// Windows stills are a window 900 points wide at 2x, the pairing dialog one
-// 1040 wide; the iPad ones are its landscape screen, which the viewer shows
-// in the display's own corner shape.
+// Eternal Monitor v0.4.0 beta (410f68c), made on 2026-12-25: the Windows and
+// Mac app drawn by its own GUI test harness, the iPad and iPhone app in the
+// iOS Simulator through its own previews, with made-up computers and buttons,
+// which every caption calls demo data. The loop is a drawn desk with the real
+// app windows on its two computers.
 const emPoster = img("EternalMonitor/HeroPoster");
 const emLogo = img("Products/EternalMonitorIcon");
 
-// Clawtrate at commit 324f2c6, made on 2026-12-05: its web host, the renderer
-// the desktop app loads, against a throwaway OpenClaw gateway with an invented
-// workspace. The loop is one real run, replayed frame by frame; the screens
-// are a 1440 by 900 window at 2x, each a crop for the page that opens the
-// whole window in the viewer, as Eternal Monitor's do. Its film and screens
-// are written from the set's manifest by the set script. The logo is the
-// repository's assets/brand/logo.png.
+// Clawtrate v0.2.239, made on 2026-12-25: its own engine and web host, the
+// interface the Mac app loads, with an invented shop and agents that follow a
+// script. The loop is one run, photographed frame by frame on a slowed clock;
+// the screens are a 1440 by 900 window at 2x, each a crop for the page that
+// opens the whole window in the viewer, as Eternal Monitor's do. The logo is
+// the repository's assets/brand/logo.png.
 const ctPoster = img("Clawtrate/HeroPoster");
 const ctLogo = img("Products/ClawtrateLogo");
 
@@ -187,12 +204,12 @@ const emFilm = {
   poster: emPoster,
   width: 1920,
   height: 1200,
-  // The window fills the centre 4:3 edge to edge, so a phone shows that.
+  // Both screens of each pair sit in the centre 4:3, so a phone shows that.
   crop: "4/3",
-  title: "Switching between mirror and second screen",
-  caption: "Demo of the Windows app switching an iPad between an extra display and mirroring the PC. Connection data and restart timing are simulated.",
+  title: "Windows that move from one screen to the next",
+  caption: "A window goes from a Mac to an iPhone, then from a PC to an iPad. The desk is drawn for this demo, and the Eternal Monitor windows on it are the real app.",
   // On the poster, the loop's first frame, so it describes that frame alone.
-  alt: "EternalMonitor's Windows app on its Stream page, streaming to an iPad Pro connected over Wi-Fi as a second screen, with demo data.",
+  alt: "A drawn desk with a PC monitor and an iPad on a stand beside it. EternalMonitor on the PC says iPad Pro is your second screen, and a document called Night coast is open on the iPad. A demo, not a photograph.",
 };
 
 // Each screen shows a tight crop of its capture on the page (`image`, with
@@ -200,73 +217,73 @@ const emFilm = {
 // (`full`, with its own alt text).
 const emShots = [
   {
-    image: img("EternalMonitor/StreamSecondScreenInline"),
-    title: "The iPad as a second screen",
-    caption: "The Stream page while an iPad Pro is connected over Wi-Fi and used as a second screen, with Arrange screens next to the switch. Demo data.",
-    alt: "The status card of EternalMonitor's Stream page on Windows: Streaming to iPad Pro, Wi-Fi, Second screen, 1920 × 1080, 60 fps. Use the iPad as is set to Second screen, next to an Arrange screens button, and a note says the iPad is an extra screen you drag windows onto. Below are Frame rate 60 fps, Delay 18 ms and Connection Excellent. Demo data.",
+    image: img("EternalMonitor/ArrangeIpadInline"),
+    title: "Put the iPad where it stands",
+    caption: "Drag the iPad to the side it stands on, and windows cross at that edge. The names are demo data.",
+    alt: "The arrangement at the top of EternalMonitor's window: a small iPad being dragged to the left of a monitor, with dashed places above, below and to the right, and under it iPad Pro is your second screen. Demo data.",
     full: {
-      image: img("EternalMonitor/StreamSecondScreen"),
-      alt: "EternalMonitor's Windows app on its Stream page. The status card reads Streaming to iPad Pro, Wi-Fi, Second screen, 1920 × 1080, 60 fps, with Use the iPad as set to Second screen and an Arrange screens button. Below are a Connect an iPad card with the PC's address and pairing code, and a Connected iPad card for an iPad Pro with round-trip time, latency, decode rate, loss and audio buffer. Demo data.",
+      image: img("EternalMonitor/ArrangeIpad"),
+      alt: "EternalMonitor's window on Windows. At the top an iPad is being dragged to the left of the monitor. Below: iPad Pro is your second screen, an iPad settings button, the choices Second screen, Mirror and Graphics tablet, then Sound on iPad, Turn upright, Text size and Disconnect. Demo data.",
     },
   },
   {
-    image: img("EternalMonitor/SettingsResolutionInline"),
-    title: "Resolution of the second screen",
-    caption: "In Settings, Resolution sets the size of the second screen: the iPad's native size, smaller sizes or common PC sizes. The sizes come from a demo iPad Pro.",
-    alt: "The Resolution row of EternalMonitor's Settings on Windows with its list open: 2420 × 1668 native, 1814 × 1250, 1614 × 1112, 1210 × 834, 970 × 668, 870 × 600, 1920 × 1080, 1920 × 1200 and 2048 × 1536. Below the Resolution row, beside the open list, are the Frame rate, Video quality limit and Stream PC audio rows. Demo data.",
+    image: img("EternalMonitor/MacAndIphoneInline"),
+    title: "A Mac with an iPhone as its second screen",
+    caption: "The Mac app has the same window, here with an iPhone connected over Wi-Fi. The names are demo data.",
+    alt: "EternalMonitor on a Mac, connected over Wi-Fi: a screen named MacBook Pro with an iPhone lying on its side to the right, the line Your iPhone is your second screen, and the choices Second screen and Mirror. Demo data.",
     full: {
-      image: img("EternalMonitor/SettingsResolution"),
-      alt: "The Settings page of EternalMonitor's Windows app, Display section. How the iPad shows your PC is set to Second screen, Match the iPad's resolution is on, Orientation is Landscape, and the Resolution list is open with nine sizes, from 2420 × 1668 native down to 870 × 600, then 1920 × 1080, 1920 × 1200 and 2048 × 1536. Demo data.",
+      image: img("EternalMonitor/MacAndIphone"),
+      alt: "The whole window of EternalMonitor on a Mac: MacBook Pro with an iPhone to its right, Your iPhone is your second screen, a Device settings button, the choices Second screen and Mirror, then Sound on Mac, Text size and Disconnect. Demo data.",
     },
   },
   {
-    image: img("EternalMonitor/PerformanceInline"),
-    title: "Encode time and encoder",
-    caption: "The Performance page charts how long each frame takes to encode and names the GPU and encoder. Demo data from a sample NVIDIA session, not a measurement.",
-    alt: "The Encode time chart of EternalMonitor's Performance page on Windows, average 1.1 ms and peak 3.5 ms, with a line near 1 ms and three spikes. Below it the Encoder card lists GPU NVIDIA GeForce RTX 4070, encoder H.264 NVENC, codec name h264_nvenc, resolution 1920 × 1080, capture display Extended display, target bitrate 15.0 Mbps and last frame size 32.8 KB. Demo data.",
+    image: img("EternalMonitor/IpadControlsInline"),
+    title: "Change it from the iPad",
+    caption: "The handle at the top of the picture opens the mode, sound, keyboard, position and text size. The desktop behind it and the numbers are demo data.",
+    alt: "A dark panel over a desktop on the iPad: Second screen is chosen beside Mirror and Graphics tablet, then Sound on your PC, Keyboard hidden, Upright and Position right of PC, three text sizes, Desk PC with strong Wi-Fi, Settings and Disconnect. Demo data.",
     full: {
-      image: img("EternalMonitor/Performance"),
-      alt: "The Performance page of EternalMonitor's Windows app. Tiles show capture, encode and send at 60 fps and bandwidth at 14.8 Mbps, an Encode time chart shows a line near 1 ms with three spikes, and the Encoder card names an NVIDIA GeForce RTX 4070 using H.264 NVENC. Demo data.",
+      image: img("EternalMonitor/IpadControls"),
+      alt: "The iPad's whole screen as a second screen: a document called Night coast on a painted lake, the panel with the modes and settings open over it, and a small bar in the corner with frames a second, delay and Wi-Fi. The desktop and the numbers are demo data, not a measurement.",
     },
   },
   {
-    image: img("EternalMonitor/PairingQrInline"),
-    title: "Pairing with a QR code",
-    caption: "On the iPad, Scan QR code reads this code, which carries the PC's address and pairing key. Demo data: the address is a documentation address and connects to nothing.",
-    alt: "The Scan to connect dialog of EternalMonitor's Windows app: a QR code, the address 192.0.2.10:9876, a note that the code carries this PC's pairing key and should only be shown to iPads you trust, and a Done button. Demo data.",
+    image: img("EternalMonitor/IpadButtonsInline"),
+    title: "The iPad as buttons",
+    caption: "Deck fills the iPad with buttons for sound, music, programs, shortcuts and OBS. These buttons are demo data.",
+    alt: "The iPad full of buttons: volume at 60%, a muted microphone, a music player on Night coast, Browser, Notes, Paint, Mail, Photos and Files, and on the second page Go live, Record, Camera, Desk scene, Full screen, Chat, Copy, Paste, Undo, Save, Search and Calendar. Demo data.",
     full: {
-      image: img("EternalMonitor/PairingQr"),
-      alt: "The Scan to connect dialog over the Stream page of EternalMonitor's Windows app, with a QR code, the address 192.0.2.10:9876, a note about the pairing key and a Done button. Demo data.",
+      image: img("EternalMonitor/IpadButtons"),
+      alt: "The iPad's whole screen as Deck, connected to Desk PC: two pages of buttons side by side, sound, music and programs on the left, recording, shortcuts and a calendar on the right. Demo data.",
+    },
+  },
+  {
+    image: img("EternalMonitor/IphoneButtonsInline"),
+    title: "The same buttons on an iPhone",
+    caption: "Deck on an iPhone, for a PC or a Mac. These buttons are demo data.",
+    alt: "The top of Deck on an iPhone connected to Desk PC: the volume at 60% with minus and plus, a muted microphone, and a music player on Night coast by The Harbour. Demo data.",
+    full: {
+      image: img("EternalMonitor/IphoneButtons"),
+      alt: "Deck filling an iPhone: volume, a muted microphone and a music player at the top, then Browser, Notes, Paint, Mail, Photos and Files. Demo data.",
+    },
+  },
+  {
+    image: img("EternalMonitor/ButtonEditorInline"),
+    title: "Choose the buttons on the computer",
+    caption: "On the computer you drag programs, sound and shortcuts onto the page the phone or tablet shows. The list of programs is demo data.",
+    alt: "The Buttons page in EternalMonitor: an iPhone with Volume, Microphone, Music, Browser and Calculator and four empty places, beside a list of programs to add, from Browser to Photos. Demo data.",
+    full: {
+      image: img("EternalMonitor/ButtonEditor"),
+      alt: "The whole Buttons page in EternalMonitor on Windows: the phone's page on the left with five buttons and four empty places, and on the right the tabs Programs, Sound, Shortcuts and More with six programs to drag onto it. An Undo button is at the top. Demo data.",
     },
   },
   {
     image: img("EternalMonitor/IpadConnectInline"),
-    title: "Connecting from the iPad",
-    caption: "The iPad app finds PCs on the same network, scans a PC's QR code or takes its address, and can connect over a USB cable. The PC in the list is a demo entry.",
-    alt: "The EternalMonitor iPad app's connect screen: the app icon and name, Use this iPad as a second screen for your Windows PC, a Connect to your PC card with PC address and Port fields, Connect, Scan QR code and Find PCs, then Found on this network with EternalMonitor STUDIO-PC at 192.0.2.10, and a USB cable card. The found PC is a demo entry.",
+    title: "Finding the computer",
+    caption: "The app looks for the computer on the same Wi-Fi and asks if it is yours. You can also scan its code. The computer is demo data.",
+    alt: "Is this your computer? on the iPad, over a card with a picture of a monitor named Desk PC and a Connect button, with Scan the code and It isn't here below. Demo data.",
     full: {
-      image: img("EternalMonitor/IpadConnectFramed"),
-      alt: "The EternalMonitor iPad app's whole connect screen in landscape, with the app's name, the Connect to your PC card, a found PC that is a demo entry, and the USB cable card.",
-    },
-  },
-  {
-    image: img("EternalMonitor/IpadSettingsPictureInline"),
-    title: "Fit or fill the picture",
-    caption: "In the iPad's settings, Picture chooses whether the PC's picture fits the screen or fills it, beside switches such as Show stream stats.",
-    alt: "The EternalMonitor iPad app's Settings sheet, Streaming section, with Frame rate 60 fps and switches for Play PC audio, Show stream stats and Keep screen awake. The Picture menu is open with Fit checked and Fill below it. Under it the Connection section has three switches.",
-    full: {
-      image: img("EternalMonitor/IpadSettingsPictureFramed"),
-      alt: "The EternalMonitor iPad app's Settings sheet over its connect screen, with the Picture menu open on Fit and Fill.",
-    },
-  },
-  {
-    image: img("EternalMonitor/IpadDrawingModeInline"),
-    title: "Drawing mode for Apple Pencil",
-    caption: "Drawing mode lets Apple Pencil draw in Windows apps with pressure and tilt, and ignores fingers on the picture.",
-    alt: "The EternalMonitor iPad app's Settings sheet at Control and Apple Pencil. Control PC is on, the Command key acts as Ctrl, and Drawing mode is on, with a note that it draws with Apple Pencil in Windows apps with pressure and tilt. Connected PC says Not connected.",
-    full: {
-      image: img("EternalMonitor/IpadDrawingModeFramed"),
-      alt: "The EternalMonitor iPad app's Settings sheet over its connect screen, scrolled to Control and Apple Pencil, with Drawing mode on.",
+      image: img("EternalMonitor/IpadConnect"),
+      alt: "The iPad app's whole screen while it connects: the question Is this your computer?, one card for Desk PC with a Connect button, Scan the code, It isn't here, and a settings button in the corner. Demo data.",
     },
   },
 ];
@@ -279,81 +296,72 @@ const ctFilm = {
   height: 1200,
   // On a phone, the centre 4:3, as Eternal Monitor's loop.
   crop: "4/3",
-  title: "Approve a tag push",
-  caption: "Pilot asks before it pushes the v2.14.0 tag, you allow it once, and its report arrives in the same task.",
+  title: "Four bots on one sale page",
+  caption: "You ask Pilot for a page. It hands out the work, two bots build and write, a third checks, and the page opens in the chat. The app is real, the shop is invented and the bots follow a script.",
   // On the poster, the loop's first frame, so it describes that frame alone.
-  alt: "Pilot's release task shows a pending request to push v2.14.0 and an Allow once button, with Pilot's browser live in the Work pane beside it.",
+  alt: "Clawtrate with five bots in the sidebar and Pilot's task Saturday sale page open. Pilot messaged Tinker, Quill and Ward, all three replied, and the finished page is in the chat: Leave with something green, with four potted plants and their prices.",
 };
 
+// The bots, the shop and its numbers are invented, and the bots follow a script.
 const ctShots = [
   {
-    image: img("Clawtrate/ComputerInline"),
-    title: "Watch a bot's browser",
-    caption: "The Work pane shows Pilot's browser live on the CI page for #487.",
-    alt: "Pilot's Work pane on Computer: Pilot's name and avatar, the tabs Details, Files, Computer and Settings, the gateway's computer studio marked Not set up, and under Screen a live picture of Pilot's browser on Tidewell CI showing Changelog and release notes for 2.14.0, #487, 0206557 on main, All 4 checks passed, and its four checks, with buttons to enlarge it and stop watching, above the line Pilot's browser, used by all of its tasks, ci.tidewell.example.",
-    full: {
-      image: img("Clawtrate/Computer"),
-      alt: "Pilot's task Cut 2.14.0, ending with Pilot's answer v2.14.0 is tagged and pushed, a table of three changes, a link to the release notes and the line Worked, 4 actions. The Work pane is on Computer. Above, the gateway's own computer, studio, reads Not set up. Below, under Screen and marked Live, a picture of Pilot's browser on Tidewell CI, its header saying how long ago the checks finished: Changelog and release notes for 2.14.0, #487, 0206557 on main, All 4 checks passed, and the four checks api / test, api / lint, api / build and docs / links. Buttons to enlarge the picture and to stop watching sit on its corner, and a line reads Pilot's browser, used by all of its tasks, ci.tidewell.example.",
-    },
-  },
-  {
-    image: img("Clawtrate/FixInline"),
-    title: "See the fix as a diff",
-    caption: "The Work pane shows the two lines Tinker changed in slots.js.",
-    alt: "The Work pane showing slots.js, edited by Tinker, on Changes: Edited slots.js, plus 2 minus 2, and lines 7 to 18 of nextSlots, where the comment Each slot from the clinic's own wall clock replaces the line that calculated midnight, and the push line now builds each slot with zonedTime from the slot's minutes and the clinic's time zone.",
-    full: {
-      image: img("Clawtrate/Fix"),
-      alt: "Tinker's task Red api tests on main. Tinker says all 22 api tests pass, that nextSlots added opening minutes to the instant of local midnight, and that on Sunday, November 1 Chicago had a 25-hour day, so every urgent-care slot came out an hour early: the first slot 08:00 before and 09:00 after, the last 15:30 and 16:30. It says it added a test that urgent care opens at 09:00 on March 14, 2027, when clocks go forward, and that the fix changes two lines. The Work pane shows slots.js on Changes, plus 2 minus 2: a comment replaces the line that calculated midnight, and the push line now builds each slot with zonedTime from the slot's minutes and the clinic's time zone.",
-    },
-  },
-  {
     image: img("Clawtrate/HandoffInline"),
-    title: "Hand work to another bot",
-    caption: "Pilot started this task for Quill with a brief, and Quill answered with its release notes.",
-    alt: "The top of the task Release notes for 2.14.0: Pilot started this task from Pilot's Cut 2.14.0, Pilot's brief asking for release notes for clinic developers that lead with the new reschedule endpoint, and the reply, docs/releases/2.14.0.md, 140 words, which summarizes two release-note items, the reschedule endpoint and that a Chicago urgent-care clinic showed its slots an hour early on November 1, with a test now checking its 09:00 opening on March 14, 2027, and says the internal changes were left out.",
+    title: "Bots ask each other",
+    caption: "Pilot asked three bots for their parts, and Ward's reply is open under its message.",
+    alt: "Three lines, Messaged Tinker, Messaged Quill and Messaged Ward, each marked Replied. Ward's is open: Pilot asks it to open the sale page at 390 px and say what breaks, and Ward replies that one price wrapped onto two lines and Tinker fixed it. Below, Pilot says the Saturday sale page is ready.",
     full: {
       image: img("Clawtrate/Handoff"),
-      alt: "Quill's task Release notes for 2.14.0. Under its title a line says Pilot started this task from Pilot's Cut 2.14.0. Below is Pilot's brief, asking for release notes for clinic developers that lead with the reschedule endpoint, then Quill's reply: docs/releases/2.14.0.md, 140 words, which summarizes two release-note items, the reschedule endpoint and that a Chicago urgent-care clinic showed its slots an hour early on November 1, with a test now checking its 09:00 opening on March 14, 2027. The Work pane previews 2.14.0.md: Tidewell 2.14.0, Released December 5, 2026, Reschedule in one call, and under Fixed, Sunday slots on November 1, saying the same, and Webhook retries.",
+      alt: "Clawtrate's whole window on Pilot's task Saturday sale page. The sidebar has Tinker, Pilot, Ward, Quill and Ledger, and an approval that waits for you. In the chat are Pilot's messages to Tinker, Quill and Ward with Ward's reply open, Pilot's answer, and the finished sale page with four plants and their prices.",
     },
   },
   {
-    image: img("Clawtrate/MessagedInline"),
-    title: "Bots ask each other",
-    caption: "Ward messaged Ledger about a slow endpoint, and the card shows the question and Ledger's reply.",
-    alt: "An open card, Messaged Ledger, marked Replied: Ward sent, 11:55 AM, Did p95 on GET /v1/availability change this week, and Ledger replied, 11:55 AM, 412 to 655 ms week over week, that the weekly export can't place when it started, that #477's shorter clinic-hours cache is its first suspect, and that the hourly export would show whether the jump lines up with the deploy. Below it Ward's answer, ending I'd check the hourly export before changing the cache, and the line Worked, 1 action.",
+    image: img("Clawtrate/ApprovalInline"),
+    title: "It asks before it changes something",
+    caption: "Tinker found why the checkout was slow and waits for you before it runs the deploy.",
+    alt: "The task Slow checkout: you ask Tinker to find out why checkout is slow and fix it. Tinker says it made one query for the whole cart and that checkout went from 1.9 s to 0.3 s on its copy. A card says Tinker wants to run a command, npm run deploy, with Allow and Don't allow, and the line below says Waiting for you.",
     full: {
-      image: img("Clawtrate/Messaged"),
-      alt: "Ward's task Availability 5xx. Your message asks Ward to check with Ledger. An open card, Messaged Ledger, marked Replied, shows Ward's message asking whether p95 on GET /v1/availability changed this week, and under it Ledger's reply: 412 to 655 ms week over week, the weekly export can't place when it started, #477's shorter clinic-hours cache is its first suspect, and the hourly export would show whether the jump lines up with the deploy. Ward's answer follows, ending I'd check the hourly export before changing the cache.",
+      image: img("Clawtrate/Approval"),
+      alt: "Clawtrate's whole window on Tinker's task Slow checkout, with the request to run npm run deploy in the chat, a bar above the message box saying Tinker wants to run a command, and the same approval at the top of the sidebar under Needs you.",
     },
   },
   {
-    image: img("Clawtrate/ChartInline"),
-    title: "Chart a table a bot made",
-    caption: "The latency table opens as a chart of p95 for both weeks, by endpoint.",
-    alt: "The file p95-w48-w49.csv in the Work pane, filtered to /v1/a, 4 of 8 rows, in Chart view as bars by endpoint, with the series p95_w48_ms and p95_w49_ms chosen and shown in the legend. GET /v1/availability has the highest week 49 bar, about 655, then POST /v1/appointments, about 300, DELETE /v1/appointments/{id} and GET /v1/appointments/{id}.",
+    image: img("Clawtrate/ProvidersInline"),
+    title: "Choose what a bot runs on",
+    caption: "A new bot runs on Codex, Claude Code, OpenCode or Kiro, and you choose the model and whether it asks first.",
+    alt: "The Runs on step for a new bot named Scout: Codex, Claude Code with a check mark, OpenCode and Kiro, then the model, how hard it thinks, and Ask before changes set to Ask me first, over a Create button.",
     full: {
-      image: img("Clawtrate/Chart"),
-      alt: "Ledger's task Endpoints that got slower, with the file p95-w48-w49.csv open in the Work pane, filtered to 4 of 8 rows and shown as a bar chart of p95_w48_ms and p95_w49_ms side by side for GET /v1/availability, POST /v1/appointments, DELETE /v1/appointments/{id} and GET /v1/appointments/{id}. GET /v1/availability has the highest week 49 bar, about 655, and POST /v1/appointments the next, about 300. Beside the chart, Ledger's reply begins Two endpoints got more than 5% slower and lists GET /v1/availability, p95 412 to 655 ms, up 59%, and POST /v1/appointments, 238 to 301 ms, up 26%.",
+      image: img("Clawtrate/Providers"),
+      alt: "Clawtrate's window with the new bot dialog open over the Routines page: choose the subscription Scout runs on, from Codex, Claude Code, OpenCode and Kiro, its model, how hard it thinks and whether it asks before changes.",
+    },
+  },
+  {
+    image: img("Clawtrate/TeamInline"),
+    title: "Make them a team",
+    caption: "A team has a lead that hands out the work and answers you, and each bot has its own role.",
+    alt: "The Set roles step of a new team: Pilot is the lead, messages go through the lead, and the roles are Plans the work and answers you for Pilot, Builds the page for Tinker, and Checks it on a phone and a laptop for Ward.",
+    full: {
+      image: img("Clawtrate/Team"),
+      alt: "Clawtrate's settings on Bot teams with the Set roles dialog open: a lead, Through the lead or Team chat for messages, a role for Pilot, Tinker and Ward, and a line saying each bot keeps its own permissions.",
     },
   },
   {
     image: img("Clawtrate/RoutinesInline"),
-    title: "Routines on a schedule",
-    caption: "Ward's morning digest runs every day at 9:00 AM Chicago time, and the one run shown was started by hand.",
-    alt: "Part of a routine's page: it runs every day at 9:00 AM, Chicago; its instruction, to summarize Tidewell API errors from the last 24 hours against the day before; When to run with the schedule, the time zone Chicago and the next run today at 9:00 AM, 3:00 PM your time; and under Runs its one run, today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
+    title: "Work on a schedule",
+    caption: "Routines give a bot the same job every day or every week.",
+    alt: "The Routines page: Is the shop up from Ward every day at 6:30 AM, Yesterday's takings from Ledger every day at 8:00 AM, Package updates from Tinker on Mondays at 9:00 AM and Weekly newsletter from Quill on Thursdays at 3:00 PM, each with its switch on.",
     full: {
       image: img("Clawtrate/Routines"),
-      alt: "The page of Ward's routine Morning error digest, with Run now, Pause and Edit. It runs every day at 9:00 AM, Chicago. Its instruction asks for a summary of the last 24 hours of Tidewell API errors against the day before. Under When to run: Schedule, every day at 9:00 AM; Time zone, Chicago; Next run, today, Saturday December 5 at 9:00 AM, 3:00 PM your time; it runs in a new conversation each time and its results are announced to the gateway's channels. Under Runs, one run: today 11:55 AM, started by hand, succeeded in 2.4 s with 10,746 tokens.",
+      alt: "Clawtrate's whole window on Routines, with the tabs Schedule, Calendar and History, four routines by day from today, December 25, to Thursday, December 31, and two templates below them, Reading roundup and Weekly tidy-up.",
     },
   },
   {
-    image: img("Clawtrate/BudgetInline"),
-    title: "Token use against a budget",
-    caption: "Usage shows Ledger at 93% of its weekly token budget.",
-    alt: "Ledger's Usage page in the Work pane: Budget, a bar at 232,959 of 250,000 tokens this week, 93%, the warning Ledger has used 93% of its weekly budget and a Raise budget button, then Usage for this week with input, output, cache read, cache write, the total of 232,959 tokens and a cost of about $0.72.",
+    image: img("Clawtrate/ChartInline"),
+    title: "A page instead of a wall of text",
+    caption: "Ledger answers with a page it made, and the page opens in the chat. The numbers are invented.",
+    alt: "You ask for the autumn takings week by week. Ledger answers that autumn came to $46,510 and that the week of October 26 was the best one, over a page it made with a bar for each of twelve weeks, the highest marked $4,870.",
     full: {
-      image: img("Clawtrate/Budget"),
-      alt: "Ledger's task Compute cost per clinic, November: your question asks which five clinics cost the most in compute in November, and Ledger's answer gives $4,212 across 61 clinics with a table of the five highest. A line under it reads Ledger has used 93% of its weekly budget: 232,959 of 250,000 tokens. Beside it the Work pane is on Settings, Usage, from the top: Budget, a bar at 232,959 of 250,000 tokens this week, 93%; the warning Ledger has used 93% of its weekly budget and a Raise budget button; this week's input, output, cache read and cache write tokens, the total of 232,959 tokens and a cost of about $0.72.",
+      image: img("Clawtrate/Chart"),
+      alt: "Clawtrate's whole window on Ledger's task Autumn takings, with the question, Ledger's answer and its bar chart of twelve weeks in the chat, and the five bots in the sidebar.",
     },
   },
 ];
@@ -386,13 +394,28 @@ const facialFront = img("Facial/FacialRecognitionFrontPage");
 const facialHappy = img("Facial/FacialRecognitionHappy");
 const facialAngry = img("Facial/FacialRegocnitionAngryFace");
 
-// Sideband: sideband.studio, captured live after the rename from Eternal
-// Reverse (eternalreverse.com now redirects there). The landing and About
-// captures were retaken on 2026-12-04, at 1440 by 900; the rest are from
-// 2026-09.
+// Sideband: sideband.studio, captured live on 2026-12-25 at 1440 by 900 and
+// 2x (the projects page a little shorter). The loop is the device in its
+// first screen, framed 960 by 600 at 2x: its keys pressed one after another
+// and the site's own change between displays, a frame at a time. It leaves
+// out two of the six keys, Clawtrate's and Upflow2x's, whose displays that
+// day had an old line and an old version number in them.
+const sbFilm = {
+  webm: sbHeroWebm,
+  mp4: sbHeroMp4,
+  poster: img("SidebandStudio/HeroPoster"),
+  width: 1920,
+  height: 1200,
+  // The device fits the centre 4:3 whole, so a phone shows that.
+  crop: "4/3",
+  title: "Choosing a product on sideband.studio",
+  caption: "The device on the studio's homepage has a key for each of six products. Four of them are pressed here.",
+  // On the poster, the loop's first frame, so it describes that frame alone.
+  alt: "The device on sideband.studio, a screen over a row of six product keys and a play button. The first key is pressed, and the screen shows a Windows laptop with an iPad beside it as a second screen, over the words EternalMonitor, Live, Turn your iPad into a second screen for Windows.",
+};
 const sbLanding = img("SidebandStudio/SidebandLanding2026");
 const sbProducts = img("SidebandStudio/SidebandProducts2026");
-const sbProductEM = img("SidebandStudio/SidebandProductEternalMonitor2026");
+const sbPeople = img("SidebandStudio/SidebandPeople2026");
 const sbProductExerly = img("SidebandStudio/SidebandProductExerly2026");
 const sbAbout = img("SidebandStudio/SidebandAbout2026");
 
@@ -403,27 +426,33 @@ export const featuredProjects = [
     title: "Sideband",
     tagline: "independent software studio · sideband.studio",
     why:
-      "I want somewhere younger engineers can get mentoring for free as I get better at this. Five of us now, in Boston, shipping our own products.",
+      "I want somewhere younger engineers can get mentoring for free as I get better at this. Five of us now, shipping our own products.",
     accent: LIVE,
     status: "live",
+    pitch: "The software studio I co-founded in Boston. Five of us ship our own products under its name.",
+    // The sum of its repositories' stars, for its chapter and its page.
+    studio: studioStars(),
+    film: sbFilm,
     description:
-      "An independent software studio I co-founded in Boston, five founders now. Ships its own software and has also built client sites.",
+      "An independent software studio I co-founded in Boston. Five of us now. We ship our own software and have built apps for two local businesses.",
+    // Checked against sideband.studio on 2026-12-25.
     longDescription:
-      "What it is: an independent studio founded in Boston in 2025 as Eternal Reverse and renamed Sideband in 2026. It started as two of us and is five founders now. Its products span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video pipelines (DaVinci Resolve + OpenCV), and modern web (Next.js + a Chrome MV3 extension). The live ones include EternalMonitor, EternalRichPresence, Signature Cuts 413, Upflow2x and Eternal Summary. Exerly Fitness is still in development. Most products shipped before the rename kept their names.\n\n" +
-      "What I do here: co-founder and lead engineer. Wrote the Rust host + Swift client behind EternalMonitor (DXGI capture, hardware H.264, Metal render); the SwiftUI iOS app + Node API behind Exerly Fitness; and most of the studio site itself, which is Next.js 14 with a page per product, an engineer dossier per founder, and product previews on the homepage.",
+      "What it is: an independent studio that started in Boston in 2025 as two people under the name Eternal Reverse, and became Sideband in September 2026. There are five of us now, working from Boston and Winnipeg. The studio's site lists 16 projects, 14 of our own and 2 apps for local businesses. They span systems engineering (Rust + Swift display streaming), native iOS (SwiftUI + HealthKit), video (a DaVinci Resolve plugin), GPU computing and the web. Eternal Monitor, Upflow2x, EternalExchange, TandemCode, Eternal Summary, hushtype and the Signature Cuts 413 site are live. Clawtrate and Eternal Rich Presence are in beta, and Exerly Fitness is still in development.\n\n" +
+      "What I do here: co-founder and lead engineer. I work on Clawtrate, and wrote the Rust host + Swift client behind Eternal Monitor (DXGI capture, hardware H.264, Metal render), the SwiftUI iOS app + Node API behind Exerly Fitness, and most of the studio site itself, which is Next.js 14 with a page for each project and each of us.",
     tech: ["Next.js 14", "TypeScript", "React", "Tailwind CSS", "Framer Motion", "Rust", "SwiftUI", "Node.js"],
     features: [
-      "Studio site: Next.js 14, a page per product",
-      "An engineer dossier for each of the five founders",
-      "Product previews on the homepage",
-      "Systems, iOS, video-pipeline and web work under one roof",
-      "Boston-based, founded 2025 as Eternal Reverse, Sideband since 2026",
+      "Studio site: Next.js 14, a page for each project",
+      "A profile for each of the five of us",
+      "A device on the homepage with a key for each of six products",
+      "Systems, iOS, video, GPU and web work under one roof",
+      "Started in Boston in 2025 as Eternal Reverse, Sideband since September 2026",
     ],
-    github: "https://github.com/sidebandstudio/sideband.studio",
+    github: "https://github.com/sidebandstudio",
+    moreSource: [{ label: "The studio site's source", href: "https://github.com/sidebandstudio/sideband.studio" }],
     live: "https://sideband.studio",
-    images: [kaSideband, sbLanding, sbProducts, sbProductEM, sbProductExerly, sbAbout],
-    imageLabels: ["Studio Index", "Landing", "Products", "Product: EternalMonitor", "Product: Exerly Fitness", "About"],
-    stats: { role: "Co-founder", since: "2025", founders: "5" },
+    images: [kaSideband, sbLanding, sbProducts, sbPeople, sbProductExerly, sbAbout],
+    imageLabels: ["Studio Index", "Landing", "Projects", "People", "Project: Exerly Fitness", "Studio"],
+    stats: { role: "Co-founder", since: "2025", people: "5" },
   },
   {
     slug: "exerly-fitness",
@@ -531,7 +560,7 @@ export const featuredProjects = [
   {
     slug: "eternal-monitor",
     title: "Eternal Monitor",
-    tagline: "Windows → iPad over Wi-Fi or USB · eternalmonitor.dev",
+    tagline: "Windows or Mac → iPad or iPhone · eternalmonitor.dev",
     why:
       "I refused to pay $40 for an iPad-as-second-display app that lagged. So I wrote my own.",
     accent: LIVE,
@@ -540,25 +569,30 @@ export const featuredProjects = [
     logo: emLogo,
     stars: starsOf(monitor.repo) ?? monitor.stars,
     badge: monitor.latest.tag,
-    pitch: "Turns an iPad into a second display for Windows, over Wi-Fi or USB.",
+    pitch: "Turns an iPad or iPhone into a second screen for Windows or Mac, over Wi-Fi or USB.",
     description:
-      "A Rust host and a native Swift iPad app that turn an iPad into a second display for Windows. Extend or mirror, over Wi-Fi or USB, with touch, Apple Pencil and PC audio.",
-    // The facts were checked against v0.3.6. The sections are the same words
-    // as the paragraphs they replaced, with the inline labels made titles and
-    // the defended details made a list.
+      "A Rust app for Windows and Mac and a native Swift app for iPad and iPhone. The iPad or iPhone becomes a second screen, a mirror or a page of buttons for the computer, and on Windows a drawing tablet too, over Wi-Fi or USB.",
+    // The facts were checked on 2026-12-25 against v0.3.9, the 0.4 beta
+    // (410f68c), its release notes and eternalmonitor.dev.
     sections: [
       {
         title: "The problem",
         body: "Wireless second-monitor apps either cost a subscription, need a dongle, or buckle the moment the network gets busy.",
       },
       {
+        title: "What it does now",
+        body: "The desk PC or the Mac and the screen beside it act as one workspace. You drag the iPad to the side it stands on, and windows cross at that edge. It can mirror a monitor instead, be a graphics tablet for a Windows PC, or show nothing but buttons for sound, programs, shortcuts and OBS. On Windows 11 the iPad or iPhone can also be the camera in Zoom, Teams or Discord.\n\n" +
+          "If you let them, AI agents such as Claude Code, Codex and Cursor can move the iPad or add buttons, and you can undo what they changed.",
+      },
+      {
         title: "How it works",
-        body: "A Rust host captures the Windows desktop through DXGI and encodes it through FFmpeg on NVIDIA NVENC, AMD AMF or Intel Quick Sync, chosen by the graphics cards it finds, with libx264 as the software fallback. H.264 by default, HEVC if you ask for it. Each frame goes out as numbered UDP fragments to a SwiftUI iPad app that decodes on VideoToolbox and draws through Metal. Over USB the same messages go through the tunnel Apple's device service provides. UDP over TCP was deliberate. A late packet should not hold up everything behind it.",
+        body: "The computer's side is Rust. It captures the screen through DXGI on Windows and ScreenCaptureKit on a Mac. A PC encodes on NVIDIA NVENC, AMD AMF or Intel Quick Sync, chosen by the graphics cards it finds, with libx264 as the software fallback, and a Mac encodes with VideoToolbox. H.264 by default, HEVC if you ask for it. Each frame goes out as numbered UDP fragments to a SwiftUI app that decodes on VideoToolbox and draws through Metal. A cable carries the same messages. UDP rather than TCP was deliberate. A late packet should not hold up everything behind it.\n\n" +
+          "With the 0.4 beta on both sides, the picture, the sound and what you type are encrypted between them.",
       },
       {
         title: "Design details I'd defend",
         list: [
-          "H.264 Baseline specifically, because that's what the iPad's hardware decoder is happiest with.",
+          "H.264 Baseline specifically, because it is the simplest thing for the iPad's decoder to start on.",
           "Fragment counters widened u8 → u16 once frames started exceeding 255 fragments.",
           "On Wi-Fi the iPad asks again for a missing fragment as soon as a later one shows the gap, and gives the repair an 8 to 25 ms window, which pauses for up to 100 ms while traffic stalls.",
           "A keyframe is held and repaired for up to about a second instead of being dropped at that deadline, because on Wi-Fi losing 4 to 22% of its packets each replacement arrived incomplete too.",
@@ -568,24 +602,27 @@ export const featuredProjects = [
       },
       {
         title: "Honest status",
-        body: "The Windows installer is on GitHub Releases and the iPad app is on TestFlight, not the App Store yet. The installer is not code-signed yet either, so Windows SmartScreen asks before it runs. Mirroring works on Windows 10, version 1809 or later, and on Windows 11. Extending is built for Windows 11 and only works on some Windows 10 PCs. Every tap, keystroke and Pencil stroke goes back to the PC. I have not instrumented true glass-to-glass latency, so I don't quote a number for it. MIT, and the repository lives under Sideband now.",
+        body: "Everything here works today, and there are two downloads. The stable one is for Windows and the iPad: a code-signed installer on GitHub and an app on the App Store. The 0.4 beta adds the Mac, the iPhone, the buttons, the camera and the encryption. I have tested it heavily and over a hundred people use it. The Mac app is signed and notarized, and the iPad and iPhone apps for it are on TestFlight. A Mac or an iPhone needs the beta on both sides.\n\n" +
+          "A PC needs Windows 10, version 1809 or later, or Windows 11. Mirroring works on all of those. A second screen is built for Windows 11 and only works on some Windows 10 PCs. A Mac needs an Apple chip and macOS 14 or later, and an iPad or iPhone needs version 17 or later. Drawing with pressure is on Windows. I have not instrumented true glass-to-glass latency, so I don't quote a number for it. It is free, MIT, and the repository lives under Sideband.",
       },
     ],
     // "Break the Wi-Fi" (src/front/WifiFigure.jsx), after the reading: the
     // receiver from 0.3.4 and from 0.3.6, live on the same bad network.
     breakTheWifi: true,
-    tech: ["Rust", "SwiftUI", "DXGI", "FFmpeg", "H.264 / HEVC", "VideoToolbox", "Metal", "Opus", "tokio", "mDNS"],
+    tech: ["Rust", "SwiftUI", "DXGI", "ScreenCaptureKit", "FFmpeg", "H.264 / HEVC", "VideoToolbox", "Metal", "Opus", "tokio", "mDNS"],
     features: [
-      "Extend the desktop onto the iPad, landscape or portrait, or mirror any screen",
+      "Windows PC or Mac, with an iPad or an iPhone as the screen",
+      "A second screen, landscape or portrait, or a mirror of a monitor",
+      "Drag the iPad to where it stands, and windows cross at that edge",
+      "Buttons for sound, music, programs, shortcuts and OBS",
+      "A graphics tablet for Windows, with Apple Pencil pressure and tilt",
+      "Touch, keyboard, trackpad and mouse input back to the computer",
       "Wi-Fi or USB, and plugging in a cable takes over a Wi-Fi session",
-      "Apple Pencil as a Windows Ink pen, with pressure and tilt",
-      "Touch, keyboard, trackpad and mouse input back to the PC",
-      "NVENC / AMF / QSV encode with a libx264 fallback",
+      "The iPad or iPhone as a camera for calls on Windows 11",
+      "Up to 120 frames a second on an iPad with ProMotion",
       "Fragment repair on Wi-Fi, bitrate between 4 and 50 Mbps",
-      "PC audio to the iPad as Opus",
-      "mDNS discovery, with manual IP and QR pairing",
-      "A resolution choice for each iPad's second screen",
-      "The iPad connects by itself when a paired PC that didn't answer shows up again",
+      "The computer's sound on the iPad, as Opus",
+      "Picture, sound and typing encrypted, with the beta on both sides",
     ],
     github: monitor.url,
     live: "https://eternalmonitor.dev",
@@ -594,22 +631,20 @@ export const featuredProjects = [
     shots: emShots,
     // The Work deck gets each screen's whole picture, not the page's crop,
     // and shows each one's label under it. A label says what its picture
-    // shows, and that its numbers are demo data wherever there are any: the
-    // Performance capture itself says "Live measurements".
+    // shows, and that what is in it is demo data.
     images: [kaEternalMonitor, ...emShots.map((s) => s.full.image)],
     imageLabels: [
       "Frame Transport",
-      "The iPad as a second screen, demo data",
-      "Resolution of the second screen, sizes from a demo iPad Pro",
-      "Encode time and encoder, demo data, not a live measurement",
-      "Pairing with a QR code, demo address",
-      "Connecting from the iPad, a demo PC in the list",
-      "Fit or fill the picture",
-      "Drawing mode for Apple Pencil",
+      "Put the iPad where it stands, demo data",
+      "A Mac with an iPhone as its second screen, demo data",
+      "Change it from the iPad, demo data, not a live measurement",
+      "The iPad as buttons, demo data",
+      "The same buttons on an iPhone, demo data",
+      "Choose the buttons on the computer, demo data",
+      "Finding the computer, demo data",
     ],
     // From the GitHub snapshot, so they are as new as the last deploy.
     metrics: [
-      { label: "GitHub stars", value: count(monitor.stars) },
       { label: "Release downloads", value: count(monitor.downloads) },
       { label: "Forks", value: count(monitor.forks) },
       { label: `Latest of ${count(monitor.releases)} releases, ${shortDate(monitor.latest.date)}`, value: monitor.latest.tag },
@@ -744,54 +779,57 @@ for (const p of featuredProjects) {
 // featuredProjects, one each, so these stay out of it: an entry there is a
 // new board in the city. src/data/work.js gives them their /work/ pages.
 export const frontProjects = [
-  // Every statement here comes from sidebandstudio/clawtrate (README,
-  // docs/architecture.md, docs/decisions.md, its releases and contributors)
-  // or clawtrate.dev, as of 2026-12-04. The reviewer's list of each claim
-  // and its source was kept with this change.
+  // Every statement here comes from sidebandstudio/clawtrate at v0.2.239
+  // (README, docs/engine-v2.md, docs/decisions.md, the engine's list of
+  // released agents, its releases and contributors) or clawtrate.dev, as of
+  // 2026-12-25. GitHub Copilot is left out: the README lists it, but a
+  // released build does not offer it.
   {
     slug: "clawtrate",
     title: "Clawtrate",
-    tagline: "desktop app for OpenClaw · clawtrate.dev",
+    tagline: "a Mac app for a team of bots · clawtrate.dev",
     accent: BUILDING,
     status: "beta",
     sideband: true,
     logo: ctLogo,
     stars: starsOf("sidebandstudio/clawtrate"),
     badge: "Beta",
-    pitch: "A free, open-source desktop app for working with your OpenClaw bots.",
+    pitch: "A free, open-source Mac app for running your own team of bots.",
     description:
-      "A free, open-source desktop app for OpenClaw. It sets up a gateway on your Mac or connects to one you run, and shows each bot's tasks, conversation and work in one window. In beta on macOS, with frequent builds.",
+      "A free, open-source Mac app for running your own team of bots on Claude Code, Codex, OpenCode or Kiro, with the accounts you already have. Each bot has its own job, memory and tasks, and they hand work to each other. In beta on the Mac, with an iPhone app on TestFlight.",
     sections: [
       {
         title: "What it is",
         body:
-          "OpenClaw runs AI agents on a gateway you host, with their models, tools and memory. Clawtrate is a desktop app for them, and it calls them bots. It sets up a local OpenClaw gateway on your Mac, or connects to one you already run. Your bots live in a sidebar with their tasks under each one, the conversation sits in the middle, and the Work pane beside it shows the task's files.\n\n" +
-          "A run's actions fold into one line at the end of the run. Open it and each action is a card in plain words: read notes.md, edited house-log.md, searched the web. Approvals, questions and messages to other bots stay in view.",
+          "You give each bot a job, such as building, writing, checking or keeping the numbers, and you talk to it like you would to a person. Each one has its own instructions, memory, skills and tasks. You choose what it runs on: Claude Code, Codex, OpenCode or Kiro, and Gemini through OpenCode.\n\n" +
+          "Bots message each other, so one can take your request, hand out the parts and come back with the result. You can make them a team with a lead and roles, put work on a schedule, and decide what a bot has to ask you about first. A bot can also answer with a page it made, which opens in the chat.",
       },
       {
         title: "How it works",
         body:
-          "OpenClaw runs the bots, and Clawtrate is only the client. One host process holds the gateway connection and the device key. On the desktop that host is Electron's main process, and for a browser it is a small web host. The interface never talks to the gateway. It draws the state the host sends and sends commands back.\n\n" +
-          "It joins the gateway as a paired device that starts read-only, asks once for more the first time you send or answer something, and never asks for admin. Where the gateway lacks something a feature needs, the project adds an OpenClaw plugin, and the Mac beta installs none onto your gateway when you connect.",
+          "Clawtrate started as a client for OpenClaw. It has its own engine now. The engine keeps the tasks, files and history on the computer you choose and runs the agent program installed there, signed in with your own account. The sign-in stays with that program, and its rates and limits apply.\n\n" +
+          "That computer can be your Mac, or another Mac or a Linux machine you connect over SSH or with a setup code. The Mac app is Electron and React, the iPhone app is Expo, and both talk to the engine. If you have bots in OpenClaw or Hermes you can bring them over, and the originals stay where they are.",
       },
       {
-        title: "Honest status",
+        title: "What is out and what is not",
         body:
-          "Clawtrate is in beta, on macOS 13 or later for Apple silicon and Intel. Its built-in OpenClaw setup downloads Node.js and OpenClaw builds that do not support macOS 13.0 to 13.4, so on those you install OpenClaw separately and connect to it. Every build is signed with a Developer ID and notarized by Apple. Beta builds come out often, at least one a day from November 22 to December 4, and Settings → Updates installs them. Windows builds are not published yet, and the iPhone app is still in development with no public release. Connecting over SSH, per-bot tool permissions and voice are on the roadmap, not in the beta.\n\n" +
-          "You bring your own model provider account, and its credentials stay on the gateway. It is MIT, built in the open, and not affiliated with OpenClaw. I have written nearly nine in ten of its commits.",
+          "The Mac app is a beta you can download today, for macOS 13 or later on Apple silicon and Intel. Every build is signed with a Developer ID and notarized by Apple, and new ones come out often. The iPhone app is a beta on TestFlight and pairs with your Mac.\n\n" +
+          "Slack and Discord are coming soon and not in the app yet. There is no Windows installer to download right now.\n\n" +
+          "It is MIT, built in the open, and includes code ported from OpenClaw and T3 Code, both credited in the repository. It is independent of them, Anthropic and OpenAI. I have written about three quarters of its commits.",
       },
     ],
-    tech: ["TypeScript", "React 19", "Electron", "electron-vite", "OpenClaw gateway client", "Expo", "Vitest", "Playwright"],
+    tech: ["TypeScript", "React 19", "Electron", "Node.js", "SQLite", "Expo", "Vitest", "Playwright"],
     features: [
-      "Sets up OpenClaw on your Mac, or connects to a gateway on this computer or another",
-      "Bots with their own name, job, avatar, model and reasoning effort",
-      "Tasks under each bot, and a running turn you can steer or stop",
-      "Plain-words action cards, with commands and thinking shown on request",
-      "Approvals and bot questions answered in the chat",
-      "Routines in list and calendar views, with run history",
-      "Usage by bot, with daily or weekly token warning budgets",
-      "Search across bots, tasks, messages, files and settings with ⌘ K",
-      "Read-only following, or full control with the exact grants shown",
+      "Bots on Claude Code, Codex, OpenCode or Kiro, with your own accounts",
+      "Each bot with its own job, instructions, memory, skills and tasks",
+      "Bots that message each other, and teams with a lead and roles",
+      "Approvals and questions answered in the chat, or from your iPhone",
+      "Routines every day or every week, with a calendar and run history",
+      "Pages and charts a bot made, open in the chat",
+      "Computer use on a Mac you allow, which you can watch, take over or stop",
+      "A weekly token limit for each bot",
+      "Other Macs and Linux machines over SSH or with a setup code",
+      "Bots brought over from OpenClaw or Hermes",
     ],
     github: "https://github.com/sidebandstudio/clawtrate",
     live: "https://clawtrate.dev",
@@ -799,7 +837,6 @@ export const frontProjects = [
     film: ctFilm,
     shots: ctShots,
     metrics: [
-      ...starsMetric("sidebandstudio/clawtrate"),
       { label: "Runs on", value: "macOS 13+" },
       { label: "Builds", value: "Frequent betas" },
       { label: "License", value: "MIT" },

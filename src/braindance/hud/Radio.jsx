@@ -1,8 +1,9 @@
 // src/braindance/hud/Radio.jsx: the car's radio, which is the recording's sound.
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { bd, useBd } from "../store";
 
 const BARS = 14;
+const UP = 7000; // ms it says what is on, on the road
 
 export default function Radio({ engineRef }) {
   const state = useBd();
@@ -25,14 +26,25 @@ export default function Radio({ engineRef }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [engineRef]);
+  // On the road it says what is on as that begins, or changes, and goes.
+  const roaming = state.roam !== "off";
+  const on = `${roaming} ${state.radio} ${state.muted} ${state.room?.plays?.[0] ?? ""}`;
+  const [gone, setGone] = useState(null);
+  useEffect(() => {
+    if (!roaming) return undefined;
+    const timer = window.setTimeout(() => setGone(on), UP);
+    return () => window.clearTimeout(timer);
+  }, [on, roaming]);
+  // (There is a place where nobody is listening to it.)
+  if (state.room?.quiet || (roaming && gone === on)) return null;
   return (
     <button
       type="button"
-      className={`bd-radio ${state.radio ? "" : "is-off"}`}
+      className={`bd-radio ${state.radio && !state.muted ? "" : "is-off"}`}
       data-bd-ui=""
-      aria-pressed={state.radio}
-      aria-label={state.radio ? "Radio on: turn the song off" : "Radio off: turn the song on"}
-      onClick={() => engineRef.current?.setRadio(!state.radio)}
+      aria-pressed={state.radio && !state.muted}
+      aria-label={state.muted ? "All sound is off: turn it on" : state.radio ? "Music on: turn it off" : "Music off: turn it on"}
+      onClick={() => engineRef.current?.toggleMusic()}
     >
       <div className="bd-radio-bars" ref={ref} aria-hidden="true">
         {Array.from({ length: BARS }, (_, i) => (
@@ -40,9 +52,10 @@ export default function Radio({ engineRef }) {
         ))}
       </div>
       <div className="bd-radio-text">
-        <span className="bd-radio-kicker">{state.muted ? "Radio · muted (M)" : state.roam !== "off" ? (state.radio ? "Radio" : "Radio off") : state.radio ? "Radio · R" : "Radio off · R"}</span>
-        <span className="bd-radio-title">I Really Want to Stay at Your House</span>
-        <span className="bd-dim">Rosa Walton &amp; Hallie Coggins</span>
+        <span className="bd-radio-kicker">{state.muted ? "Sound off · M" : state.radio ? "Radio · M" : "Music off · M"}</span>
+        {/* (Some rooms have music of their own: roam/room-sounds.js.) */}
+        <span className="bd-radio-title">{state.room?.plays?.[0] ?? "I Really Want to Stay at Your House"}</span>
+        <span className="bd-dim">{state.room?.plays?.[1] ?? "Rosa Walton & Hallie Coggins"}</span>
       </div>
     </button>
   );

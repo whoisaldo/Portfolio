@@ -54,6 +54,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 //            fallback because these are the hero images.
 //   ui     : product screenshots, text-heavy, up to 3200x2000. Capped at 1600.
 //   poster : the first frame of a hero loop, at the video's 1920 and 1280.
+//   upright: the same for a loop filmed upright, at its 1080 and 720.
 //   full   : a screenshot the viewer opens whole while the page shows a crop
 //            of it: at its own pixels, up to 2560, and at 1280.
 //   fullwide: the same for a window captured at 1440 CSS px and 2x: at its own
@@ -69,9 +70,12 @@ export const SOURCES = [
   ["keyart", "KeyArt/KeyArt_FaceAnalytics.png"],
   ["keyart", "KeyArt/KeyArt_SignatureCuts.png"],
 
+  // sideband.studio, live, on 2026-12-25. The poster is the first frame of
+  // the page's loop (src/assets/SidebandStudio/HeroLoop.*).
+  ["poster", "SidebandStudio/HeroPoster.png"],
   ["ui", "SidebandStudio/SidebandLanding2026.png"],
   ["ui", "SidebandStudio/SidebandProducts2026.png"],
-  ["ui", "SidebandStudio/SidebandProductEternalMonitor2026.png"],
+  ["ui", "SidebandStudio/SidebandPeople2026.png"],
   ["ui", "SidebandStudio/SidebandProductExerly2026.png"],
   ["ui", "SidebandStudio/SidebandAbout2026.png"],
 
@@ -106,50 +110,52 @@ export const SOURCES = [
   ["ui", "EternalRichPresence/EternalRichPresenceSite2026.webp"],
   ["ui", "EternalRichPresence/EternalRichPresenceSetup2026.webp"],
 
-  // Eternal Monitor v0.3.6, made on 2026-12-04: the Windows app through its
-  // own GUI test harness and the iPad app in the iOS Simulator. The poster
-  // is the first frame of the page's hero loop (src/assets/EternalMonitor/HeroLoop.*).
-  // Each screen is a tight crop for the page (*Inline, cut from the 2x
-  // master with no scaling) and the whole picture the viewer opens: the
-  // Windows master, or the iPad screen in its display's corner shape
-  // (*Framed).
+  // Eternal Monitor v0.4.0 beta (410f68c), made on 2026-12-25: the Windows and
+  // Mac app through its own GUI test harness, the iPad and iPhone app in the
+  // iOS Simulator. The poster is the first frame of the page's hero loop
+  // (src/assets/EternalMonitor/HeroLoop.*). Each screen is a crop for the page
+  // (*Inline, cut from the capture with no scaling) and the whole picture the
+  // viewer opens.
   ["poster", "EternalMonitor/HeroPoster.png"],
-  ["ui", "EternalMonitor/StreamSecondScreenInline.png"],
-  ["ui", "EternalMonitor/SettingsResolutionInline.png"],
-  ["ui", "EternalMonitor/PerformanceInline.png"],
-  ["ui", "EternalMonitor/PairingQrInline.png"],
+  ["ui", "EternalMonitor/ArrangeIpadInline.png"],
+  ["ui", "EternalMonitor/IpadControlsInline.png"],
+  ["ui", "EternalMonitor/MacAndIphoneInline.png"],
+  ["ui", "EternalMonitor/IpadButtonsInline.png"],
+  ["ui", "EternalMonitor/IphoneButtonsInline.png"],
+  ["ui", "EternalMonitor/ButtonEditorInline.png"],
   ["ui", "EternalMonitor/IpadConnectInline.png"],
-  ["ui", "EternalMonitor/IpadSettingsPictureInline.png"],
-  ["ui", "EternalMonitor/IpadDrawingModeInline.png"],
-  ["full", "EternalMonitor/StreamSecondScreen.png"],
-  ["full", "EternalMonitor/SettingsResolution.png"],
-  ["full", "EternalMonitor/Performance.png"],
-  ["full", "EternalMonitor/PairingQr.png"],
-  ["full", "EternalMonitor/IpadConnectFramed.png"],
-  ["full", "EternalMonitor/IpadSettingsPictureFramed.png"],
-  ["full", "EternalMonitor/IpadDrawingModeFramed.png"],
+  ["full", "EternalMonitor/ArrangeIpad.png"],
+  ["full", "EternalMonitor/IpadControls.png"],
+  ["full", "EternalMonitor/MacAndIphone.png"],
+  ["full", "EternalMonitor/IpadButtons.png"],
+  ["full", "EternalMonitor/IphoneButtons.png"],
+  ["full", "EternalMonitor/ButtonEditor.png"],
+  ["full", "EternalMonitor/IpadConnect.png"],
 
-  // Clawtrate at commit 324f2c6, made on 2026-12-05 with its web host
-  // against a throwaway OpenClaw gateway. The poster is the first frame of the
-  // page's hero loop (src/assets/Clawtrate/HeroLoop.*). Each screen is a tight
-  // crop for the page (*Inline, cut from the 2x master with no scaling) and
-  // the whole window the viewer opens, 2880 wide (fullwide). These lines are
-  // written by the set script from the set's manifest.
+  // Clawtrate v0.2.239, made on 2026-12-25 with its own engine and web host
+  // and scripted agents. The poster is the first frame of the page's hero loop
+  // (src/assets/Clawtrate/HeroLoop.*). Each screen is a crop for the page
+  // (*Inline, cut from the 2x capture with no scaling) and the whole window
+  // the viewer opens, 2880 wide (fullwide).
   ["poster", "Clawtrate/HeroPoster.png"],
-  ["ui", "Clawtrate/ComputerInline.png"],
-  ["ui", "Clawtrate/FixInline.png"],
   ["ui", "Clawtrate/HandoffInline.png"],
-  ["ui", "Clawtrate/MessagedInline.png"],
+  ["ui", "Clawtrate/TeamInline.png"],
+  ["ui", "Clawtrate/ApprovalInline.png"],
   ["ui", "Clawtrate/ChartInline.png"],
   ["ui", "Clawtrate/RoutinesInline.png"],
-  ["ui", "Clawtrate/BudgetInline.png"],
-  ["fullwide", "Clawtrate/Computer.png"],
-  ["fullwide", "Clawtrate/Fix.png"],
+  ["ui", "Clawtrate/ProvidersInline.png"],
   ["fullwide", "Clawtrate/Handoff.png"],
-  ["fullwide", "Clawtrate/Messaged.png"],
+  ["fullwide", "Clawtrate/Team.png"],
+  ["fullwide", "Clawtrate/Approval.png"],
   ["fullwide", "Clawtrate/Chart.png"],
   ["fullwide", "Clawtrate/Routines.png"],
-  ["fullwide", "Clawtrate/Budget.png"],
+  ["fullwide", "Clawtrate/Providers.png"],
+
+  // The drive down Night City's main street (src/data/city-film.js), filmed in
+  // the playground on 2026-12-25: the first frame of each loop
+  // (src/assets/NightCity/Drive*.webm), wide, and tall for a phone.
+  ["poster", "NightCity/DriveWidePoster.png"],
+  ["upright", "NightCity/DriveTallPoster.png"],
 
   // The products' own logos, from their repositories.
   ["logo", "Products/ClawtrateLogo.png"],
@@ -236,6 +242,16 @@ PROFILES.logo = {
 // a laptop at 1x and for phones. The ui encoder, since it is a screenshot.
 PROFILES.poster = {
   widths: [1920, 1280],
+  avif: PROFILES.ui.avif,
+  webp: PROFILES.ui.webp,
+  jpegWidth: null,
+  jpeg: null,
+};
+
+// The same for a loop filmed upright, for phones: at the video's own 1080,
+// and at 720.
+PROFILES.upright = {
+  widths: [1080, 720],
   avif: PROFILES.ui.avif,
   webp: PROFILES.ui.webp,
   jpegWidth: null,

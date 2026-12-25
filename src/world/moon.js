@@ -8,7 +8,86 @@
 import * as THREE from "three";
 import { COMMON } from "./glsl.js";
 import { worldMoonUrl } from "../data/world-assets.js";
+import { INKS } from "../data/world-sky.js";
 import { bitmapTexture, fallbackTexture } from "./pictures.js";
+
+// The moon as it is drawn where the city is cel animation (uCel 1): one flat
+// disc with the real one's seas on it in two flat tones, cut with a knife, a
+// few craters, and a halo of two flat rings with hard edges. q is the moon's
+// own frame, 1 at its limb; the colour, and how much of it, out to one and a
+// fifth. The one over the Contact shot (below) and the one over the rest of
+// the city (painted-sky.js) are this.
+const flat = (c) => `vec3(${c.map((v) => v.toFixed(5)).join(", ")})`;
+const at = (...v) => v.map((n) => n.toFixed(3)).join(", ");
+// The seas as anyone knows them, x to the east, y to the north: where, how
+// big, and how much taller than wide.
+const SEAS = [
+  [-0.27, 0.5, 0.31, 0.92], // Imbrium
+  [-0.66, 0.27, 0.23, 1.5], // Procellarum
+  [-0.56, -0.08, 0.22, 1.1],
+  [-0.58, -0.41, 0.1, 1.1], // Humorum
+  [-0.24, -0.33, 0.2, 0.85], // Nubium
+  [0.25, 0.46, 0.2, 0.95], // Serenitatis
+  [0.44, 0.15, 0.23, 0.85], // Tranquillitatis
+  [0.68, -0.08, 0.13, 1.5], // Fecunditatis
+  [0.5, -0.27, 0.09, 1.1], // Nectaris
+  [0.78, 0.31, 0.085, 1.3], // Crisium, on its own
+];
+// Craters on the bright ground, a rim that is thick on its shaded side: where, how big.
+const CRATERS = [
+  [-0.12, -0.7, 0.066], // Tycho
+  [0.1, -0.52, 0.036],
+  [0.24, -0.76, 0.045],
+  [-0.4, -0.72, 0.032],
+  [0.42, -0.56, 0.05],
+  [0.08, -0.06, 0.04],
+  [0.55, 0.62, 0.036],
+];
+// And in the seas, as a torn spot of the bright ground.
+const SPOTS = [
+  [-0.33, 0.13, 0.05], // Copernicus
+  [-0.62, 0.12, 0.03], // Kepler
+  [-0.7, 0.38, 0.028], // Aristarchus
+];
+export const DRAWN_MOON = /* glsl */ `
+  float moonHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  // Straight between its points, so what it bends has corners.
+  float moonCut(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    return mix(mix(moonHash(i), moonHash(i + vec2(1.0, 0.0)), f.x), mix(moonHash(i + vec2(0.0, 1.0)), moonHash(i + 1.0), f.x), f.y) - 0.5;
+  }
+  float moonIn(float d) {
+    return clamp(0.5 - d / max(fwidth(d), 1e-5), 0.0, 1.0);
+  }
+  float moonSea(vec2 q, vec2 c, float r, float tall) {
+    vec2 p = q - c;
+    p.y /= tall;
+    return length(p) - r;
+  }
+  float moonBite(vec2 q, vec2 c, float r) {
+    return max(length(q - c) - r, r * 0.74 - length(q - c - vec2(0.15, -0.13) * r));
+  }
+  vec4 drawnMoon(vec2 q) {
+    float r = length(q);
+    vec2 bent = q + 0.2 * vec2(moonCut(q * 4.3 + 7.0), moonCut(q * 4.3 + 31.0)) + 0.09 * vec2(moonCut(q * 15.0 + 3.0), moonCut(q * 15.0 + 57.0));
+    float sea = 1e3;
+    ${SEAS.map(([x, y, s, t]) => `sea = min(sea, moonSea(bent, vec2(${at(x, y)}), ${at(s, t)}));`).join("\n    ")}
+    float spot = 1e3;
+    ${SPOTS.map(([x, y, s]) => `spot = min(spot, length(mix(q, bent, 0.4) - vec2(${at(x, y)})) - ${at(s)});`).join("\n    ")}
+    float bite = 1e3;
+    ${CRATERS.map(([x, y, s]) => `bite = min(bite, moonBite(q, vec2(${at(x, y)}), ${at(s)}));`).join("\n    ")}
+    // The darker tone lies in the seas' own middles, further in on one side.
+    float deep = sea + 0.085 + 0.16 * moonCut(q * 3.1 + 19.0);
+    vec3 col = mix(${flat(INKS.moon)}, ${flat(INKS.marks)}, max(moonIn(max(sea, -spot)), moonIn(bite)));
+    col = mix(col, ${flat(INKS.deep)}, moonIn(max(deep, 0.02 - spot)));
+    float disc = moonIn(r - 1.0);
+    float ring = moonIn(r - 1.07);
+    col = mix(mix(${flat(INKS.halo[1])}, ${flat(INKS.halo[0])}, ring), col, disc);
+    return vec4(col, moonIn(r - 1.2));
+  }
+`;
 
 let pending = null;
 
@@ -23,11 +102,14 @@ export function preloadMoon() {
 }
 
 export function dressMoon(mesh, shared, { reflectLayer = 2 } = {}) {
+  const drawn = shared.uCel?.value > 0;
   const material = new THREE.ShaderMaterial({
     uniforms: {
       ...shared,
       uCenter: { value: new THREE.Vector3() },
       uRadius: { value: 0 },
+      // How much of it is there, as it is drawn (painted-sky.js).
+      uShow: { value: 1 },
     },
     // Square to the camera: a moon is round from anywhere, and a card that
     // only turned about its vertical was an oval to a camera looking up.
@@ -47,6 +129,8 @@ export function dressMoon(mesh, shared, { reflectLayer = 2 } = {}) {
     `,
     fragmentShader: /* glsl */ `
       ${COMMON}
+      ${DRAWN_MOON}
+      uniform float uShow;
       varying vec2 vUv;
       varying vec3 vWorld;
 
@@ -101,6 +185,22 @@ export function dressMoon(mesh, shared, { reflectLayer = 2 } = {}) {
         return d;
       }
 
+      // The two of them on its upper rim (see main), q the moon's own frame.
+      float pair(vec2 q) {
+        float sil = 1e3;
+        for (int k = 0; k < 2; k++) {
+          float a = radians(k == 0 ? 102.0 : 93.0);
+          vec2 seat = vec2(cos(a), sin(a)) * 0.955;
+          float b = a + radians(k == 0 ? -8.0 : 8.0);
+          vec2 up = vec2(cos(b), sin(b));
+          vec2 side = vec2(up.y, -up.x);
+          float size = k == 0 ? 2.5 : 2.2;
+          vec2 local = vec2(dot(q - seat, side), dot(q - seat, up)) / size;
+          sil = min(sil, figure(local, k == 0 ? 1.0 : 0.0) * size);
+        }
+        return sil;
+      }
+
       void main() {
         // The card's v runs down the screen (see the vertex shader): up is
         // up here.
@@ -109,6 +209,12 @@ export function dressMoon(mesh, shared, { reflectLayer = 2 } = {}) {
         // The disc, 0.4 of the card (the rest is its glow), and the moon's
         // own frame on it.
         vec2 q = p / 0.4;
+        if (uCel > 0.5) {
+          vec4 moon = drawnMoon(q);
+          float dark = moonIn(pair(q));
+          gl_FragColor = vec4(mix(moon.rgb, ${flat(INKS.bands[5])}, dark), max(moon.a, dark) * uShow);
+          return;
+        }
         float rq = length(q);
         float aa = fwidth(rq);
         float disc = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, rq);
@@ -156,17 +262,7 @@ export function dressMoon(mesh, shared, { reflectLayer = 2 } = {}) {
         // leans toward the other, out of the rim's splay. Seated a little on
         // the near face, so their hips are dark against the moon and their
         // backs against its glow, with the moon's light catching their edges.
-        float sil = 1e3;
-        for (int k = 0; k < 2; k++) {
-          float a = radians(k == 0 ? 102.0 : 93.0);
-          vec2 seat = vec2(cos(a), sin(a)) * 0.955;
-          float b = a + radians(k == 0 ? -8.0 : 8.0);
-          vec2 up = vec2(cos(b), sin(b));
-          vec2 side = vec2(up.y, -up.x);
-          float size = k == 0 ? 2.5 : 2.2;
-          vec2 local = vec2(dot(q - seat, side), dot(q - seat, up)) / size;
-          sil = min(sil, figure(local, k == 0 ? 1.0 : 0.0) * size);
-        }
+        float sil = pair(q);
         float saa = fwidth(sil);
         float body = 1.0 - smoothstep(-saa, saa, sil);
         // A pixel and a half outside them: wider, on a phone's coarser
@@ -196,7 +292,7 @@ export function dressMoon(mesh, shared, { reflectLayer = 2 } = {}) {
     `,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: drawn ? THREE.NormalBlending : THREE.AdditiveBlending,
   });
   material.name = "moon";
   mesh.material = material;

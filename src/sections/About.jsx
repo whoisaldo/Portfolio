@@ -32,7 +32,8 @@ import pinnatecLogo from "../assets/PreviousExperience/PinnatecAuto.norm.png";
 import eddieShard from "../assets/About/EddieShard.svg?raw";
 import Panel from "../components/ui/Panel";
 import Picture from "../components/Picture";
-import Glitch from "../components/ui/Glitch";
+import SectionTitle from "../components/ui/Hand";
+import { inDrawings } from "../lib/hand";
 
 // Three of the six organisations in experience.js, the ones Ali named. Not
 // derived from that file on purpose: this is a short list he picked, not a
@@ -54,14 +55,8 @@ export default function About() {
   return (
     <section id="about" data-shot="about" className="relative bg-ink border-t border-ink-line world-clear">
       <div className="gutter pt-24 md:pt-32 pb-20 md:pb-24">
-        <motion.header {...reveal} transition={{ duration: 0.6 }} className="rail-clear">
-          <p className="mono-label text-volt mb-4">03 // About</p>
-          <Glitch
-            as="h2"
-            className="font-display uppercase text-display-1 text-primary block"
-          >
-            About
-          </Glitch>
+        <motion.header {...reveal} transition={inDrawings({ duration: 0.6 })} className="rail-clear">
+          <SectionTitle id="about" label="03 // About">About</SectionTitle>
           <div className="edge-rule mt-10" />
         </motion.header>
 
@@ -75,7 +70,7 @@ export default function About() {
           {/* ---- the prose ------------------------------------------------ */}
           <motion.div
             {...reveal}
-            transition={{ duration: 0.6, delay: 0.05 }}
+            transition={inDrawings({ duration: 0.6, delay: 0.05 })}
             className="lg:col-span-7 min-w-0"
           >
             <Panel glass innerClassName="p-6 md:p-8">
@@ -102,11 +97,12 @@ export default function About() {
                   just sees a second screen.
                 </p>
                 <p className="prose-dark">
-                  Three jobs at once at the moment. Philips part-time, back on
+                  Two jobs at once at the moment. Philips part-time, back on
                   the team I co-opped with. Lead full stack engineer at Pinnatec
-                  Auto. One of three students who own the grading server on
-                  Pawtograder, Northeastern&apos;s open-source autograder, which
-                  runs in production against real submissions. This past summer I
+                  Auto. Until December I was one of three students who owned the
+                  grading server on Pawtograder, Northeastern&apos;s open-source
+                  autograder, which runs in production against real submissions,
+                  and I still contribute to it. This past summer I
                   was an SDE intern on AWS CloudFormation in Seattle. Before
                   that, six months at Philips in Cambridge, where I shipped
                   zero-touch imaging for about a thousand medical-device-grade
@@ -141,7 +137,7 @@ export default function About() {
           {/* ---- the dossier card ----------------------------------------- */}
           <motion.div
             {...reveal}
-            transition={{ duration: 0.6, delay: 0.12 }}
+            transition={inDrawings({ duration: 0.6, delay: 0.12 })}
             className="lg:col-span-5"
           >
             <Panel glass innerClassName="p-6 md:p-8">
@@ -157,7 +153,7 @@ export default function About() {
                   portrait, and the reason both live outside their Panel:
                   clip-path removes anything an element paints past the cut. */}
               <div className="flex items-center gap-5 pb-5 border-b border-ink-line">
-                <div className="tick-frame relative shrink-0">
+                <div className="hand-print tick-frame relative shrink-0">
                   <Panel
                     size="sm"
                     edge="bg-volt"
@@ -185,7 +181,7 @@ export default function About() {
                 </div>
 
                 <div className="min-w-0">
-                  <h3 className="mono-label text-volt">Operator</h3>
+                  <h3 className="hand-tag mono-label text-volt">Operator</h3>
                   {/* The name moved up here out of the list below it. An ID
                       card that carries a face and then names the person four
                       rows further down is two cards. */}

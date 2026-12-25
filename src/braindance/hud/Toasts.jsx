@@ -2,7 +2,7 @@
 import React from "react";
 import { useBd } from "../store";
 
-const HEAD = { clue: "Clue scanned", achievement: "Achievement unlocked", hint: "Hint" };
+const HEAD = { clue: "Clue scanned", achievement: "Achievement unlocked", hint: "Hint", found: "Found" };
 
 export default function Toasts() {
   const state = useBd();

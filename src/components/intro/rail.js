@@ -1,4 +1,5 @@
 import { GLANCE, RAIL } from "../../lib/cues.js";
+import { CUT } from "../../lib/intro-cut.js";
 import {
   BLACK,
   MINT,
@@ -210,11 +211,49 @@ export function skyline(g, img, w, h, t, x, y, zoom) {
   }
 }
 
+/** The name is a drawing of lines: made a picture once, before it is wanted (it
+ *  is the dearest thing in the frame after the click), and not for every bar. */
+export function drawnName(image, w, h) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(w * 1.4));
+  canvas.height = Math.max(1, Math.round(h * 1.4));
+  const g = canvas.getContext("2d");
+  g.drawImage(image, 0, 0, canvas.width, canvas.height);
+  g.getImageData(0, 0, 1, 1); // (now, and not when it is first shown)
+  return canvas;
+}
+
+// The name off the title screen, as it was there, comes at the lens and goes to
+// pieces: bars of it that slide apart, its three colours after them.
+function burst({ g, mark, scale, bleed }, s) {
+  const t = ramp(CUT.open, CUT.open + 0.34, s);
+  if (!mark || t >= 1 || !ready(mark.image)) return;
+  const w = mark.w * scale;
+  const h = mark.h * scale;
+  mark.drawn ??= drawnName(mark.image, w, h);
+  const image = mark.drawn;
+  const bars = 14;
+  g.save();
+  g.translate(mark.x * scale + w / 2, mark.y * scale - bleed + h / 2);
+  g.rotate(-0.09 * t * t);
+  for (let ghost = 2; ghost >= 0; ghost--) {
+    const k = 1 + (1.5 + 0.55 * ghost) * t * t;
+    g.globalAlpha = (1 - smooth(ramp(0.45, 1, t))) * (ghost ? 0.34 * ramp(0, 0.2, t) : 1);
+    for (let i = 0; i < bars; i++) {
+      const apart = (seed(i * 7 + Math.floor(s * 24) * 3) - 0.5) * w * 0.5 * t * (1 + ghost);
+      g.drawImage(image, 0, (image.height * i) / bars, image.width, image.height / bars, (-w / 2) * k + apart, (-h / 2 + (h * i) / bars) * k, w * k, (h / bars) * k + 0.6);
+    }
+  }
+  g.restore();
+}
+
 // A diagonal rip pulls the cover off the first panel. Keep the paper
 // fibres fixed in space as the leading edge passes through the rain.
 export function roof(film, s) {
   const { g, w, h, images } = film;
   rain(g, w, h, s, 0.45);
+  focus(g, w * 0.62, h * 0.5, w, h, s, 0.5, WHITE, 1.5 * ramp(CUT.open + 0.05, RAIL - 0.2, s), 70);
+  burst(film, s);
   if (s < RAIL - 0.38 || !ready(images.rails) || !ready(images.ncart)) return;
   const t = smooth(ramp(RAIL - 0.38, RAIL, s));
   const y = (1.85 * t - 0.72) * h;
@@ -248,12 +287,17 @@ export function roof(film, s) {
 }
 
 export function rail({ g, w, h, images }, s) {
-  const t = ramp(RAIL, GLANCE, s);
+  // It is well on its way when the picture opens, is at the lens on the beat
+  // it goes by, and what it stands on shakes with it.
+  const t = s < CUT.pass ? mix(0.4, 0.8, ramp(RAIL, CUT.pass, s)) : mix(0.8, 1, ramp(CUT.pass, GLANCE, s));
+  const weight = smooth(ramp(0.46, 0.82, t)) * (1 - 0.55 * ramp(0.86, 1, t));
+  const beatOf = Math.floor(s * 24);
   const close = smooth(ramp(0.76, 0.994, t));
   const tilt = -0.065 + 0.14 * smooth(t) - 0.24 * close;
   g.save();
-  g.translate(w * 0.5, h * 0.5);
+  g.translate(w * 0.5 + h * 0.013 * weight * (seed(beatOf) - 0.5) * 2, h * 0.5 + h * 0.021 * weight * (seed(beatOf + 71) - 0.5) * 2);
   g.rotate(tilt);
+  g.scale(1 + 0.05 * weight, 1 + 0.05 * weight);
   g.translate(-w * 0.5, -h * 0.5);
   skyline(g, images.rails, w, h, t, 0.47 + 0.16 * t, 0.42, 1.31 - 0.17 * t + close * 0.4);
   train(g, images, w, h, t);
@@ -264,5 +308,5 @@ export function rail({ g, w, h, images }, s) {
     poly(g, BLACK, [x, 0, w, 0, w, h, x + w * 0.16, h]);
     poly(g, MINT, [x, 0, x + 0.011 * w, 0, x + w * 0.16, h]);
   }
-  soundMark(g, "rail", w * 0.073, h * 0.164, Math.min(h * 0.45, w * 0.43), -0.18, (t - 0.34) / 0.54, WHITE);
+  soundMark(g, "rail", w * 0.073, h * 0.164, Math.min(h * 0.45, w * 0.43), -0.18, (t - 0.47) / 0.42, WHITE);
 }

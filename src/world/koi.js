@@ -98,7 +98,7 @@ export async function createKoi(scene, shared, { reduced = false, reflectLayer =
           float near = smoothstep(4.0, 14.0, length(vWorld - uCam));
           vec3 col = c * c * 2.4 * scan * flicker * near * (1.0 + 0.3 * uBass);
           col *= exp(-length(vWorld - uCam) * uFogDensity * 0.4);
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(greenedFar(col), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }

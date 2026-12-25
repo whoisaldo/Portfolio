@@ -8,7 +8,10 @@ import { scrollToSection } from "../lib/scroll";
 import { useIntroDone } from "../lib/intro";
 import Picture from "./Picture";
 import NightCity from "./NightCity";
+import { inDrawings } from "../lib/hand";
+import DriveButton from "./DriveButton";
 import Panel from "./ui/Panel";
+import { Torn } from "./ui/Hand";
 
 // Every block below shares this pair and picks its own delay. `animate` is
 // held at "initial" until the intro is over, so nothing here spends its
@@ -40,7 +43,7 @@ export default function Hero() {
         <div className="hero-fade-b absolute inset-0 bg-gradient-to-b from-ink/25 via-transparent to-ink" />
       </div>
 
-      <div className="relative w-full" data-handoff-content="">
+      <div className="hero-page relative w-full" data-handoff-content="">
         {/* ---- name ------------------------------------------------------- */}
         {/* The chromatic split is driven by the kick while the track plays:
             --bass comes from src/lib/reactive.js and is 0 in silence. */}
@@ -48,7 +51,7 @@ export default function Hero() {
           variants={rise}
           initial="initial"
           animate={state}
-          transition={{ duration: 0.9, ease: [0.16, 0.9, 0.25, 1] }}
+          transition={inDrawings({ duration: 0.9, ease: [0.16, 0.9, 0.25, 1] })}
           className="font-display uppercase text-display-hero text-primary chromatic-aberration"
           style={{ "--burst": "var(--bass, 0)" }}
           data-reactive=""
@@ -63,15 +66,15 @@ export default function Hero() {
             up. The name itself stays full-bleed above it: its size is driven
             by `vw`, not by this container, so putting it in a column would
             only make it overlap the photograph. */}
-        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
-          <div className="order-2 lg:order-1 min-w-0">
+        <div className="hero-row mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
+          <div className="hero-left order-2 lg:order-1 min-w-0">
             {/* ---- the line ------------------------------------------------ */}
             <motion.p
               variants={rise}
               initial="initial"
               animate={state}
-              transition={{ duration: 0.8, delay: 0.12, ease: [0.16, 0.9, 0.25, 1] }}
-              className="font-display font-medium uppercase text-muted max-w-[26ch]"
+              transition={inDrawings({ duration: 0.8, delay: 0.12, ease: [0.16, 0.9, 0.25, 1] })}
+              className="hero-line on-city font-display font-medium uppercase text-muted max-w-[26ch]"
               style={{ fontSize: "clamp(1.05rem, 1.9vw, 1.6rem)", lineHeight: 1.3, letterSpacing: "0.02em" }}
             >
               {profile.line}
@@ -79,18 +82,25 @@ export default function Hero() {
 
             {/* ---- ledger -------------------------------------------------- */}
             {/* Three cells, all checkable against the résumé: what is current,
-                what was last, and the degree. The first holds three roles
-                because three are running at once, and a card that pretended
+                what was last, and the degree. The first holds two roles
+                because two are running at once, and a card that pretended
                 otherwise would be the kind of tidy this site does not do. */}
+            {/* On a drawn desktop they are not three cards but one torn strip
+                along the foot of the picture (hand.css), as the header is
+                along its top and the drive's instruments are. */}
+            <motion.div variants={rise} initial="initial" animate={state} transition={inDrawings({ duration: 0.8, delay: 0.2, ease: [0.16, 0.9, 0.25, 1] })} className="hero-foot" aria-hidden="true">
+              <Torn className="is-up" />
+              <Torn />
+            </motion.div>
             <motion.dl
               variants={rise}
               initial="initial"
               animate={state}
-              transition={{ duration: 0.8, delay: 0.2, ease: [0.16, 0.9, 0.25, 1] }}
-              className="mt-12 grid gap-2.5 sm:grid-cols-3"
+              transition={inDrawings({ duration: 0.8, delay: 0.2, ease: [0.16, 0.9, 0.25, 1] })}
+              className="hero-facts mt-12 grid gap-2.5 sm:grid-cols-3"
             >
               <Panel glass innerClassName="px-5 py-5">
-                <dt className="mono-label text-volt mb-2.5 flex items-center gap-2">
+                <dt className="hand-tag mono-label text-volt mb-2.5 flex items-center gap-2">
                   {/* The one pulsing thing on the page. It belongs to the only
                       row reporting something current, and it is the sole
                       sanctioned border-radius on the site. */}
@@ -111,7 +121,7 @@ export default function Hero() {
               </Panel>
 
               <Panel glass innerClassName="px-5 py-5">
-                <dt className="mono-label text-dim mb-2.5">Previously</dt>
+                <dt className="hand-tag mono-label text-dim mb-2.5">Previously</dt>
                 <dd className="text-[0.9375rem] text-muted leading-relaxed">
                   {profile.prev.role} at {profile.prev.org}
                   <span className="block text-dim">
@@ -121,11 +131,11 @@ export default function Hero() {
               </Panel>
 
               <Panel glass innerClassName="px-5 py-5">
-                <dt className="mono-label text-dim mb-2.5">Studying</dt>
+                <dt className="hand-tag mono-label text-dim mb-2.5">Studying</dt>
                 <dd className="text-[0.9375rem] text-muted leading-relaxed">
                   {profile.degree}
                   <span className="block text-dim">
-                    {profile.school} · Class of {profile.gradYear}
+                    {profile.school} · <span className="whitespace-nowrap">Class of {profile.gradYear}</span>
                   </span>
                 </dd>
               </Panel>
@@ -136,8 +146,8 @@ export default function Hero() {
               variants={rise}
               initial="initial"
               animate={state}
-              transition={{ duration: 0.8, delay: 0.28, ease: [0.16, 0.9, 0.25, 1] }}
-              className="mt-10"
+              transition={inDrawings({ duration: 0.8, delay: 0.28, ease: [0.16, 0.9, 0.25, 1] })}
+              className="hero-acts mt-10"
             >
               {/* Its own box for the flight's yield: Framer owns the inline
                   opacity of the motion element around it. */}
@@ -149,12 +159,14 @@ export default function Hero() {
                   onClick={() => scrollToSection("projects")}
                   edge="bg-volt hover:bg-volt-deep transition-colors duration-200"
                   fill="bg-volt"
-                  className="scan-beam-host group"
+                  className="hand-btn scan-beam-host group"
                   innerClassName="inline-flex items-center gap-2.5 px-7 py-3.5 mono-ui font-bold text-ink"
                 >
                   See the work
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                 </Panel>
+
+                <DriveButton />
 
                 <Panel
                   as="a"
@@ -164,13 +176,13 @@ export default function Hero() {
                   glass="tint"
                   edge="glass-edge group-hover/panel:bg-volt transition-colors duration-200"
                   fill="bg-ink"
-                  className="group"
+                  className="hand-btn is-dark group"
                   innerClassName="inline-flex items-center px-7 py-3.5 mono-ui text-muted transition-colors duration-200 group-hover:text-primary"
                 >
                   Résumé
                 </Panel>
 
-                <div className="flex items-center gap-5 sm:ml-4">
+                <div className="on-city hand-icons flex items-center gap-5 sm:ml-4">
                   <a
                     href={links.github}
                     target="_blank"
@@ -220,8 +232,8 @@ export default function Hero() {
             variants={rise}
             initial="initial"
             animate={state}
-            transition={{ duration: 0.9, delay: 0.36, ease: [0.16, 0.9, 0.25, 1] }}
-            className="order-1 lg:order-2 group relative w-40 sm:w-52 lg:w-[17rem] xl:w-[19rem] xl:mr-16 shrink-0"
+            transition={inDrawings({ duration: 0.9, delay: 0.36, ease: [0.16, 0.9, 0.25, 1] })}
+            className="hero-photo order-1 lg:order-2 group relative w-40 sm:w-52 lg:w-[17rem] xl:w-[19rem] xl:mr-16 shrink-0"
           >
             {/* `.tick-frame` wraps the plate ONLY, not the whole <figure>. The
                 ticks are absolutely positioned against their frame, so with
@@ -229,7 +241,7 @@ export default function Hero() {
                 bottom of the caption instead of the bottom of the photograph,
                 reading as stray glyphs in the text rather than as corner
                 registration on the image. */}
-            <div className="tick-frame relative" data-yield="">
+            <div className="hand-print tick-frame relative" data-yield="">
               <Panel
                 edge="bg-ink-line group-hover:bg-volt transition-colors duration-300"
                 fill="bg-ink-raised"
@@ -264,7 +276,7 @@ export default function Hero() {
                 "01 / 07" because there are seven of them and the reading order
                 is non-obvious in a column layout. There is exactly one
                 photograph in the hero, so a "01" beside it counts nothing. */}
-            <figcaption className="mt-3 mono-micro text-dim">
+            <figcaption className="on-city hand-tag mt-3 mono-micro text-dim">
               {portrait.caption}
             </figcaption>
           </motion.figure>
