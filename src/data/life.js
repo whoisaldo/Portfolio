@@ -69,8 +69,7 @@ export const workPhotos = {
     },
     {
       image: photo("amazon-orientation"),
-      alt: "Ali Younes in a photo booth on his first day at Amazon, holding a cutout of the Amazon smile logo.",
-      caption: "First day at Amazon.",
+      alt: "Ali Younes in a photo booth, holding a cutout of the Amazon smile logo.",
     },
   ],
 };

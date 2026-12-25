@@ -542,11 +542,11 @@ export default function WorkPage() {
                 {photos.length > 0 && (
                   <div className="pg-photos">
                     {photos.map((p, i) => (
-                      <figure key={p.caption} style={{ "--ratio": p.image.width / p.image.height }}>
+                      <figure key={p.image.src} style={{ "--ratio": p.image.width / p.image.height }}>
                         <button type="button" onClick={() => setShown(i)}>
                           <Picture sources={p.image} alt={p.alt} loading="eager" sizes="(max-width: 767px) 50vw, 32vw" />
                         </button>
-                        <figcaption className="pg-caption mt-3">{p.caption}</figcaption>
+                        {p.caption && <figcaption className="pg-caption mt-3">{p.caption}</figcaption>}
                       </figure>
                     ))}
                   </div>
