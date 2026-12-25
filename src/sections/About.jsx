@@ -97,11 +97,12 @@ export default function About() {
                   just sees a second screen.
                 </p>
                 <p className="prose-dark">
-                  Three jobs at once at the moment. Philips part-time, back on
+                  Two jobs at once at the moment. Philips part-time, back on
                   the team I co-opped with. Lead full stack engineer at Pinnatec
-                  Auto. One of three students who own the grading server on
-                  Pawtograder, Northeastern&apos;s open-source autograder, which
-                  runs in production against real submissions. This past summer I
+                  Auto. Until December I was one of three students who owned the
+                  grading server on Pawtograder, Northeastern&apos;s open-source
+                  autograder, which runs in production against real submissions,
+                  and I still contribute to it. This past summer I
                   was an SDE intern on AWS CloudFormation in Seattle. Before
                   that, six months at Philips in Cambridge, where I shipped
                   zero-touch imaging for about a thousand medical-device-grade

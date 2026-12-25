@@ -71,7 +71,7 @@ export default function ExperienceIndex() {
           <SectionTitle id="experience" label="02 // Experience">Experience</SectionTitle>
           <Panel glass className="max-w-[46ch]" innerClassName="px-5 py-4">
             <p className="prose-dark">
-              Three jobs at once right now, newest first. The Philips and the
+              Two jobs at once right now, newest first. The Philips and the
               AWS entries open into the whole write-up rather than stopping at
               a bullet point.
             </p>

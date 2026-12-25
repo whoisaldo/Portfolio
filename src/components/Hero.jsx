@@ -82,8 +82,8 @@ export default function Hero() {
 
             {/* ---- ledger -------------------------------------------------- */}
             {/* Three cells, all checkable against the résumé: what is current,
-                what was last, and the degree. The first holds three roles
-                because three are running at once, and a card that pretended
+                what was last, and the degree. The first holds two roles
+                because two are running at once, and a card that pretended
                 otherwise would be the kind of tidy this site does not do. */}
             {/* On a drawn desktop they are not three cards but one torn strip
                 along the foot of the picture (hand.css), as the header is

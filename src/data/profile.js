@@ -30,12 +30,11 @@ export const profile = {
   // the thing up and puts something better in it, which is close enough to
   // the truth that it earns its place next to the real job title.
   occupation: { handle: "Ripperdoc", real: "software engineer" },
-  // Three at once, in the résumé's order. `detail` is the one qualifier each
+  // Two at once, in the résumé's order. `detail` is the one qualifier each
   // needs to be read correctly; the full entries are in experience.js.
   current: [
     { role: "SDE Co-op", short: "SDE Co-op, part-time", org: "Philips", detail: "back part-time since Aug 2026", location: "Cambridge, MA" },
     { role: "Lead Full Stack Engineer", short: "Lead Full Stack, part-time", org: "Pinnatec Auto", detail: "part-time, since Sep 2026", location: "Worcester, MA" },
-    { role: "Backend Engineer", short: "Backend, grading server", org: "Pawtograder", detail: "grading server, since Aug 2026", location: "Boston, MA" },
   ],
   prev: {
     role: "SDE Intern",

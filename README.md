@@ -2,8 +2,7 @@
 
 Personal portfolio for Ali Younes. Computer Science and Political Science at
 Northeastern University; back at Philips part-time, lead full stack engineer
-at Pinnatec Auto, on Pawtograder's grading server, and an SDE intern on AWS
-CloudFormation in summer 2026.
+at Pinnatec Auto, and an SDE intern on AWS CloudFormation in summer 2026.
 
 Live: **[aliyounes.dev](https://aliyounes.dev)**
 
