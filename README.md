@@ -91,7 +91,10 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
   chapter is `story.js`, how that follows the scroll is `useStory.js`, drawing
   it is `src/three/teardown/`, and the layout is `teardown.css`, whose look the
   other pages share (`pages.css`, `parts.jsx`). The work history is a road at
-  night the S6 drives (`road.js`, and its headlights in `beams.js`). Without
+  night the S6 drives (`road.js`, and its headlights in `beams.js`). NIGHT
+  CITY is cut out of the page (`cut.js`, `plate.js`) over a film of the
+  playground's own street (`src/data/city-film.js`), and the S4 is drawn as the
+  playground draws it wherever the city shows (`drawn.js`). Without
   WebGL, or with reduced motion, the chapters are pictures
   (`npm run teardown:posters`), and a machine that cannot keep up is drawn
   less sharp (`governor.js`). Its words and work history are
