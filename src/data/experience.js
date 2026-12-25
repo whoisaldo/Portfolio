@@ -24,7 +24,7 @@
 // three, and the numbers on them, follow the résumé (github.com/whoisaldo/
 // resume, private), whose AGENTS.md records where every figure came from:
 // the Pinnatec pull-request counts were taken with `gh pr list` on
-// 2026-09-16, recounted 2026-09-23 (all 17 merged), and can be re-run; the
+// 2026-09-16, recounted 2026-12-25 (41 merged), and can be re-run; the
 // Pawtograder team size and ownership are the owner's account, and its stack
 // is verified against the public repos.
 // Order is the résumé's: Philips first, then Pinnatec, then Pawtograder,
@@ -135,9 +135,9 @@ export const experiences = [
     accent: "#98F8C8",
     badge: "Current",
     description:
-      "I am the lead maintainer and code owner of Virtual Link, Pinnatec's app-controlled lowering module: an Expo/React Native app, a WordPress/PHP backend and ESP32 firmware. Seventeen pull requests merged so far. I built the CI both repositories run on: a pull request merges only when every check passes.",
+      "I am the lead maintainer and code owner of Virtual Link, Pinnatec's app-controlled lowering module: an Expo/React Native app, a WordPress/PHP backend and ESP32 firmware. Forty-one pull requests merged so far. I built the CI both repositories run on: a pull request merges only when every check passes.",
     metrics: [
-      { value: "17", label: "Pull requests merged" },
+      { value: "41", label: "Pull requests merged" },
       { value: "7", label: "Firmware-to-app contract checks" },
       { value: "2", label: "Repositories behind required checks" },
     ],

@@ -11,7 +11,7 @@
 // still means editing projects.js or experience.js.
 import { featuredProjects, frontProjects } from "./projects";
 import { experiences } from "./experience";
-import { built } from "./home";
+import { built, timeline } from "./home";
 
 /** Roles with a page of their own, which is now all of them. */
 // This used to hold three. The reasoning for leaving two out was that the
@@ -71,6 +71,10 @@ export const workSlugs = [...index.keys()];
 // reader who came from the list goes on through the list.
 const products = built.map((b) => projects.find((p) => p.slug === b.slug)).filter(Boolean);
 
+// The roles' pages walk the homepage's work history, each page once. One that
+// is not in it any more still has its page, and leads into the start of it.
+const roles = [...new Set(timeline.map((stop) => stop.slug).filter(Boolean))].map((slug) => index.get(slug).entry);
+
 /**
  * Previous/next within the same kind, so the footer of a case study offers
  * another case study rather than dumping you into an unrelated project. The
@@ -80,9 +84,9 @@ export function neighbours(slug) {
   const hit = index.get(slug);
   if (!hit) return { prev: null, next: null };
   const product = products.some((p) => p.slug === slug);
-  const list = product ? products : hit.kind === "project" ? projects : workRoles;
+  const list = product ? products : hit.kind === "project" ? projects : roles;
   const i = list.findIndex((x) => x.slug === slug);
-  if (i < 0) return { prev: null, next: null };
+  if (i < 0) return { prev: null, next: hit.kind === "role" ? list[0] : null };
   return {
     prev: i > 0 ? list[i - 1] : null,
     next: i < list.length - 1 ? list[i + 1] : null,

@@ -10,12 +10,13 @@
 //
 // There are two cars, and each has its own part. The S4 is the build: it
 // comes apart, and its panels are the products' screens. The S6 is the
-// daily: it drives. It leaves the first chapter, comes back for the work
-// history with its hood up, has Virtual Link to itself, and pulls in beside
-// the S4 at the end.
+// daily: it drives. It leaves the first chapter, comes back to drive the work
+// history (road.js), has Virtual Link to itself, and pulls in beside the S4 at
+// the end.
 //
 // Plain functions of numbers: no DOM and no three.js, so test/story.test.mjs
 // can walk the page end to end.
+import { LEAVES } from "./road.js";
 
 // The S4 whole, in front of you, and the S6 not there. Angles in degrees; `az` round from the
 // nose toward the driver's side. `d` is how far off the camera is, in
@@ -41,6 +42,7 @@ const WHOLE = {
   z6: 0,
   yaw6: 0,
   hood6: 0,
+  beam: 0, // the night, and the S6's headlights in it (beams.js)
   az: 28,
   el: 5,
   d: 7,
@@ -58,12 +60,12 @@ const DEEP = { x4: -0.62, yaw4: -24, x6: 1.15, z6: -3.6, yaw6: 20, el: 13, d: 11
 
 const APART = { ...WHOLE, six: 2, burst: 1, lift: 0.7, shadow: 0, az: 44, el: 19, d: 15, ty: 1.35, w: 8.1, h: 4.75 };
 const GONE = { ...APART, away: 1, az: 70 };
-// The S6 steers away as it leaves the work history, or it would drive
-// through the camera.
-const NIGHT = { ...WHOLE, six: 4, yaw6: -80, az: 22, el: 9, d: 8, w: 4.5, h: 2.2 };
+const NIGHT = { ...WHOLE, six: 4, az: 22, el: 9, d: 8, w: 4.5, h: 2.2 };
 // Further off, so the whole car is behind a screen that has landed.
 const BEHIND = { w: 8.6, h: 4.3 };
-const BAY = { ...WHOLE, away: 1, lift: 0.7, shadow: 0, six: 3, az: 8, el: 58, d: 7, ty: 0.8, tz: 1.15, w: 2.5, h: 2.5 };
+// The S6 on the road, from straight above, its nose down the page.
+const ROAD = { ...WHOLE, away: 1, lift: 0.7, shadow: 0, six: 3, lamps: 1, beam: 1, az: 0, el: 84, d: 13, ty: 0.7, tz: 1.02, w: 2.2, h: 3 };
+const OPEN = { ...ROAD, hood6: 1, el: 60, tz: 1.12, h: 2.55 };
 const PARKED = { ...WHOLE, roll: 14, shadow: 0, six: 5, az: 82, el: 3.5, d: 10, ty: 0.7, w: 5.3, h: 1.65 };
 const LEFT = { ...PARKED, six: 6 };
 const NOTHING = { ...GONE, roll: 14, six: 6 };
@@ -83,16 +85,13 @@ export const CHAPTERS = {
     tall: { w: 6.6, h: 5.2 },
   },
   intro: { ground: "bone", keys: [[0, GONE]] },
+  // The road itself is road.js: the car only stays on it. At the last stop
+  // its hood goes up, comes down again, and it drives off (LEAVES).
   work: {
-    ground: "bone",
-    keys: [
-      [0, { ...BAY, hood6: 0.15 }],
-      [0.22, { ...BAY, hood6: 1, el: 56 }],
-      [1, { ...BAY, hood6: 1, az: -12, el: 52, w: 2.35, h: 2.35 }],
-    ],
-    // A phone has the bay above the list and not beside it, so it is open as
-    // it arrives.
-    tall: { w: 2.1, h: 1.6, hood6: 1 },
+    ground: "ink",
+    keys: [[0, ROAD], [0.8, ROAD], [0.86, OPEN], [0.915, OPEN], [LEAVES, ROAD], [1, { ...ROAD, six: 4 }]],
+    // A phone has the whole car, beside the list of stops.
+    tall: { tz: 0, w: 2.3, h: 5.35 },
   },
   "eternal-monitor": {
     ground: "volt",

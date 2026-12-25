@@ -41,6 +41,7 @@ import OpenSource from "./OpenSource";
 import { Contact, FrontHeader, PlaygroundLink, PostList } from "./parts";
 import StickerSection from "./StickerSection";
 import { hello } from "./hello";
+import { sizeOf } from "./letters";
 import { CHAPTERS } from "./story";
 import { setRide, useStory } from "./useStory";
 import "./teardown.css";
@@ -182,48 +183,67 @@ function Intro() {
   );
 }
 
-function WorkLink({ slug, children }) {
-  return slug ? <Link to={`/work/${slug}`}>{children}</Link> : children;
+// One stop on the road: what the job was, in front of the car's lights. Its
+// name is painted on the road behind it (`data-sign`), and here for a page
+// without the car and for a reader who is read to.
+function Stop({ id, stop: { org, slug, when, role, note, links: out = [], figure } }) {
+  return (
+    <li id={id} data-stop="" className="td-stop">
+      <h3 style={sizeOf(org)}><span>{org}</span></h3>
+      <div className="td-stop-role">
+        <p className="td-role">{role}</p>
+        <p className="td-body">{when}</p>
+      </div>
+      <div className="td-stop-what">
+        <p className="td-body">{note}</p>
+        {(out.length > 0 || slug) && (
+          <p className="td-stop-links">
+            {out.map(({ label, href }) => (
+              <a key={href} href={href} target="_blank" rel="noreferrer" className="td-link">{label}</a>
+            ))}
+            {slug && <Link to={`/work/${slug}`} className="td-link">The full story<span className="sr-only">: {role}</span></Link>}
+          </p>
+        )}
+      </div>
+      <p className="td-stop-figure"><strong>{figure.value}</strong> <span>{figure.label}</span></p>
+    </li>
+  );
 }
 
 function Work() {
   return (
-    <section id="career" data-chapter="work" data-ground="bone" aria-labelledby="experience" className="td-chapter td-work">
-      <div className="td-front td-wrap">
-        <div className="td-work-car">
-          <Slot name="work" alt="The engine bay of Ali's Audi S6 from above: twin turbos in gold heat wrap." />
-          <ul className="td-labels" data-labels="work" aria-label="Under the S6’s hood">
-            <li data-piece="s6" data-nudge="0.3,0.98,1.3"><span>{daily.engine}</span></li>
-            <li data-piece="s6" data-nudge="0.12,0.9,1.92"><span>{dailyMods.find((m) => m.id === "ie-ecu-tune").name}</span></li>
-          </ul>
-        </div>
-        <div className="td-work-list">
-          <h2 id="experience" className="td-title">Experience</h2>
-          <ol>
-            {timeline.map((item) => (
-              <li key={item.org} data-rise="">
-                <img src={item.logo} alt="" loading="lazy" decoding="async" />
-                <div>
-                  <h3><WorkLink slug={item.slug}>{item.org}</WorkLink></h3>
-                  <p className="td-when">{item.when}</p>
-                  {item.role && <p className="td-body mt-1.5">{item.role}</p>}
-                  {item.note && <p className="td-small mt-1">{item.note}</p>}
-                  {item.roles && (
-                    <ul>
-                      {item.roles.map((role) => (
-                        <li key={role.title}>
-                          <p className="td-body font-semibold"><WorkLink slug={role.slug}>{role.title}</WorkLink></p>
-                          <p className="td-when">{role.when}</p>
-                          {role.note && <p className="td-small mt-1">{role.note}</p>}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+    <section id="career" data-chapter="work" data-ground="ink" aria-labelledby="experience" className="td-chapter td-hold td-work" style={{ "--stops": timeline.length }}>
+      <div className="td-back" aria-hidden="true">
+        <ul className="td-signs">
+          {timeline.map(({ sign, when }) => (
+            <li key={sign + when} data-sign="" style={sizeOf(sign)}><span>{sign}</span></li>
+          ))}
+        </ul>
+      </div>
+      <div className="td-front">
+        <Slot name="work" alt="Ali's grey Audi S6 from straight above at night, its headlights on the road ahead of it." />
+        <div className="td-work-top">
+          <div>
+            <h2 id="experience" className="td-title">Experience</h2>
+            <p className="td-statement">Twice at Amazon, twice at Philips, and I’m at Philips now.</p>
+          </div>
+          <ol className="td-route" aria-label="Every stop">
+            {timeline.map(({ sign, when, year }, i) => (
+              <li key={sign + when}>
+                <a href={`#stop-${i + 1}`} data-to="">
+                  <span>{sign}</span> <span><span className="td-when-long">{when}</span><span className="td-when-short" aria-hidden="true">{year}</span></span>
+                </a>
               </li>
             ))}
           </ol>
         </div>
+        <ol className="td-stops">
+          {timeline.map((stop, i) => <Stop key={stop.org + stop.when} id={`stop-${i + 1}`} stop={stop} />)}
+        </ol>
+        <ul className="td-labels" data-labels="work" data-from="0.84" data-to="0.92" aria-label="Under the S6’s hood">
+          <li data-piece="s6" data-nudge="-0.98,0.9,1.25"><span>{daily.engine}</span></li>
+          <li data-piece="s6" data-nudge="-0.98,0.8,1.75"><span>{dailyMods.find((m) => m.id === "ie-ecu-tune").name}</span></li>
+        </ul>
       </div>
     </section>
   );

@@ -10,6 +10,7 @@
 // who asks for less motion. Off, nothing is held and each chapter shows a
 // picture of its own instead (teardown.css).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createRoad, drive, stopAt } from "./road";
 import { abreast, ease, empty, flight, follow, lowered, placeOf, stateAt, stepAt, stepsOf } from "./story";
 
 const media = (q) => window.matchMedia(q).matches;
@@ -29,10 +30,9 @@ function spotIn(chapters) {
   const { top, height } = section.getBoundingClientRect();
   return { section, through: Math.min(1, Math.max(0, -top / Math.max(1, height - view))) };
 }
-const scrollTo = (top) => window.scrollTo({ top, behavior: "instant" });
-function goTo({ section, through }) {
+function goTo({ section, through, behavior = "instant" }) {
   const { top, height } = section.getBoundingClientRect();
-  scrollTo(window.scrollY + top + through * Math.max(0, height - window.innerHeight));
+  window.scrollTo({ top: window.scrollY + top + through * Math.max(0, height - window.innerHeight), behavior });
 }
 
 /** Set the ride-height slider, and say it in words. */
@@ -157,6 +157,8 @@ export function useStory(root, canvas, ride) {
       return { el: node, x, y, caption: node.querySelector("p") };
     });
     const title = el.querySelector(".td-real .td-giant");
+    const career = el.querySelector('[data-chapter="work"]');
+    const road = createRoad(career);
     // The page as it was before any of this: no photograph where it was flown
     // to, no label where its part was.
     undo = () => {
@@ -165,6 +167,7 @@ export function useStory(root, canvas, ride) {
         for (const name of ["opacity", "transform", "--near"]) photo.style.removeProperty(name);
       }
       for (const { el: label } of labels) label.style.removeProperty("translate");
+      road.undo();
       el.style.removeProperty("--gone");
     };
     let flown = -1;
@@ -272,6 +275,21 @@ export function useStory(root, canvas, ride) {
       if (Math.abs(set.to - down) < 0.002) down = set.to;
       state.lower = down;
 
+      // The work history's road, and the car on it leaning a little into the
+      // lane each time it pulls away.
+      const { at, pace } = drive(through(steps, "work", place), road.count);
+      road.move(at, width, view);
+      if (names[step.i] === "work" && step.kind === "hold") {
+        const lean = pace * (Math.floor(at) % 2 ? -1 : 1);
+        state.yaw6 += lean * 2.4;
+        state.x6 += lean * 0.09;
+      }
+      let ground = null;
+      if (state.beam > 0) {
+        const { top, bottom } = career.getBoundingClientRect();
+        ground = { at: Math.min(at, road.count - 1), gone: at * road.span(view), span: road.span(view), top: Math.max(0, top), bottom: Math.min(view, bottom) };
+      }
+
       // Which screens the panels are bound for, and the page's own film over
       // one that has landed, so what is pressed and read is the real thing.
       const screens = [];
@@ -291,7 +309,8 @@ export function useStory(root, canvas, ride) {
       let named = [];
       for (const { board, chapter, labels: own } of boards) {
         const here = names[step.i] === chapter && step.kind === "hold";
-        const on = here && step.t > 0.24 ? "true" : "false";
+        const { from = 0.24, to = 2 } = board.dataset;
+        const on = here && step.t > Number(from) && step.t < Number(to) ? "true" : "false";
         if (board.dataset.on !== on) board.dataset.on = on;
         // A phone has room for half of them at a time.
         const half = step.t < 0.6 ? "1" : "2";
@@ -349,7 +368,7 @@ export function useStory(root, canvas, ride) {
       const moving =
         place !== to || down !== set.to || float > 0 || twitching || turning || !still;
       if (!moving) before = 0;
-      return { now, state, slot, screens, things: near, labels: named, px: pointer.px, py: pointer.py, float, moving };
+      return { now, state, slot, screens, things: near, labels: named, road: ground, px: pointer.px, py: pointer.py, float, moving };
     };
 
     // Until the car is up the photographs still fly: that needs no car.
@@ -360,6 +379,7 @@ export function useStory(root, canvas, ride) {
       const { clientWidth: width, clientHeight: view } = canvas.current;
       const { steps, to } = where(view);
       fly(through(steps, "real", to), width, view, width < view * 0.86);
+      road.move(drive(through(steps, "work", to), road.count).at, width, view);
     };
     const wake = () => {
       if (place === null && !waiting) waiting = requestAnimationFrame(ahead);
@@ -380,12 +400,22 @@ export function useStory(root, canvas, ride) {
       const section = e.target.closest("[data-chapter]");
       const photo = roll.findIndex((p) => p.el.contains(e.target));
       let p = null;
+      const stop = Math.max(road.stopOf(e.target), road.linkOf(e.target));
       if (photo >= 0) p = abreast(photo, roll.length, cover);
+      else if (stop >= 0) p = stopAt(stop, road.count);
       else if (e.target.closest("[data-screen]")) p = 0.75;
       // The first chapter's words go as the page leaves it.
       else if (section?.dataset.chapter === "hero") p = 0;
       if (p !== null) goTo({ section, through: p });
     };
+    // A stop chosen from the list is driven to.
+    const chosen = (e) => {
+      const stop = road.linkOf(e.target);
+      if (stop < 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      goTo({ section: career, through: stopAt(stop, road.count), behavior: "smooth" });
+    };
+    el.addEventListener("click", chosen);
     el.addEventListener("keydown", key);
     el.addEventListener("focusin", focused);
     const point = (e) => {
@@ -430,6 +460,7 @@ export function useStory(root, canvas, ride) {
       gone = true;
       timers.forEach(clearTimeout);
       cancelAnimationFrame(waiting);
+      el.removeEventListener("click", chosen);
       el.removeEventListener("keydown", key);
       el.removeEventListener("focusin", focused);
       query.removeEventListener("change", off);

@@ -10,6 +10,7 @@
 //   npm run build && npx vite preview --port 4173 &
 //   npm run teardown:posters -- http://127.0.0.1:4173
 //
+// Names after the address take only those chapters again: `... 4173 work`.
 // Chrome is driven over its DevTools protocol directly; CHROME names another
 // binary than the usual macOS one.
 import { spawn } from "node:child_process";
@@ -19,13 +20,15 @@ import { join } from "node:path";
 import sharp from "sharp";
 
 const base = (process.argv[2] ?? "http://127.0.0.1:4173").replace(/\/$/, "");
+const only = process.argv.slice(3);
 const chrome = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const out = new URL("../src/assets/front/teardown/", import.meta.url);
 const LIMIT = 110000;
 
-// Each chapter, and how far through it is held. A phone's bay scrolls away
-// with its list, so it is taken as it arrives.
-const CHAPTERS = { hero: 0, parts: 0.4, work: { wide: 0.3, tall: 0 }, more: 0, link: 0.9, end: 1 };
+// Each chapter, and how far through it is held.
+const CHAPTERS = { hero: 0, parts: 0.4, work: 0.02, more: 0, link: 0.9, end: 1 };
+// Taken whole, the window's own size: the night is over all of it.
+const WHOLE = ["work"];
 const SIZES = [
   { name: "wide", width: 1440, height: 900, scale: 1.5 },
   { name: "tall", width: 390, height: 844, scale: 2.5 },
@@ -81,11 +84,13 @@ async function take(port, { name: size, width, height, scale }) {
   })()`);
   await send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
   for (const [chapter, held] of Object.entries(CHAPTERS)) {
+    if (only.length && !only.includes(chapter)) continue;
     const clip = await evaluate(`(async () => {
       const c = document.querySelector('[data-chapter="${chapter}"]');
       const r = c.getBoundingClientRect();
       scrollTo(0, r.top + scrollY + ${held[size] ?? held} * Math.max(0, r.height - innerHeight));
       await new Promise((done) => setTimeout(done, 2200));
+      if (${WHOLE.includes(chapter)}) return { x: 0, y: 0, width: innerWidth, height: innerHeight };
       const { x, y, width, height } = c.querySelector("[data-slot]").getBoundingClientRect();
       // A tenth more all round, for what reaches past the slot: a shadow, a
       // splitter. teardown.css lays it out by the same tenth.
@@ -97,14 +102,18 @@ async function take(port, { name: size, width, height, scale }) {
     const px = (n) => Math.round(n * scale);
     const box = { left: px(clip.x), top: px(clip.y), right: px(clip.x + clip.width), bottom: px(clip.y + clip.height) };
     const seen = { left: Math.max(0, box.left), top: Math.max(0, box.top), right: Math.min(px(width), box.right), bottom: Math.min(px(height), box.bottom) };
-    const png = await sharp(Buffer.from(data, "base64"))
+    const whole = WHOLE.includes(chapter);
+    const cut = await sharp(Buffer.from(data, "base64"))
       .extract({ left: seen.left, top: seen.top, width: seen.right - seen.left, height: seen.bottom - seen.top })
       .extend({ left: seen.left - box.left, top: seen.top - box.top, right: box.right - seen.right, bottom: box.bottom - seen.bottom, background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .png()
       .toBuffer();
+    // The road's grain is all in how much of the page shows through it, which
+    // is what a webp keeps worst: smaller, it goes, and the light stays.
+    const png = whole ? await sharp(cut).resize({ width: Math.round(width * scale * 0.6) }).blur(1.4).png().toBuffer() : cut;
     let webp;
     for (const quality of [80, 70, 60, 50, 40]) {
-      webp = await sharp(png).webp({ quality, alphaQuality: 80, effort: 6 }).toBuffer();
+      webp = await sharp(png).webp({ quality, alphaQuality: whole ? 60 : 80, effort: 6 }).toBuffer();
       if (webp.length <= LIMIT) break;
     }
     if (webp.length > LIMIT) throw new Error(`${chapter}-${size}: ${webp.length} bytes even at the lowest quality.`);

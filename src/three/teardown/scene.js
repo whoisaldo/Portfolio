@@ -13,6 +13,7 @@ import { preloadCar, createObject } from "../car/object.js";
 import { slim, INSPECT_RIG } from "../car/slim.js";
 import { around, driven } from "../../front/story.js";
 import { CORNERS, takeApart } from "./pieces.js";
+import { createBeams } from "./beams.js";
 import { createCube } from "./cube.js";
 import { createPanel } from "./panel.js";
 import { createRelief } from "./relief.js";
@@ -186,7 +187,8 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
   const shade4 = shadowPlane();
   const shade6 = shadowPlane();
   shade6.material.uniforms.uHalf.value.set(0.96, 2.46);
-  scene.add(s4, s6, shade4, shade6);
+  const beams = createBeams();
+  scene.add(s4, s6, shade4, shade6, beams.node);
 
   let pieces = null;
   let panels = [];
@@ -205,7 +207,7 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
   const leaving = new AbortController();
   const glow = glowTexture();
   const quad = spriteGeometry();
-  owned.push(glow, quad);
+  owned.push(glow, quad, beams);
 
   const dress = (car) => {
     car.traverse((o) => {
@@ -349,7 +351,11 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
     camera.updateMatrixWorld(true);
 
     if (scene.environment !== rooms[s.ground].texture) scene.environment = rooms[s.ground].texture;
-    renderer.toneMappingExposure = EXPOSURE[s.ground];
+    // On the road at night a street lamp goes over the car between one stop
+    // and the next: the room turns round it once. Under the open hood there is
+    // a light on.
+    renderer.toneMappingExposure = EXPOSURE[s.ground] * (1 - 0.3 * s.beam) * (1 + 1.1 * s.hood6);
+    scene.environmentRotation.x = frame.road && s.ground === "ink" ? 2 * Math.PI * (frame.road.at % 1) - 0.95 * s.beam : 0;
 
     // The S4.
     const yaw4 = degToRad(s.yaw4);
@@ -408,6 +414,12 @@ export function mountTeardown(canvas, { pixelRatio = 1, read, onSix, onReady, on
       six.userData.setLowering(s.lower * MAX_DROP);
       six.userData.setHoodProgress(s.hood6);
     }
+    // Its headlights on the road (road.js): how far apart things are there is
+    // set in the page's pixels, so it is turned into the ground's metres.
+    const { road } = frame;
+    const metres = (scale * s.d) / (s.d + s.ty);
+    const dpr = renderer.getPixelRatio();
+    beams.set({ on: road && s6.visible ? s.beam : 0, car: s6, road: road?.gone / metres, span: road?.span / metres, bottom: (height - road?.bottom) * dpr + 1, top: (height - road?.top) * dpr - 1 });
 
     // The lamps, and a flash of them when asked.
     let level = s.lamps;

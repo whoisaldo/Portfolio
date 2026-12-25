@@ -2,23 +2,14 @@
 //
 // experience.js is the long form, one entry per role with a case study behind
 // each, and it is read by the playground. This is the short form for the
-// homepage: one row per stint, so Philips is two rows (the co-op, then back
-// part-time) where experience.js has one entry, and the Amazon role that has
-// not started yet is here and not there. Dates follow the résumé (the degree
+// homepage: one entry per stint, so Philips is here twice (the co-op, then
+// back part-time) where experience.js has one entry, and the Amazon role that
+// has not started yet is here and not there. Dates follow the résumé (the degree
 // is "Expected May 2027" there). A role that changes is changed in both.
 //
 // Its own file rather than read out of experience.js, because that file is
 // mostly case-study prose and the homepage would download all of it to show
 // a few lines.
-import awsLogo from "../assets/PreviousExperience/awslogosvg.norm.png";
-import philipsLogo from "../assets/PreviousExperience/PhilipsLogo.norm.png";
-import pawtograderLogo from "../assets/PreviousExperience/Pawtograder.norm.png";
-import topChoiceLogo from "../assets/PreviousExperience/Topchoicerealtylogo.norm.png";
-import neuLogo from "../assets/PreviousExperience/NEULOGO.norm.png";
-import defalcoLogo from "../assets/PreviousExperience/RobertDefalcoRealty.norm.png";
-// The wordmark's square mark on its own: the full lockup is three times wider
-// than it is tall, and at the size of a row it was an unreadable line.
-import pinnatecMark from "../assets/front/logos/pinnatec-mark.png";
 
 // Ali's own words, from his GitHub profile README, without the emoji.
 export const intro = {
@@ -34,76 +25,85 @@ export const intro = {
 // In two halves, which a narrow screen wraps between and never inside.
 export const headline = ["Software Engineer,", "applied AI and systems"];
 
-// The timeline, one entry a company, newest first, laid out the way
-// hadisalman.com's journey is: the dates, the company, a line on what it is,
-// then each role there with its own dates when there was more than one.
-// `current` marks the ones still going, and the one not started yet. `slug`
-// is the entry's page (src/data/work.js), on the company or, where one
-// company had roles with and without one, on the role.
+// The work history, newest first, one entry a stint: Amazon and Philips are
+// here twice because he went back to both. `sign` is the name as the homepage
+// paints it on the road and `year` the date where there is no room for `when`.
+// `slug` is the role's page (src/data/work.js), `figure` the one number to
+// remember it by, each of them on that page too, and `links` what is out in
+// the world to see.
 export const timeline = [
   {
     org: "Amazon",
-    logo: awsLogo,
-    when: "Summer 2026, and from Jul 2027",
-    current: true,
-    roles: [
-      { title: "Software Development Engineer, ADC", when: "Starts Jul 2027", incoming: true },
-      { title: "SDE Intern, AWS CloudFormation", slug: "aws-cloudformation", when: "Jun to Sep 2026", note: "Org-wide sharing of private resource types on the CloudFormation Registry. AWS launched it in Dec 2026." },
-    ],
+    sign: "Amazon",
+    when: "Starts Jul 2027",
+    year: "2027",
+    role: "Software Development Engineer, ADC",
+    note: "I interned here in summer 2026. Next July I’m back, full time.",
+    figure: { value: "2×", label: "at Amazon: intern, then engineer" },
   },
   {
     org: "Pinnatec Auto",
+    sign: "Pinnatec",
     slug: "pinnatec-auto",
-    logo: pinnatecMark,
     when: "Sep 2026 to now",
-    current: true,
+    year: "Now",
     role: "Lead Full Stack Engineer, part-time",
-    note: "Virtual Link: an Expo app, a WordPress backend and ESP32 firmware.",
-  },
-  {
-    org: "Pawtograder",
-    slug: "pawtograder",
-    logo: pawtograderLogo,
-    when: "Aug 2026 to now",
-    current: true,
-    role: "Backend Engineer",
-    note: "Northeastern's open-source autograder.",
+    note: "Virtual Link, the module that lowers my S6: an Expo app, a WordPress backend and ESP32 firmware.",
+    figure: { value: "41", label: "pull requests merged" },
   },
   {
     org: "Philips",
+    sign: "Philips",
     slug: "philips-zero-touch",
-    logo: philipsLogo,
-    when: "Jan 2026 to now",
-    current: true,
-    note: "Zero-touch Windows deployment for a ~1,000-machine fleet, Secure Boot on.",
-    roles: [
-      { title: "SDE Co-op, back part-time", when: "Aug 2026 to now" },
-      { title: "SDE Co-op, System Integration", when: "Jan to Jun 2026" },
+    when: "Aug 2026 to now",
+    year: "Now",
+    role: "SDE Co-op, back part-time",
+    note: "Back with the same team, part-time while I finish my degree.",
+    figure: { value: "2×", label: "at Philips: co-op, then part-time" },
+  },
+  {
+    org: "Amazon",
+    sign: "Amazon",
+    slug: "aws-cloudformation",
+    when: "Jun to Sep 2026",
+    year: "2026",
+    role: "SDE Intern, AWS CloudFormation",
+    note: "Policy-based resource sharing: register a private type once and one policy shares it with the whole organization. AWS launched it in Dec 2026.",
+    links: [
+      { label: "AWS launch post", href: "https://aws.amazon.com/about-aws/whats-new/2026/11/cloudformation-registry-org-sharing/" },
+      { label: "User guide", href: "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/registry-org-shared.html" },
     ],
+    figure: { value: "8,000+", label: "accounts had each registered their own copy of one type" },
+  },
+  {
+    org: "Philips",
+    sign: "Philips",
+    slug: "philips-zero-touch",
+    when: "Jan to Jun 2026",
+    year: "2026",
+    role: "SDE Co-op, System Integration",
+    note: "Zero-touch Windows deployment with Secure Boot on. I pitched it, designed it and shipped it.",
+    figure: { value: "~1,000", label: "machines a refresh, and nobody walks up to one with a USB stick" },
   },
   {
     org: "Top Choice Realty",
+    sign: "Top Choice",
     slug: "top-choice-realty",
-    logo: topChoiceLogo,
     when: "Apr to Aug 2024",
+    year: "2024",
     role: "Frontend Developer Intern",
-    note: "A client management app that took a lookup from 5+ minutes to 45 seconds.",
+    note: "A client management app for twenty agents who had to ask someone else for every record.",
+    figure: { value: "45 s", label: "to look up a client, down from 5+ minutes" },
   },
   {
     org: "Northeastern University",
+    sign: "Northeastern",
     slug: "northeastern",
-    logo: neuLogo,
     when: "2023 to May 2027",
-    current: true,
+    year: "2023",
     role: "B.S. Computer Science and Political Science",
-  },
-  {
-    org: "Robert DeFalco Realty",
-    slug: "robert-defalco-realty",
-    logo: defalcoLogo,
-    when: "Jun to Sep 2023",
-    role: "Computer Technician Intern",
-    note: "On-site IT across three offices.",
+    note: "In Boston. The CS half is systems, algorithms and software design.",
+    figure: { value: "4th", label: "year, and I’m done in May 2027" },
   },
 ];
 

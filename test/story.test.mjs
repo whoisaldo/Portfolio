@@ -6,8 +6,9 @@ import { CHAPTERS, abreast, around, chapterAt, driven, empty, flight, follow, lo
 
 const NAMES = Object.keys(CHAPTERS);
 const VIEW = 900;
-// A page: each chapter one window tall, or three and held.
-const heights = NAMES.map((name) => (CHAPTERS[name].keys.length > 1 ? 3 * VIEW : VIEW));
+// A page: each chapter one window tall, or three and held. The road is as
+// long as teardown.css makes it for its seven stops.
+const heights = NAMES.map((name) => (name === "work" ? 5.52 : CHAPTERS[name].keys.length > 1 ? 3 : 1) * VIEW);
 const tops = heights.map((_, i) => heights.slice(0, i).reduce((a, b) => a + b, 0));
 const END = tops.at(-1) + heights.at(-1) - VIEW;
 const boxesAt = (y) => heights.map((height, i) => ({ top: tops[i] - y, height }));
@@ -84,7 +85,8 @@ test("the S6 only ever goes forwards, and is there for its own chapters", () => 
     assert.ok(six >= last, `at ${y}`);
     last = six;
   }
-  for (const name of ["hero", "work", "link"]) assert.equal(driven(chapterAt(name, 1).six), 0, name);
+  for (const [name, at] of [["hero", 1], ["work", 0.5], ["link", 1]]) assert.equal(driven(chapterAt(name, at).six), 0, name);
+  assert.ok(!around(chapterAt("work", 1).six), "it has driven off by the end of the road");
   for (const name of ["parts", "eternal-monitor", "clawtrate", "eternal-rich-presence"]) assert.ok(!around(chapterAt(name, 1).six), name);
   assert.equal(driven(2), -15);
   assert.ok(driven(1.999) > 14.9);

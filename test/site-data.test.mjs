@@ -262,10 +262,12 @@ test("the homepage's text: the intro, its experience under 'Experience', its pro
   assert.ok(text.includes("I’m a fourth year studying computer science and political science at Northeastern University in Boston."));
   const experience = lines.indexOf("Experience");
   assert.ok(experience > 0 && lines[experience - 1] === "", "Experience is a heading");
-  for (const org of ["Amazon", "Pinnatec Auto", "Pawtograder", "Philips", "Top Choice Realty", "Northeastern University", "Robert DeFalco Realty"]) {
+  for (const org of ["Amazon", "Pinnatec Auto", "Philips", "Top Choice Realty", "Northeastern University"]) {
     assert.ok(lines.indexOf(`- ${org}`) > experience, `${org} under Experience`);
   }
-  assert.ok(lines.includes("- SDE Intern, AWS CloudFormation"));
+  for (const org of ["Amazon", "Philips"]) assert.equal(lines.filter((l) => l === `- ${org}`).length, 2, `${org} twice`);
+  assert.doesNotMatch(text, /DeFalco/);
+  assert.ok(lines.includes("SDE Intern, AWS CloudFormation"));
   assert.ok(lines.includes("Jun to Sep 2026"));
   const built = lines.indexOf("Things I’ve built");
   assert.ok(built > experience, "the work history, then what he built");
