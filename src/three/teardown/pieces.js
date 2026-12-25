@@ -10,7 +10,7 @@
 // Everything is in the car's own space: metres, +Y up, +Z forward, +X the
 // driver's side.
 import * as THREE from "three";
-import { slim } from "../car/slim.js";
+import { slimSteps } from "../car/slim.js";
 
 // Side view, (z, y): the outlines of the two doors, read off the grooves.
 const FRONT_DOOR = [[0.8, 0.95], [0.83, 0.6], [0.8, 0.2], [-0.235, 0.215], [-0.235, 0.6], [-0.3, 0.95]];
@@ -259,9 +259,11 @@ const nameOf = (mesh) => (/^Mesh_?\d/.test(mesh.name) ? mesh.parent.name : mesh.
  * Take `car` (a createObject("s4")) apart in place. Its meshes end up under
  * one Object3D a piece, each set at the piece's own middle so it turns about
  * itself, and merged into a few draws a piece. Returns the pieces by name,
- * each `{ node, home, to, turn, wait }`, and what to dispose of.
+ * each `{ node, home, to, turn, wait }`, and what to dispose of. A generator:
+ * it is a good part of a second on a phone, so whoever runs it can let the
+ * page draw between steps (slices.js).
  */
-export function takeApart(car) {
+export function* takeApart(car) {
   car.updateMatrixWorld(true);
   const meshes = [];
   car.traverse((o) => o.isMesh && meshes.push(o));
@@ -278,6 +280,7 @@ export function takeApart(car) {
     bins.get(piece).push(copy);
   };
   for (const mesh of meshes) {
+    yield;
     const name = nameOf(mesh);
     const corner = CORNERS.find((k) => {
       for (let p = mesh.parent; p && p !== car; p = p.parent) if (new RegExp(`^(steer|axle)_${k}$`).test(p.name)) return true;
@@ -296,6 +299,7 @@ export function takeApart(car) {
     }
     const g = mesh.geometry;
     const { middles, list } = shells(mesh);
+    yield;
     const sorted = new Map();
     const sort = (piece, t) => {
       if (!sorted.has(piece)) sorted.set(piece, []);
@@ -306,11 +310,13 @@ export function takeApart(car) {
       for (const t of triangles) sort(whole ?? route(...middles[t], mesh.material.name), t);
     }
     for (const [piece, picked] of sorted) {
+      yield;
       const part = subset(g, picked);
       made.push(part);
       put(piece, mesh, part);
     }
   }
+  yield;
   car.clear();
 
   const pieces = {};
@@ -333,7 +339,7 @@ export function takeApart(car) {
     const { to = [0, 0, 0], turn = [0, 0, 0], wait = 0.2 } = BURST[name] ?? {};
     pieces[name] = { name, node, home, size: box.getSize(new THREE.Vector3()), to: new THREE.Vector3(...to), turn: new THREE.Euler(...turn), wait };
   }
-  const merged = slim(car, { rig: Object.values(pieces).map((p) => p.node.name), keepUnderHood: true });
+  const merged = yield* slimSteps(car, { rig: Object.values(pieces).map((p) => p.node.name), keepUnderHood: true });
   return {
     pieces,
     paint: merged.material,

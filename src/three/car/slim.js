@@ -101,7 +101,15 @@ export function paintMaterial(like) {
  * node that moves (its parts stay its own); `keepUnderHood` keeps the engine
  * bay for a viewer that opens the hood. Returns what it made, for dispose().
  */
-export function slim(car, { rig = RIG, keepUnderHood = false } = {}) {
+export function slim(car, options) {
+  const steps = slimSteps(car, options);
+  let step;
+  do { step = steps.next(); } while (!step.done);
+  return step.value;
+}
+
+/** The same a part at a time, for a page that is being used meanwhile. */
+export function* slimSteps(car, { rig = RIG, keepUnderHood = false } = {}) {
   car.updateMatrixWorld(true);
   const rigNodes = new Set(rig.map((n) => car.getObjectByName(n)).filter(Boolean));
   const ownerOf = (o) => {
@@ -146,7 +154,9 @@ export function slim(car, { rig = RIG, keepUnderHood = false } = {}) {
   const made = [];
   const paint = like ? paintMaterial(like) : null;
   for (const { owner, meshes } of painted.values()) {
-    const parts = meshes.map((o) => {
+    const parts = [];
+    for (const o of meshes) {
+      yield;
       const g = mergeMeshes([o], owner, ["position", "normal"]);
       if (!g.attributes.normal) g.computeVertexNormals();
       const m = o.material;
@@ -161,8 +171,9 @@ export function slim(car, { rig = RIG, keepUnderHood = false } = {}) {
       }
       g.setAttribute("color", new THREE.BufferAttribute(color, 3));
       g.setAttribute("surface", new THREE.BufferAttribute(surface, 3));
-      return g;
-    });
+      parts.push(g);
+    }
+    yield;
     const geometry = parts.length === 1 ? parts[0] : mergeGeometries(parts, false);
     if (parts.length > 1) parts.forEach((g) => g.dispose());
     geometry.computeBoundingSphere();
@@ -175,6 +186,7 @@ export function slim(car, { rig = RIG, keepUnderHood = false } = {}) {
   }
   for (const { owner, meshes } of groups.values()) {
     if (meshes.length < 2) continue;
+    yield;
     const geometry = mergeMeshes(meshes, owner);
     const mesh = new THREE.Mesh(geometry, meshes[0].material);
     mesh.renderOrder = meshes[0].renderOrder;

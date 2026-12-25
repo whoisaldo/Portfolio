@@ -7,6 +7,7 @@
 // the product's film playing on it. In between, one edge leads, so it peels
 // off rather than slides.
 import * as THREE from "three";
+import { loadPicture } from "./picture.js";
 
 const COLS = 32;
 const ROWS = 20;
@@ -15,8 +16,13 @@ const ROWS = 20;
  * Sample `piece` (a takeApart piece, at home) as a grid. `from` is the way
  * it is looked at, a direction into it; `right` is which way along X the
  * picture reads: 1 with its left at -X, -1 with its left at +X.
+ *
+ * Every point is the nearest place a ray along the look meets the piece. The
+ * rays of a row all lie in one plane, so the triangles are cut by it once,
+ * into lines, and a ray is a point on those, which is far less work than
+ * trying each ray on each triangle.
  */
-function sample(piece, from, right) {
+export function sample(piece, from, right) {
   const meshes = [];
   piece.node.traverse((o) => o.isMesh && meshes.push(o));
   piece.node.updateMatrixWorld(true);
@@ -28,33 +34,59 @@ function sample(piece, from, right) {
   let low = Infinity;
   let high = -Infinity;
   let wide = 0;
-  for (const m of meshes) {
-    const pos = m.geometry.attributes.position;
+  // Each corner as how far along X, up and into the look it is.
+  const seen = meshes.map(({ geometry, matrixWorld }) => {
+    const pos = geometry.attributes.position;
+    const at = new Float64Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      v.fromBufferAttribute(pos, i).applyMatrix4(matrixWorld);
       const h = v.dot(up);
+      at.set([v.x, h, v.dot(look)], i * 3);
       low = Math.min(low, h);
       high = Math.max(high, h);
       wide = Math.max(wide, Math.abs(v.x));
     }
-  }
-  const ray = new THREE.Raycaster();
-  const sides = meshes.map((m) => [m, m.material, m.material.side]);
-  for (const [, material] of sides) material.side = THREE.DoubleSide;
-  const start = new THREE.Vector3();
-  const base = piece.home.clone().addScaledVector(up, -piece.home.dot(up));
-  const hit = (x, h) => {
-    start.copy(base).addScaledVector(up, h).setX(x).addScaledVector(look, -3);
-    ray.set(start, look);
-    return ray.intersectObjects(meshes, false)[0]?.point ?? null;
+    const index = geometry.index?.array ?? Uint32Array.from({ length: pos.count }, (_, i) => i);
+    return { at, index };
+  });
+  // The rays start this far in, short of the piece.
+  const front = piece.home.dot(look) - 3;
+
+  // Where the plane of the row at `h` cuts the piece: lines, each
+  // `[x, depth, x, depth]` with the lesser x first.
+  const cut = (h) => {
+    const lines = [];
+    for (const { at, index } of seen)
+      for (let t = 0; t + 2 < index.length; t += 3) {
+        const line = [];
+        for (let k = 0; k < 3; k++) {
+          const a = index[t + k] * 3;
+          const b = index[t + ((k + 1) % 3)] * 3;
+          if (at[a + 1] <= h === at[b + 1] <= h) continue;
+          const s = (h - at[a + 1]) / (at[b + 1] - at[a + 1]);
+          line.push([at[a] + (at[b] - at[a]) * s, at[a + 2] + (at[b + 2] - at[a + 2]) * s]);
+        }
+        if (line.length === 2) lines.push(line[0][0] <= line[1][0] ? [...line[0], ...line[1]] : [...line[1], ...line[0]]);
+      }
+    return lines;
   };
-  // The half width at a height: the furthest out that still meets it.
-  const reach = (h) => {
+  // How far in the ray at `x` first meets them, or Infinity.
+  const meet = (lines, x) => {
+    let near = Infinity;
+    for (const [x0, d0, x1, d1] of lines) {
+      if (x < x0 || x > x1) continue;
+      const d = x1 > x0 ? d0 + ((d1 - d0) * (x - x0)) / (x1 - x0) : Math.min(d0, d1);
+      if (d >= front && d < near) near = d;
+    }
+    return near;
+  };
+  // The half width of a row: the furthest out that still meets it.
+  const reach = (lines) => {
     let a = 0;
     let b = wide;
     for (let i = 0; i < 9; i++) {
       const mid = (a + b) / 2;
-      if (hit(mid, h)) a = mid;
+      if (meet(lines, mid) < Infinity) a = mid;
       else b = mid;
     }
     return a * 0.996;
@@ -63,26 +95,18 @@ function sample(piece, from, right) {
   let last = null;
   for (let r = 0; r <= ROWS; r++) {
     const h = THREE.MathUtils.lerp(low, high, 0.03 + 0.94 * (r / ROWS));
-    const half = reach(h);
+    const lines = cut(h);
+    const half = reach(lines);
     for (let c = 0; c <= COLS; c++) {
       const x = right * THREE.MathUtils.lerp(-half, half, c / COLS);
-      const p = hit(x, h) ?? last ?? start.clone().addScaledVector(look, 3);
+      const d = meet(lines, x);
+      // Through a gap: the point before it, or, with none, the middle's depth.
+      const p = d === Infinity && last ? last : new THREE.Vector3(x, 0, 0).addScaledVector(up, h).addScaledVector(look, d === Infinity ? front + 3 : d);
       last = p;
       p.toArray(points, (r * (COLS + 1) + c) * 3);
     }
   }
-  for (const [, material, was] of sides) material.side = was;
   return points;
-}
-
-/** A picture on the page as a canvas its own size. An <img>'s `width` is how
- *  wide it is laid out, and three takes it for how wide it is. */
-function copyOf(img) {
-  const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  canvas.getContext("2d").drawImage(img, 0, 0);
-  return canvas;
 }
 
 export function createPanel(piece, { from, right, skin, arc = 0.7 }) {
@@ -121,6 +145,16 @@ export function createPanel(piece, { from, right, skin, arc = 0.7 }) {
 
   let texture = null;
   let source = null;
+  let gone = false;
+  const show = (next) => {
+    texture?.dispose();
+    texture = next;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    film.map = texture;
+    film.needsUpdate = true;
+  };
   const p = new THREE.Vector3();
   const q = new THREE.Vector3();
   const corners = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -128,18 +162,37 @@ export function createPanel(piece, { from, right, skin, arc = 0.7 }) {
   return {
     node,
     /** The element the film is taken from: the page's own <video> once it has
-     *  a frame, its poster until then. */
-    film(el) {
+     *  a frame, its poster until then. A poster is decoded off to one side, so
+     *  it is on the panel a little after this is asked; resolves when it is. */
+    async film(el) {
       const ready = el && (el.tagName === "VIDEO" ? el.readyState >= 2 : el.complete && el.naturalWidth > 0);
       if (!ready || el === source) return;
       source = el;
-      texture?.dispose();
-      texture = el.tagName === "VIDEO" ? new THREE.VideoTexture(el) : new THREE.CanvasTexture(copyOf(el));
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.generateMipmaps = false;
-      texture.minFilter = THREE.LinearFilter;
-      film.map = texture;
-      film.needsUpdate = true;
+      if (el.tagName === "VIDEO") return show(new THREE.VideoTexture(el));
+      const picture = await loadPicture(el.currentSrc).catch(() => null);
+      if (gone || source !== el) picture?.dispose();
+      else if (picture) show(picture);
+      // To be asked again.
+      else source = null;
+    },
+    /** What the film is drawn with, set up as it will be for a picture and
+     *  for a video, for `compile` to be called on each: they are two programs,
+     *  and otherwise the first frame of each waits for its own. */
+    async rehearse(compile) {
+      const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+      const video = new THREE.VideoTexture(document.createElement("video"));
+      for (const map of [blank, video]) {
+        const was = film.map;
+        map.colorSpace = THREE.SRGBColorSpace;
+        film.map = map;
+        film.needsUpdate = true;
+        const done = compile(over);
+        // Put back at once: a frame may be drawn while it compiles.
+        film.map = was;
+        film.needsUpdate = true;
+        await done;
+        map.dispose();
+      }
     },
     get live() {
       return source?.tagName === "VIDEO" && !source.paused;
@@ -193,6 +246,7 @@ export function createPanel(piece, { from, right, skin, arc = 0.7 }) {
       surface.opacity = skin.opacity * (1 - on * 0.999);
     },
     dispose() {
+      gone = true;
       geometry.dispose();
       surface.dispose();
       film.dispose();
