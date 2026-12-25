@@ -48,7 +48,7 @@ const MAX_DROP = 0.055;
 const PAINT = { S4_metallic_grey: 0.16, S6_Quartz_Gray_paint: 0.18 };
 // The lens of the city's film, in metres: how high it was, and how far behind
 // the middle of the car it is here; and where the car's back wheels stand.
-const EYE_UP = 1.68;
+const EYE_UP = 1.8;
 const EYE_BACK = 6.1;
 const BACK_AXLE = 1.41;
 const HEAD = 0xeaf4ff;

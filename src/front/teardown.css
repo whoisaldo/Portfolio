@@ -320,13 +320,16 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-cut { position: absolute; left: var(--edge); top: max(5.5rem, 13svh); width: calc(100% - 2 * var(--edge)); height: auto; overflow: visible; }
 .td-cut[data-cut="tall"] { display: none; }
 .td[data-stage="live"] .td-cut { visibility: hidden; }
-.td-city .td-slot { left: 31%; right: 31%; top: 46%; bottom: 14%; }
+/* Its wheels stand four fifths of the way down it; the rest is shadow. */
+.td-city .td-slot { left: 25%; right: 25%; top: 46%; bottom: 4%; }
+/* (Its shadow goes on past the picture of it.) */
+.td-city .td-poster { mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent), linear-gradient(#000 88%, transparent 99%); mask-composite: intersect; }
 .td-city-first, .td-city-card { position: absolute; left: var(--edge); bottom: var(--edge); }
 .td-city-first { color: var(--ink); opacity: var(--said, 1); }
 .td-city-card { width: min(25rem, 28vw); padding: clamp(1.25rem, 1.8vw, 1.75rem); display: grid; gap: 1rem; justify-items: start; background: var(--volt); color: var(--ink); --fg: var(--ink); }
 .td-city-card .td-title { font-size: clamp(1.75rem, 2.7vw, 2.75rem); }
 .td-city-card .td-statement { font-size: 1.125rem; line-height: 1.45; }
-.td-city-card .td-button { background: var(--ink); color: var(--volt); }
+.td-city-card .td-button { background: var(--ink); color: var(--volt); white-space: nowrap; }
 .td-city-card .td-button:hover { background: #fff; color: var(--ink); }
 .td[data-stage="live"] .td-city-card:not(:focus-within) { opacity: var(--said, 0); translate: 0 calc((1 - var(--said, 0)) * 28px); }
 .td:not([data-stage="live"]) .td-city :is(.td-city-first, figcaption) { display: none; }
@@ -523,7 +526,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
   .td-cut { top: 5rem; }
   .td-cut[data-cut="wide"] { display: none; }
   .td-cut[data-cut="tall"] { display: block; }
-  .td-city .td-slot { left: 0; right: 0; top: 36%; bottom: 36%; }
+  .td-city .td-slot { left: 0; right: 0; top: 36%; bottom: 29%; }
   .td-city-card { right: var(--edge); width: auto; gap: .75rem; }
   .td-city-card .td-title { font-size: 1.75rem; }
   .td-city-card .td-statement { font-size: 1.0625rem; line-height: 1.4; }
@@ -593,6 +596,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 }
 
 @media (max-width: 767px) and (max-height: 41rem) {
+  .td-city-card .td-statement { display: none; }
   .td-stop-figure { display: none; }
 }
 
@@ -601,6 +605,9 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
   .td-open-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 768px) and (max-aspect-ratio: 86/100) {
+  .td-city .td-slot { bottom: 25%; }
+  .td-city-card { right: var(--edge); width: auto; padding: 2rem; }
+  .td-city figcaption { bottom: auto; top: 5rem; }
   /* The sum stands beside its total, where there is width and no height. */
   .td-sum { display: grid; grid-template-columns: auto 1fr; gap: 0 3.5rem; align-items: end; }
   .td-sum .td-count { width: min-content; }
@@ -649,6 +656,8 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
   .td-real .td-giant { grid-auto-flow: column; font-size: 13.4vw; column-gap: .22em; }
 }
 @media (max-height: 34rem) and (min-width: 600px) {
+  .td-city-card { width: 17rem; }
+  .td-city-card .td-statement { display: none; }
   .td-work { --nose: 34svh; --paint: 24svh; --lit: calc(var(--nose) + 3svh); }
   .td-work .td-slot { left: 0; }
   .td-work .td-poster { left: 0; }

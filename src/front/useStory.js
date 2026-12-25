@@ -358,7 +358,7 @@ export function useStory(root, canvas, ride) {
         const tallest = Math.max(h, w / shape);
         const lens = { x: x + w / 2 + (across - 0.5) * tallest * shape, y: y + h / 2 + (down - 0.5) * tallest };
         const stands = boxOf(citySlot);
-        lens.foot = stands.y + stands.h;
+        lens.foot = stands.y + stands.h * 0.8;
         street = { t, lens, name: sheet.dataset.cut, rect: boxOf(sheet), driven, driving, top: Math.max(0, top), bottom: Math.min(view, bottom) };
         const lane = Math.min(1, Math.max(0, (t - 0.55) / 0.3));
         state.x4 -= lane * (pointer.px * 0.42 + Math.sin(driven / 2100) * 0.09);
