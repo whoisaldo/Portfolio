@@ -109,8 +109,8 @@ export const timeline = [
 
 // The featured products, in the order their pages link to one another.
 export const built = [
-  { slug: "clawtrate", line: "A desktop app for your OpenClaw bots, in beta on the Mac." },
-  { slug: "eternal-monitor", line: "Turns an iPad into a second display for Windows." },
+  { slug: "clawtrate", line: "A Mac app for running your own team of bots." },
+  { slug: "eternal-monitor", line: "Makes an iPad or iPhone a second screen for Windows or Mac." },
   { slug: "eternal-rich-presence", line: "Shows your Apple Music or Spotify song on Discord." },
 ];
 

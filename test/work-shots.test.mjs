@@ -92,10 +92,10 @@ async function cropPage(slug) {
   try {
     const items = page.items();
     assert.equal(items.length, p.shots.length);
-    // The rows: in the manifest's order, the first of the odd run takes the
-    // whole row, and every one shares its row's mat and caption tracks.
+    // The rows: in the page's order, the first of an odd run takes the whole
+    // row, and every one shares its row's mat and caption tracks.
     const wide = wideShots(p.shots);
-    assert.deepEqual([...wide].map((s) => s.title), [p.shots[0].title]);
+    assert.deepEqual([...wide].map((s) => s.title), p.shots.length % 2 ? [p.shots[0].title] : []);
     for (const [i, li] of items.entries()) {
       const shot = p.shots[i];
       assert.match(li.className, /sm:grid-rows-subgrid/, shot.title);
@@ -131,11 +131,11 @@ async function cropPage(slug) {
     await act(async () => page.host.querySelector("button[aria-label='Next photo']").click());
     assert.equal(page.viewer().getAttribute("src"), p.shots[0].full.image.src);
     if (slug === "eternal-monitor") {
-      // The Performance capture says "Live measurements"; its caption, which
-      // says it is sample data, is in the viewer with it.
-      const perf = p.shots.findIndex((s) => s.title === "Encode time and encoder");
-      await act(async () => items[perf].querySelector("button").click());
-      assert.match(page.host.querySelector("dialog").textContent, /Demo data from a sample NVIDIA session, not a measurement/);
+      // The iPad's panel has a frame rate and a delay in its corner; the
+      // caption, which says they are demo data, is in the viewer with it.
+      const panel = p.shots.findIndex((s) => s.title === "Change it from the iPad");
+      await act(async () => items[panel].querySelector("button").click());
+      assert.match(page.host.querySelector("dialog").textContent, /the numbers are demo data/);
     }
   } finally {
     await page.done();

@@ -106,50 +106,46 @@ export const SOURCES = [
   ["ui", "EternalRichPresence/EternalRichPresenceSite2026.webp"],
   ["ui", "EternalRichPresence/EternalRichPresenceSetup2026.webp"],
 
-  // Eternal Monitor v0.3.6, made on 2026-12-04: the Windows app through its
-  // own GUI test harness and the iPad app in the iOS Simulator. The poster
-  // is the first frame of the page's hero loop (src/assets/EternalMonitor/HeroLoop.*).
-  // Each screen is a tight crop for the page (*Inline, cut from the 2x
-  // master with no scaling) and the whole picture the viewer opens: the
-  // Windows master, or the iPad screen in its display's corner shape
-  // (*Framed).
+  // Eternal Monitor v0.4.0 beta (410f68c), made on 2026-12-25: the Windows and
+  // Mac app through its own GUI test harness, the iPad and iPhone app in the
+  // iOS Simulator. The poster is the first frame of the page's hero loop
+  // (src/assets/EternalMonitor/HeroLoop.*). Each screen is a crop for the page
+  // (*Inline, cut from the capture with no scaling) and the whole picture the
+  // viewer opens.
   ["poster", "EternalMonitor/HeroPoster.png"],
-  ["ui", "EternalMonitor/StreamSecondScreenInline.png"],
-  ["ui", "EternalMonitor/SettingsResolutionInline.png"],
-  ["ui", "EternalMonitor/PerformanceInline.png"],
-  ["ui", "EternalMonitor/PairingQrInline.png"],
+  ["ui", "EternalMonitor/ArrangeIpadInline.png"],
+  ["ui", "EternalMonitor/IpadControlsInline.png"],
+  ["ui", "EternalMonitor/MacAndIphoneInline.png"],
+  ["ui", "EternalMonitor/IpadButtonsInline.png"],
+  ["ui", "EternalMonitor/IphoneButtonsInline.png"],
+  ["ui", "EternalMonitor/ButtonEditorInline.png"],
   ["ui", "EternalMonitor/IpadConnectInline.png"],
-  ["ui", "EternalMonitor/IpadSettingsPictureInline.png"],
-  ["ui", "EternalMonitor/IpadDrawingModeInline.png"],
-  ["full", "EternalMonitor/StreamSecondScreen.png"],
-  ["full", "EternalMonitor/SettingsResolution.png"],
-  ["full", "EternalMonitor/Performance.png"],
-  ["full", "EternalMonitor/PairingQr.png"],
-  ["full", "EternalMonitor/IpadConnectFramed.png"],
-  ["full", "EternalMonitor/IpadSettingsPictureFramed.png"],
-  ["full", "EternalMonitor/IpadDrawingModeFramed.png"],
+  ["full", "EternalMonitor/ArrangeIpad.png"],
+  ["full", "EternalMonitor/IpadControls.png"],
+  ["full", "EternalMonitor/MacAndIphone.png"],
+  ["full", "EternalMonitor/IpadButtons.png"],
+  ["full", "EternalMonitor/IphoneButtons.png"],
+  ["full", "EternalMonitor/ButtonEditor.png"],
+  ["full", "EternalMonitor/IpadConnect.png"],
 
-  // Clawtrate at commit 324f2c6, made on 2026-12-05 with its web host
-  // against a throwaway OpenClaw gateway. The poster is the first frame of the
-  // page's hero loop (src/assets/Clawtrate/HeroLoop.*). Each screen is a tight
-  // crop for the page (*Inline, cut from the 2x master with no scaling) and
-  // the whole window the viewer opens, 2880 wide (fullwide). These lines are
-  // written by the set script from the set's manifest.
+  // Clawtrate v0.2.239, made on 2026-12-25 with its own engine and web host
+  // and scripted agents. The poster is the first frame of the page's hero loop
+  // (src/assets/Clawtrate/HeroLoop.*). Each screen is a crop for the page
+  // (*Inline, cut from the 2x capture with no scaling) and the whole window
+  // the viewer opens, 2880 wide (fullwide).
   ["poster", "Clawtrate/HeroPoster.png"],
-  ["ui", "Clawtrate/ComputerInline.png"],
-  ["ui", "Clawtrate/FixInline.png"],
   ["ui", "Clawtrate/HandoffInline.png"],
-  ["ui", "Clawtrate/MessagedInline.png"],
+  ["ui", "Clawtrate/TeamInline.png"],
+  ["ui", "Clawtrate/ApprovalInline.png"],
   ["ui", "Clawtrate/ChartInline.png"],
   ["ui", "Clawtrate/RoutinesInline.png"],
-  ["ui", "Clawtrate/BudgetInline.png"],
-  ["fullwide", "Clawtrate/Computer.png"],
-  ["fullwide", "Clawtrate/Fix.png"],
+  ["ui", "Clawtrate/ProvidersInline.png"],
   ["fullwide", "Clawtrate/Handoff.png"],
-  ["fullwide", "Clawtrate/Messaged.png"],
+  ["fullwide", "Clawtrate/Team.png"],
+  ["fullwide", "Clawtrate/Approval.png"],
   ["fullwide", "Clawtrate/Chart.png"],
   ["fullwide", "Clawtrate/Routines.png"],
-  ["fullwide", "Clawtrate/Budget.png"],
+  ["fullwide", "Clawtrate/Providers.png"],
 
   // The products' own logos, from their repositories.
   ["logo", "Products/ClawtrateLogo.png"],
