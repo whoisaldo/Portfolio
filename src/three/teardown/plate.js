@@ -88,10 +88,11 @@ export function createPlate() {
     /** `cut` is which setting of the words, where they are on the page (a
      *  rectangle in CSS pixels) and how far in the page has gone; the sheet
      *  is on the part of the canvas between `top` and `bottom` (device
-     *  pixels, from its foot). Null, and there is none. */
+     *  pixels, from its foot). Null, and there is none. Returns where the
+     *  way in is, and how many pixels an em is by then. */
     set(cut, width, height, bottom, top) {
       for (const [name, mesh] of Object.entries(sheets)) mesh.visible = Boolean(cut) && cut.t < 1 && cut.name === name && top > bottom;
-      if (!cut || cut.t >= 1) return;
+      if (!cut || cut.t >= 1) return null;
       const { focus, w } = CUT[cut.name];
       const size = cut.rect.w / w;
       const u = material.uniforms;
@@ -106,6 +107,7 @@ export function createPlate() {
       u.uAt.value.set(THREE.MathUtils.lerp(cut.rect.x + focus[0] * size, width / 2, share), THREE.MathUtils.lerp(cut.rect.y + focus[1] * size, height / 2, share));
       u.uView.value.set(width, height);
       u.uClip.value.set(bottom, top);
+      return { name: cut.name, focus, em: size * near, x: u.uAt.value.x, y: u.uAt.value.y };
     },
     dispose() {
       material.dispose();

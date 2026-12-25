@@ -320,10 +320,10 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-cut { position: absolute; left: var(--edge); top: max(5.5rem, 13svh); width: calc(100% - 2 * var(--edge)); height: auto; overflow: visible; }
 .td-cut[data-cut="tall"] { display: none; }
 .td[data-stage="live"] .td-cut { visibility: hidden; }
-.td-city .td-slot { left: 28%; right: 20%; top: 45%; bottom: 8%; }
+.td-city .td-slot { left: 31%; right: 31%; top: 46%; bottom: 14%; }
 .td-city-first, .td-city-card { position: absolute; left: var(--edge); bottom: var(--edge); }
 .td-city-first { color: var(--ink); opacity: var(--said, 1); }
-.td-city-card { width: min(27rem, 31vw); padding: clamp(1.25rem, 1.8vw, 1.75rem); display: grid; gap: 1rem; justify-items: start; background: var(--volt); color: var(--ink); --fg: var(--ink); }
+.td-city-card { width: min(25rem, 28vw); padding: clamp(1.25rem, 1.8vw, 1.75rem); display: grid; gap: 1rem; justify-items: start; background: var(--volt); color: var(--ink); --fg: var(--ink); }
 .td-city-card .td-title { font-size: clamp(1.75rem, 2.7vw, 2.75rem); }
 .td-city-card .td-statement { font-size: 1.125rem; line-height: 1.45; }
 .td-city-card .td-button { background: var(--ink); color: var(--volt); }
@@ -523,7 +523,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
   .td-cut { top: 5rem; }
   .td-cut[data-cut="wide"] { display: none; }
   .td-cut[data-cut="tall"] { display: block; }
-  .td-city .td-slot { left: 0; right: 0; top: 36%; bottom: 33%; }
+  .td-city .td-slot { left: 0; right: 0; top: 36%; bottom: 36%; }
   .td-city-card { right: var(--edge); width: auto; gap: .75rem; }
   .td-city-card .td-title { font-size: 1.75rem; }
   .td-city-card .td-statement { font-size: 1.0625rem; line-height: 1.4; }

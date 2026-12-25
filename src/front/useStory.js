@@ -171,6 +171,8 @@ export function useStory(root, canvas, ride) {
     const career = el.querySelector('[data-chapter="work"]');
     const road = createRoad(career);
     const city = el.querySelector('[data-chapter="city"]');
+    const cityFrame = city.querySelector(".clip-box");
+    const citySlot = city.querySelector("[data-slot]");
     const cuts = [...city.querySelectorAll("[data-cut]")];
     const cityWords = [city.querySelector(".td-city-first"), city.querySelector(".td-city-card"), city.querySelector("figcaption")];
     let saidWas = "";
@@ -350,14 +352,21 @@ export function useStory(root, canvas, ride) {
         if (driving) driven += dt;
         const { top, bottom } = city.getBoundingClientRect();
         const sheet = cuts.find((svg) => svg.clientWidth > 0) ?? cuts[0];
-        street = { t, name: sheet.dataset.cut, rect: boxOf(sheet), driven, driving, top: Math.max(0, top), bottom: Math.min(view, bottom) };
+        // The film fills its box, its middle on the box's.
+        const { x, y, w, h } = boxOf(cityFrame);
+        const [across, down, shape] = cityFrame.closest("[data-lens]").dataset.lens.split(",").map(Number);
+        const tallest = Math.max(h, w / shape);
+        const lens = { x: x + w / 2 + (across - 0.5) * tallest * shape, y: y + h / 2 + (down - 0.5) * tallest };
+        const stands = boxOf(citySlot);
+        lens.foot = stands.y + stands.h;
+        street = { t, lens, name: sheet.dataset.cut, rect: boxOf(sheet), driven, driving, top: Math.max(0, top), bottom: Math.min(view, bottom) };
         const lane = Math.min(1, Math.max(0, (t - 0.55) / 0.3));
-        state.x4 -= lane * (pointer.px * 0.38 + Math.sin(driven / 2100) * 0.09);
+        state.x4 -= lane * (pointer.px * 0.42 + Math.sin(driven / 2100) * 0.09);
         state.yaw4 -= lane * (pointer.px * 5 + Math.cos(driven / 2100) * 0.8);
         const ground = t < 0.5 ? "volt" : "ink";
         if (city.dataset.ground !== ground) city.dataset.ground = ground;
         // First what is said of it, then what it is.
-        const said = [1 - Math.min(1, t / 0.12), Math.min(1, Math.max(0, (t - 0.72) / 0.2))];
+        const said = [1 - Math.min(1, t / 0.12), Math.min(1, Math.max(0, (p - 0.56) / 0.07))];
         const key = said.map((n) => n.toFixed(2)).join();
         if (key !== saidWas) {
           saidWas = key;

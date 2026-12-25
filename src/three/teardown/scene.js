@@ -16,6 +16,7 @@ import { around, driven } from "../../front/story.js";
 import { CORNERS, takeApart } from "./pieces.js";
 import { createBeams } from "./beams.js";
 import { createCube } from "./cube.js";
+import { DRAWN_SHADE, createDoor, createDrawn } from "./drawn.js";
 import { createPanel } from "./panel.js";
 import { createPlate } from "./plate.js";
 import { createRelief } from "./relief.js";
@@ -45,6 +46,11 @@ const OWN = 0.55;
 // height anyone gave.
 const MAX_DROP = 0.055;
 const PAINT = { S4_metallic_grey: 0.16, S6_Quartz_Gray_paint: 0.18 };
+// The lens of the city's film, in metres: how high it was, and how far behind
+// the middle of the car it is here; and where the car's back wheels stand.
+const EYE_UP = 1.68;
+const EYE_BACK = 6.1;
+const BACK_AXLE = 1.41;
 const HEAD = 0xeaf4ff;
 const TAIL = 0xff2a14;
 
@@ -71,25 +77,6 @@ function room(pmrem, ground) {
     add(new THREE.PlaneGeometry(26, 1.6), 0xfcee0a, 1.7, [0, 3.4, -12]);
     add(new THREE.PlaneGeometry(18, 0.8), 0xfcee0a, 1.1, [11, 1.2, -2], [0, flat, 0]);
     add(new THREE.PlaneGeometry(18, 0.8), 0xffffff, 1.3, [-11, 1.2, -2], [0, flat, 0]);
-  } else if (ground === "city") {
-    // Down a street of signs. They stand in a ring on either side, round the
-    // axle's line, so turning the room (pose) runs them past the car, over it
-    // and, as a wet road would, under it, and they never run out.
-    add(new THREE.BoxGeometry(40, 16, 40), 0x7d8296, 0.34, [0, 0, 0]);
-    const SIGNS = [0xff2fa0, 0x24d8ff, 0xffb347, 0xff4a2f, 0x7a6bff, 0x24d8ff, 0xfcee0a, 0xff2fa0, 0x3dffc0];
-    for (const x of [-7.5, 7.5]) {
-      SIGNS.forEach((_, i) => {
-        const turn = ((i + (x > 0 ? 0.5 : 0)) / SIGNS.length) * 2 * Math.PI;
-        const color = SIGNS[(i * 2 + (x > 0 ? 3 : 0)) % SIGNS.length];
-        add(new THREE.PlaneGeometry(1.1 + (i % 3) * 0.5, 3 + (i % 2) * 1.4), color, 9, [x, Math.sin(turn) * 6.4, Math.cos(turn) * 6.4], [Math.PI / 2 - turn, x < 0 ? 0.7 : -0.7, 0]);
-      });
-    }
-    // Lamps across the road, one after another, all the way round: the car's
-    // back has the ones it has just gone under.
-    for (let i = 0; i < 8; i++) {
-      const turn = ((i + 0.3) / 8) * 2 * Math.PI;
-      add(new THREE.PlaneGeometry(9, i % 2 ? 0.5 : 1.3), i % 2 ? 0xd6ecff : 0xfff0e0, i % 2 ? 5 : 3.2, [0, Math.sin(turn) * 7.6, Math.cos(turn) * 7.6], [Math.PI / 2 - turn, 0, 0]);
-    }
   } else {
     // Grey paint in a wholly yellow room is olive, so the walls are only
     // tinted; the full colour comes up from the floor, along the sills.
@@ -112,50 +99,27 @@ function room(pmrem, ground) {
 }
 
 /** A car's shadow on the page: dark close under it, soft past its edge. */
-function shadowPlane() {
+function shadowPlane(door = null) {
   const material = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uHalf: { value: new THREE.Vector2(0.92, 2.36) }, uAlpha: { value: 0 } },
+    uniforms: { uHalf: { value: new THREE.Vector2(0.92, 2.36) }, uAlpha: { value: 0 }, ...door },
     vertexShader: "varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `
       varying vec2 vAt; uniform vec2 uHalf; uniform float uAlpha;
+      ${door ? DRAWN_SHADE : ""}
       void main() {
+        ${door ? "if (door() > 0.5) { gl_FragColor = drawnShade(vAt); gl_FragColor.a *= step(0.5, uAlpha); return; }" : ""}
         vec2 q = abs(vAt) - (uHalf - 0.35);
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.35;
         float a = 0.62 * (1.0 - smoothstep(-0.5, 0.08, d)) + 0.26 * (1.0 - smoothstep(-0.2, 0.7, d));
         gl_FragColor = vec4(0.0, 0.0, 0.0, a * uAlpha);
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 7.4), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, door ? 9.4 : 7.4), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = 0.004;
   mesh.renderOrder = -1;
-  return mesh;
-}
-
-/** The tail lamps on the road behind the S4, two pools that run into one, in
- *  the car's own metres: across, and back from the bumper. */
-function tailPlane() {
-  const material = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: { uOn: { value: 0 } },
-    vertexShader: "varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `
-      varying vec2 vAt; uniform float uOn;
-      float pool(vec2 v) { v.y *= 0.42; return exp(-dot(v, v) * 2.4); }
-      void main() {
-        vec2 v = vec2(vAt.x, vAt.y + 2.0);
-        float a = (pool(v - vec2(0.62, 0.0)) + pool(v + vec2(0.62, 0.0))) * smoothstep(-2.5, -1.2, vAt.y) * smoothstep(2.5, 0.6, vAt.y);
-        gl_FragColor = vec4(vec3(1.0, 0.13, 0.09) * a * uOn, a * uOn);
-      }`,
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6, 5), material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.renderOrder = -1;
-  mesh.visible = false;
   return mesh;
 }
 
@@ -252,7 +216,7 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
   const light = async () => {
     const pmrem = new THREE.PMREMGenerator(renderer);
     try {
-      for (const ground of ["volt", "bone", "ink", "city"]) {
+      for (const ground of ["volt", "bone", "ink"]) {
         await pace();
         rooms[ground] = room(pmrem, ground);
       }
@@ -260,19 +224,22 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
       pmrem.dispose();
     }
   };
-  const EXPOSURE = { volt: 1.14, bone: 1.02, ink: 1.35, city: 1.5 };
+  const EXPOSURE = { volt: 1.14, bone: 1.02, ink: 1.35 };
 
   const owned = [];
   const s4 = new THREE.Group();
   const s6 = new THREE.Group();
   s6.visible = false;
-  const shade4 = shadowPlane();
+  // Where the page opens on the city (plate.js, drawn.js).
+  const door = createDoor();
+  let toon = null;
+  let fin = null;
+  const shade4 = shadowPlane(door);
   const shade6 = shadowPlane();
   shade6.material.uniforms.uHalf.value.set(0.96, 2.46);
   const beams = createBeams();
   const plate = createPlate();
-  const tail = tailPlane();
-  scene.add(s4, s6, shade4, shade6, tail, beams.node, plate.node);
+  scene.add(s4, s6, shade4, shade6, beams.node, plate.node);
 
   let pieces = null;
   let panels = [];
@@ -338,12 +305,11 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     owned.push({ dispose: () => car.userData.dispose() });
     for (const child of [...car.children]) if (!child.getObjectByName("body")) child.removeFromParent();
     dress(car);
-    // The diffuser's fins stand edge on to whoever is behind the car, and a
-    // fourteen millimetre edge with a lamp in it is a wire.
-    let fin = null;
+    // The diffuser's fins stand edge on to whoever is right behind the car,
+    // four wires under its bumper, so from there (pose) they are left out.
     car.traverse((o) => {
       if (!o.isMesh || !/^carbon_diffuser_fin/.test(o.name)) return;
-      fin ??= Object.assign(o.material.clone(), { roughness: 1, clearcoat: 0, envMapIntensity: 0.12 });
+      fin ??= o.material.clone();
       o.material = fin;
     });
     if (fin) owned.push(fin);
@@ -361,6 +327,8 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     owned.push(parts);
     s4.add(car);
     s4.updateMatrixWorld(true);
+    toon = createDrawn(car, s4, door);
+    owned.push(toon);
     // Off the page: outward from the middle of the car, each its own way,
     // and always some way up or down so the four sides do not line up.
     const middle = new THREE.Vector3(0, 0.6, 0);
@@ -441,6 +409,21 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     camera.fov = clamp((2 * Math.atan(height / (2 * s.d * scale)) * 180) / Math.PI, 1, 120);
     camera.aspect = width / height;
     camera.setViewOffset(width, height, width / 2 - (slot.x + slot.w / 2), height / 2 - (slot.y + slot.h / 2), width, height);
+    scene.environmentRotation.y = 0;
+    if (fin) fin.visible = !frame.city;
+    // On the street the lens is the film's own: level, as high off the road,
+    // its horizon and its vanishing point where the film has them, and as
+    // long as puts the car's back wheels at the foot of its slot.
+    if (frame.city) {
+      const { x, y, foot } = frame.city.lens;
+      centre.set(0, s.ty, 0);
+      // (The room's bright side is in front of a car seen from the front.)
+      scene.environmentRotation.y = Math.PI;
+      camera.position.set(0, EYE_UP, -EYE_BACK);
+      camera.rotation.set(0, Math.PI, 0);
+      camera.fov = clamp((2 * Math.atan((height * EYE_UP) / (2 * Math.max(1, foot - y) * (EYE_BACK - BACK_AXLE))) * 180) / Math.PI, 1, 120);
+      camera.setViewOffset(width, height, width / 2 - x, height / 2 - y, width, height);
+    }
     camera.updateMatrixWorld(true);
 
     if (scene.environment !== rooms[s.ground].texture) scene.environment = rooms[s.ground].texture;
@@ -448,10 +431,10 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     // and the next: the room turns round it once. Under the open hood there is
     // a light on.
     renderer.toneMappingExposure = EXPOSURE[s.ground] * (1 - 0.3 * s.beam) * (1 + 1.1 * s.hood6);
+    scene.environmentRotation.x = frame.road && s.ground === "ink" ? 2 * Math.PI * (frame.road.at % 1) - 0.95 * s.beam : 0;
     const { city } = frame;
-    scene.environmentRotation.x = frame.road && s.ground === "ink" ? 2 * Math.PI * (frame.road.at % 1) - 0.95 * s.beam : city && s.ground === "city" ? -city.driven / 700 : 0;
     const deep = renderer.getPixelRatio();
-    plate.set(city, width, height, (height - city?.bottom) * deep, (height - city?.top) * deep);
+    const cut = plate.set(city, width, height, (height - city?.bottom) * deep, (height - city?.top) * deep);
 
     // The S4.
     const yaw4 = degToRad(s.yaw4);
@@ -487,17 +470,10 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     }
     s4.visible = seen && Math.abs(s.roll) < 13.5;
     s4.updateMatrixWorld(true);
-    stand(shade4, s4, s4.visible ? s.shadow * (1 - s.away) * clamp(1 - s.lift * 1.4, 0, 1) * (s.ground === "city" ? 1.45 : 1) : 0);
+    stand(shade4, s4, s4.visible ? s.shadow * (1 - s.away) * clamp(1 - s.lift * 1.4, 0, 1) : 0);
 
-    // On a street its tail lamps are on the road behind it, brighter as they
-    // flash.
-    const inCity = s.ground === "city" && s4.visible;
-    tail.visible = inCity;
-    if (inCity) {
-      tail.position.set(s4.position.x - Math.sin(yaw4) * 4.4, 0.006, s4.position.z - Math.cos(yaw4) * 4.4);
-      tail.rotation.set(-Math.PI / 2, 0, yaw4);
-      tail.material.uniforms.uOn.value = 0.75 * s.lamps;
-    }
+    // Drawn, wherever the city shows.
+    toon.set({ cut, on: Boolean(city) && s4.visible, whole: s.burst <= 0 && s.away <= 0, driven: city?.driven ?? 0, now: frame.now, yaw: yaw4, height, ratio: deep });
 
     // The S6, along its own heading.
     s6.visible = Boolean(six) && around(s.six);
@@ -545,7 +521,8 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
       const facing = smoothstep(v.dot(sight), 0.5, 0.9);
       sprite.material.opacity = clamp(level, 0, 1.4) * facing * (front ? 0.95 : 0.6);
       sprite.scale.setScalar(lerp(0.3, front ? 0.62 : 0.6, clamp(level, 0, 1)));
-      sprite.visible = level > 0.01;
+      // (A drawn lamp is flat paint.)
+      sprite.visible = level > 0.01 && !(city && city.t > 0.2);
     }
 
     let playing = false;
@@ -712,7 +689,7 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     canvas.removeEventListener("webglcontextlost", lost);
     releaseLut(renderer, scene);
     for (const d of owned) d.dispose();
-    for (const plane of [shade4, shade6, tail]) {
+    for (const plane of [shade4, shade6]) {
       plane.geometry.dispose();
       plane.material.dispose();
     }

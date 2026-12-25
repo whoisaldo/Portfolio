@@ -15,7 +15,7 @@ const isTall = () => typeof window !== "undefined" && window.matchMedia("(max-as
 export default function City({ slot, onLamps }) {
   const film = isTall() ? cityFilm.tall : cityFilm.wide;
   return (
-    <section id="night-city" data-chapter="city" data-ground="volt" aria-labelledby="city" className="td-chapter td-hold td-city">
+    <section id="night-city" data-chapter="city" data-ground="volt" aria-labelledby="city" data-lens={[...film.vanishing, film.width / film.height].join(",")} className="td-chapter td-hold td-city">
       <div className="td-back">
         <Clip video={film} alt={film.alt} title={film.title} sizes="100vw" />
         {/* The sheet, for while there is no canvas to draw it; with it, only

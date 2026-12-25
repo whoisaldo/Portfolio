@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CUT, grown, into, pathOf } from "../src/front/cut.js";
+import { edgesOf } from "../src/three/teardown/drawn.js";
 import { sheet } from "../src/three/teardown/plate.js";
 
 const inside = ([x, y], points) => points.reduce((odd, [x1, y1], i) => {
@@ -58,4 +59,14 @@ test("it only ever comes nearer, from its own size, after there has been time to
 
 test("the SVG that stands in for it has the same letters", () => {
   for (const cut of Object.values(CUT)) assert.equal(pathOf(cut).match(/M/g).length, cut.letters.length + 1);
+});
+
+test("the car is drawn exactly where a letter is, by the edges it is given", () => {
+  for (const cut of Object.values(CUT)) {
+    const edges = edgesOf(cut);
+    assert.ok(edges.length <= 72, `${edges.length} edges, and the shader has room for 72`);
+    const open = ([x, y]) => edges.reduce((is, [x1, y1, x2, y2]) => (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !is : is), false);
+    const [fx, fy] = cut.focus;
+    for (let x = fx - 0.6; x < fx + 0.6; x += 0.023) for (let y = fy - 0.36; y < fy + 1; y += 0.029) assert.equal(open([x, y]), cut.letters.some((points) => inside([x, y], points)), `${x}, ${y}`);
+  }
 });

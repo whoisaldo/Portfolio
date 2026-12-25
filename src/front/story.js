@@ -135,8 +135,9 @@ export const CHAPTERS = {
       [1, { ...STREET, away: 1, cut: 0 }],
     ],
   },
-  // The way in is cut.js. Once the page is in the city so is the car's light.
-  city: { ground: "volt", inside: [0.4, "city"], keys: [[0, STREET], [1, STREET]], tall: { w: 2.7, h: 2.2 } },
+  // The way in is cut.js, the lens the film's (scene.js), and in the city the
+  // car is a drawing (drawn.js).
+  city: { ground: "volt", keys: [[0, STREET], [1, STREET]] },
   // It drives off up the street as the page leaves.
   shop: { ground: "bone", keys: [[0, { ...LEFT, az: 180, el: 7 }]] },
   writing: { ground: "bone", keys: [[0, NOTHING]] },
@@ -215,19 +216,13 @@ export function stepAt(steps, place) {
   return { ...steps[n], t: clamp(place - n) };
 }
 
-/** What the cars are lit by, `p` of the way through chapter `name`. */
-const litBy = (name, p) => {
-  const { ground, inside } = CHAPTERS[name];
-  return inside && p >= inside[0] ? inside[1] : ground;
-};
-
 /** The state at `place`, `names` being the chapters down the page. */
 export function stateAt(names, steps, place, tall = false) {
   const { kind, i, t } = stepAt(steps, place);
-  if (kind === "hold") return { ...chapterAt(names[i], t, tall), ground: litBy(names[i], t) };
+  if (kind === "hold") return { ...chapterAt(names[i], t, tall), ground: CHAPTERS[names[i]].ground };
   const from = chapterAt(names[i - 1], 1, tall);
   const to = chapterAt(names[i], 0, tall);
-  const state = { ...mix(from, to, ease(t)), ground: t < 0.5 ? litBy(names[i - 1], 1) : litBy(names[i], 0) };
+  const state = { ...mix(from, to, ease(t)), ground: CHAPTERS[names[t < 0.5 ? i - 1 : i]].ground };
   const { off } = CHAPTERS[names[i - 1]];
   if (off) {
     // Moving from the first pixel, its lights with it, and out of the way of

@@ -136,14 +136,12 @@ test("nothing drives up from behind the camera for the last chapter", () => {
   }
 });
 
-test("the S4 is on the street from behind, whole and lit by it, and drives off as the page leaves", () => {
+test("the S4 is on the street from behind, whole, and drives off as the page leaves", () => {
   for (const p of [0, 0.5, 1]) {
     const s = chapterAt("city", p);
     assert.deepEqual([s.burst, s.away, s.roll, s.az % 360, s.cut], [0, 0, 0, 180, 1]);
   }
   const steps = [{ kind: "hold", i: 0 }, { kind: "enter", i: 1 }];
-  assert.equal(stateAt(["city", "shop"], steps, 0.1).ground, "volt");
-  assert.equal(stateAt(["city", "shop"], steps, 0.9).ground, "city");
   assert.ok(stateAt(["city", "shop"], steps, 1.5).roll > 4);
   assert.equal(chapterAt("real", 1).az, chapterAt("city", 0).az, "it is already facing the right way");
 });
