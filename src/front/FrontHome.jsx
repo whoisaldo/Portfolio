@@ -41,14 +41,13 @@ import Lightbox from "./Lightbox";
 import OpenSource, { MyProjects } from "./OpenSource";
 import { Contact, FrontHeader, PlaygroundLink, PostList } from "./parts";
 import { StarCount, StudioStars } from "./Stars";
-import StickerSection from "./StickerSection";
 import { hello } from "./hello";
 import { sizeOf } from "./letters";
 import { CHAPTERS } from "./story";
 import { setRide, useStory } from "./useStory";
 import "./teardown.css";
 
-// The deployed site shares a service for Ask and the sticker wall.
+// The service that answers Ask on the deployed site.
 const SITE_API = (import.meta.env.VITE_SITE_API || "").replace(/\/+$/, "");
 
 // The chapters as pictures, for a page without the car (`npm run
@@ -510,7 +509,6 @@ function Open() {
             </section>
           </div>
         </div>
-        {SITE_API && <div className="td-lid"><StickerSection api={SITE_API} /></div>}
       </div>
     </section>
   );
