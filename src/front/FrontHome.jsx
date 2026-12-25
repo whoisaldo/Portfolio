@@ -387,7 +387,7 @@ const ROLL = [
   { image: { src: s6Night, width: 960, height: 1280 }, alt: "Ali's grey Audi S6 at night in front of the Boston Public Library, headlights on.", caption: "The S6, same spot", at: [-0.31, 0.02] },
   { ...workPhotos["Amazon Web Services"][0], caption: "Kiro launch event, July 2026", at: [0.31, 0.1] },
   { ...s6View("bay", "The S6’s twin turbos"), at: [-0.37, -0.2], wide: true },
-  { ...workPhotos["Amazon Web Services"][1], caption: "First day at Amazon", at: [0.31, 0.02] },
+  { ...workPhotos["Amazon Web Services"][1], at: [0.31, 0.02] },
   { ...s4View("bay", "The S4’s supercharged V6"), at: [-0.37, 0.18], wide: true },
   { ...portrait, caption: "Seattle, July 2026", at: [0.31, -0.08] },
   { ...inShop("bmw-carplay-retrofit"), caption: "CarPlay in a friend’s 328xi", at: [-0.31, 0.04] },
