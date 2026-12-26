@@ -865,7 +865,8 @@ export function createTraffic(scene, shared, { avs = 10, cars = 4, drones = 0, p
           hitCap(ro, rd, vec3(sd * dx - 0.17, ys + 0.6, zh - 0.14), vec3(sd * dx + 0.17, ys + 0.6, zh - 0.14), 0.06, 2.0);
           hitCap(ro, rd, vec3(sd * dx - 0.06, yh + 0.03, zh - 0.17), vec3(sd * dx + 0.06, yh + 0.03, zh - 0.17), 0.07, 2.0);
         }
-        for (float row = 1.0; row < uCab2.w - 0.5; row += 1.0) {
+        for (float row = 1.0; row < 3.0; row += 1.0) {
+          if (row >= uCab2.w - 0.5) break;
           float zr = zh - 0.02 - 0.96 * row;
           hitBox(ro, rd, vec3(0.0, ys + 0.26, zr), vec3(hw - 0.06, 0.28, 0.06), 2.0);
           hitCap(ro, rd, vec3(0.12 - hw, ys + 0.54, zr), vec3(hw - 0.12, ys + 0.54, zr), 0.065, 2.0);

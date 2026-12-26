@@ -49,52 +49,46 @@ export const MARKS = /* glsl */ `
   float tagLine(vec2 q, float seed, float hand) {
     float dm = 1e3;
     float h9 = hash12(vec2(seed, 9.0));
-    if (hand < 1.0) {
-      // Three rounds apart, each smaller than the last, and a stroke under
-      // them. (Never rings linked in a row: four of those are a car maker's.)
-      for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        vec2 r = vec2(hash12(vec2(seed, fi * 3.1)), hash12(vec2(seed, fi * 7.7)));
-        vec2 c = vec2(0.2 + fi * (0.34 - 0.05 * fi), 0.2 + 0.05 * fi + 0.04 * (r.y - 0.5));
-        dm = min(dm, abs(length((q - c) * vec2(1.0, 0.8 + 0.4 * r.x)) - 0.15 + 0.045 * fi));
-      }
-      return min(dm, segd(q, vec2(0.05, -0.02), vec2(0.7 + 0.25 * h9, 0.0)));
-    }
-    if (hand < 2.0) {
-      // Humps, all the one way up, each its own width and height.
+    if (hand < 4.0) {
+      // (To a fixed end, here and in piece: a loop whose end is worked out has
+      // a guard put in it on a Mac, and every wall in the city took half as
+      // long again.)
+      // (Humps: where the next one starts.)
       float x = 0.05;
       for (int i = 0; i < 6; i++) {
+        if (i > 2 && hand < 1.0) break;
         float fi = float(i);
         vec2 r = vec2(hash12(vec2(seed, fi * 3.1)), hash12(vec2(seed, fi * 7.7)));
-        float rad = 0.05 + 0.028 * r.x;
-        vec2 e = (q - vec2(x + rad, 0.12)) * vec2(1.0, 1.0 / (1.3 + 1.6 * r.y));
-        dm = min(dm, e.y > 0.0 ? abs(length(e) - rad) : min(length(e - vec2(rad, 0.0)), length(e + vec2(rad, 0.0))));
-        x += rad * 2.0;
+        if (hand < 1.0) {
+          // Three rounds apart, each smaller than the last, and a stroke under
+          // them. (Never rings linked in a row: four of those are a car maker's.)
+          vec2 c = vec2(0.2 + fi * (0.34 - 0.05 * fi), 0.2 + 0.05 * fi + 0.04 * (r.y - 0.5));
+          dm = min(dm, abs(length((q - c) * vec2(1.0, 0.8 + 0.4 * r.x)) - 0.15 + 0.045 * fi));
+        } else if (hand < 2.0) {
+          // Humps, all the one way up, each its own width and height.
+          float rad = 0.05 + 0.028 * r.x;
+          vec2 e = (q - vec2(x + rad, 0.12)) * vec2(1.0, 1.0 / (1.3 + 1.6 * r.y));
+          dm = min(dm, e.y > 0.0 ? abs(length(e) - rad) : min(length(e - vec2(rad, 0.0)), length(e + vec2(rad, 0.0))));
+          x += rad * 2.0;
+        } else if (hand < 3.0) {
+          // A tally: plain bars, no flag or foot on any (a bar with a flag and
+          // a line across it is a letter), and one long stroke up through them.
+          dm = min(dm, segd(q, vec2(0.1 + fi * 0.15, 0.03 + 0.08 * r.y), vec2(0.1 + fi * 0.15 + 0.06 * (r.y - 0.5), 0.3 + 0.14 * r.x)));
+        } else {
+          // A coil: tall loops leaning one into the next, a lead in, a tail out.
+          vec2 e = q - vec2(0.17 + fi * 0.125, 0.2 + 0.03 * (r.y - 0.5));
+          e.x -= e.y * 0.5;
+          vec2 rad = vec2(0.075, 0.15 + 0.06 * r.x);
+          dm = min(dm, abs(length(e / rad) - 1.0) * rad.x);
+        }
       }
-      return min(dm, segd(q, vec2(0.1, -0.07), vec2(0.8 + 0.15 * h9, -0.03)));
-    }
-    if (hand < 3.0) {
-      // A tally: plain bars, no flag or foot on any (a bar with a flag and
-      // a line across it is a letter), and one long stroke up through them.
-      for (int i = 0; i < 6; i++) {
-        float fi = float(i);
-        vec2 r = vec2(hash12(vec2(seed, fi * 3.1)), hash12(vec2(seed, fi * 7.7)));
-        dm = min(dm, segd(q, vec2(0.1 + fi * 0.15, 0.03 + 0.08 * r.y), vec2(0.1 + fi * 0.15 + 0.06 * (r.y - 0.5), 0.3 + 0.14 * r.x)));
-      }
-      return min(dm, segd(q, vec2(0.0, 0.02 + 0.06 * h9), vec2(1.0, 0.36 + 0.08 * h9)));
-    }
-    if (hand < 4.0) {
-      // A coil: tall loops leaning one into the next, a lead in, a tail out.
-      for (int i = 0; i < 6; i++) {
-        float fi = float(i);
-        vec2 r = vec2(hash12(vec2(seed, fi * 3.1)), hash12(vec2(seed, fi * 7.7)));
-        vec2 e = q - vec2(0.17 + fi * 0.125, 0.2 + 0.03 * (r.y - 0.5));
-        e.x -= e.y * 0.5;
-        vec2 rad = vec2(0.075, 0.15 + 0.06 * r.x);
-        dm = min(dm, abs(length(e / rad) - 1.0) * rad.x);
-      }
-      dm = min(dm, segd(q, vec2(0.0, 0.03), vec2(0.1, 0.07)));
-      return min(dm, segd(q, vec2(0.88, 0.06), vec2(1.0, 0.1 * h9)));
+      // The stroke each ends on: under the rounds and the humps, up through
+      // the tally, into the coil (and out of it).
+      vec4 to = hand < 1.0 ? vec4(0.05, -0.02, 0.7 + 0.25 * h9, 0.0)
+              : (hand < 2.0 ? vec4(0.1, -0.07, 0.8 + 0.15 * h9, -0.03)
+              : (hand < 3.0 ? vec4(0.0, 0.02 + 0.06 * h9, 1.0, 0.36 + 0.08 * h9) : vec4(0.0, 0.03, 0.1, 0.07)));
+      dm = min(dm, segd(q, to.xy, to.zw));
+      return hand < 3.0 ? dm : min(dm, segd(q, vec2(0.88, 0.06), vec2(1.0, 0.1 * h9)));
     }
     vec2 c = vec2(0.2, 0.2);
     vec2 tip = vec2(0.95, 0.12 + 0.2 * hash12(vec2(seed, 2.0)));
@@ -131,11 +125,14 @@ export const MARKS = /* glsl */ `
   // A word of them run together, n long, each leaning its own way: the
   // distance to its edge. g: across the word (0 to n * 0.78 + 0.22) and up
   // it (0 to 1); soft rounds the letters off as a quick hand does.
+  // (Only the two it is between are asked: the next is over 0.2 off, past the
+  // widest outline a piece draws round its word.)
   float word(vec2 g, float seed, float n, float soft) {
     float d = 1e3;
-    for (int i = 0; i < 5; i++) {
-      float fi = float(i);
-      if (fi >= n) break;
+    float at = floor((g.x - 0.5) / 0.78);
+    for (int i = 0; i < 2; i++) {
+      float fi = at + float(i);
+      if (fi < 0.0 || fi >= n) continue;
       vec2 r = vec2(hash12(vec2(seed, fi * 5.3)), hash12(vec2(seed, fi * 9.1)));
       vec2 p = g - vec2(0.5 + fi * 0.78, 0.5 + (r.y - 0.5) * 0.1);
       p.x += p.y * (r.x - 0.5) * 0.3;
@@ -171,25 +168,29 @@ export const MARKS = /* glsl */ `
     if (even < 0.5) {
       float n = 3.0 + floor(fract(seed * 3.0) * 2.99);
       vec2 u = vec2(g.x / size.x * (n * 0.78 + 0.22), g.y / size.y);
+      // The word, and again for the block letters' shadow (up and to the
+      // left of it) or what a roller's paint runs down from.
+      float d = 1.0, d2 = 1.0;
+      for (int i = 0; i < 2; i++) {
+        if (i > 0 && (k < 1.0 || k > 5.0)) break;
+        float e = word(i == 0 ? u : (k < 3.0 ? u + vec2(-0.08, 0.08) : vec2(u.x, 0.2)), seed, n, k < 1.0 ? 1.0 : (k > 5.0 ? 0.5 : 0.0));
+        if (i == 0) d = e; else d2 = e;
+      }
       if (k < 1.0) {
-        float d = word(u, seed, n, 1.0);
         vec3 c = mix(c1 * (0.65 + 0.35 * u.y), vec3(0.95), step(d, -0.09) * step(0.62, u.y) * step(fract(u.x * 1.28 + 0.2), 0.14));
         return vec4(mix(c, ink, step(-0.035, d)), step(d, 0.035));
       }
       if (k < 3.0) {
-        float d = word(u, seed, n, 0.0);
-        float d2 = word(u + vec2(-0.08, 0.08), seed, n, 0.0);
         vec3 c = mix(c2, c1, step(0.5 + 0.08 * sin(u.x * 5.0 + seed * 40.0), u.y));
         c = mix(c, vec3(0.92), step(-0.035, d));
         return vec4(d < 0.0 ? c : ink, max(step(d, 0.0), step(d2, 0.0)));
       }
       if (k < 5.0) {
-        float d = word(u, seed, n, 0.0) + (vnoise(g * 9.0) - 0.5) * 0.07;
+        d += (vnoise(g * 9.0) - 0.5) * 0.07;
         float drip = step(hash12(vec2(floor(g.x * 11.0), seed)), 0.16) * step(abs(fract(g.x * 11.0) - 0.5), 0.2) * step(u.y, 0.2);
         vec3 c = fract(seed * 7.0) < 0.6 ? vec3(0.8, 0.8, 0.76) : c1 * 0.9;
-        return vec4(c * (0.8 + 0.2 * vnoise(g * vec2(3.0, 40.0))), max(step(d, 0.0), drip * step(word(vec2(u.x, 0.2), seed, n, 0.0), 0.0)));
+        return vec4(c * (0.8 + 0.2 * vnoise(g * vec2(3.0, 40.0))), max(step(d, 0.0), drip * step(d2, 0.0)));
       }
-      float d = word(u, seed, n, 0.5);
       float cloud = step(d, 0.15 + 0.05 * sin(u.x * 13.0 + seed * 9.0) * sin(u.y * 11.0));
       vec3 c = mix(c1, vec3(0.95), smoothstep(0.35, 0.95, u.y) * 0.7);
       c = mix(c, vec3(1.0), step(d, -0.08) * step(fract((u.x + u.y) * 1.7), 0.07));
@@ -267,24 +268,29 @@ export const MARKS = /* glsl */ `
       return mix(vec3(0.78, 0.76, 0.7), vec3(0.06), bars);
     }
     float rowH = 341.0 / 2048.0;
+    vec2 uv, dx, dy;
     // (24 to 31 the drawn brands' wide ones, 32 to 35 their tall:
     // adverts.js posterTexture, a 2048 by 1024 atlas, 341 / 1024 a row.)
     if (art > 31.5) {
-      vec2 uv = vec2((art - 32.0 + a.y) * 0.25, 1.0 - (682.0 + a.x * 341.0) / 1024.0);
-      return textureGrad(uPosters, uv, vec2(grain.y * 0.32, 0.0), vec2(0.0, grain.x * 0.38)).rgb;
-    }
-    if (art > 23.5) {
+      uv = vec2((art - 32.0 + a.y) * 0.25, 1.0 - (682.0 + a.x * 341.0) / 1024.0);
+      dx = vec2(grain.y * 0.32, 0.0);
+      dy = vec2(0.0, grain.x * 0.38);
+    } else if (art > 23.5) {
       float k = art - 24.0;
-      vec2 uv = vec2((mod(k, 4.0) + 0.5 + (a.x - 0.5) * 0.444) * 0.25, 1.0 - (floor(k / 4.0) + 1.0 - a.y) * (341.0 / 1024.0));
-      return textureGrad(uPosters, uv, vec2(grain.x * 0.126, 0.0), vec2(0.0, grain.y * 0.43)).rgb;
+      uv = vec2((mod(k, 4.0) + 0.5 + (a.x - 0.5) * 0.444) * 0.25, 1.0 - (floor(k / 4.0) + 1.0 - a.y) * (341.0 / 1024.0));
+      dx = vec2(grain.x * 0.126, 0.0);
+      dy = vec2(0.0, grain.y * 0.43);
+    } else if (art < 16.0) {
+      uv = vec2((mod(art, 4.0) + 0.5 + (a.x - 0.5) * 0.444) * 0.25, 1.0 - (floor(art / 4.0) + 1.0 - a.y) * rowH);
+      dx = vec2(grain.x * 0.126, 0.0);
+      dy = vec2(0.0, grain.y * 0.215);
+    } else {
+      float j = art - 16.0;
+      uv = vec2((mod(j, 4.0) + a.y) * 0.25, 1.0 - (1365.0 + (floor(j / 4.0) + a.x) * 341.0) / 2048.0);
+      dx = vec2(grain.y * 0.32, 0.0);
+      dy = vec2(0.0, grain.x * 0.19);
     }
-    if (art < 16.0) {
-      vec2 uv = vec2((mod(art, 4.0) + 0.5 + (a.x - 0.5) * 0.444) * 0.25, 1.0 - (floor(art / 4.0) + 1.0 - a.y) * rowH);
-      return textureGrad(uAds, uv, vec2(grain.x * 0.126, 0.0), vec2(0.0, grain.y * 0.215)).rgb;
-    }
-    float j = art - 16.0;
-    vec2 uv = vec2((mod(j, 4.0) + a.y) * 0.25, 1.0 - (1365.0 + (floor(j / 4.0) + a.x) * 341.0) / 2048.0);
-    return textureGrad(uAds, uv, vec2(grain.y * 0.32, 0.0), vec2(0.0, grain.x * 0.19)).rgb;
+    return (art > 23.5 ? textureGrad(uPosters, uv, dx, dy) : textureGrad(uAds, uv, dx, dy)).rgb;
   }
 
   // What is on the wall at q (metres along it, metres up from the ground):

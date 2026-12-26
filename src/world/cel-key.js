@@ -81,19 +81,22 @@ const STROKE = {
 };
 
 const f = (v) => v.toFixed(4);
-const full = (hex) => { const c = linear(hex); return c.map((v) => f(v / Math.max(...c))).join(", "); };
-const rect = ([, [x0, z0, x1, z1], main, accent, third]) => `
-      w = left * clamp(min(min(p.x - (${f(x0)}), ${f(x1)} - p.x), min(p.y - (${f(z0)}), ${f(z1)} - p.y)) / ${f(BLEND)} + 0.5, 0.0, 1.0);
-      if (w > 0.0) {
-        turn += w * celTurn(h, ${f(hueOf(main))}, ${f(hueOf(accent))}, ${third ? f(hueOf(third)) : "-1.0"});
-        flat_ += w * vec3(${linear(main).map(f).join(", ")});
-        stroke += w * vec3(${STROKE[main].map(f).join(", ")});
-        left -= w;
-      }`;
+const full = (hex) => { const c = linear(hex); return c.map((v) => v / Math.max(...c)); };
 
-// A district's inks, as light has them: its main colour, and its accent.
-const inked = ([, [x0, z0, x1, z1], main, accent]) => `
-    if (p.x > ${f(x0)} && p.x < ${f(x1)} && p.y > ${f(z0)} && p.y < ${f(z1)}) return celNearer(h, ${f(hueOf(main))}, ${f(hueOf(accent))}) ? vec3(${full(main)}) : vec3(${full(accent)});`;
+// The places four at a time, one to a lane, and worked out side by side with
+// no branch: written out one after another they were a tenth of what every
+// shader in the city took to build. `of` is what a lane holds.
+const FOURS = [0, 4, 8].map((i) => PLACES.slice(i, i + 4));
+const four = (places, of) => `vec4(${[0, 1, 2, 3].map((i) => f(places[i] ? of(places[i]) : 0)).join(", ")})`;
+// The share of each place, first come first served, and what is left over.
+const shares = (inside) => FOURS.map((p, k) => `
+    vec4 w${k} = celShare(${inside(p)}, left);`).join("");
+const RECT = [([, r]) => r[0], ([, r]) => r[2], ([, r]) => r[1], ([, r]) => r[3]];
+const rectIn = (fn) => (p) => `${fn}(p, ${RECT.map((of) => four(p, of)).join(", ")})`;
+// A number each place has, and a colour, by those shares.
+const sum = (of) => FOURS.map((p, k) => `dot(w${k}, ${four(p, of)})`).join(" + ");
+const own3 = (places, of) => `vec3(${[0, 1, 2].map((i) => `dot(w, ${four(places, (p) => of(p)[i])})`).join(", ")})`;
+const sum3 = (of) => `vec3(${[0, 1, 2].map((i) => sum((p) => of(p)[i])).join(", ")})`;
 
 export const CEL_KEY = /* glsl */ `
   // Whether a light of hue h is a district's main colour's (a) or its
@@ -102,14 +105,31 @@ export const CEL_KEY = /* glsl */ `
     vec2 d = abs(fract(vec2(a, b) - h + 0.5) - 0.5);
     return d.x * 0.45 <= d.y;
   }
+  // Each of four places' share of what the ones before it left.
+  vec4 celShare(vec4 k, inout float left) {
+    vec4 o = 1.0 - k;
+    vec4 w = left * k * vec4(1.0, o.x, o.x * o.y, o.x * o.y * o.z);
+    left *= o.x * o.y * o.z * o.w;
+    return w;
+  }
+  // Whether p is in each of four, and how far in, blending where they meet.
+  vec4 celWithin(vec2 p, vec4 x0, vec4 x1, vec4 z0, vec4 z1) {
+    return vec4(greaterThan(p.xxxx, x0)) * vec4(lessThan(p.xxxx, x1)) * vec4(greaterThan(p.yyyy, z0)) * vec4(lessThan(p.yyyy, z1));
+  }
+  vec4 celBlend(vec2 p, vec4 x0, vec4 x1, vec4 z0, vec4 z1) {
+    return clamp(min(min(p.xxxx - x0, x1 - p.xxxx), min(p.yyyy - z0, z1 - p.yyyy)) / ${f(BLEND)} + 0.5, 0.0, 1.0);
+  }
   // The one ink a light is painted in at a point of the plan: two to a
   // district and nothing between them, so a wall changes colour at an edge.
   vec3 celInk(vec3 light, vec2 p) {
     float most = max(light.r, max(light.g, light.b));
     float span = max(most - min(light.r, min(light.g, light.b)), 1e-5);
     float h = (most == light.r ? (light.g - light.b) / span : (most == light.g ? 2.0 + (light.b - light.r) / span : 4.0 + (light.r - light.g) / span)) / 6.0;
-    ${PLACES.map(inked).join("")}
-    return light / max(most, 1e-4);
+    float left = 1.0;${shares(rectIn("celWithin"))}
+    if (left > 0.0) return light / max(most, 1e-4);
+    return celNearer(h, ${sum(([, , main]) => hueOf(main))}, ${sum(([, , , accent]) => hueOf(accent))})
+      ? ${sum3(([, , main]) => full(main))}
+      : ${sum3(([, , , accent]) => full(accent))};
   }
   // The planted strip down Corpo Row's boulevard, whose lamps are small.
   float celMedian(vec3 p) {
@@ -117,22 +137,26 @@ export const CEL_KEY = /* glsl */ `
   }
   // From hue h to the nearest of a district's, in turns: its main hue a
   // little nearer than it is, its third counted only from close by.
-  float celTurn(float h, float a, float b, float c) {
-    vec3 d = fract(vec3(a, b, c) - h + 0.5) - 0.5;
-    vec3 far = abs(d) * vec3(0.8, 1.0, 2.0);
-    float t = far.x <= far.y ? d.x : d.y;
-    return c >= 0.0 && far.z < min(far.x, far.y) ? d.z : t;
+  vec4 celTurn(float h, vec4 a, vec4 b, vec4 c) {
+    vec4 da = fract(a - h + 0.5) - 0.5, db = fract(b - h + 0.5) - 0.5, dc = fract(c - h + 0.5) - 0.5;
+    vec4 fa = abs(da) * 0.8, fb = abs(db);
+    return mix(mix(db, da, step(fa, fb)), dc, step(0.0, c) * (1.0 - step(min(fa, fb), abs(dc) * 2.0)));
   }
   // The turn a hue takes at a point of the plan, and that place's one flat
   // colour (black past the districts, where nothing is turned).
   // (stroke is that colour at 35 %, as the road is painted with it.)
   float celPlace(vec2 p, float h, out vec3 flat_, out vec3 stroke) {
-    float left = 1.0;
-    float turn = 0.0;
-    float w;
+    float left = 1.0, turn = 0.0;
     flat_ = vec3(0.0);
     stroke = vec3(0.0);
-    ${PLACES.map(rect).join("")}
+    ${FOURS.map((places) => `if (left > 0.0) {
+      vec4 w = celShare(${rectIn("celBlend")(places)}, left);
+      if (w != vec4(0.0)) {
+        flat_ += ${own3(places, ([, , main]) => linear(main))};
+        stroke += ${own3(places, ([, , main]) => STROKE[main])};
+        turn += dot(w, celTurn(h, ${four(places, ([, , main]) => hueOf(main))}, ${four(places, ([, , , accent]) => hueOf(accent))}, ${four(places, ([, , , , third]) => (third ? hueOf(third) : -1))}));
+      }
+    }`).join("\n    ")}
     stroke += left * vec3(0.0744, 0.0814, 0.1012);
     return turn;
   }

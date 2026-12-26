@@ -28,7 +28,7 @@
 //            sign turns the concrete under it pink.
 //   surface  everything else: paint, concrete, metal, roofs, lit by the spill.
 import * as THREE from "three";
-import { COMMON, LAMPS, VERT_WORLD, VERT_WORLD_COLOR, WINDOWS } from "./glsl.js";
+import { COMMON, LAMPS, STANDS, VERT_WORLD, VERT_WORLD_COLOR, WINDOWS } from "./glsl.js";
 import { TAKEN } from "./takeover.js";
 import { CEL_GROUND } from "./cel-key.js";
 import { GROUND, VNOISE } from "./ground.js";
@@ -41,6 +41,7 @@ import { MARKS } from "./marks.js";
 import { createWetFloor } from "./wet.js";
 import { bitmapTexture } from "./pictures.js";
 import { paintElevation } from "./facade-paint.js";
+import { written } from "./sources.js";
 
 const advertAtlasCache = new Map();
 export function preloadAdverts(small = false) {
@@ -68,7 +69,9 @@ const OUT = /* glsl */ `
   #include <colorspace_fragment>
 `;
 
-export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
+/** `apart`: each kind of surface, and a shop that is shut, is a program of its
+ *  own (sources.js onDirect3D). */
+export function createMaterialKit(shared, { maps = {}, reduced = false, apart = false } = {}) {
   const made = new Map();
   const all = [];
   const textures = [];
@@ -124,7 +127,18 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
     // (Each of those is a uniform, not a define: every surface is one
     // program, so a frame's surfaces are one render pipeline a vertex
     // layout and not one a material (ANGLE's Metal backend keeps 96 a frame
-    // and makes every one again past that: see Baked in props.js).)
+    // and makes every one again past that: see Baked in props.js). With
+    // `apart` each is written in, and what it leaves out is not compiled.)
+    const is = {
+      uKind: detail ? KIND[detail] : 0,
+      uTinted: tinted ? 1 : 0,
+      uWall: wall !== null ? 1 : 0,
+      uDoor: door ? 1 : 0,
+      uShutter: shutter ? 1 : 0,
+      uPaving: paving ? 1 : 0,
+      uLane: lane ? 1 : 0,
+      uKerb: kerb ? 1 : 0,
+    };
     const m = keep(new THREE.ShaderMaterial({
       side: both ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: {
@@ -138,17 +152,11 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         uSky: { value: sky },
         uSpray: { value: wall ?? 0.4 },
         uProp: { value: 0 },
-        uKind: { value: detail ? KIND[detail] : 0 },
-        uTinted: { value: tinted ? 1 : 0 },
-        uWall: { value: wall !== null ? 1 : 0 },
-        uDoor: { value: door ? 1 : 0 },
-        uShutter: { value: shutter ? 1 : 0 },
-        uPaving: { value: paving ? 1 : 0 },
-        uLane: { value: lane ? 1 : 0 },
-        uKerb: { value: kerb ? 1 : 0 },
+        ...Object.fromEntries(Object.entries(is).map(([name, value]) => [name, { value }])),
         ...(marks ? adverts() : { uAds: { value: null }, uHasAds: { value: 0 }, uPosters: { value: null } }),
       },
       vertexShader: /* glsl */ `
+        ${STANDS}
         attribute vec4 color;
         varying vec4 vColor;
         varying vec3 vWorld;
@@ -160,13 +168,8 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         uniform float uProp;
         varying float vProp;
         void main() {
-          #ifdef USE_INSTANCING
-          mat4 m = modelMatrix * instanceMatrix;
-          vProp = 1.0;
-          #else
-          mat4 m = modelMatrix;
-          vProp = uProp;
-          #endif
+          mat4 m = standing();
+          vProp = isOne() ? uProp : 1.0;
           vec4 w = m * vec4(position, 1.0);
           vWorld = w.xyz;
           vNormalW = normalize(mat3(m) * normal);
@@ -175,7 +178,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           gl_Position = projectionMatrix * viewMatrix * w;
         }
       `,
-      fragmentShader: /* glsl */ `
+      fragmentShader: written(/* glsl */ `
         ${COMMON}
         ${VNOISE}
         ${GROUND}
@@ -616,7 +619,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
         }
-      `,
+      `, apart ? is : {}),
     }));
     m.name = key;
     made.set(key, m);
@@ -785,9 +788,13 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
   const trades = { panes: 0, signed: 0, alley: 0 };
   const shop = () => {
     if (made.has("shop")) return made.get("shop");
-    const m = keep(new THREE.ShaderMaterial({
-      uniforms: { ...shared, ...adverts() },
-      vertexShader: VERT_WORLD_COLOR,
+    const uniforms = { ...shared, ...adverts() };
+    // `closed` is told of a pane by its colour; or (`apart`) written in, in a
+    // program that draws only the panes it is true of.
+    const program = (closed) => keep(new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: closed === null ? VERT_WORLD_COLOR : VERT_WORLD_COLOR.replace(/\}\s*$/, `  if (color.b < 0.5 != ${closed}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+        }`),
       fragmentShader: /* glsl */ `
         ${COMMON}
         ${VNOISE}
@@ -862,16 +869,29 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // gave the shop: what the pane is from too far to see in.
           vec3 away = tradeLightV(kind, shop) * mix(vec3(1.0), L, 0.25) * 0.8;
 
+          // How far a shop's shutter is drawn down behind its glass: all but
+          // a few not at all.
+          float drop = fract(shop * 53.0);
+          float foot = GLASS * (0.45 + 0.3 * fract(drop * 31.0));
+          float gl = 1.0 - smoothstep(0.1, 0.3, px);
+          bool closed = ${closed ?? "vColor.b < 0.5"};
+          bool drawn = !closed && gl > 0.0 && kind < 6.5 && drop < 0.14 && py > foot;
+          vec3 steel = vec3(0.1, 0.1, 0.115) * (0.7 + 0.3 * smoothstep(0.0, 0.6, fract(py / 0.085))) * (1.0 + 0.5 * step(py, foot + 0.06));
+
           vec3 col;
-          if (vColor.b < 0.5) {
+          float leak = 0.0;
+          if (closed) {
             // Shut: a roller shutter (src/world/marks.js), the street's light
             // along its slats, and at its foot a line of the shop's own.
-            float leak;
             vec2 sq = vec2(along, vWorld.y);
             float sid = wall * 7.0 + floor(dot(vWorld, n) * 0.37 + 0.123);
             float spray = tidy(vWorld.xz) > 0.5 ? -1.0 : 0.4;
-            vec3 steel = shutterAt(vec3(0.1, 0.1, 0.115), sq, sid, px, spray, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), wallMarks(sq, sid + 50.0, px, spray), leak);
-            col = celLit(steel, celShut(vec3(0.14) + street * 1.15), vWorld) + L * leak * 0.9;
+            steel = shutterAt(vec3(0.1, 0.1, 0.115), sq, sid, px, spray, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), wallMarks(sq, sid + 50.0, px, spray), leak);
+          }
+          // (Either's steel is lit here, once: celFloorLight, cel-key.js.)
+          if (closed || drawn) steel = celLit(steel, celShut(vec3(0.14) + street * 1.15), vWorld);
+          if (closed) {
+            col = steel + L * leak * 0.9;
           } else if (px > 0.6) {
             // Too far to see into: the light in its window.
             col = away * power * 0.52;
@@ -880,14 +900,11 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             vec3 d = vec3(dot(V, t), V.y, max(-dot(V, n), 1e-3));
             vec3 p = vec3(ax - cell * roomW, py, 0.0);
             float fine = 1.0 - smoothstep(0.02, 0.07, px);
-            col = shopRoom(p, d, roomW, kind, shop, seed, street, fine);
             // Now and then somebody standing at the window, against the
             // light (not in a shop that is shut).
-            vec3 f = p + d * (mix(0.5, 1.2, fract(seed * 43.0)) / d.z);
-            if (fract(seed * 59.0) < 0.3 && kind < 6.5) {
-              vec4 who = person(f.xy, roomW * mix(0.2, 0.8, fract(seed * 53.0)), fract(seed * 97.0), 0.0, away * 0.35 + street * 0.6, away * 0.08 + street * 0.08, fine);
-              col = mix(col, who.rgb, who.a);
-            }
+            vec4 who = vec4(away * 0.35 + street * 0.6, fract(seed * 59.0) < 0.3 && kind < 6.5 ? 1.0 : 0.0);
+            col = shopRoom(p, d, roomW, kind, shop, seed, street, fine, who, away * 0.08 + street * 0.08);
+            col = mix(col, who.rgb, who.a);
             col = mix(away, col, 1.0 - smoothstep(0.25, 0.6, px)) * power * 0.52;
             // What is on the glass itself, each shop's own, so that no lit
             // pane is bare whatever lies behind it and however the eye
@@ -896,7 +913,6 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // lettering, a small tube sign hung in it, and now and then the
             // shutter drawn part of the way down. Not where it would be
             // finer than a pixel, and not on a unit that is shut.
-            float gl = 1.0 - smoothstep(0.1, 0.3, px);
             if (gl > 0.0 && kind < 6.5) {
               vec2 g = vec2(p.x, py);
               float gs = fract(seed * 71.0);
@@ -926,12 +942,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
                 float dash = step(abs(c.y), 0.035) * step(abs(c.x), 0.2) * step(0.3, fract(c.x * 9.0));
                 col += neonOf(shop * 5.3 + gs) * (loop * 1.3 + dash * 0.9) * gl;
               }
-              float drop = fract(shop * 53.0);
-              float foot = GLASS * (0.45 + 0.3 * fract(drop * 31.0));
-              if (drop < 0.14 && py > foot) {
-                vec3 slat = vec3(0.1, 0.1, 0.115) * (0.7 + 0.3 * smoothstep(0.0, 0.6, fract(py / 0.085))) * (1.0 + 0.5 * step(py, foot + 0.06));
-                col = mix(col, celLit(slat, celShut(vec3(0.14) + street * 1.15), vWorld), gl);
-              }
+              if (drawn) col = mix(col, steel, gl);
             }
             // Mullions down the glass and a transom rail across it.
             float module = 1.3 + 0.7 * fract(shop * 17.0);
@@ -956,6 +967,11 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         }
       `,
     }));
+    const m = program(apart ? false : null);
+    if (apart) {
+      m.userData.shut = program(true);
+      m.userData.shut.name = "shop_shut";
+    }
     // Deal each shop mesh's panes their trades the first time it is drawn
     // (its district's signs are posted by then). The colours it rewrites
     // reach the card on the next frame.

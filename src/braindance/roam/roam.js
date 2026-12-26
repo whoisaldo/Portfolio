@@ -215,6 +215,9 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
   // What it leaves on the road: rubber, and smoke (none with reduced motion).
   const marks = createMarks(parts.scene);
   const smoke = reduced ? null : createSmoke(parts.scene);
+  // (Neither is in the picture until it can be drawn without a wait, below.)
+  const tracks = [marks, smoke].filter(Boolean).map((it) => it.mesh);
+  for (const mesh of tracks) mesh.visible = false;
   // How it sits, and what is seen and heard when it hits something. (With
   // reduced motion a hit is its sparks and its sound: the picture never
   // stops, flashes or shouts.)
@@ -259,10 +262,12 @@ export async function createRoam({ parts, world, picture, sandevistan, audio = n
     sparks.clear();
     lens().reset();
   };
+  await Promise.all(tracks.map((mesh) => warm(parts, mesh)));
+  for (const mesh of tracks) mesh.visible = true;
   await picture.warm(parts.renderer).catch(() => {});
   await bikers.warm(parts.renderer).catch(() => {});
   await sandevistan.load({ car: parts.car?.car, scene: parts.scene, renderer: parts.renderer }).catch(() => {});
-  await overhead.warm(parts.renderer).catch(() => {});
+  await overhead.warm().catch(() => {});
   // (David, for when he is talked with.)
   const himself = createHimself(parts.scene, parts.shared, { reduced });
   while (!himself.make("crew")) await new Promise((done) => setTimeout(done));

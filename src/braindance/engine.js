@@ -147,7 +147,7 @@ export function constrainGarageCamera(collision, from, into, aspect, out) {
   return true;
 }
 
-export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false, drive = false } = {}) {
+export async function createBraindance(canvas, { onProgress, onFirstFrame, reduced = false, drive = false, signal } = {}) {
   // The intro's arrangement: the scene's own loop rests while this one
   // draws (world-scene.js checks stage.mode before it runs a frame).
   setStage({ mode: "cinematic" });
@@ -156,6 +156,11 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const trackLoading = audio?.load().catch(() => null);
   const holoLoading = preloadHolocall().catch(() => null);
   const mod = await loadWorld("high");
+  // (Null for whoever has gone before it was done.)
+  if (signal?.aborted) {
+    audio?.dispose();
+    return null;
+  }
   onProgress?.(0.85);
   const layers = createLayers({ reduced });
   // What free roam draws over the city: nothing until it is on.
@@ -198,9 +203,21 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   fillMirror.name = "bd_fill_mirror";
   fillMirror.layers.set(world.parts.mirrorLayer);
   world.parts.scene.add(fill, fill.target, fillMirror);
+  // Whoever leaves while it is made takes it with them: built to its end first,
+  // it stood in the way of the page they went to, and put the stage back under
+  // a visit begun since.
+  const leave = () => {
+    picture.dispose();
+    sandevistan.dispose();
+    audio?.dispose();
+    world.dispose();
+    setStage({ mode: "stage" });
+  };
+  signal?.addEventListener("abort", leave, { once: true });
   await world.warm();
   // (Straight to the car, the song is the radio: it comes on when it is in.)
   if (!drive) await trackLoading;
+  if (signal?.aborted) return null;
   onProgress?.(1);
   const parts = world.parts;
   const { city, camera } = parts;
@@ -221,6 +238,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   const spec = recording.frame();
   // The holocall over the garage roof at the end (the Contact clue).
   const holoMap = await holoLoading;
+  if (signal?.aborted) return null;
+  signal?.removeEventListener("abort", leave);
   const holocall = holoMap ? createHolocall(parts.scene, holoMap, { position: new THREE.Vector3(467.8, 7.75, -194.2), lift: 4.2, height: 2.6 }) : null;
   const scanner = createScanner({ parts, recording, layers, holocall });
   const sounds = audio ? createSounds(audio) : null;
@@ -254,7 +273,8 @@ export async function createBraindance(canvas, { onProgress, onFirstFrame, reduc
   // The minimap's ground, drawn from the city once its programs are made.
   const map = blankMap(MAP_BOUNDS);
   const mapped = mapReady(parts, () => disposed);
-  void mapped.then(() => fillMap(parts, map, () => disposed)).catch(() => {});
+  // (Whoever came to drive never sees the recording.)
+  if (!drive) void mapped.then(() => fillMap(parts, map, () => disposed)).catch(() => {});
   // And the whole city's, for free roam (made the first time it is asked
   // for: the recording's map stops where the recording does), drawn again
   // once the last district is in.

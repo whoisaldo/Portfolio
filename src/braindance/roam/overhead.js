@@ -21,6 +21,7 @@
 import * as THREE from "three";
 import { COVERED } from "./picture.js";
 import { silhouette } from "../../world/sandevistan.js";
+import { warm } from "./warm.js";
 
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -344,7 +345,7 @@ export function createOverhead({ parts, picture, nav, sparks, crunch, roadAt = (
       return Boolean(papers?.mesh.visible);
     },
     /** The S4's own shape for its shadow, and every program it draws with. */
-    async warm(renderer) {
+    async warm() {
       const s4 = parts.car?.car;
       if (reduced || !s4 || shadow) return;
       const solid = [];
@@ -365,8 +366,8 @@ export function createOverhead({ parts, picture, nav, sparks, crunch, roadAt = (
       parts.scene.add(shadow);
       contact = parts.scene.getObjectByName("s4_contact_shadow") ?? null;
       pool = parts.scene.getObjectByName("s4_lamps_on_road") ?? null;
-      await renderer.compileAsync(shadow, parts.camera, parts.scene);
       shadow.visible = false;
+      await warm(parts, shadow);
     },
     /** The S4 hit something: `struck` is vehicle.js's hit, `came` how fast
      *  it was going before it, (vx, vz) which way; `state` what else is on

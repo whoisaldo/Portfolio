@@ -373,7 +373,8 @@ export function posterTexture(small = false) {
     texture.needsUpdate = true;
   };
   paint();
-  document.fonts?.ready.then(paint);
+  // (Again only if a face they are lettered in was still to come.)
+  if (document.fonts?.status === "loading") document.fonts.ready.then(paint);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = small ? 2 : 4;
   return texture;

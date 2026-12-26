@@ -94,6 +94,12 @@ const PX_PER_M = 46;
 const PAD = 6;
 export const FONT = (weight, px) =>
   `${weight} ${px}px "Chakra Petch", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", "Meiryo", sans-serif`;
+/** The faces of it the city is lettered in, here before anything is painted
+ *  in them (three seconds at most): a sheet is painted once. */
+export const lettering = () => Promise.race([
+  Promise.all([500, 600, 700].map((weight) => document.fonts?.load(FONT(weight, 40), "A"))).catch(() => {}),
+  new Promise((go) => setTimeout(go, 3000)),
+]);
 
 /** The words for a sign id, or null for a face with nothing to say. */
 export function signSpec(id, pick = null) {
@@ -107,7 +113,7 @@ export function signSpec(id, pick = null) {
   if (street) {
     const list = STREET_DESIGNS[street[1]];
     if (!list) return null;
-    // (pick: the design the dealer in createSigns chose for where the
+    // (pick: the design the dealer in createSignsSteps chose for where the
     // sign hangs; without one, the builder's turn.)
     const i = pick ?? Number(street[2]) % (OLD_COUNT[street[1]] ?? list.length);
     return { key: `st_${street[1]}_${i}`, draw: "street", size: street[1], ppm: 96, ...list[i] };
@@ -699,7 +705,7 @@ const DRAW = {
  * GLB's sign_* meshes (world matrices current). Returns
  * { mesh, texture, sources, dispose } where `sources` feed the spill bake.
  */
-export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false, atlas = 4096, density = 1, overrides = null, allStreet = false } = {}) {
+export function* createSignsSteps(meshes, shared, { maxAnisotropy = 4, reduced = false, atlas = 4096, density = 1, overrides = null, allStreet = false } = {}) {
   // 4096 wide on a desktop; a phone gets 2048 at half the pixels a metre.
   // Only as tall as the packed signs need, to the next 64 px (so its first
   // six mip levels halve evenly, as a power of two's do): the signs pack to
@@ -894,6 +900,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
     return { ...signSpec(`st_${pz}_${street[2]}`, pick), turn };
   };
   for (const mesh of meshes) {
+    yield;
     const id = mesh.name.replace(/^sign_/, "");
     // A caller may reword a sign (the braindance puts Ali's work on a few of
     // the avenue's); the face, its colour and its light stay the kit's.
@@ -932,6 +939,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, ATLAS, HEIGHT);
   for (const c of order) {
+    yield;
     ctx.save();
     ctx.translate(c.x, c.y);
     ctx.beginPath();
@@ -1044,7 +1052,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
     return { geometry, sources, frames };
   }
   const build = (faces) => drain(buildSteps(faces));
-  const { geometry, sources, frames } = build(faces);
+  const { geometry, sources, frames } = yield* buildSteps(faces);
 
   const material = new THREE.ShaderMaterial({
     uniforms: { ...shared, uAtlas: { value: texture }, uIntensity: { value: GAIN } },
@@ -1075,7 +1083,7 @@ export function createSigns(meshes, shared, { maxAnisotropy = 4, reduced = false
       void main() {
         vec3 tex = texture2D(uAtlas, vUv).rgb;
         // A standard sign is shown in one of its block's two hues (the
-        // dealer in createSigns): its design's colours turned about the
+        // dealer in createSignsSteps): its design's colours turned about the
         // grey axis by the face's share of a full turn.
         if (vHue != 0.0) {
           float a = vHue * 6.2832;

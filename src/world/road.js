@@ -123,7 +123,7 @@ export function createGlints(shared) {
         const s = shines[i];
         const dx = eye.x - s.x;
         const dz = eye.z - s.z;
-        const far = Math.hypot(dx, dz);
+        const far = Math.sqrt(dx * dx + dz * dz);
         if (far > 80 || s.y0 < floor) { s.k = 0; continue; }
         s.k += ((here & s.on ? 1 : 0) - s.k) * k;
         const facing = (dx * s.nx + dz * s.nz) / Math.max(far, 1);
@@ -143,10 +143,10 @@ export function createGlints(shared) {
       for (let i = 0; aAt && aFwd && aMode && i < Math.min(cars.instanceCount, aAt.count); i++) {
         const fx = aFwd.getX(i);
         const fz = aFwd.getZ(i);
-        const hw = Math.hypot(fx, fz) || 1;
+        const hw = Math.sqrt(fx * fx + fz * fz) || 1;
         const dx = eye.x - aAt.getX(i);
         const dz = eye.z - aAt.getZ(i);
-        const far = Math.hypot(dx, dz);
+        const far = Math.sqrt(dx * dx + dz * dz);
         if (far > 70 || Math.abs(aAt.getY(i) - floor) > 1) continue;
         const facing = (dx * fx + dz * fz) / (hw * Math.max(far, 1));
         const nose = facing > 0;

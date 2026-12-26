@@ -8,6 +8,7 @@
 // the light ground, the blocks dark with a lit edge, the tall ones a
 // little brighter. Moving a building in Blender moves it on the map.
 import * as THREE from "three";
+import { whenMade } from "../world/programs.js";
 
 // The part of the city the recording goes through, with a margin: the
 // avenue from the hero's curb to past the plaza, corpo row, the roof and
@@ -52,19 +53,29 @@ const heightMaterial = (renderer) => {
  * the page with it; and on a first visit this one is behind the whole city's
  * (eight seconds, all of them frozen, for a map nobody had looked at yet).
  */
-export async function mapReady({ renderer }, stop, wait = (fn) => setTimeout(fn, 120)) {
-  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3));
+export async function mapReady({ renderer, city }, stop, wait = (fn) => setTimeout(fn, 120)) {
   const material = heightMaterial(renderer);
   const target = new THREE.WebGLRenderTarget(1, 1);
+  // One of each way the kit is drawn, in this material: three has a program
+  // for every one of those.
   const scene = new THREE.Scene();
-  scene.add(new THREE.Mesh(geometry, material), new THREE.InstancedMesh(geometry, material, 1));
+  const kinds = new Set();
+  city.root.traverse((o) => {
+    if (!o.isMesh) return;
+    const kind = `${Object.keys(o.geometry.attributes)} ${o.isInstancedMesh} ${o.isBatchedMesh}`;
+    if (kinds.has(kind)) return;
+    kinds.add(kind);
+    scene.children.push(Object.create(o, { material: { value: material }, children: { value: [] } }));
+  });
   const was = renderer.getRenderTarget();
+  const had = renderer.info.programs.length;
   renderer.setRenderTarget(target);
   renderer.compile(scene, new THREE.OrthographicCamera());
   renderer.setRenderTarget(was);
+  const asked = renderer.info.programs.slice(had);
   while (!stop() && !renderer.info.programs.every((p) => p.program === undefined || p.isReady())) await new Promise((resolve) => wait(resolve));
+  await whenMade(renderer, asked, stop);
   target.dispose();
-  geometry.dispose();
 }
 
 // The kit drawn from above, on the GPU still.

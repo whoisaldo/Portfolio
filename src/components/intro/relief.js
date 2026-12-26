@@ -150,7 +150,7 @@ void main() {
 // each, and the film's first half second had eight of them. One at a time.
 let queue = Promise.resolve();
 const HOW = { premultiplyAlpha: "premultiply" };
-const unpacked = (image) => (queue = queue.then(() => fetch(image.currentSrc || image.src, { cache: "force-cache" })
+export const unpacked = (image) => (queue = queue.then(() => fetch(image.currentSrc || image.src, { cache: "force-cache" })
   .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
   .then((blob) => createImageBitmap(blob, HOW))
   .catch(() => createImageBitmap(image, HOW))));

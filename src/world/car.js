@@ -56,7 +56,7 @@ import { createRig, createDrift } from "../three/drift/rig.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { SHOTS } from "../data/world.js";
 import { createGarageLighting, fixturesFrom, GARAGE_LIGHT_LOOK, scopeCarLighting } from "./garage-lighting.js";
-import { slim } from "../three/car/slim.js";
+import { slimSteps } from "../three/car/slim.js";
 import { createAfterimages } from "./sandevistan.js";
 import { createInkMarks, runUp } from "./intro-camera.js";
 import { IGNITION } from "../lib/cues.js";
@@ -64,6 +64,7 @@ import { toFloat } from "./merge.js";
 import { createCarLines } from "./car-lines.js";
 import { RIDERS, createRiders } from "./heroes-car.js";
 import { ROAD_SPEED } from "./road.js";
+import { askedFor, whenMade } from "./programs.js";
 
 const FOLLOW = 4; // 1/s: how closely the car follows its goal
 const VMAX = 160; // m/s: the most a single frame may ask of it
@@ -458,14 +459,32 @@ async function lighten(car) {
   }
 }
 
-export function createCar(scene, renderer, { road, anchors, light, layer, mirrorLayer, tier = "high", reduced = false, cel = false }) {
+/** The night street the road's car reflects, once what draws it is made
+ *  (programs.js); null if `stop()` is true first. */
+export async function carStreet(renderer, stop) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const night = nightEnvironment();
+  const draw = () => pmrem.fromScene(night.scene, 0.04);
+  let asked = null;
+  const programs = askedFor(renderer, () => { asked = draw(); });
+  await whenMade(renderer, programs, stop);
+  asked.dispose();
+  const street = stop() ? null : draw();
+  night.dispose();
+  pmrem.dispose();
+  return street;
+}
+
+/** The city's car, a part at a time (three/car/slim.js). */
+export function* createCarSteps(scene, renderer, { street, road, anchors, light, layer, mirrorLayer, tier = "high", reduced = false, cel = false }) {
   const car = createObject();
   car.name = "ali_s4_world";
   const rig = createRig(car);
   // The mirror gets a one-draw stand-in, made from the parts as they come
   // and added once they are merged; the real car is drawn once.
   const standIn = mirrorStandIn(car, rig);
-  const slimmed = slim(car);
+  const slimmed = yield* slimSteps(car);
+  yield;
   const preparedGeometries = [...oneProgram(car), ...lensesOneDraw(car)];
   // What is drawn as the road's car, hidden while the garage's stands in.
   const roadMeshes = [];
@@ -498,6 +517,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       o.receiveShadow = false;
     }
   });
+  yield;
   scene.add(car);
   const shadow = createContactShadow(scene, car);
   // The shadow's own group, the last thing it added: free roam (`free`)
@@ -539,12 +559,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
   const drift = createDrift(scene, car, rig, { smokeRgb: [0.3, 0.29, 0.33] });
 
   // ---- light -------------------------------------------------------------
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const night = nightEnvironment();
-  const roadEnvironment = pmrem.fromScene(night.scene, 0.04);
-  const envMap = roadEnvironment.texture;
-  night.dispose();
-  pmrem.dispose();
+  const envMap = street.texture;
   scene.environment = envMap;
   scene.environmentIntensity = 0.32;
   // The road's car carries the night street itself, as the scene's
@@ -1147,7 +1162,7 @@ export function createCar(scene, renderer, { road, anchors, light, layer, mirror
       ground.dispose();
       drift.dispose();
       if (scene.environment === envMap) scene.environment = null;
-      roadEnvironment.dispose();
+      street.dispose();
       car.userData.dispose();
     },
   };

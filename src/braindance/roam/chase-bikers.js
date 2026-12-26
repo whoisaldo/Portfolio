@@ -17,6 +17,7 @@ import { createBikeSounds } from "./bike-sounds.js";
 import { CAR } from "./nav.js";
 import { createRear } from "./rear.js";
 import { groundStreets } from "./guide.js";
+import { warm } from "./warm.js";
 
 const G = 9.81;
 const DEG = Math.PI / 180;
@@ -897,13 +898,8 @@ export function createChaseBikers({ parts, nav, graph, yielding, audio = null, r
     /** The rear-view screen, over the finished picture. */
     over: (renderer, plain) => rear.draw(renderer, plain),
     async warm(renderer) {
-      pair.group.visible = true;
       riders.forEach((r) => pair.pose(r.n, { x: 0, y: -50, z: 0, heading: 0 }));
-      try {
-        await rear.warm(renderer, pair.group, parts);
-      } finally {
-        pair.group.visible = false;
-      }
+      await Promise.all([warm(parts, pair.group), rear.warm(renderer)]);
     },
     dispose() {
       rear.dispose();

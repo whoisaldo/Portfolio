@@ -1,14 +1,17 @@
 // src/braindance/roam/warm.js: what free roam will want to draw, made ready.
-/** A card's program made before it is first wanted: left to the frame that
- *  shows it, that frame is a tenth of a second. */
-export function warm(parts, object) {
-  const { renderer, camera, scene, post } = parts;
+import { whenMade } from "../../world/programs.js";
+
+const ready = async ({ renderer, camera, scene, post, drawAlone }, object) => {
+  const into = post.composer.inputBuffer;
   const before = renderer.getRenderTarget();
-  const { visible } = object;
-  object.visible = true;
-  renderer.setRenderTarget(post.composer.inputBuffer);
-  const made = renderer.compileAsync(object, camera, scene);
+  renderer.setRenderTarget(into);
+  const materials = [...renderer.compile(object, camera, scene)];
   renderer.setRenderTarget(before);
-  object.visible = visible;
-  return made.catch(() => {});
-}
+  await whenMade(renderer, materials.map((m) => renderer.properties.get(m).currentProgram), () => false);
+  object.traverse((o) => { if (o.isMesh) drawAlone(o, into); });
+};
+
+/** A card's program made, and drawn with once where nobody sees it, before it
+ *  is first wanted: left to the frame that shows it, that frame is a tenth of
+ *  a second. (One that fails is made by that frame after all.) */
+export const warm = (parts, object) => ready(parts, object).catch(() => {});

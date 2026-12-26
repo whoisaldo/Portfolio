@@ -48,10 +48,78 @@ const RINGS = ["#e2fff6", "#2ee6c8", "#168676", "#0e5a51"].map(paint);
 // Cold to white hot.
 const HEATS = ["#06041a", "#190c4a", "#4c1080", "#b3126e", "#ff4a1c", "#ffb81f", "#fff4d0"].map(paint);
 
-const FRAG = /* glsl */ `
+// The clues, and a pixel's place in the world: all there is of this on most
+// frames.
+const CLUES = /* glsl */ `
   uniform highp sampler2D uDepth;
   uniform mat4 uProjInv;
   uniform mat4 uCamWorld;
+  uniform vec3 uClueMin[${MAX_CLUES}];
+  uniform vec3 uClueMax[${MAX_CLUES}];
+  uniform vec2 uClueK[${MAX_CLUES}];    // strength, hover
+  uniform vec3 uClueColor[${MAX_CLUES}];
+  uniform float uClock;
+
+  // (No mip levels here: and a plain texture2D inside a branch is read
+  // whether the branch is taken or not, by a card that wants its slope.)
+  float bdDepth(vec2 at) { return textureLod(uDepth, at, 0.0).r; }
+  vec3 bdWorld(vec2 at, float depth) {
+    vec4 view = uProjInv * vec4(at * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    view /= view.w;
+    return (uCamWorld * vec4(view.xyz, 1.0)).xyz;
+  }
+
+  float boxDist(vec3 p, vec3 lo, vec3 hi) {
+    vec3 c = (lo + hi) * 0.5;
+    vec3 h = (hi - lo) * 0.5;
+    vec3 q = abs(p - c) - h;
+    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+  }
+
+  // Drawn over the city, not washed over it: the object's own outline in
+  // one flat colour, found where the depth jumps between this pixel and a
+  // neighbour (a scanner's silhouette), and one thin line climbing it
+  // twelve drawings a second. Under the pointer it is hatched, closer the
+  // further the scan has got.
+  vec3 clued(vec3 col, vec2 uv, float depth, vec3 world) {
+    float best = 0.0;
+    float hov = 0.0;
+    vec3 cc = vec3(0.0);
+    float low = 0.0;
+    for (int i = 0; i < ${MAX_CLUES}; i++) {
+      float k = uClueK[i].x;
+      if (k <= 0.0 || any(lessThan(world, uClueMin[i])) || any(greaterThan(world, uClueMax[i]))) continue;
+      float sd = boxDist(world, uClueMin[i], uClueMax[i]);
+      float inside = (1.0 - smoothstep(-0.06, 0.0, sd)) * k;
+      if (inside > best) {
+        best = inside;
+        hov = uClueK[i].y;
+        cc = uClueColor[i];
+        low = uClueMin[i].y;
+      }
+    }
+    if (best <= 0.0) return col;
+    float z0 = -getViewZ(depth);
+    float edge = 0.0;
+    for (int i = 1; i <= 2; i++) {
+      vec2 o = texelSize * float(i) * 1.2 * max(1.0, resolution.y / 900.0);
+      float far = max(max(-getViewZ(bdDepth(uv + vec2(o.x, 0.0))), -getViewZ(bdDepth(uv - vec2(o.x, 0.0)))), max(-getViewZ(bdDepth(uv + vec2(0.0, o.y))), -getViewZ(bdDepth(uv - vec2(0.0, o.y)))));
+      edge += 0.5 * smoothstep(0.07, 0.12, (far - z0) / max(z0, 0.5));
+    }
+    // (What hangs lowest is lost in its own shadow: a car's fins there
+    // came out as drips.)
+    edge *= step(0.3, world.y - low);
+    float climb = step(0.965, fract(world.y * 0.8 - floor(uClock * 12.0) / 24.0));
+    float h = min(hov, 1.0);
+    float charge = clamp(hov - 1.0, 0.0, 1.0);
+    vec2 px = uv * resolution * 900.0 / resolution.y;
+    float hatch = h * step(1.0 - (0.2 + 0.6 * charge), fract((px.x + px.y) / 13.0));
+    return mix(col, cc, best * max(edge, max(0.55 * climb, 0.7 * hatch)));
+  }
+`;
+
+const FRAG = /* glsl */ `
+  ${CLUES}
   uniform vec3 uCamPos;
   uniform vec3 uMode;
   uniform vec3 uPrevMode;
@@ -63,13 +131,8 @@ const FRAG = /* glsl */ `
   uniform float uHeatK[${MAX_SOURCES}];
   uniform vec4 uSound[${MAX_SOURCES}];  // xyz, radius
   uniform float uSoundK[${MAX_SOURCES}];
-  uniform vec3 uClueMin[${MAX_CLUES}];
-  uniform vec3 uClueMax[${MAX_CLUES}];
-  uniform vec2 uClueK[${MAX_CLUES}];    // strength, hover
-  uniform vec3 uClueColor[${MAX_CLUES}];
   uniform float uRewind;
   uniform float uPaused;
-  uniform float uClock;
   uniform float uDay;        // 0 at night, 1 by day
   uniform vec4 uCar;         // where the S4 stands, w which way it faces
   uniform float uDrawn;      // the clock on twos
@@ -79,7 +142,6 @@ const FRAG = /* glsl */ `
 
   float bdh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
-  float bdDepth(vec2 at) { return texture2D(uDepth, at).r; }
   // A hard edge at e, soft for as long as w.
   float cut(float e, float x, float w) { return clamp((x - e) / w + 0.5, 0.0, 1.0); }
 
@@ -99,13 +161,6 @@ const FRAG = /* glsl */ `
     return mix(c, ${HEATS[6]}, cut(1.0, h, w));
   }
 
-  float boxDist(vec3 p, vec3 lo, vec3 hi) {
-    vec3 c = (lo + hi) * 0.5;
-    vec3 h = (hi - lo) * 0.5;
-    vec3 q = abs(p - c) - h;
-    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
-  }
-
   // Grey that the picture is read through, kept in the linear light the
   // chain works in.
   float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -114,84 +169,85 @@ const FRAG = /* glsl */ `
     vec3 col = inputColor.rgb;
     float depth = bdDepth(uv);
     bool sky = depth >= 0.99999;
-    vec4 ndc = vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-    vec4 view = uProjInv * ndc;
-    view /= view.w;
-    vec3 world = (uCamWorld * vec4(view.xyz, 1.0)).xyz;
-    float camDist = sky ? 4000.0 : length(world - uCamPos);
-    // How bright it is to the eye, and how far one pixel reaches there.
-    float seen = pow(clamp(luma(col), 0.0, 1.0), 1.0 / 2.2);
+    vec3 world = bdWorld(uv, depth);
+    // How far one pixel reaches there.
     float foot = clamp(length(fwidth(world)), 0.002, 4.0);
-    // Far off a street is a few quiet tones and not a field of chips: its
-    // lights and darks draw together, and their edges soften. By day the
-    // whole picture comes down, or it would all be the lightest.
-    float away = sky ? 0.0 : smoothstep(45.0, 260.0, camDist);
-    float value = pow(seen, 1.0 + 0.9 * uDay);
-    value = mix(value, mix(0.17, 0.46, uDay), 0.62 * away * (1.0 - smoothstep(0.7, 0.9, value)));
-    float ease = 1.0 + 7.0 * away;
-
-    // Under the S4's bumpers its fins are lost in its shadow, here too, and
-    // the road under it takes none of its heat.
-    vec3 car = world - uCar.xyz;
-    vec2 along = vec2(sin(uCar.w), cos(uCar.w));
-    float fins = sky ? 0.0 : step(1.85, abs(dot(car.xz, along))) * step(abs(dot(car.xz, along)), 2.6) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.12) * step(car.y, 0.33) * step(0.03, car.y);
-    float under = sky ? 0.0 : step(abs(car.y), 0.06) * step(abs(dot(car.xz, along)), 3.1) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.6);
-
-    // ---- thermal ----
-    vec3 thermal = vec3(0.0);
-    if (uMode.z + uPrevMode.z > 0.0) {
-      float heat = 0.05 + 0.4 * value + 0.36 * smoothstep(0.86, 0.98, value);
-      heat *= sky ? 0.3 : mix(1.0, 0.8, smoothstep(60.0, 700.0, camDist));
-      // People are warm: the city's frame says who and where (WARM,
-      // src/world/crowd-cel.js).
-      float warm = clamp(2.0 - 2.0 * texture2D(inputBuffer, uv).a, 0.0, 1.0);
-      if (!sky && warm > 0.15) heat = 0.12 + 0.75 * warm;
-      if (!sky) {
-        // The edges of a hot place lick about, six drawings a second.
-        float t = floor(uDrawn * 6.0) * 2.4;
-        float lick = sin(world.x * 5.3 + world.y * 3.1 + t) + sin(world.y * 4.9 - world.z * 4.3 + t * 1.7) + sin(world.z * 6.1 + world.x * 2.7 - t * 0.6);
-        for (int i = 0; i < ${MAX_SOURCES}; i++) {
-          if (uHeatK[i] <= 0.0) continue;
-          vec3 d = world - uHeat[i].xyz;
-          float r = uHeat[i].w;
-          heat += (1.0 - under) * uHeatK[i] * exp(-dot(d, d) * (1.0 + 0.07 * lick) / (r * r));
-        }
-      }
-      heat *= 1.0 - fins;
-      thermal = heats(heat, clamp(fwidth(heat), 0.002, 0.03) * ease);
-    }
-
-    // ---- audio ----
     vec3 teal = ${RINGS[1]};
+    vec3 thermal = vec3(0.0);
     vec3 audio = vec3(0.0);
-    if (uMode.y + uPrevMode.y > 0.0) {
-      audio = teals(value, ease);
-      if (!sky) {
-        // The nearest source's ring wins where two cross, so no paint is
-        // laid over paint. A ring is a broad band and a thin one behind it,
-        // close together where they start and wider apart as they run.
-        float most = 0.0;
-        float gone = 1.0;
-        for (int i = 0; i < ${MAX_SOURCES}; i++) {
-          if (uSoundK[i] <= 0.0) continue;
-          float reach = uSound[i].w * (0.7 + 0.8 * uSoundK[i]);
-          float r = length(world - uSound[i].xyz);
-          float soft = clamp(fwidth(r), 0.002, 4.0);
-          float far = min(r / reach, 1.0);
-          float root = sqrt(far + 0.002);
-          float gap = root * reach / 3.5;
-          float at = (fract(root * 7.0 - uDrawn * 1.1) - 0.5) * gap;
-          float wide = gap * 0.12 * (1.0 - far);
-          float ring = max(1.0 - cut(wide, abs(at), soft), 1.0 - cut(0.22 * wide, abs(at + 2.3 * wide), soft));
-          ring *= (1.0 - smoothstep(0.25, 0.6, soft / gap)) * step(far, 0.999);
-          if (ring > most) { most = ring; gone = far; }
+    // (The two layers that are painted, while either is on.)
+    if (uMode.y + uMode.z + uPrevMode.y + uPrevMode.z > 0.0) {
+      float camDist = sky ? 4000.0 : length(world - uCamPos);
+      // How bright it is to the eye.
+      float seen = pow(clamp(luma(col), 0.0, 1.0), 1.0 / 2.2);
+      // Far off a street is a few quiet tones and not a field of chips: its
+      // lights and darks draw together, and their edges soften. By day the
+      // whole picture comes down, or it would all be the lightest.
+      float away = sky ? 0.0 : smoothstep(45.0, 260.0, camDist);
+      float value = pow(seen, 1.0 + 0.9 * uDay);
+      value = mix(value, mix(0.17, 0.46, uDay), 0.62 * away * (1.0 - smoothstep(0.7, 0.9, value)));
+      float ease = 1.0 + 7.0 * away;
+
+      // Under the S4's bumpers its fins are lost in its shadow, here too, and
+      // the road under it takes none of its heat.
+      vec3 car = world - uCar.xyz;
+      vec2 along = vec2(sin(uCar.w), cos(uCar.w));
+      float fins = sky ? 0.0 : step(1.85, abs(dot(car.xz, along))) * step(abs(dot(car.xz, along)), 2.6) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.12) * step(car.y, 0.33) * step(0.03, car.y);
+      float under = sky ? 0.0 : step(abs(car.y), 0.06) * step(abs(dot(car.xz, along)), 3.1) * step(abs(dot(car.xz, vec2(along.y, -along.x))), 1.6);
+
+      // ---- thermal ----
+      if (uMode.z + uPrevMode.z > 0.0) {
+        float heat = 0.05 + 0.4 * value + 0.36 * smoothstep(0.86, 0.98, value);
+        heat *= sky ? 0.3 : mix(1.0, 0.8, smoothstep(60.0, 700.0, camDist));
+        // People are warm: the city's frame says who and where (WARM,
+        // src/world/crowd-cel.js).
+        float warm = clamp(2.0 - 2.0 * textureLod(inputBuffer, uv, 0.0).a, 0.0, 1.0);
+        if (!sky && warm > 0.15) heat = 0.12 + 0.75 * warm;
+        if (!sky) {
+          // The edges of a hot place lick about, six drawings a second.
+          float t = floor(uDrawn * 6.0) * 2.4;
+          float lick = sin(world.x * 5.3 + world.y * 3.1 + t) + sin(world.y * 4.9 - world.z * 4.3 + t * 1.7) + sin(world.z * 6.1 + world.x * 2.7 - t * 0.6);
+          for (int i = 0; i < ${MAX_SOURCES}; i++) {
+            if (uHeatK[i] <= 0.0) continue;
+            vec3 d = world - uHeat[i].xyz;
+            float r = uHeat[i].w;
+            heat += (1.0 - under) * uHeatK[i] * exp(-dot(d, d) * (1.0 + 0.07 * lick) / (r * r));
+          }
         }
-        // What it crosses keeps its form: a tone down in the dark of it, a
-        // tone up in its light, and on what is all but white, dark.
-        float tone = (gone < 0.1 ? 0.0 : gone < 0.5 ? 1.0 : 2.0) + (value < 0.1 ? 1.0 : value > 0.42 && value < 0.7 ? -1.0 : 0.0);
-        if (value > 0.7) tone = max(tone, 1.0) + 1.0;
-        vec3 run = tone < 0.5 ? ${RINGS[0]} : tone < 1.5 ? ${RINGS[1]} : tone < 2.5 ? ${RINGS[2]} : ${RINGS[3]};
-        audio = mix(audio, run, most * (1.0 - fins));
+        heat *= 1.0 - fins;
+        thermal = heats(heat, clamp(fwidth(heat), 0.002, 0.03) * ease);
+      }
+
+      // ---- audio ----
+      if (uMode.y + uPrevMode.y > 0.0) {
+        audio = teals(value, ease);
+        if (!sky) {
+          // The nearest source's ring wins where two cross, so no paint is
+          // laid over paint. A ring is a broad band and a thin one behind it,
+          // close together where they start and wider apart as they run.
+          float most = 0.0;
+          float gone = 1.0;
+          for (int i = 0; i < ${MAX_SOURCES}; i++) {
+            if (uSoundK[i] <= 0.0) continue;
+            float reach = uSound[i].w * (0.7 + 0.8 * uSoundK[i]);
+            float r = length(world - uSound[i].xyz);
+            float soft = clamp(fwidth(r), 0.002, 4.0);
+            float far = min(r / reach, 1.0);
+            float root = sqrt(far + 0.002);
+            float gap = root * reach / 3.5;
+            float at = (fract(root * 7.0 - uDrawn * 1.1) - 0.5) * gap;
+            float wide = gap * 0.12 * (1.0 - far);
+            float ring = max(1.0 - cut(wide, abs(at), soft), 1.0 - cut(0.22 * wide, abs(at + 2.3 * wide), soft));
+            ring *= (1.0 - smoothstep(0.25, 0.6, soft / gap)) * step(far, 0.999);
+            if (ring > most) { most = ring; gone = far; }
+          }
+          // What it crosses keeps its form: a tone down in the dark of it, a
+          // tone up in its light, and on what is all but white, dark.
+          float tone = (gone < 0.1 ? 0.0 : gone < 0.5 ? 1.0 : 2.0) + (value < 0.1 ? 1.0 : value > 0.42 && value < 0.7 ? -1.0 : 0.0);
+          if (value > 0.7) tone = max(tone, 1.0) + 1.0;
+          vec3 run = tone < 0.5 ? ${RINGS[0]} : tone < 1.5 ? ${RINGS[1]} : tone < 2.5 ? ${RINGS[2]} : ${RINGS[3]};
+          audio = mix(audio, run, most * (1.0 - fins));
+        }
       }
     }
 
@@ -210,48 +266,7 @@ const FRAG = /* glsl */ `
     vec3 layerTint = vec3(0.99, 0.93, 0.04) * mode.x + teal * mode.y + vec3(1.0, 0.23, 0.16) * mode.z;
     outCol = mix(outCol, layerTint, front);
 
-    // ---- clues ----
-    // Drawn over the city, not washed over it: the object's own outline in
-    // one flat colour, found where the depth jumps between this pixel and a
-    // neighbour (a scanner's silhouette), and one thin line climbing it
-    // twelve drawings a second. Under the pointer it is hatched, closer the
-    // further the scan has got.
-    if (!sky) {
-      float best = 0.0;
-      float hov = 0.0;
-      vec3 cc = vec3(0.0);
-      float low = 0.0;
-      for (int i = 0; i < ${MAX_CLUES}; i++) {
-        float k = uClueK[i].x;
-        if (k <= 0.0) continue;
-        float sd = boxDist(world, uClueMin[i], uClueMax[i]);
-        float inside = (1.0 - smoothstep(-0.06, 0.0, sd)) * k;
-        if (inside > best) {
-          best = inside;
-          hov = uClueK[i].y;
-          cc = uClueColor[i];
-          low = uClueMin[i].y;
-        }
-      }
-      if (best > 0.0) {
-        float z0 = -getViewZ(depth);
-        float edge = 0.0;
-        for (int i = 1; i <= 2; i++) {
-          vec2 o = texelSize * float(i) * 1.2 * max(1.0, resolution.y / 900.0);
-          float far = max(max(-getViewZ(bdDepth(uv + vec2(o.x, 0.0))), -getViewZ(bdDepth(uv - vec2(o.x, 0.0)))), max(-getViewZ(bdDepth(uv + vec2(0.0, o.y))), -getViewZ(bdDepth(uv - vec2(0.0, o.y)))));
-          edge += 0.5 * smoothstep(0.07, 0.12, (far - z0) / max(z0, 0.5));
-        }
-        // (What hangs lowest is lost in its own shadow: a car's fins there
-        // came out as drips.)
-        edge *= step(0.3, world.y - low);
-        float climb = step(0.965, fract(world.y * 0.8 - floor(uClock * 12.0) / 24.0));
-        float h = min(hov, 1.0);
-        float charge = clamp(hov - 1.0, 0.0, 1.0);
-        vec2 px = uv * resolution * 900.0 / resolution.y;
-        float hatch = h * step(1.0 - (0.2 + 0.6 * charge), fract((px.x + px.y) / 13.0));
-        outCol = mix(outCol, cc, best * max(edge, max(0.55 * climb, 0.7 * hatch)));
-      }
-    }
+    if (!sky) outCol = clued(outCol, uv, depth, world);
 
     // ---- the reconstruction ----
     if (uWaveOn > 0.0) {
@@ -308,6 +323,19 @@ const FRAG = /* glsl */ `
   }
 `;
 
+// The city as it is seen, with nothing on it but the clues on the screen
+// (uPlain: there are none), for the frames that are only that.
+const LIGHT = /* glsl */ `
+  ${CLUES}
+  uniform bool uPlain;
+  void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+    outputColor = inputColor;
+    if (uPlain) return;
+    float depth = bdDepth(uv);
+    if (depth < 0.99999) outputColor.rgb = clued(inputColor.rgb, uv, depth, bdWorld(uv, depth));
+  }
+`;
+
 export class LayerEffect extends Effect {
   constructor() {
     const v3 = () => new THREE.Vector3();
@@ -344,6 +372,23 @@ export class LayerEffect extends Effect {
       ]),
     });
     this.camera = null;
+    this.sees = new THREE.Frustum();
+    this.toScreen = new THREE.Matrix4();
+    this.box = new THREE.Box3();
+    this.plain = new THREE.Uniform(false);
+    // What stands in for this one while it is `idle` (createPost, post.js).
+    this.light = new Effect("BraindanceClues", LIGHT, {
+      blendFunction: BlendFunction.NORMAL,
+      uniforms: new Map([...["uDepth", "uProjInv", "uCamWorld", "uClueMin", "uClueMax", "uClueK", "uClueColor", "uClock"].map((name) => [name, this.uniforms.get(name)]), ["uPlain", this.plain]]),
+    });
+    this.light.update = () => this.update();
+  }
+
+  /** Whether there is nothing on the city but its clues. (What eases off
+   *  never quite reaches nothing.) */
+  get idle() {
+    const is = (name) => this.uniforms.get(name).value;
+    return is("uMode").x === 1 && is("uSwitch").w < 0 && is("uWaveOn") <= 0 && is("uFilter") === 0 && Math.max(is("uPaused"), is("uRewind"), is("uOverdrive")) < 1e-4;
   }
 
   setDepthTexture(texture) {
@@ -355,10 +400,13 @@ export class LayerEffect extends Effect {
   update() {
     const camera = this.camera;
     if (!camera) return;
+    const is = (name) => this.uniforms.get(name).value;
     camera.updateMatrixWorld();
-    this.uniforms.get("uProjInv").value.copy(camera.projectionMatrixInverse);
-    this.uniforms.get("uCamWorld").value.copy(camera.matrixWorld);
-    this.uniforms.get("uCamPos").value.copy(camera.position);
+    is("uProjInv").copy(camera.projectionMatrixInverse);
+    is("uCamWorld").copy(camera.matrixWorld);
+    is("uCamPos").copy(camera.position);
+    this.sees.setFromProjectionMatrix(this.toScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.plain.value = !is("uClueK").some((k, i) => k.x > 0 && this.sees.intersectsBox(this.box.set(is("uClueMin")[i], is("uClueMax")[i])));
   }
 }
 

@@ -21,8 +21,7 @@ export const ROOF_PAINT = /* glsl */ `
   const vec3 ROOF_FELT = ${ink("#0f2538")};
   bool roofTop(vec3 p) { return ${inside("p")}; }
   // l: how much light, as celBands has it; the bands' edges are the same.
-  vec3 roofPaint(float v, vec3 light, float l, vec3 p) {
-    vec3 face = normalize(cross(dFdx(p), dFdy(p)));
+  vec3 roofPaint(float v, vec3 light, float l, vec3 p, vec3 face) {
     float up = step(0.8, abs(face.y));
     float rag = brushed(p.xz * 0.45);
     // Wet felt and lids hold the sky, in two tones; sides are the dark.

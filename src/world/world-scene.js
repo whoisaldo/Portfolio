@@ -70,7 +70,7 @@ import { createSplash } from "./splash.js";
 import { createBolt } from "./bolt.js";
 import { createSoundscape } from "./soundscape.js";
 import { createTraffic, makeTrafficAhead } from "./traffic.js";
-import { createCar } from "./car.js";
+import { carStreet, createCarSteps } from "./car.js";
 import { createClearance } from "./clearance.js";
 import { createShafts } from "./shafts.js";
 import { celRoom } from "./garage-lighting.js";
@@ -78,6 +78,7 @@ import { createGaragePaintBatch } from "./garage-paint-batch.js";
 import { createGarageVisit, createGarageCollision, createGaragePresentation, createGarageUploadPump, createGarageBuildQueue, cullGarageObjects, garageLights } from "./garage.js";
 import { LIGHT_BOUNDS } from "./spill.js";
 import { cars as carModels, preloadCar } from "../three/car/object.js";
+import { createPace } from "../three/teardown/slices.js";
 import { getGarageView } from "../lib/garage3d.js";
 import { getEnv } from "../lib/env.js";
 import { getLevels } from "../lib/ambient.js";
@@ -88,6 +89,8 @@ import { garageScrollFor } from "./scroll-stage.js";
 import { scrollToY } from "../lib/scroll.js";
 import { retryStalledLoad } from "./load-deadline.js";
 import { fetchUnpacked } from "./fetched.js";
+import { onDirect3D, writeSources } from "./sources.js";
+import { askedFor, drawn, makeInTurn, whenMade } from "./programs.js";
 import * as worldAssets from "../data/world-assets.js";
 import { GARAGE_PHOTOS_ENABLED } from "../components/garage/features.js";
 const carRuntime = Object.values(import.meta.glob("./garage-cars.js"))[0];
@@ -276,6 +279,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     depth: true,
     powerPreference: "high-performance",
   });
+  writeSources(renderer.getContext(), { uCel: cel ? "1.0" : "0.0" });
+  const apart = onDirect3D(renderer.getContext());
   renderer.setClearColor(0x050506, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Tone mapping is the last effect in the post chain (src/world/post.js).
@@ -304,6 +309,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // section is in its cinematic layout (stage.garageVisit), or held at the
   // station its photographs show (stage.garageHold).
   let visit = null;
+  let garageApi = null;
   let findMod = () => null;
   // The garage's own cars, parked and rigged (src/world/garage-cars.js),
   // once the room is in: { pick(raycaster) -> { carId, point } | null,
@@ -358,6 +364,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // (None for the painted city, whose road holds no picture: road.js.)
   let mirror =quality.reflection && !cel ? createMirror(renderer, { size: quality.reflection, layers: [REFLECT_LAYER, MIRROR_LAYER] }) : null;
   const post = createPost(renderer, scene, camera, quality, { extra: effects, cel });
+  let disposed = false;
+  // (load: its programs, and the car's street's, are asked for here and made
+  // while the city is fetched. Drawn with unasked, each held the page until it
+  // was made: two seconds of a first visit, on whoever was at the door.)
+  const postAsked = askedFor(renderer, () => post.prepare());
+  const street = carStreet(renderer, () => disposed);
   // The page's panes of smoked glass, frosted in the post chain.
   const glass = createGlass(post.glass);
   // The city's own sound, with sound on.
@@ -379,17 +391,12 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     typeof document !== "undefined" && !document.hidden
       ? new Promise((resolve) => requestAnimationFrame(resolve))
       : new Promise((resolve) => setTimeout(resolve, 0));
-  const yieldQuick = () => {
-    if (typeof MessageChannel !== "undefined") {
-      return new Promise((resolve) => {
-        const ch = new MessageChannel();
-        ch.port1.onmessage = () => resolve();
-        ch.port2.postMessage(null);
-      });
-    }
-    return new Promise((resolve) => setTimeout(resolve, 0));
-  };
-  const maybeYield = () => (isIntroPlaying() ? yieldFrame() : Promise.resolve());
+  // The city is made in slices. While the film plays each is a small part of
+  // one of its frames; behind the title or a loading screen a longer one, and
+  // the page has its turn between them: made in one breath the city held a
+  // slow laptop's page for two seconds at a time, clicks and all.
+  const pace = createPace({ budget: 12 });
+  const maybeYield = () => (isIntroPlaying() ? yieldFrame() : pace());
 
   const setUp = async (c) => {
     if (disposed) return c;
@@ -420,6 +427,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       keepOut,
       reduced,
       page: !alwaysDirected,
+      apart,
       facades: [c.maps.facade_t0, c.maps.facade_t1, c.maps.facade_t2],
       between: cityBetween,
     });
@@ -428,6 +436,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (disposed) return c;
     rain = createRain(scene, shared, { count: quality.rain, reduced });
     cover = createCover(renderer, LIGHT_BOUNDS, { size: tier === "phone" ? 1024 : 2048 });
+    const kit = [];
+    c.root.traverse((o) => { if (o.isMesh) kit.push({ object: o, geometry: o.geometry }); });
+    await whenMade(renderer, cover.compile(kit), () => disposed);
+    if (disposed) return c;
     cover.render(c.root);
     rain.setCover(cover);
     if (cel && tier === "high") splash = createSplash(scene, shared, cover);
@@ -439,14 +451,9 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       shelterBox = new THREE.Box3(shelter.position.clone(), shelter.position.clone().add(new THREE.Vector3(...size)));
       rain.setShelter(shelterBox.min, shelterBox.max);
     }
-    if (isIntroPlaying()) {
-      await maybeYield();
-      citySliceStart = performance.now();
-      for (const step = makeTrafficAhead(); !step.next().done;) {
-        if (disposed) return c;
-        await cityBetween();
-      }
-    }
+    await maybeYield();
+    citySliceStart = performance.now();
+    await sliced(makeTrafficAhead());
     await maybeYield();
     if (disposed) return c;
     traffic = createTraffic(scene, shared, {
@@ -465,8 +472,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       props: c.props,
       visibleSphere: c.visibility.testTrafficSphere,
     });
-    // (load: the S4's model, if it is not in yet; see preloadWorld. When it
-    // is, the city goes on being made in the same breath, as it did.)
+    // (load: the S4's model, if it is not in yet; see preloadWorld.)
     if (!carLanded) await preloadCar();
     return withCar(c);
   };
@@ -495,15 +501,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (!deferredCrowd || crowd || disposed || !city) return;
     deferredCrowd = false;
     const cRef = city;
-    if (isIntroPlaying()) {
-      citySliceStart = performance.now();
-      for (const step = figuresAhead(); !step.next().done;) {
-        if (disposed) return;
-        await cityBetween();
-      }
-      await yieldFrame();
-      if (disposed || crowd) return;
-    }
+    citySliceStart = performance.now();
+    await sliced(figuresAhead());
+    await maybeYield();
+    if (disposed || crowd) return;
     makeCrowdNow(cRef);
     if (!crowd || disposed) return;
     crowd.update(camera);
@@ -513,7 +514,10 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     if (disposed) return c;
     await maybeYield();
     if (disposed) return c;
-    car = createCar(scene, renderer, { road: c.road, anchors: c.anchors, light: c.light, layer: REFLECT_LAYER, mirrorLayer: MIRROR_LAYER, tier, reduced, cel });
+    const night = await street;
+    if (disposed) return c;
+    car = await sliced(createCarSteps(scene, renderer, { street: night, road: c.road, anchors: c.anchors, light: c.light, layer: REFLECT_LAYER, mirrorLayer: MIRROR_LAYER, tier, reduced, cel }));
+    if (disposed) return c;
     await maybeYield();
     if (disposed) return c;
     shafts = createShafts(scene, c.anchors, shared);
@@ -526,55 +530,79 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     } else {
       makeCrowdNow(c);
     }
-    steam = createSteam(scene, shared, c.anchors, { reduced });
-    steam?.setLights(c.roofLights);
-    resize();
-    plazaKoi = createPlazaKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // The hanging train over the avenue: the desktop's city only.
-    if (tier === "high") ncart = createNcart(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // What hangs off David's megabuilding, and the light down its well.
-    if (tier === "high" && cel) megabuilding = createMegabuilding(scene, shared, { reflectLayer: REFLECT_LAYER });
-    // And the Trauma Team flyer that drifts past it.
-    if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // And the two on the roof over the avenue, where the city is drawn.
-    if (tier === "high" && cel) bulbs = createRoofBulbs(scene, { reflectLayer: REFLECT_LAYER });
-    if (tier === "high" && cel) heroes = createHeroes(scene, shared, { reduced, page: !alwaysDirected });
-    // Maine's crew, outside Jacked and Coke.
-    if (tier === "high" && cel) crew = createCrew(scene, shared, { reduced });
-    // Faraday, on the plaza, by his car.
-    if (tier === "high" && cel) faraday = createFaraday(scene, shared, { reduced });
-    // D, of 2078, at the crossing with Capri; and D's hold on the screens.
-    if (tier === "high" && cel) {
-      crossing = createCrossing(scene, shared, { reduced });
-      takeover = createTakeover(scene, shared, { reduced });
-    }
-    // Maelstrom, before the Totentanz, under the end of the deck.
-    if (tier === "high" && cel) maelstrom = createMaelstrom(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // The works street: pipe bridges, tanks, a stall, a wreck.
-    if (tier === "high" && cel) works = createWorks(scene, shared, { reduced });
-    // Arasaka Academy, on the corporate boulevard.
-    if (tier === "high" && cel) academy = createAcademy(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // Kang Tao's tower, at the far end of it.
-    if (tier === "high" && cel) kangTao = createKangTao(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // Kabuki Market, over the avenue between the crew's corner and the court.
-    if (tier === "high" && cel) kabuki = createKabuki(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // Doc's clinic, on the works street.
-    if (tier === "high" && cel) doc = createDoc(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // The NCPD, at the foot of Arasaka's court.
-    if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
-    // And Arasaka's name over the court's doors, and the tower's face.
-    if (tier === "high" && cel) arasaka = createArasaka(scene, shared, { reflectLayer: REFLECT_LAYER });
-    // Adam Smasher, before those doors: on the page he has always stood there;
-    // on a drive he comes down when somebody comes near (roam.js).
-    if (tier === "high" && cel) smasher = createSmasher(scene, shared, { reduced, waits: alwaysDirected, reflectLayer: REFLECT_LAYER });
-    // The show's screens under the deck, its posters, and the corner bar.
-    if (tier === "high") streetScreens = createStreetScreens(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    // What stands and moves in the streets, one thing after another.
+    await sliced((function* () {
+      steam = createSteam(scene, shared, c.anchors, { reduced });
+      steam?.setLights(c.roofLights);
+      resize();
+      yield;
+      plazaKoi = createPlazaKoi(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+      yield;
+      // The hanging train over the avenue: the desktop's city only.
+      if (tier === "high") ncart = createNcart(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+      yield;
+      // What hangs off David's megabuilding, and the light down its well.
+      if (tier === "high" && cel) megabuilding = createMegabuilding(scene, shared, { reflectLayer: REFLECT_LAYER });
+      yield;
+      // And the Trauma Team flyer that drifts past it.
+      if (tier === "high") trauma = createTrauma(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+      yield;
+      // And the two on the roof over the avenue, where the city is drawn.
+      if (tier === "high" && cel) bulbs = createRoofBulbs(scene, { reflectLayer: REFLECT_LAYER });
+      yield;
+      if (tier === "high" && cel) heroes = createHeroes(scene, shared, { reduced, page: !alwaysDirected });
+      yield;
+      // Maine's crew, outside Jacked and Coke.
+      if (tier === "high" && cel) crew = createCrew(scene, shared, { reduced });
+      yield;
+      // Faraday, on the plaza, by his car.
+      if (tier === "high" && cel) faraday = createFaraday(scene, shared, { reduced });
+      yield;
+      // D, of 2078, at the crossing with Capri; and D's hold on the screens.
+      if (tier === "high" && cel) {
+        crossing = createCrossing(scene, shared, { reduced });
+        takeover = createTakeover(scene, shared, { reduced });
+      }
+      yield;
+      // Maelstrom, before the Totentanz, under the end of the deck.
+      if (tier === "high" && cel) maelstrom = createMaelstrom(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+      yield;
+      // The works street: pipe bridges, tanks, a stall, a wreck.
+      if (tier === "high" && cel) works = createWorks(scene, shared, { reduced });
+      yield;
+      // Arasaka Academy, on the corporate boulevard.
+      if (tier === "high" && cel) academy = createAcademy(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+      yield;
+      // Kang Tao's tower, at the far end of it.
+      if (tier === "high" && cel) kangTao = createKangTao(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+      yield;
+      // Kabuki Market, over the avenue between the crew's corner and the court.
+      if (tier === "high" && cel) kabuki = createKabuki(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+      yield;
+      // Doc's clinic, on the works street.
+      if (tier === "high" && cel) doc = createDoc(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+      yield;
+      // The NCPD, at the foot of Arasaka's court.
+      if (tier === "high" && cel) ncpd = createNcpd(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+      yield;
+      // And Arasaka's name over the court's doors, and the tower's face.
+      if (tier === "high" && cel) arasaka = createArasaka(scene, shared, { reflectLayer: REFLECT_LAYER });
+      yield;
+      // Adam Smasher, before those doors: on the page he has always stood there;
+      // on a drive he comes down when somebody comes near (roam.js).
+      if (tier === "high" && cel) smasher = createSmasher(scene, shared, { reduced, waits: alwaysDirected, reflectLayer: REFLECT_LAYER });
+      yield;
+      // The show's screens under the deck, its posters, and the corner bar.
+      if (tier === "high") streetScreens = createStreetScreens(scene, shared, { reduced, reflectLayer: REFLECT_LAYER });
+    })());
     await maybeYield();
     if (disposed) return c;
     // (load: the post chain's own programs first, while the GPU has nothing
     // else to build: an empty frame through it, the city's pass held back,
     // onto the canvas nobody sees yet. The first real frame built them, and
     // waited for them behind the city's.)
+    await whenMade(renderer, postAsked, () => disposed);
+    if (disposed) return c;
     post.prepare();
     await maybeYield();
     if (disposed) return c;
@@ -593,15 +621,25 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   };
   let citySliceStart = performance.now();
   const cityBetween = async () => {
-    if (!isIntroPlaying()) return;
+    if (!isIntroPlaying()) return pace();
     if (performance.now() - citySliceStart < 5) return;
     await yieldFrame();
     citySliceStart = performance.now();
   };
+  // Work in steps, the page getting its turn between them, and what it
+  // returns; nothing, and the rest left undone, once the world is gone.
+  const sliced = async (steps) => {
+    for (;;) {
+      const step = steps.next();
+      if (step.done) return step.value;
+      await cityBetween();
+      if (disposed) return null;
+    }
+  };
   const building = (isIntroPlaying() ? yieldFrame() : Promise.resolve())
     .then(() => {
       citySliceStart = performance.now();
-      return createCity(scene, renderer, shared, { tier, quality, reduced, signs, between: cityBetween });
+      return createCity(scene, renderer, shared, { tier, quality, reduced, signs, apart, between: cityBetween });
     })
     .then(setUp);
 
@@ -1094,7 +1132,6 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   let last = 0;
   let clock = 0;
   let firstFrame = false;
-  let disposed = false;
   let recentDrawMs = 0;
   const times = new Float32Array(240);
   let timeIndex = 0;
@@ -1177,8 +1214,14 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (o.material?.name === "plant" && o.material.isShaderMaterial && o.material.vertexShader.includes("instanceMatrix;")) leaf ??= o.material;
         if (o.material?.name === "NCW_plant") bare.push(o);
       });
+      const first = !shrub;
       if (leaf && bare.length) shrub ??= new THREE.ShaderMaterial({ name: "shrub", uniforms: leaf.uniforms, vertexShader: leaf.vertexShader.replace("instanceMatrix", "mat4(1.0)"), fragmentShader: leaf.fragmentShader, side: THREE.DoubleSide });
       if (shrub) for (const o of bare) o.material = shrub;
+      if (shrub && first) {
+        // (Seen once its program is made: no frame waits for it.)
+        shrub.visible = false;
+        void whenMade(renderer, compileFor(bare, post.composer.inputBuffer).programs, () => disposed).then(() => { shrub.visible = true; });
+      }
     }
     if (sun && litPacks !== packsIn.length) {
       litPacks = packsIn.length;
@@ -1610,76 +1653,52 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // is anything `ready()` says is not.
   const PICTURES_MS = 4000;
   // The ones that keep the graphics card longest when they are first drawn
-  // (the skyline two seconds, the garage's front more than one).
-  const HEAVY = ["skyline", "placeholder", "shop", "facade", "facade_end", "asphalt", "far_street"];
+  // (the skyline two seconds, the garage's front more than one), and the ones
+  // that take longest to be made (which are apart on Windows: sources.js).
+  const HEAVY = ["skyline", "shop", "skyline_blocks", "skyline_towers", "concrete", "door_panel", "trim", "print", "shop_shut", "crew", "placeholder", "metal", "facade", "facade_end", "asphalt", "far_street"];
+  // How many are made at a time: half the processor's cores, and the page and
+  // everything else on the machine keeps the rest.
+  const ROOM = Math.min(8, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1));
   const materialOf = (o) => (Array.isArray(o.material) ? o.material[0] : o.material);
-  /** The same, a few at a time: what `compileFor` gives back, filling up as it
-   *  goes, and `done` when it has. All hundred and twenty of the city's asked
-   *  for at once kept the graphics card from drawing anything until it had made
-   *  them, ten seconds of a first visit; so no more than a handful are ever
-   *  waiting, and the picture gets in between. HEAVY's go first, and are drawn
-   *  as soon as they are made: whoever has just come is still reading the
-   *  title. */
-  const FEW = 3;
+  /** The same, a few at a time (programs.js): what `compileFor` gives back,
+   *  filling up as it goes, and `done` when it has. And each thing's first
+   *  draw as soon as it can be, while the rest are made. HEAVY's go first:
+   *  whoever has just come is still reading the title. */
   const compileInTurn = (roots, into) => {
     const out = { kids: scene.children.length, materials: new Set(), programs: [], done: null };
     const todo = [];
     for (const root of roots) root.traverse((o) => { if (o.material) todo.push(o); });
-    let waiting = [];
-    let few = FEW;
-    const made = async (left) => {
-      const from = performance.now();
-      while (!disposed) {
-        waiting = waiting.filter((q) => q.program !== undefined && !q.isReady());
-        if (waiting.length <= left) break;
-        await new Promise((r) => setTimeout(r, 4));
-      }
-      // (Whoever has been here before has them made: no turns to wait.)
-      few = performance.now() - from < 12 ? few + 1 : FEW;
-    };
+    const heavy = HEAVY.map((name) => todo.find((o) => o.isMesh && materialOf(o).name === name)).filter(Boolean);
+    const smallest = eachKind(todo);
     const ask = (o) => {
       const before = renderer.info.programs.length;
       const prev = renderer.getRenderTarget();
       renderer.setRenderTarget(into);
       const kids = o.children;
       o.children = [];
+      const uses = [];
       try {
-        for (const m of renderer.compile(o, camera, scene)) out.materials.add(m);
+        for (const m of renderer.compile(o, camera, scene)) {
+          out.materials.add(m);
+          uses.push(renderer.properties.get(m).currentProgram);
+        }
       } finally {
         o.children = kids;
         renderer.setRenderTarget(prev);
       }
       const asked = renderer.info.programs.slice(before);
       out.programs.push(...asked);
-      waiting.push(...asked);
+      return [...asked, ...uses.filter(Boolean)];
     };
-    out.done = (async () => {
-      const heavy = HEAVY.map((name) => todo.find((o) => o.isMesh && materialOf(o).name === name)).filter(Boolean);
-      for (const o of heavy) {
-        if (disposed) return;
-        ask(o);
-        await made(few - 1);
-      }
-      await made(0);
-      if (heavy.length) stage.heavy = "drawing"; // (the door waits a little for it)
-      for (const o of heavy) {
-        if (disposed) break;
-        drawAlone(o, into);
-        await drawn();
-      }
+    const draw = async (list) => {
+      const kinds = [...new Set(list.map(kindOf))].filter((kind) => smallest.has(kind) && !drawnOnce.has(kind));
+      if (!kinds.length) return;
+      if (list.some((o) => heavy.includes(o))) stage.heavy = "drawing"; // (the door waits a little for it)
+      for (const kind of kinds) drawOnce(kind, smallest.get(kind), into);
+      await drawn(renderer, () => disposed);
       stage.heavy = null;
-      if (disposed) return;
-      let since = performance.now();
-      for (const o of todo) {
-        if (disposed) return;
-        ask(o);
-        await made(few - 1);
-        if (performance.now() - since > 8) {
-          await new Promise((r) => setTimeout(r));
-          since = performance.now();
-        }
-      }
-    })();
+    };
+    out.done = makeInTurn([...heavy, ...todo], { room: ROOM, ask, draw, kin: (o) => materialOf(o).fragmentShader, stop: () => disposed });
     return out;
   };
   /** One thing's first draw, by itself, into a corner of `into` nobody sees: a
@@ -1710,41 +1729,46 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       renderer.setRenderTarget(was.target);
     }
   };
-  /** The graphics card is through with all it was given. */
-  const drawn = async () => {
-    const gl = renderer.getContext();
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    const from = performance.now();
-    while (!disposed && performance.now() - from < 3000) {
-      await new Promise((r) => setTimeout(r, 4));
-      if (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) break;
-    }
-    gl.deleteSync(sync);
+  /** What a thing's first draw is the first of: its materials, on a mesh made
+   *  as it is. Null for what is not drawn ahead. */
+  const kindOf = (o) => {
+    if (!o.isMesh || o.isSkinnedMesh) return null;
+    const materials = [].concat(o.material);
+    // (A district's boards are dealt their adverts by their first draw.)
+    if (materials.some((m) => m.name === "billboard")) return null;
+    return `${materials.map((m) => m.uuid)} ${Object.keys(o.geometry.attributes)} ${o.isInstancedMesh} ${o.isBatchedMesh}`;
   };
-  /** The first draw of every material there is, one after another, the smallest
-   *  thing there is of each: the first frame of the city asked for all of them
-   *  at once, and the picture stood still for six or seven seconds of a first
-   *  visit. (More at a time for as long as they take no time: whoever has been
-   *  here before has them all set up.) */
-  const firstDraws = async (into) => {
+  /** The smallest thing there is of each kind. */
+  const eachKind = (list) => {
     const best = new Map();
     const size = (o) => (o.geometry.index?.count ?? o.geometry.attributes.position?.count ?? Infinity) * (o.isInstancedMesh ? Math.max(o.count, 1) : 1);
-    scene.traverse((o) => {
-      if (!o.isMesh || o.isSkinnedMesh) return;
-      // (A district's boards are dealt their adverts by their first draw.)
-      const materials = [].concat(o.material);
-      if (materials.some((m) => m.name === "billboard")) return;
-      const key = `${materials.map((m) => m.uuid)} ${Object.keys(o.geometry.attributes)} ${o.isInstancedMesh} ${o.isBatchedMesh}`;
-      const was = best.get(key);
-      if (!was || size(o) < size(was)) best.set(key, o);
-    });
-    const left = [...best.values()];
+    for (const o of list) {
+      const kind = kindOf(o);
+      if (kind === null) continue;
+      const was = best.get(kind);
+      if (!was || size(o) < size(was)) best.set(kind, o);
+    }
+    return best;
+  };
+  const drawnOnce = new Set();
+  const drawOnce = (kind, o, into) => {
+    drawnOnce.add(kind);
+    drawAlone(o, into);
+  };
+  /** The first draw of every kind there is that has not had one, one after
+   *  another: the first frame of the city asked for all of them at once, and
+   *  the picture stood still for six or seven seconds of a first visit. (More
+   *  at a time for as long as they take no time: whoever has been here before
+   *  has them all set up.) */
+  const firstDraws = async (into) => {
+    const all = [];
+    scene.traverse((o) => all.push(o));
+    const left = [...eachKind(all)].filter(([kind]) => !drawnOnce.has(kind));
     let few = 1;
     while (left.length && !disposed) {
       const from = performance.now();
-      for (const o of left.splice(0, few)) drawAlone(o, into);
-      await drawn();
+      for (const [kind, o] of left.splice(0, few)) drawOnce(kind, o, into);
+      await drawn(renderer, () => disposed);
       few = performance.now() - from < 14 ? Math.min(few * 2, 6) : 1;
     }
   };
@@ -1824,7 +1848,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
         if (late) pictures.clear();
         if (next < programs.length || pictures.size || !(late || ready())) {
           if (playing && !document.hidden) requestAnimationFrame(tick);
-          else yieldQuick().then(tick);
+          else setTimeout(tick, uploaded ? 0 : 8);
         } else {
           resolve();
         }
@@ -3424,7 +3448,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     },
     /** The pieces the braindance draws over and reads from. */
     get parts() {
-      return { renderer, scene, camera, post, shared, city, car, traffic, crowd, koi, splash, heroes, crew, smasher, crossing, takeover, quality, mirrorLayer: MIRROR_LAYER };
+      return { renderer, scene, camera, post, drawAlone, shared, city, car, traffic, crowd, koi, splash, heroes, crew, smasher, crossing, takeover, quality, mirrorLayer: MIRROR_LAYER };
     },
     /**
      * The garage's visit, for the section, the film, Look and the
@@ -3434,7 +3458,8 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
      */
     get garage() {
       if (!visit) return null;
-      return {
+      // (One object: it is asked for several times a frame.)
+      return garageApi ??= {
         stations: GARAGE_STATIONS,
         ...(diagnostics ? { diagnostics: garageDiagnostics } : {}),
         get state() { return garageState(); },
@@ -3490,7 +3515,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
           stateAt: (p) => visit.stateAt(p, reduced),
           route: (from, into, a = aspect) => visit.route(from, into, a),
         },
-        placeholders: visit.placeholders,
+        get placeholders() { return visit.placeholders; },
       };
     },
     /**

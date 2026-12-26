@@ -71,6 +71,7 @@ import { ACADEMY_SOLIDS } from "./academy-places.js";
 import { KANG_TAO_SOLIDS } from "./kang-tao-places.js";
 import { KABUKI_SOLIDS, KABUKI_STALLS, inMarket } from "./kabuki-places.js";
 import { DOC_SOLIDS, inClinic } from "./inside/doc-places.js";
+import { drain, turn } from "../three/teardown/slices.js";
 
 const RIMS = ["#27dcf2", "#ff2e88", "#eceae4", "#fcee0a"];
 // The top of every pavement (the builder's PAVE_Y).
@@ -364,8 +365,13 @@ const bits = (...tags) => tags.reduce((m, t) => m + 2 ** t, 0);
 // they wear as a mask, the garment and its flags, the neon and bag colours,
 // a seed) and their colours (jacket, trousers, skin, hair).
 const STRIDE = 20;
+/** A square of the ground, by its number across and its number along. */
+const cellAt = (ix, iz) => ix * 65536 + iz;
+
+// The crowd is made in slices (createCrowd, below), or all at once.
 /** Who is in the city: every walker of every walk, then everyone standing. */
-export function populate({ phone, walks, standers, benches = [], rails = [], bare = false, ahead = [], crossings = [], cel = false }) {
+export const populate = (of) => drain(populateSteps(of));
+export function* populateSteps({ phone, walks, standers, benches = [], rails = [], bare = false, ahead = [], crossings = [], cel = false }) {
   const people = [];
   const FREE_TALK = POSES.indexOf("talk");
   // One of a list of [what, odds] pairs, of those `ok` lets through.
@@ -531,7 +537,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
     const grid = new Map();
     const add = (x, y, z) => {
       if (Math.abs(y - PAVE_Y) > 0.6) return;
-      const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+      const k = cellAt(Math.floor(x / CELL), Math.floor(z / CELL));
       (grid.get(k) ?? grid.set(k, []).get(k)).push(x, z);
     };
     if (!bare) for (const [x, z] of STANDS) add(x, PAVE_Y, z);
@@ -547,7 +553,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
         for (let u = lo - 1; u <= hi + 1 + CELL / 2; u += CELL / 2) {
           const x = a.from[0] + a.dir[0] * v + a.dir[1] * u;
           const z = a.from[1] + a.dir[1] * v - a.dir[0] * u;
-          const k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+          const k = cellAt(Math.floor(x / CELL), Math.floor(z / CELL));
           if (seen.has(k)) continue;
           seen.add(k);
           const c = grid.get(k) ?? [];
@@ -574,6 +580,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
   const paves = new Map();
   const rows = [];
   for (const w of lines) {
+    yield;
     const n = w.n[phone ? 1 : 0];
     if (!n) continue;
     // The walk's own draw, out of where it starts and how it runs.
@@ -654,6 +661,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
     }
   }
   const SIT = POSES.indexOf("sit");
+  yield;
   for (const bench of benches) {
     // Its seat runs across the way it faces. Whoever a district sat on it
     // sits the way it faces, not through its back.
@@ -680,6 +688,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
   // their forearms, square to it and a forearm's reach from it, looking out.
   const RAIL = POSES.indexOf("rail");
   const LOOKERS = [POSES.indexOf("idle"), POSES.indexOf("lean"), POSES.indexOf("smoke"), RAIL];
+  yield;
   for (const p of spots) {
     if (!LOOKERS.includes(p.pose)) continue;
     for (const rail of rails) {
@@ -704,6 +713,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
   // Whoever holds one end of a crate has somebody on the other end, a crate's
   // length off and facing them, unless a district stood one there itself.
   const CARRY = POSES.indexOf("carry");
+  yield;
   for (const p of spots.filter((q) => q.pose === CARRY)) {
     if (spots.some((q) => q !== p && q.pose === CARRY && Math.hypot(q.x - p.x, q.z - p.z) < 2.2 && Math.abs(q.y - p.y) < 0.5)) continue;
     spots.push({ x: p.x + Math.sin(p.yaw) * 1.5, y: p.y, z: p.z + Math.cos(p.yaw) * 1.5, yaw: p.yaw + Math.PI, pose: CARRY });
@@ -720,7 +730,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
     const IDLE = POSES.indexOf("idle");
     const G = 3.2;
     const grid = new Map();
-    const at = (x, z) => `${Math.floor(x / G)},${Math.floor(z / G)}`;
+    const at = (x, z) => cellAt(Math.floor(x / G), Math.floor(z / G));
     spots.forEach((p, i) => {
       const k = at(p.x, p.z);
       (grid.get(k) ?? grid.set(k, []).get(k)).push(i);
@@ -732,7 +742,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
       const cz = Math.floor(p.z / G);
       for (let ix = cx - 1; ix <= cx + 1; ix++) {
         for (let iz = cz - 1; iz <= cz + 1; iz++) {
-          for (const j of grid.get(`${ix},${iz}`) ?? []) {
+          for (const j of grid.get(cellAt(ix, iz)) ?? []) {
             const q = spots[j];
             const e = Math.hypot(q.x - p.x, q.z - p.z);
             if (j !== i && e < d && Math.abs(q.y - p.y) < 0.3) out.push([j, e]);
@@ -770,10 +780,11 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
   // Two within 1.6 m of each other are together: whoever is free to turns to
   // the other (to the middle of the others, of three or more), two idlers
   // fall to talking, and whoever is sat or against a wall turns their head.
+  yield;
   const FREE = [POSES.indexOf("idle"), FREE_TALK, POSES.indexOf("smoke")];
   const NEAR = 1.6;
   const cells = new Map();
-  const cellOf = (p) => `${Math.floor(p.x / NEAR)},${Math.floor(p.z / NEAR)}`;
+  const cellOf = (p) => cellAt(Math.floor(p.x / NEAR), Math.floor(p.z / NEAR));
   spots.forEach((p, i) => {
     // Each one's own draws, out of where they stand: how they turn to
     // company, how they are dressed, how they hold themselves.
@@ -796,7 +807,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
     const cz = Math.floor(p.z / NEAR);
     for (let ix = cx - 2; ix <= cx + 2; ix++) {
       for (let iz = cz - 2; iz <= cz + 2; iz++) {
-        for (const j of cells.get(`${ix},${iz}`) ?? []) {
+        for (const j of cells.get(cellAt(ix, iz)) ?? []) {
           const q = spots[j];
           const dx = q.x - p.x;
           const dz = q.z - p.z;
@@ -808,6 +819,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
     }
     return out;
   });
+  yield;
   spots.forEach((p, i) => {
     if (behind[i].length >= 2 || behind[i].some((j) => behind[j].length >= 2)) p.queue = true;
   });
@@ -845,7 +857,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
     const cz = Math.floor(p.z / NEAR);
     for (let ix = cx - 1; ix <= cx + 1; ix++) {
       for (let iz = cz - 1; iz <= cz + 1; iz++) {
-        for (const j of cells.get(`${ix},${iz}`) ?? []) {
+        for (const j of cells.get(cellAt(ix, iz)) ?? []) {
           const q = spots[j];
           const d = Math.hypot(q.x - p.x, q.z - p.z);
           if (j === i || d >= NEAR || d < 0.05 || Math.abs(q.y - p.y) > 0.7) continue;
@@ -861,6 +873,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
     }
     if (n) p.toward = Math.atan2(sx / n - p.x, sz / n - p.z);
   });
+  yield;
   spots.forEach((p, i) => {
     if (p.toward === undefined || p.hot || p.fixed) return;
     const mate = spots[p.mate];
@@ -925,6 +938,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
   const sheltered = new Set();
   const order = spots.map((_, i) => i).sort((a, b) => spots[a].key - spots[b].key || spots[a].x - spots[b].x || spots[a].z - spots[b].z);
   for (const i of order) {
+    if (i % 32 === 0) yield;
     const p = spots[i];
     const name = POSES[p.pose];
     const near = [];
@@ -932,7 +946,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
     const cz = Math.floor(p.z / NEAR);
     for (let ix = cx - 2; ix <= cx + 2; ix++) {
       for (let iz = cz - 2; iz <= cz + 2; iz++) {
-        for (const j of cells.get(`${ix},${iz}`) ?? []) {
+        for (const j of cells.get(cellAt(ix, iz)) ?? []) {
           const q = spots[j];
           const d = Math.hypot(q.x - p.x, q.z - p.z);
           if (q.worn && d < 3 && Math.abs(q.y - p.y) < 1.5) near.push([d, q.worn]);
@@ -962,6 +976,7 @@ export function populate({ phone, walks, standers, benches = [], rails = [], bar
     p.worn = worn[worn.length - 1];
     if (Math.floor(p.d.look[0] / 2 ** TAG.umbrella) % 2 === 1) sheltered.add(i);
   }
+  yield;
   spots.forEach((p) => {
     const name = POSES[p.pose];
     const d = p.d;
@@ -1105,7 +1120,8 @@ function fit(want, l, r) {
   return x;
 }
 
-export function layLanes(paves, rows, solid) {
+export const layLanes = (paves, rows, solid) => drain(layLanesSteps(paves, rows, solid));
+export function* layLanesSteps(paves, rows, solid) {
   // A texel a point along a file: how far to the side of its line it runs
   // there (sixtieths of a metre about 128), and how much room a walker has to move
   // off it to either side before the kerb, the wall or something standing.
@@ -1113,6 +1129,7 @@ export function layLanes(paves, rows, solid) {
   const sums = new Float32Array(LANE_W + 1);
   const free = new Float32Array(LANE_W * 2);
   for (const pave of paves) {
+    yield;
     const { from, dir, len } = pave.ref;
     const files = [...pave.files].sort((a, b) => a.u - b.u);
     const n = files.length;
@@ -2707,8 +2724,12 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     if (sig === d.sig) return;
     d.sig = sig;
     const out = d.buffer.array;
-    for (let k = 0; k < na; k++) out.set(data.subarray(a[k] * STRIDE, a[k] * STRIDE + STRIDE), k * STRIDE);
-    for (let k = 0; k < nb; k++) out.set(data.subarray(b[k] * STRIDE, b[k] * STRIDE + STRIDE), (na + k) * STRIDE);
+    // (By hand: a view of the array for each person was a quarter of a
+    // megabyte of litter a frame.)
+    for (let k = 0, to = 0; k < na + nb; k++) {
+      const from = (k < na ? a[k] : b[k - na]) * STRIDE;
+      for (let j = 0; j < STRIDE; j++) out[to++] = data[from + j];
+    }
     d.buffer.clearUpdateRanges();
     d.buffer.addUpdateRange(0, d.all * STRIDE);
     d.buffer.needsUpdate = true;
@@ -2833,12 +2854,14 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   let things = [];
   let rails = [];
   let over = false;
-  const lay = () => {
-    const { data, count, rows, paves } = people;
+  const laySteps = ({ data, count, standing, rows, paves }) => {
     const solid = [...furniture, ...(cel ? BUILT : [])];
-    for (let i = 0; i < Math.min(count, people.standing); i++) if (data[i * STRIDE + 10] > -0.5) solid.push({ x: data[i * STRIDE], z: data[i * STRIDE + 1], cos: 1, sin: 0, hx: 0.2, hz: 0.2 });
+    for (let i = 0; i < Math.min(count, standing); i++) if (data[i * STRIDE + 10] > -0.5) solid.push({ x: data[i * STRIDE], z: data[i * STRIDE + 1], cos: 1, sin: 0, hx: 0.2, hz: 0.2 });
+    return layLanesSteps(paves, rows + 1, solid);
+  };
+  const lay = (texels = drain(laySteps(people))) => {
+    const { rows } = people;
     base.uLanes.value?.dispose();
-    const texels = layLanes(paves, rows + 1, solid);
     for (let k = 0; k < LANE_W; k++) texels.set([128, 255, 255, 0], (rows * LANE_W + k) * 4);
     const map = new THREE.DataTexture(texels, LANE_W, rows + 1, THREE.RGBAFormat);
     map.magFilter = map.minFilter = THREE.LinearFilter;
@@ -2863,7 +2886,18 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
   const nextFrame = () =>
     typeof document !== "undefined" && document.documentElement.dataset.intro === "true" && !document.hidden && typeof requestAnimationFrame === "function"
       ? new Promise((resolve) => requestAnimationFrame(resolve))
-      : Promise.resolve();
+      : turn();
+  // In slices, the page getting its turn between them; null once it is over.
+  const sliced = async (steps) => {
+    for (let from = performance.now(); !over; ) {
+      const { done, value } = steps.next();
+      if (done) return value;
+      if (performance.now() - from < 6) continue;
+      await nextFrame();
+      from = performance.now();
+    }
+    return null;
+  };
   preloadProps(phone ? "phone" : "high", undefined, { priority: "low" })
     .then(async (buffer) => {
       let lamps;
@@ -2873,15 +2907,15 @@ export function createCrowd(scene, shared, { phone = false, reduced = false, ref
     })
     .catch(() => {})
     .then(async () => {
-      if (over) return;
-      const nextPeople = populate({ phone, walks, standers, benches, rails, crossings: crossingsNow(), cel });
+      const nextPeople = await sliced(populateSteps({ phone, walks, standers, benches, rails, crossings: crossingsNow(), cel }));
+      const texels = nextPeople && (await sliced(laySteps(nextPeople)));
       await nextFrame();
       if (over) return;
       people = nextPeople;
       fill();
       await nextFrame();
       if (over) return;
-      lay();
+      lay(texels);
       begin();
     });
   fill();
