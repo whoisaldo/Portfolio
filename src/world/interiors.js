@@ -209,6 +209,11 @@ export const SHOP_ROOM = /* glsl */ `
     return tm;
   }
 
+  // The same for the room behind this pane, worked out once for whichever of
+  // the eight it is (shopRoom, below), and how deep that room is.
+  vec3 met;
+  float metOn, metAt, deep;
+
   // A store's stock, a facing to a cell (one product three or so abreast):
   // bottles with their shoulders, necks and caps, boxes and pouches with a
   // label's band, each shaded round, stood on a shelf whose edge carries a
@@ -247,30 +252,19 @@ export const SHOP_ROOM = /* glsl */ `
   // lit along the back under a band of the shop's colour, aisles of
   // shelving end on, somebody in one.
   vec3 roomStore(vec3 p, vec3 d, float W, float seed, float fine, vec3 acc) {
-    float D = 4.6 + 1.6 * fract(seed * 3.1);
-    vec3 h;
-    float face;
-    float tm = boxHit(p, d, W, D, h, face);
+    float D = deep;
+    vec3 h = met;
+    float face = metOn;
+    float tm = metAt;
     vec3 lit = vec3(0.8, 0.93, 1.0);
     vec2 q = vec2(h.x, h.y - FLOOR_Y);
-    vec3 col;
-    if (face < 0.5) {
-      float fridge = step(0.12, q.y) * step(q.y, 2.2);
-      vec3 inside = vec3(0.55, 0.85, 1.0) * 0.3 + stock(q, vec2(0.13, 0.36), seed * 31.0, fine) * 0.85;
-      col = mix(lit * 0.3, inside, fridge);
-      col *= 1.0 - 0.8 * step(fract(q.x / 0.78), 0.06) * fridge;
-      col = mix(col, acc * 1.2, step(abs(q.y - 2.48), 0.14));
-    } else if (face < 1.5) {
-      vec2 f = abs(fract(h.xz / vec2(0.9, 2.6)) - 0.5);
-      col = lit * (0.14 + 2.6 * mix(0.2, step(f.x, 0.07) * step(f.y, 0.4), fine));
-    } else if (face < 2.5) {
-      vec2 tile = floor(h.xz / 0.6);
-      col = lit * (0.2 + 0.08 * cos(h.x * 7.0)) * (0.8 + 0.2 * mod(tile.x + tile.y, 2.0) * fine);
-    } else {
-      vec2 s = vec2(h.z, h.y - FLOOR_Y);
-      col = mix(lit * 0.32, lit * 0.1 + stock(s, vec2(0.2, 0.42), seed * 47.0 + step(d.x, 0.0), fine) * lit * 0.8, step(0.25, s.y) * step(s.y, 2.15));
-    }
-    col *= 1.0 - 0.25 * h.z / D;
+    // Which shelf the eye meets, for its stock is drawn once: the fridges'
+    // along the back (1), a side wall's (2), an aisle's (3) or the end of
+    // one (4).
+    int shelf = face < 0.5 ? 1 : (face < 2.5 ? 0 : 2);
+    vec2 at = face < 0.5 ? q : vec2(h.z, h.y - FLOOR_Y);
+    vec2 size = face < 0.5 ? vec2(0.13, 0.36) : vec2(0.2, 0.42);
+    float goods = face < 0.5 ? seed * 31.0 : seed * 47.0 + step(d.x, 0.0);
     // Aisles: shelving end on to the street, the next two the ray meets.
     float aisle = 1.35;
     float xs = d.x > 0.0 ? floor(p.x / aisle + 1.0) * aisle : ceil(p.x / aisle - 1.0) * aisle;
@@ -278,7 +272,10 @@ export const SHOP_ROOM = /* glsl */ `
       float tg = (xs - p.x) / (abs(d.x) > 1e-4 ? d.x : 1e-4);
       vec3 w = p + d * tg;
       if (tg > 0.0 && tg < tm && xs > 0.3 && xs < W - 0.3 && w.z > 1.2 && w.z < D - 1.0 && w.y < FLOOR_Y + 1.6) {
-        col = lit * 0.08 + stock(vec2(w.z, w.y - FLOOR_Y), vec2(0.17, 0.4), seed * 5.0 + xs, fine) * lit * 0.95;
+        shelf = 3;
+        at = vec2(w.z, w.y - FLOOR_Y);
+        size = vec2(0.17, 0.4);
+        goods = seed * 5.0 + xs;
         tm = tg;
         break;
       }
@@ -289,10 +286,35 @@ export const SHOP_ROOM = /* glsl */ `
     vec3 w = p + d * t;
     float gx = abs(fract(w.x / aisle + 0.5) - 0.5) * aisle;
     if (t < tm && gx < 0.24 && w.x > 0.5 && w.x < W - 0.5 && w.y < FLOOR_Y + 1.6) {
-      col = lit * 0.08 + stock(vec2(gx + w.x, w.y - FLOOR_Y), vec2(0.16, 0.4), seed * 3.0, fine) * lit;
-      col = mix(col, vec3(1.0, 0.85, 0.1) * 0.9, step(FLOOR_Y + 1.32, w.y));
+      shelf = 4;
+      at = vec2(gx + w.x, w.y - FLOOR_Y);
+      size = vec2(0.16, 0.4);
+      goods = seed * 3.0;
       tm = t;
     }
+    vec3 on = shelf > 0 ? stock(at, size, goods, fine) : vec3(0.0);
+    vec3 col;
+    if (shelf == 3) {
+      col = lit * 0.08 + on * lit * 0.95;
+    } else if (shelf == 4) {
+      col = lit * 0.08 + on * lit;
+      col = mix(col, vec3(1.0, 0.85, 0.1) * 0.9, step(FLOOR_Y + 1.32, w.y));
+    } else if (face < 0.5) {
+      float fridge = step(0.12, q.y) * step(q.y, 2.2);
+      vec3 inside = vec3(0.55, 0.85, 1.0) * 0.3 + on * 0.85;
+      col = mix(lit * 0.3, inside, fridge);
+      col *= 1.0 - 0.8 * step(fract(q.x / 0.78), 0.06) * fridge;
+      col = mix(col, acc * 1.2, step(abs(q.y - 2.48), 0.14));
+    } else if (face < 1.5) {
+      vec2 f = abs(fract(h.xz / vec2(0.9, 2.6)) - 0.5);
+      col = lit * (0.14 + 2.6 * mix(0.2, step(f.x, 0.07) * step(f.y, 0.4), fine));
+    } else if (face < 2.5) {
+      vec2 tile = floor(h.xz / 0.6);
+      col = lit * (0.2 + 0.08 * cos(h.x * 7.0)) * (0.8 + 0.2 * mod(tile.x + tile.y, 2.0) * fine);
+    } else {
+      col = mix(lit * 0.32, lit * 0.1 + on * lit * 0.8, step(0.25, at.y) * step(at.y, 2.15));
+    }
+    if (shelf < 3) col *= 1.0 - 0.25 * h.z / D;
     t = 0.8 / d.z;
     w = p + d * t;
     if (t < tm && fract(seed * 29.0) < 0.6) {
@@ -306,10 +328,10 @@ export const SHOP_ROOM = /* glsl */ `
   // of that colour under its lip and lamps hung low over it, stools, and
   // who sits on them and who serves as shapes against the bottles.
   vec3 roomBar(vec3 p, vec3 d, float W, float seed, float fine, vec3 acc) {
-    float D = 3.6 + 1.2 * fract(seed * 3.1);
-    vec3 h;
-    float face;
-    float tm = boxHit(p, d, W, D, h, face);
+    float D = deep;
+    vec3 h = met;
+    float face = metOn;
+    float tm = metAt;
     vec3 warm = vec3(1.0, 0.5, 0.22);
     vec2 q = vec2(h.x, h.y - FLOOR_Y);
     vec3 col;
@@ -375,10 +397,10 @@ export const SHOP_ROOM = /* glsl */ `
   // menu over it, a counter with bowls on it and backs along it, a row of
   // red lanterns inside the glass and a short curtain across its top.
   vec3 roomNoodle(vec3 p, vec3 d, float W, float seed, float fine, vec3 acc) {
-    float D = 3.3 + 0.9 * fract(seed * 3.1);
-    vec3 h;
-    float face;
-    float tm = boxHit(p, d, W, D, h, face);
+    float D = deep;
+    vec3 h = met;
+    float face = metOn;
+    float tm = metAt;
     vec3 warm = vec3(1.0, 0.66, 0.34);
     vec3 timber = vec3(0.5, 0.3, 0.18);
     vec2 q = vec2(h.x, h.y - FLOOR_Y);
@@ -502,10 +524,10 @@ export const SHOP_ROOM = /* glsl */ `
   // of tube over them, two tubes along a black ceiling, players dark
   // against their screens, an island of cabinets seen from behind.
   vec3 roomArcade(vec3 p, vec3 d, float W, float seed, float fine, vec3 acc) {
-    float D = 4.4 + 1.4 * fract(seed * 3.1);
-    vec3 h;
-    float face;
-    float tm = boxHit(p, d, W, D, h, face);
+    float D = deep;
+    vec3 h = met;
+    float face = metOn;
+    float tm = metAt;
     vec3 amb = vec3(0.32, 0.14, 0.62);
     vec2 q = vec2(h.x, h.y - FLOOR_Y);
     vec3 col;
@@ -564,10 +586,10 @@ export const SHOP_ROOM = /* glsl */ `
   // implant clinic, cold blue-white, a ring light over the chair in place
   // of the cross. One green cross on glass up a whole street was one shop.)
   vec3 roomClinic(vec3 p, vec3 d, float W, float seed, float fine, float v) {
-    float D = 3.8 + 1.0 * fract(seed * 3.1);
-    vec3 h;
-    float face;
-    float tm = boxHit(p, d, W, D, h, face);
+    float D = deep;
+    vec3 h = met;
+    float face = metOn;
+    float tm = metAt;
     vec3 lit = clinicLight(v);
     vec3 green = v < 0.5 ? vec3(0.12, 1.0, 0.45) : (v < 1.5 ? vec3(1.0, 0.16, 0.5) : vec3(0.3, 0.75, 1.0));
     vec2 q = vec2(h.x, h.y - FLOOR_Y);
@@ -696,10 +718,10 @@ export const SHOP_ROOM = /* glsl */ `
   // light, one figure in the window. The two dressed figures in every
   // clothes shop's window recurred down a whole street.)
   vec3 roomBoutique(vec3 p, vec3 d, float W, float seed, float fine, float v) {
-    float D = 4.2 + 1.3 * fract(seed * 3.1);
-    vec3 h;
-    float face;
-    float tm = boxHit(p, d, W, D, h, face);
+    float D = deep;
+    vec3 h = met;
+    float face = metOn;
+    float tm = metAt;
     vec3 lit = vec3(1.0, 0.9, 0.78) * (v > 1.5 ? 0.75 : 1.0);
     float tone = fract(seed * 29.0);
     vec3 paint = tone < 0.25 ? vec3(0.04, 0.3, 0.33) : (tone < 0.5 ? vec3(0.55, 0.17, 0.08) : (tone < 0.75 ? vec3(0.5, 0.36, 0.07) : vec3(0.33, 0.07, 0.27)));
@@ -803,10 +825,10 @@ export const SHOP_ROOM = /* glsl */ `
   // tool's shape on it, a rack of bins, a red chest of drawers, an engine's
   // block on the bench, tyres stacked by the glass and a drum.
   vec3 roomWorkshop(vec3 p, vec3 d, float W, float seed, float fine) {
-    float D = 4.8 + 1.5 * fract(seed * 3.1);
-    vec3 h;
-    float face;
-    float tm = boxHit(p, d, W, D, h, face);
+    float D = deep;
+    vec3 h = met;
+    float face = metOn;
+    float tm = metAt;
     vec3 lit = vec3(0.95, 0.88, 0.55);
     vec3 lp = vec3(W * 0.5, FLOOR_Y + 2.1, 2.3);
     vec2 q = vec2(h.x, h.y - FLOOR_Y);
@@ -892,10 +914,10 @@ export const SHOP_ROOM = /* glsl */ `
   // chairs turned up on the tables, a lattice grille drawn across inside
   // the glass and a paper notice on it.
   vec3 roomDark(vec3 p, vec3 d, float W, float seed, float fine, vec3 street) {
-    float D = 4.2;
-    vec3 h;
-    float face;
-    float tm = boxHit(p, d, W, D, h, face);
+    float D = deep;
+    vec3 h = met;
+    float face = metOn;
+    float tm = metAt;
     vec2 q = vec2(h.x, h.y - FLOOR_Y);
     vec3 amb = (vec3(0.012, 0.015, 0.024) + street * 0.12) * (1.0 - 0.6 * h.z / D);
     vec3 door = vec3(1.0, 0.75, 0.45);
@@ -1045,6 +1067,10 @@ export const SHOP_ROOM = /* glsl */ `
     // away from the hero's lens.)
     float v = floor(fract(shop * 7.31 + 0.13) * 3.0) * step(0.5, freeEye());
     window = people(p, d, roomW, kind, seed, v, fine, acc, window, windowDim);
+    vec2 depth = kind < 0.5 ? vec2(4.6, 1.6) : (kind < 1.5 ? vec2(3.6, 1.2) : (kind < 2.5 ? vec2(3.3, 0.9) : (kind < 3.5 ? vec2(4.4, 1.4)
+               : (kind < 4.5 ? vec2(3.8, 1.0) : (kind < 5.5 ? vec2(4.2, 1.3) : (kind < 6.5 ? vec2(4.8, 1.5) : vec2(4.2, 0.0)))))));
+    deep = depth.x + depth.y * fract(seed * 3.1);
+    metAt = boxHit(p, d, roomW, deep, met, metOn);
     if (kind < 0.5) return roomStore(p, d, roomW, seed, fine, acc);
     if (kind < 1.5) return roomBar(p, d, roomW, seed, fine, acc);
     if (kind < 2.5) return roomNoodle(p, d, roomW, seed, fine, acc);
