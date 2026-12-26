@@ -27,7 +27,8 @@
 // places either: the instances of <name> are dealt among it and them, and
 // each has a design of its own besides (a lantern's colour, a machine's
 // front), from where it stands (src/world/prop-deal.js). The props' own
-// materials read the design as an instanced attribute, aDeal.
+// materials read the design as an instanced attribute, _deal (in their own
+// text aDeal: localBatchMaterial).
 //
 // Most of those draws are small: of the two hundred a street view asks for,
 // over half carry under a thousand triangles, and a draw costs the page and
@@ -41,10 +42,12 @@
 import * as THREE from "three";
 import { worldPropsUrl } from "../data/world-assets.js";
 import { fetchUnpacked } from "./fetched.js";
+import { STANDS } from "./glsl.js";
 import { NEON } from "./materials.js";
 import { RULES, deal, settle } from "./prop-deal.js";
 import { createPropSurfaces } from "./prop-surfaces.js";
 import { identityBatching } from "./merge.js";
+import { drain } from "../three/teardown/slices.js";
 
 const CELL = 12;
 // What stands thin and dark between the eye and a lit name: materials.js
@@ -100,6 +103,9 @@ const _dir = new THREE.Vector3();
 
 // A static batch keeps the exact local inputs of the instanced shader.
 // World positions still describe its bounds and its signal/light geometry.
+// The instances themselves are drawn with this text too, their matrix read
+// where they have it (STANDS): with a text of their own Windows made the same
+// long program twice, half a minute of a first visit.
 function localBatchMaterial(material) {
   if (material.userData.localFrame) return material;
   material.userData.localFrame = true;
@@ -110,9 +116,11 @@ function localBatchMaterial(material) {
     attribute vec4 _instance_matrix_1;
     attribute vec4 _instance_matrix_2;
     attribute vec4 _instance_matrix_3;
+    ${STANDS}
+    mat4 placed() { return isOne() ? mat4(_instance_matrix_0, _instance_matrix_1, _instance_matrix_2, _instance_matrix_3) : instanceMatrix; }
   ` + material.vertexShader.replace(/\bposition\b/g, "_local_position")
     .replace(/\bnormal\b/g, "_local_normal")
-    .replace(/\binstanceMatrix\b/g, "mat4(_instance_matrix_0, _instance_matrix_1, _instance_matrix_2, _instance_matrix_3)")
+    .replace(/\binstanceMatrix\b/g, "placed()")
     .replace(/\baDeal\b/g, "_deal");
   return material;
 }
@@ -338,7 +346,10 @@ export function opaqueOrder(a, b) {
  * materials); `buffer`: the props file. Returns { group, update(camera),
  * sources (for the light bake), dispose }.
  */
-export function createProps(protoMeshes, buffer, { phone = false, reflectLayer = 0, visibleBox = null, visibilityKey = null, exterior = null, originalBuffer = null, originalRecords = null, deferWrite = false } = {}) {
+export const createProps = (...given) => drain(createPropsSteps(...given));
+
+/** The same a prototype at a time, for a page that is being used meanwhile. */
+export function* createPropsSteps(protoMeshes, buffer, { phone = false, reflectLayer = 0, visibleBox = null, visibilityKey = null, exterior = null, originalBuffer = null, originalRecords = null, deferWrite = false } = {}) {
   const { protos, data, count, dark, sectorRuns = [] } = parseProps(buffer);
   const placementSectors = new Array(count).fill("exterior");
   for (const { sector, start, count: n } of sectorRuns) placementSectors.fill(sector, start, start + n);
@@ -516,18 +527,23 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
         return { baked: baked.get(key), src: mine ? { geometry: src.geometry, material: mine, name: src.name, userData: src.userData } : src };
       }
       let geometry = src.geometry;
-      if (mine?.userData.reads) {
+      if (mine?.userData.batched) {
         // Its own geometry over the prototype's attributes (two prototypes
-        // may share one), for the deal each instance carries; or, where its
-        // material reads a deal it is not dealt (a print is a face that is
-        // no light), a deal of 0 for every instance, what it read with
-        // none (GL's default), so that it is the dealt ones' vertex layout
-        // and render pipeline.
+        // may share one), under the names a batch has them by, and for the
+        // deal each instance carries; or, where its material reads a deal it
+        // is not dealt (a print is a face that is no light), a deal of 0 for
+        // every instance, what it read with none (GL's default), so that it
+        // is the dealt ones' vertex layout and render pipeline.
         geometry = new THREE.BufferGeometry();
         geometry.index = src.geometry.index;
         for (const [key, attribute] of Object.entries(src.geometry.attributes)) geometry.setAttribute(key, attribute);
-        const deal = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
-        geometry.setAttribute("aDeal", mine.userData.dealt ? deal.setUsage(THREE.DynamicDrawUsage) : deal);
+        geometry.setAttribute("_local_position", src.geometry.attributes.position);
+        geometry.setAttribute("_local_normal", src.geometry.attributes.normal);
+        if (mine.userData.reads) {
+          const deal = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+          geometry.setAttribute("_deal", mine.userData.dealt ? deal.setUsage(THREE.DynamicDrawUsage) : deal);
+        }
+        localBatchMaterial(mine);
         owned.push(geometry);
       } else if (material.uniforms?.uKind && !src.geometry.attributes.color) {
         // A surface that reads no colour (city.js unread) carries what it
@@ -562,7 +578,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
     // out, the prototype's own mesh (`small`, for the light they give).
     const set = (extra, made) => {
       const instanced = made.filter((part) => !part.baked);
-      const one = { ...extra, matrices, deals: dealt, runs, instanced, small: made.filter((part) => part.baked).map((part) => part.src), aDeal: instanced.filter((im) => im.material.userData.dealt).map((im) => im.geometry.attributes.aDeal), n, count: 0, sig: -1 };
+      const one = { ...extra, matrices, deals: dealt, runs, instanced, small: made.filter((part) => part.baked).map((part) => part.src), aDeal: instanced.filter((im) => im.material.userData.dealt).map((im) => im.geometry.attributes._deal), n, count: 0, sig: -1 };
       for (const part of made) if (part.baked) part.baked.parts.push({ set: one, src: part.src });
       return one;
     };
@@ -609,7 +625,10 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       },
     };
   }
-  for (const k of kinds) build(k);
+  for (const k of kinds) {
+    yield;
+    build(k);
+  }
   if (!deferWrite) write();
 
   // Offline exterior batches replace their placements atomically. Keep the
@@ -638,6 +657,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
     };
     const protoOf = (index) => (original ? original.protos[index] : originalRecords.protos[index]);
     for (const source of exterior.children) {
+      yield;
       if (!source.isMesh || source.userData.sourceKind !== "prop" || source.userData.visibilitySector !== "exterior") throw new Error("Invalid exterior prop batch.");
       const geometry = source.geometry.clone();
       const name = source.material.name.replace(/^NCW_/, "");
@@ -837,10 +857,11 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
   // every emissive part at street level, in the world, as one mesh each.
   const bakeMeshes = [];
   const PLAIN = { key: 0, color: null, gain: 1 };
-  const sourcesOf = (list) => {
+  function* sourcesSteps(list) {
     const sources = [];
     for (const set of list) {
       if (set.near) continue;
+      yield;
       for (const im of [...set.instanced, ...set.small]) {
         const name = im.material.name;
         const face = own.light(name, set.name);
@@ -863,22 +884,23 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
         // One mesh for each light the part gives: a lantern's is its own
         // colour, and one left dark gives none.
         const lights = new Map();
-        const v = new THREE.Vector3();
         for (let j = 0; j < set.n; j++) {
-          _m.fromArray(set.matrices, j * 16);
           if (set.matrices[j * 16 + 13] > 8) continue;
           const light = face ? own.lightOf(name, set.deals[j]) : PLAIN;
           if (!light) continue;
-          if (!lights.has(light.key)) lights.set(light.key, { ...light, out: [] });
-          const { out } = lights.get(light.key);
-          for (let t = 0; t < triCount * 3; t++) {
-            v.fromBufferAttribute(pos, index ? index.getX(t) : t).applyMatrix4(_m);
-            out.push(v.x, v.y, v.z);
-          }
+          if (!lights.has(light.key)) lights.set(light.key, { ...light, of: [] });
+          lights.get(light.key).of.push(j);
         }
-        for (const { out, color, gain } of lights.values()) {
+        const v = new THREE.Vector3();
+        for (const { of, color, gain } of lights.values()) {
+          const out = new Float32Array(of.length * triCount * 9);
+          let o = 0;
+          for (const j of of) {
+            _m.fromArray(set.matrices, j * 16);
+            for (let t = 0; t < triCount * 3; t++, o += 3) v.fromBufferAttribute(pos, index ? index.getX(t) : t).applyMatrix4(_m).toArray(out, o);
+          }
           const geo = new THREE.BufferGeometry();
-          geo.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
+          geo.setAttribute("position", new THREE.BufferAttribute(out, 3));
           const mesh = new THREE.Mesh(geo);
           mesh.matrixWorldAutoUpdate = false;
           bakeMeshes.push(mesh);
@@ -887,14 +909,89 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
       }
     }
     return sources;
-  };
-  const sources = sourcesOf([...sets, ...exteriorSets]);
+  }
+  const sources = yield* sourcesSteps([...sets, ...exteriorSets]);
   if (sectorRuns.length) {
     group.name = "props_garage_room";
     group.traverse((node) => {
       node.userData.sector = "garage_room";
       node.userData.sectorRuns = sectorRuns.map((run) => ({ ...run }));
     });
+  }
+
+  function* addPlacementsSteps(meshes, buffer, { hold = false } = {}) {
+    const parsed = parseProps(buffer);
+    const { protos, data, count, sectorRuns } = parsed;
+    if (!Number.isInteger(count) || count <= 0 || !Array.isArray(sectorRuns) || !sectorRuns.length) throw new Error("garage placements are empty or have no sectors");
+    const covered = new Uint8Array(count);
+    for (const { sector, start, count: n } of sectorRuns) {
+      if (!/^garage_(apron|s4|s6|shop|mezzanine)$/.test(sector) || !Number.isInteger(start) || !Number.isInteger(n) || start < 0 || n <= 0 || start + n > count) throw new Error("invalid garage sector run");
+      for (let i = start; i < start + n; i++) {
+        if (covered[i]++) throw new Error("overlapping garage sector runs");
+        if (!protos[data[i * 8]]) throw new Error("unknown garage placement prototype");
+      }
+    }
+    if (covered.some((n) => n !== 1)) throw new Error("garage placements lack sector coverage");
+    const available = new Set(meshes.map((mesh) => mesh.userData.proto ?? mesh.name.replace(/^proto_/, "").replace(/_[a-z]+(_[a-z]+)?$/, "")));
+    for (let i = 0; i < count; i++) if (!available.has(protos[data[i * 8]].name)) throw new Error(`missing garage prototype ${protos[data[i * 8]].name}`);
+    const children = [yield* createPropsSteps(meshes, buffer, { phone, reflectLayer, visibleBox, visibilityKey })];
+    let committed = false;
+    const commit = () => {
+      if (committed) return;
+      committed = true;
+      attachments.push(...children);
+      children.forEach((child) => group.add(child.group));
+      stale = true;
+    };
+    const prepare = function* () {
+      const drawn = [];
+      for (const child of children) child.group.traverse((object) => {
+        if (object.isMesh) drawn.push({ object, geometry: object.geometry, extra: object.isInstancedMesh ? [object.instanceMatrix] : [] });
+      });
+      yield;
+      return drawn;
+    };
+    const result = { count, sources: children.flatMap((child) => child.sources), prepare, commit,
+      disposeBake() { children.forEach((child) => child.disposeBake()); },
+      dispose() { if (!committed) children.forEach((child) => child.dispose()); } };
+    if (!hold) commit();
+    return result;
+  }
+  function* addProtosSteps(meshes, { hold = false } = {}) {
+    const names = new Set();
+    for (const mesh of meshes) {
+      const name = mesh.userData.proto ?? mesh.name.replace(/^proto_/, "").replace(/_[a-z]+(_[a-z]+)?$/, "");
+      if (!parts.has(name)) parts.set(name, []);
+      parts.get(name).push(mesh);
+      names.add(name.endsWith(NEAR) ? name.slice(0, -NEAR.length) : name);
+    }
+    const added = [];
+    for (const k of kinds) {
+      if (!names.has(k.name)) continue;
+      yield;
+      added.push(...build(k, hold));
+    }
+    // (load: with `hold`, the small parts' meshes may be written out of
+    // sight first, `prepare()` a generator returning what will be drawn,
+    // each { object, geometry }: then commit() only puts them in.)
+    let written = null;
+    const commit = () => {
+      if (hold) {
+        sets.push(...added);
+        for (const set of added) for (const im of set.instanced) im.visible = true;
+      }
+      if (written) written.apply();
+      else write();
+      stale = true;
+    };
+    if (!hold) commit();
+    const sources = yield* sourcesSteps(added);
+    const prepare = function* () {
+      written = yield* writeSteps();
+      const instanced = added.flatMap((set) => set.instanced).map((object) => ({ object, geometry: object.geometry, extra: [object.instanceMatrix] }));
+      return [...instanced, ...written.written];
+    };
+    return hold ? { sources, commit, prepare } : sources;
   }
 
   return {
@@ -920,44 +1017,8 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
     /** A pack shares material and prototype draws across its open room.
      *  Sector labels stay on the cell runs, so each camera can still cull
      *  them independently without drawing the same material per sector. */
-    addPlacements(meshes, buffer, { hold = false } = {}) {
-      const parsed = parseProps(buffer);
-      const { protos, data, count, sectorRuns } = parsed;
-      if (!Number.isInteger(count) || count <= 0 || !Array.isArray(sectorRuns) || !sectorRuns.length) throw new Error("garage placements are empty or have no sectors");
-      const covered = new Uint8Array(count);
-      for (const { sector, start, count: n } of sectorRuns) {
-        if (!/^garage_(apron|s4|s6|shop|mezzanine)$/.test(sector) || !Number.isInteger(start) || !Number.isInteger(n) || start < 0 || n <= 0 || start + n > count) throw new Error("invalid garage sector run");
-        for (let i = start; i < start + n; i++) {
-          if (covered[i]++) throw new Error("overlapping garage sector runs");
-          if (!protos[data[i * 8]]) throw new Error("unknown garage placement prototype");
-        }
-      }
-      if (covered.some((n) => n !== 1)) throw new Error("garage placements lack sector coverage");
-      const available = new Set(meshes.map((mesh) => mesh.userData.proto ?? mesh.name.replace(/^proto_/, "").replace(/_[a-z]+(_[a-z]+)?$/, "")));
-      for (let i = 0; i < count; i++) if (!available.has(protos[data[i * 8]].name)) throw new Error(`missing garage prototype ${protos[data[i * 8]].name}`);
-      const children = [createProps(meshes, buffer, { phone, reflectLayer, visibleBox, visibilityKey })];
-      let committed = false;
-      const commit = () => {
-        if (committed) return;
-        committed = true;
-        attachments.push(...children);
-        children.forEach((child) => group.add(child.group));
-        stale = true;
-      };
-      const prepare = function* () {
-        const drawn = [];
-        for (const child of children) child.group.traverse((object) => {
-          if (object.isMesh) drawn.push({ object, geometry: object.geometry, extra: object.isInstancedMesh ? [object.instanceMatrix] : [] });
-        });
-        yield;
-        return drawn;
-      };
-      const result = { count, sources: children.flatMap((child) => child.sources), prepare, commit,
-        disposeBake() { children.forEach((child) => child.disposeBake()); },
-        dispose() { if (!committed) children.forEach((child) => child.dispose()); } };
-      if (!hold) commit();
-      return result;
-    },
+    addPlacements: (...given) => drain(addPlacementsSteps(...given)),
+    addPlacementsSteps,
     /**
      * Prototypes that came with a district's pack (dressed as the core's
      * were): their instances are drawn from now on. Returns the light they
@@ -967,38 +1028,7 @@ export function createProps(protoMeshes, buffer, { phone = false, reflectLayer =
      *  light worked out, until the returned `commit()`: a district built a
      *  piece at a time appears in one frame. Returns { sources, commit }
      *  then, else the sources.) */
-    addProtos(meshes, { hold = false } = {}) {
-      const names = new Set();
-      for (const mesh of meshes) {
-        const name = mesh.userData.proto ?? mesh.name.replace(/^proto_/, "").replace(/_[a-z]+(_[a-z]+)?$/, "");
-        if (!parts.has(name)) parts.set(name, []);
-        parts.get(name).push(mesh);
-        names.add(name.endsWith(NEAR) ? name.slice(0, -NEAR.length) : name);
-      }
-      const added = [];
-      for (const k of kinds) if (names.has(k.name)) added.push(...build(k, hold));
-      // (load: with `hold`, the small parts' meshes may be written out of
-      // sight first, `prepare()` a generator returning what will be drawn,
-      // each { object, geometry }: then commit() only puts them in.)
-      let written = null;
-      const commit = () => {
-        if (hold) {
-          sets.push(...added);
-          for (const set of added) for (const im of set.instanced) im.visible = true;
-        }
-        if (written) written.apply();
-        else write();
-        stale = true;
-      };
-      if (!hold) commit();
-      const sources = sourcesOf(added);
-      const prepare = function* () {
-        written = yield* writeSteps();
-        const instanced = added.flatMap((set) => set.instanced).map((object) => ({ object, geometry: object.geometry, extra: [object.instanceMatrix] }));
-        return [...instanced, ...written.written];
-      };
-      return hold ? { sources, commit, prepare } : sources;
-    },
+    addProtosSteps,
     /** Prototype `name`'s parts written out (src/world/signals.js colours a
      *  signal's lenses on their vertices): each part's mesh, its own
      *  geometry, its instances' matrices and where each one's vertices start

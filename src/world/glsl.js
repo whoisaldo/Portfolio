@@ -20,8 +20,8 @@
 import { SPILL_RANGE } from "./spill.js";
 import { CEL_KEY } from "./cel-key.js";
 import { pot } from "./cel-paint.js";
-import { SHOP_FRONT, SHOP_LOFT } from "./shop-paint.js";
-import { ROOF_PAINT } from "./roof-paint.js";
+import { FRONT, SHOP_FRONT, SHOP_LOFT } from "./shop-paint.js";
+import { ROOF, ROOF_PAINT } from "./roof-paint.js";
 
 /** How many of the kit's lamps (lamp_<name>) the city lights with. */
 export const LAMPS = 12;
@@ -151,17 +151,17 @@ export const SUNLIGHT = /* glsl */ `
   bool sunInside = false;
   // x: lit, 1, or away from the sun, 0. y: with the sun on it, or beside
   // it, 1, or in the shade, 0.
-  vec2 sunOn(vec3 p) {
-    vec3 n = sunFace(p);
+  // (n: sunFace(p), taken where a derivative can be.)
+  vec2 sunOnFace(vec3 p, vec3 n) {
     float lit = step(0.08, dot(n, uSunTo));
     // (What looks away from the sun is in its own shade: whether the ground
     // before it is in the sun says if any is thrown back on it.)
     float open = sunAt(p + n * mix(7.0, 0.3, lit) + uSunTo * 0.15);
     return vec2(lit, n.y < -0.5 || sunInside ? 0.0 : open);
   }
-  vec3 sunBands(vec3 albedo, vec3 light, vec3 p) {
+  vec3 sunBands(vec3 albedo, vec3 light, vec3 p, vec3 n) {
     vec3 paint = sunPaint(albedo);
-    vec2 on = sunOn(p);
+    vec2 on = sunOnFace(p, n);
     float dusk = duskOf();
     vec3 day = mix(${pots("#0b2a33")} + paint * 0.045, mix(paint * vec3(0.56, 0.70, 0.74) + 0.014, paint, on.x), max(on.y, 0.0));
     if (dusk <= 0.0) return day;
@@ -179,8 +179,8 @@ export const SUNLIGHT = /* glsl */ `
   }
   // The same on what has a colour of its own (a car, a train): that, and a
   // step under it.
-  vec3 sunOwn(vec3 albedo, vec3 p) {
-    vec2 on = sunOn(p);
+  vec3 sunOwn(vec3 albedo, vec3 p, vec3 n) {
+    vec2 on = sunOnFace(p, n);
     vec3 paint = albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4) * clamp(pow(max(albedo.r, max(albedo.g, albedo.b)), 0.7), 0.05, 0.8);
     vec3 day = mix(${pots("#101a24")} + paint * 0.06, paint * mix(vec3(0.42, 0.5, 0.54), vec3(1.0), on.x) + 0.015, on.y);
     return mix(day, day * vec3(0.62, 0.42, 0.34) + 0.012, duskOf());
@@ -189,7 +189,7 @@ export const SUNLIGHT = /* glsl */ `
   // bar, the screens' frames): its paint in the sun, one step under it in any
   // shade, and that step never so deep that its own drawing is lost.
   vec3 sunKept(vec3 paint, vec3 p) {
-    vec2 on = sunOn(p);
+    vec2 on = sunOnFace(p, sunFace(p));
     float lit = on.x * on.y;
     vec3 day = paint * mix(mix(vec3(0.36, 0.38, 0.47), vec3(0.6, 0.59, 0.68), on.y), vec3(1.0), lit);
     vec3 eve = paint * mix(mix(vec3(0.25, 0.17, 0.2), vec3(0.4, 0.27, 0.26), on.y), vec3(0.92, 0.55, 0.38), lit);
@@ -303,57 +303,75 @@ export const COMMON = /* glsl */ `
   #ifndef attribute
   ${ROOF_PAINT}
   #endif
-  vec3 celBands(vec3 albedo, vec3 light, vec3 world, float key) {
+  // face: the way it looks, toward the eye (sunFace), handed in so that this
+  // can be asked for in a loop, where no derivative can be taken.
+  vec3 celBandsOn(vec3 albedo, vec3 light, vec3 world, float key, vec3 face) {
     if (uCel <= 0.0) return albedo * light;
     #ifndef attribute
     float sun = key > 0.0 && uSun.x + uSun.y > 0.0 ? sunOut(world) : 0.0;
-    if (sun >= 1.0) return key == 1.0 ? sunOwn(albedo, world) : sunBands(albedo, light, world);
+    vec3 sunlit = vec3(0.0);
+    if (sun > 0.0) sunlit = key == 1.0 ? sunOwn(albedo, world, face) : sunBands(albedo, light, world, face);
+    if (sun >= 1.0) return sunlit;
     #endif
     float l = dot(light, vec3(0.2126, 0.7152, 0.0722));
     float v = max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
     float stands = 0.0;
     #ifndef attribute
-    if (key == 2.0) {
-      vec3 face = normalize(cross(dFdx(world), dFdy(world)) + 1e-9);
-      stands = step(face.y * sign(dot(face, uCam - world)), 0.5);
+    if (key == 2.0) stands = step(face.y, 0.5);
+    #endif
+    // (The workshop and the rooftop over it are painted by hand; the rest of
+    // the city, west of both, need not ask for each.)
+    if (key == 2.0 && world.x > ${(Math.min(FRONT.x0, ROOF.x0) - 1).toFixed(1)}) {
+      if (shopLine(albedo, world)) return mix(albedo * light, shopLinePaint(world), uCel);
+      if (shopLoft(world)) return mix(albedo * light, shopLoftPaint(v, l, world), uCel);
+      if (uSun.x + uSun.y <= 0.0 && shopFront(world)) return mix(albedo * light, shopFrontPaint(v, world), uCel);
+      #ifndef attribute
+      if (uSun.x + uSun.y <= 0.0 && roofTop(world)) return mix(albedo * light, roofPaint(v, light, l, world, face), uCel);
+      #endif
     }
-    #endif
-    if (key == 2.0 && shopLine(albedo, world)) return mix(albedo * light, shopLinePaint(world), uCel);
-    if (key == 2.0 && shopLoft(world)) return mix(albedo * light, shopLoftPaint(v, l, world), uCel);
-    if (key == 2.0 && uSun.x + uSun.y <= 0.0 && shopFront(world)) return mix(albedo * light, shopFrontPaint(v, world), uCel);
-    #ifndef attribute
-    if (key == 2.0 && uSun.x + uSun.y <= 0.0 && roofTop(world)) return mix(albedo * light, roofPaint(v, light, l, world), uCel);
-    #endif
     vec3 paint = albedo / v * clamp(pow(v * 10.0, 0.35), 0.45, 2.0);
     // (Santo Domingo's dark is deep brown: #1a1009 and #3f2a18.)
     float brown = key > 0.0 ? celSodium(world.xz) : 0.0;
     vec3 shade = CEL_FLOOR + mix(vec3(0.0099, 0.0100, 0.0149), vec3(0.0110, 0.0050, 0.0010), brown) * mix(vec3(1.0), paint, 0.5);
     vec3 base = CEL_FLOOR + mix(vec3(0.0690, 0.0761, 0.1018), vec3(0.0900, 0.0520, 0.0260), brown) * paint;
-    vec3 lit = celHue(light);
-    if (key == 1.0) lit = celKey(lit, world);
-    if (key == 2.0) {
-      lit = celInk(lit, world.xz);
-      l *= 1.0 - 0.6 * celMedian(world);
-      paint = mix(vec3(max(paint.r, max(paint.g, paint.b))), paint, 0.4);
-      // (What is right beside the eye, a rail's top with it, is dark against
-      // what is not.)
-      lit *= mix(1.0, 0.62, stands) * mix(1.0, mix(0.65, 1.0, smoothstep(8.0, 14.0, distance(world, uCam))), max(stands, step(uCam.y - 1.2, world.y)));
-    }
-    lit *= paint;
-    vec3 deep = CEL_FLOOR + lit * 0.17;
-    lit = CEL_FLOOR + lit * 0.9;
+    if (key == 2.0) l *= 1.0 - 0.6 * celMedian(world);
     // (Santo Domingo has its few lamps and no signs: their light is a shape
     // on a wall as it is.)
     float wall = mix(CEL_LIT, mix(CEL_WALL, 0.95, brown), stands);
     vec3 inks = mix(shade, base, smoothstep(CEL_BASE - 0.0125, CEL_BASE + 0.0125, l));
-    inks = mix(inks, mix(base, deep, 0.75), stands * smoothstep(CEL_DEEP - 0.0125, CEL_DEEP + 0.0125, l));
-    inks = mix(inks, lit, smoothstep(wall - 0.0125, wall + 0.0125, l));
+    float dim = stands * smoothstep(CEL_DEEP - 0.0125, CEL_DEEP + 0.0125, l);
+    float bright = smoothstep(wall - 0.0125, wall + 0.0125, l);
+    // (The ink of the light is found only where the light shows: most of the
+    // city is in its dark, and every one of its points looked it up.)
+    if (dim + bright > 0.0) {
+      vec3 lit = celHue(light);
+      if (key == 1.0) lit = celKey(lit, world);
+      if (key == 2.0) {
+        lit = celInk(lit, world.xz);
+        paint = mix(vec3(max(paint.r, max(paint.g, paint.b))), paint, 0.4);
+        // (What is right beside the eye, a rail's top with it, is dark against
+        // what is not.)
+        lit *= mix(1.0, 0.62, stands) * mix(1.0, mix(0.65, 1.0, smoothstep(8.0, 14.0, distance(world, uCam))), max(stands, step(uCam.y - 1.2, world.y)));
+      }
+      lit *= paint;
+      vec3 deep = CEL_FLOOR + lit * 0.17;
+      lit = CEL_FLOOR + lit * 0.9;
+      inks = mix(inks, mix(base, deep, 0.75), dim);
+      inks = mix(inks, lit, bright);
+    }
     #ifndef attribute
-    if (sun > 0.0) inks = mix(inks, key == 1.0 ? sunOwn(albedo, world) : sunBands(albedo, light, world), sun);
+    inks = mix(inks, sunlit, sun);
     #endif
     return mix(albedo * light, inks, uCel);
   }
-  vec3 celLit(vec3 albedo, vec3 light) { return celBands(albedo, light, vec3(0.0), 0.0); }
+  vec3 celBands(vec3 albedo, vec3 light, vec3 world, float key) {
+    #ifndef attribute
+    return celBandsOn(albedo, light, world, key, sunFace(world));
+    #else
+    return celBandsOn(albedo, light, world, key, vec3(0.0));
+    #endif
+  }
+  vec3 celLit(vec3 albedo, vec3 light) { return celBandsOn(albedo, light, vec3(0.0), 0.0, vec3(0.0)); }
   vec3 celLitOwn(vec3 albedo, vec3 light, vec3 world) { return celBands(albedo, light, world, 1.0); }
   vec3 celLit(vec3 albedo, vec3 light, vec3 world) { return celBands(albedo, light, world, 2.0); }
   // A shut shop's steel is by night never lit: its graffiti is what is seen.
@@ -407,7 +425,7 @@ export const COMMON = /* glsl */ `
   vec3 spillAt(vec3 p) {
     vec2 uv = (p.xz - uSpillBounds.xy) * uSpillBounds.zw;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
-    vec4 s = texture2D(uSpill, uv);
+    vec4 s = textureLod(uSpill, uv, 0.0);
     float h = max(p.y, 0.0);
     // The map knows how high its light hangs (alpha, sixteenths of a
     // metre): what is level with a sign or a lamp, the wall it is fixed to
@@ -425,7 +443,7 @@ export const COMMON = /* glsl */ `
   vec3 spillWall(vec3 p) {
     vec2 uv = (p.xz - uSpillBounds.xy) * uSpillBounds.zw;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
-    vec4 s = texture2D(uSpill, uv);
+    vec4 s = textureLod(uSpill, uv, 0.0);
     float h = max(p.y, 0.0);
     float dh = h - s.a * 15.94;
     vec3 c = s.rgb * s.rgb;
@@ -622,18 +640,24 @@ export const COMMON = /* glsl */ `
   vec3 cityFog(vec3 col, vec3 p, float emissive) { return greened(cityAir(col, p, emissive), p); }
 `;
 
-// The city's props (src/world/props.js) draw the same materials instanced:
-// three defines USE_INSTANCING and the instanceMatrix attribute for them.
+// The city's props (src/world/props.js) draw the same materials instanced. One
+// text does for both, and so one program (sources.js): a mesh that is not
+// instanced has no instanceMatrix, and reads an attribute's resting value,
+// (0, 0, 0, 1), in each of its columns.
+export const STANDS = /* glsl */ `
+  #ifndef USE_INSTANCING
+  attribute mat4 instanceMatrix;
+  #endif
+  bool isOne() { return instanceMatrix[0].w > 0.5; }
+  mat4 standing() { return isOne() ? modelMatrix : modelMatrix * instanceMatrix; }
+`;
 export const VERT_WORLD = /* glsl */ `
+  ${STANDS}
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying vec2 vUv;
   void main() {
-    #ifdef USE_INSTANCING
-    mat4 m = modelMatrix * instanceMatrix;
-    #else
-    mat4 m = modelMatrix;
-    #endif
+    mat4 m = standing();
     vec4 w = m * vec4(position, 1.0);
     vWorld = w.xyz;
     vNormalW = normalize(mat3(m) * normal);
@@ -643,17 +667,14 @@ export const VERT_WORLD = /* glsl */ `
 `;
 
 export const VERT_WORLD_COLOR = /* glsl */ `
+  ${STANDS}
   attribute vec4 color;
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying vec2 vUv;
   varying vec4 vColor;
   void main() {
-    #ifdef USE_INSTANCING
-    mat4 m = modelMatrix * instanceMatrix;
-    #else
-    mat4 m = modelMatrix;
-    #endif
+    mat4 m = standing();
     vec4 w = m * vec4(position, 1.0);
     vWorld = w.xyz;
     vNormalW = normalize(mat3(m) * normal);
@@ -704,7 +725,7 @@ export const WINDOWS = /* glsl */ `
   vec3 facadeWash(vec3 p) {
     vec2 uv = (p.xz - uSpillBounds.xy) * uSpillBounds.zw;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec3(0.0);
-    vec4 s = texture2D(uSpill, uv);
+    vec4 s = textureLod(uSpill, uv, 0.0);
     float dh = max(p.y, 0.0) - s.a * 15.94;
     float k = 0.06 + 1.5 * exp(-max(dh, 0.0) * 0.24) * exp(min(dh, 0.0) * 0.06);
     return s.rgb * s.rgb * uSpillGain * k;
@@ -714,7 +735,35 @@ export const WINDOWS = /* glsl */ `
   // material); the far city calls windowsT, which is sys 0 and as it was.
   // strips 1 (the kit's facades only, windowsK) lights a free eye's tower
   // in strips: see below. The far city's windowsS calls keep strips 0.
-  vec4 windowsK(vec2 uv, vec3 params, vec3 world, float enabled, float tint, float sys, float strips) {
+  // Whether the window of a cell is lit, as windowsK has it for a tower of
+  // the far city (sys 0): its room's own draw, by the run of its floor.
+  float roomLit(vec2 cell, vec3 params, float tint) {
+    vec2 seed = params.yz * 17.0;
+    float style = floor(params.y * 8.0 + 0.5);
+    bool band = style > 4.5 && style < 5.5;
+    bool office = band || (style > 1.5 && style < 2.5) || (style > 3.5 && style < 4.5);
+    float busy = hash12(vec2(cell.y * 1.37, 2.1) + seed);
+    float own = hash12(vec2(floor(cell.x / (1.0 + floor(hash12(vec2(cell.y, 5.3) + seed) * 3.0))), cell.y) + seed + 0.5);
+    if (band) return step(0.5 - params.x * 0.35, busy) * step(own, 0.92);
+    float share = params.x * 0.8 * (office ? mix(0.25, 1.6, step(0.55, busy)) : 0.45 + 1.1 * busy);
+    if (tint >= 0.0) {
+      float zoneW = 4.0 + floor(hash12(vec2(cell.y, 6.1) + seed) * 5.0);
+      float zone = floor((cell.x + hash12(vec2(cell.y, 7.3) + seed) * zoneW) / zoneW);
+      float hold = busy < 0.14 ? 0.06 : (hash12(vec2(zone, cell.y * 1.7) + seed + 3.3) > 0.5 ? 1.75 : 0.25);
+      if (hash12(vec2(floor(cell.x / 12.0), floor(cell.y / 3.0)) + seed + 8.8) > 0.9) hold = 3.0;
+      share *= hold * 1.5;
+      float coreEvery = 6.0 + floor(hash12(seed + 3.3) * 4.0);
+      float plantEvery = 5.0 + floor(hash12(seed + 1.1) * 3.0);
+      if (min(mod(cell.x + floor(hash12(seed + 4.4) * coreEvery), coreEvery), mod(cell.y + floor(hash12(seed + 2.2) * plantEvery), plantEvery)) < 0.5) return 0.0;
+    }
+    return step(own, share);
+  }
+
+  // (dpx to duvy: world's and uv's derivatives, handed in so that a cell
+  // can be another's than its neighbour's on the screen. dealt: how many
+  // cells along the one it is given is from its own, whose wall and dark
+  // glass it keeps, and how far up its room's light is.)
+  vec4 windowsAt(vec2 uv, vec3 params, vec3 world, float enabled, float tint, float sys, float strips, vec3 dpx, vec3 dpy, vec2 duvx, vec2 duvy, vec2 dealt) {
     // A tower has one window scale: its builder's cells run from 0.7 to
     // 4 m wide and 1.7 or 3.4 m tall, so a block of half cells stood on one
     // of whole ones, two buildings glued together. Cells are taken in whole
@@ -724,23 +773,21 @@ export const WINDOWS = /* glsl */ `
     // and the way it looks are in its seed.
     vec2 bid = vec2(0.0);
     if (sys > 0.5) {
-      vec3 qx = dFdx(world);
-      vec3 qy = dFdy(world);
-      vec2 ux = dFdx(uv);
-      vec2 uy = dFdy(uv);
-      float dt = ux.x * uy.y - ux.y * uy.x;
+      float dt = duvx.x * duvy.y - duvx.y * duvy.x;
       if (abs(dt) > 1e-10) {
-        float mu = length(qx * uy.y - qy * ux.y) / abs(dt);
-        float mv = length(qy * ux.x - qx * uy.x) / abs(dt);
+        float mu = length(dpx * duvy.y - dpy * duvx.y) / abs(dt);
+        float mv = length(dpy * duvx.x - dpx * duvy.x) / abs(dt);
         float ku = mu < 2.4 ? 1.0 / max(1.0, floor(3.2 / mu + 0.5)) : (mu > 4.8 ? floor(mu / 3.2 + 0.5) : 1.0);
         float kv = mv < 2.6 ? 1.0 / max(1.0, floor(3.4 / mv + 0.5)) : (mv > 5.1 ? floor(mv / 3.4 + 0.5) : 1.0);
         uv *= vec2(ku, kv);
+        duvx *= vec2(ku, kv);
+        duvy *= vec2(ku, kv);
       }
       // (The way the face looks, snapped to a few steps: from the screen's
       // derivatives alone it shook pixel to pixel on a face far off, its
       // plane fell either side of a 5 m step, and a lit run of one
       // pattern and a dark run of the other made a band of white glitter.)
-      vec3 fq = normalize(floor(normalize(cross(qx, qy) + 1e-7) * 4.0 + 0.5) + 1e-6);
+      vec3 fq = normalize(floor(normalize(cross(dpx, dpy) + 1e-7) * 4.0 + 0.5) + 1e-6);
       bid =vec2(hash12(vec2(floor(dot(world, fq) * 0.2 + 0.5), floor(fq.x * 1.5 + 1.5) + floor(fq.z * 1.5 + 1.5) * 3.0)), hash12(vec2(params.x * 41.0, 2.7))) * 53.0;
     }
     vec2 cell = floor(uv);
@@ -910,6 +957,8 @@ export const WINDOWS = /* glsl */ `
     // One room in a hundred and fifty changes its mind now and then.
     float blink = hash12(room * 1.73 + 3.1);
     if (blink > 0.993) lit *= step(0.42, fract(uTime * 0.045 + blink * 17.0));
+    lit *= dealt.y;
+    vec2 own = cell - vec2(dealt.x, 0.0);
 
     float kind = hash12(room + seed + 11.3);
     float hv = hash12(cell + 7.7);
@@ -955,11 +1004,7 @@ export const WINDOWS = /* glsl */ `
     if (band > 0.5 && sys < 0.5) wc = bandCol;
     if (band > 0.5 && sys > 0.5) bandCol = house;
     // The eye's ray in the pane's own frame: x along the wall, y up, z in.
-    vec3 dpx = dFdx(world);
-    vec3 dpy = dFdy(world);
     vec3 fn = normalize(cross(dpx, dpy));
-    vec2 duvx = dFdx(uv);
-    vec2 duvy = dFdy(uv);
     float det = duvx.x * duvy.y - duvx.y * duvy.x;
     vec3 ft = (dpx * duvy.y - dpy * duvx.y) * sign(det);
     ft = normalize(vec3(ft.x, 0.0, ft.z) + 1e-5);
@@ -1035,8 +1080,8 @@ export const WINDOWS = /* glsl */ `
     // seen along the street a cell is crushed across but not up, and by
     // its width every near window there was flat pale glass, a picture
     // stretched over the wall.)
-    float pxU = fwidth(uv.x);
-    float pxV = fwidth(uv.y);
+    float pxU = abs(duvx.x) + abs(duvy.x);
+    float pxV = abs(duvx.y) + abs(duvy.y);
     float flatK = smoothstep(0.03, 0.09, mix(max(pxU, pxV), max(pxV, pxU * 0.25), fe));
     wc = mix(wc, (params.z > 0.5 ? vec3(1.0, 0.72, 0.36) : vec3(0.5, 0.88, 1.0)) * (0.85 + 0.3 * hash12(room + 1.9)), flatK * (1.0 - band));
     float hb = hash12(room + 5.1);
@@ -1070,7 +1115,7 @@ export const WINDOWS = /* glsl */ `
     // the night's haze, as glass does at a glancing look. A pane by a sign
     // took a quarter of its wash and was a pale card from the street.)
     float graze = pow(1.0 - min(rd.z, 1.0), 4.0) * fe;
-    vec3 glass = vec3(0.01, 0.013, 0.02) * (1.0 - 0.35 * fe) + spill * mix(0.25, 0.1, fe) + uHazeColor * 0.05 * (1.0 - 0.6 * fe) * (0.4 + qy) * (0.5 + hash12(mix(cell, vec2(runId, cell.y), sys) + 1.9)) + uHazeColor * 0.16 * graze;
+    vec3 glass = vec3(0.01, 0.013, 0.02) * (1.0 - 0.35 * fe) + spill * mix(0.25, 0.1, fe) + uHazeColor * 0.05 * (1.0 - 0.6 * fe) * (0.4 + qy) * (0.5 + hash12(mix(own, vec2(runId, cell.y), sys) + 1.9)) + uHazeColor * 0.16 * graze;
     if (sun > 0.0) {
       // Glass in the sun: one dark flat, and across the whole face one pale
       // diagonal of sky.
@@ -1084,8 +1129,8 @@ export const WINDOWS = /* glsl */ `
       runCol = mix(runCol, vec3(1.0, 0.52, 0.12), sun);
       lightCol = mix(lightCol, vec3(1.0, 0.52, 0.12) * 1.3, sun);
     }
-    vec3 wall = wallTint(tint) * (1.0 + (0.5 * hash12(cell * 0.31 + 0.7) - 0.25) * celFine());
-    vec3 celWall = celLit(wall, vec3(0.03) + spill * 3.2, world);
+    vec3 wall = wallTint(tint) * (1.0 + (0.5 * hash12(own * 0.31 + 0.7) - 0.25) * celFine());
+    vec3 celWall = celBandsOn(wall, vec3(0.03) + spill * 3.2, world, 2.0, fn * (dot(fn, uCam - world) < 0.0 ? -1.0 : 1.0));
     // (A sign's light on the wall is the sign's colour: the wall's tint is
     // for what the night lights, greyed under the signs, or a teal wall
     // under the street's white was a teal plane.)
@@ -1094,7 +1139,7 @@ export const WINDOWS = /* glsl */ `
 
     // The frame and its bars, 9 cm, only while they are wider than about a
     // pixel.
-    float px = max(fwidth(uv.x), fwidth(uv.y));
+    float px = max(pxU, pxV);
     float mx = fract(gx * lights);
     float barX = min(mx, 1.0 - mx) * size.x / lights;
     float barY = min(gy, 1.0 - gy) * size.y;
@@ -1182,8 +1227,6 @@ export const WINDOWS = /* glsl */ `
     // along the street (the cells crushed across, not up), each floor's
     // average instead, a band of the floor's light between the wall's, which
     // is how a street of windows reads at a glance.
-    float pxX = fwidth(uv.x);
-    float pxY = fwidth(uv.y);
     float floorLit = clamp(band > 0.5 && sys < 0.5 ? step(0.5 - params.x * 0.35, busy) * 0.92 : params.x * 0.8 * share * (kit ? (busy < 0.14 ? 0.08 : 1.25) : 1.0) * (1.0 - plant), 0.0, 1.0) * enabled * (1.0 - 0.55 * fe);
     // (Away from the held lenses a floor seen along the street keeps its
     // runs, lit and dark, four to eight bays each: one even band of the
@@ -1193,17 +1236,21 @@ export const WINDOWS = /* glsl */ `
     // (A strip seen along the street is its run's light, in its colour.)
     if (sk > 0.5) floorLit = fill * (1.0 - plant) * enabled * (0.85 + 0.3 * hash12(vec2(runId, cell.y) + seed + 5.7));
     vec3 floorLight = (band > 0.5 && sk < 0.5 ? bandCol * 0.5 : mix(house, runCol, sk) * 0.36) * floorLit;
-    float row = smoothstep(m0.y - pxY, m0.y + pxY, f.y) * (1.0 - smoothstep(m1.y - pxY, m1.y + pxY, f.y));
+    float row = smoothstep(m0.y - pxV, m0.y + pxV, f.y) * (1.0 - smoothstep(m1.y - pxV, m1.y + pxV, f.y));
     vec3 rowCol = mix(wall, mix(glass, floorLight, min(1.0, floorLit * 1.2)), row * (m1.x - m0.x));
     vec3 avg = mix(wall, mix(glass, house * 0.33, params.x * 0.8 * enabled * (1.0 - 0.55 * fe)), paneArea);
     // (And from far off a strip is still its run's light: the strips read
     // as strips from across the city, not as an even grey.)
     if (sk > 0.5) avg = mix(wall, mix(glass, runCol * 0.33, fill * (1.0 - plant) * enabled), paneArea * (1.0 - blank));
-    float farX = smoothstep(0.35, 0.9, pxX);
-    float farY = smoothstep(0.35, 0.9, pxY);
+    float farX = smoothstep(0.35, 0.9, pxU);
+    float farY = smoothstep(0.35, 0.9, pxV);
     vec3 col = mix(mix(detail, rowCol, farX), avg, farY);
     float glow = mix(mix(pane * lit * (1.0 - bar), row * (m1.x - m0.x) * floorLit, farX), mix(params.x * 0.8, fill * (1.0 - plant), sk) * paneArea * (sun > 0.0 ? enabled : 1.0), farY);
     return vec4(col, glow);
+  }
+
+  vec4 windowsK(vec2 uv, vec3 params, vec3 world, float enabled, float tint, float sys, float strips) {
+    return windowsAt(uv, params, world, enabled, tint, sys, strips, dFdx(world), dFdy(world), dFdx(uv), dFdy(uv), vec2(0.0, 1.0));
   }
 
   vec4 windowsS(vec2 uv, vec3 params, vec3 world, float enabled, float tint, float sys) {

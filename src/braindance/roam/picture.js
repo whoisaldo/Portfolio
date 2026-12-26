@@ -22,6 +22,7 @@
 // which leaves it where it was added, last.) At rest it costs a branch.
 import * as THREE from "three";
 import { BlendFunction, Effect } from "postprocessing";
+import { drawnAhead } from "../../world/programs.js";
 
 export const LINES = 44;
 export const LINES_FROM = 60; // km/h
@@ -40,14 +41,14 @@ export const COVERED = /* glsl */ `
   uniform mat4 uUnproject;
   bool covered(float z) {
     vec2 uv = gl_FragCoord.xy / uSize;
-    vec4 view = uUnproject * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0);
+    vec4 view = uUnproject * vec4(vec3(uv, textureLod(uDepth, uv, 0.0).r) * 2.0 - 1.0, 1.0);
     return -view.z / view.w < z - 0.05;
   }
   // And whether what is there is the S4.
   uniform mat4 uToCar;
   bool onS4() {
     vec2 uv = gl_FragCoord.xy / uSize;
-    vec4 view = uUnproject * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0);
+    vec4 view = uUnproject * vec4(vec3(uv, textureLod(uDepth, uv, 0.0).r) * 2.0 - 1.0, 1.0);
     vec3 at = (uToCar * vec4(view.xyz / view.w, 1.0)).xyz;
     return abs(at.x) < 1.06 && abs(at.z) < 2.46 && at.y > 0.07 && at.y < 1.6;
   }`;
@@ -92,7 +93,7 @@ const FRAG = /* glsl */ `
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
     vec3 col = inputColor.rgb;
     if (uAny > 0.0) {
-      float depth = texture2D(uDepth, uv).r;
+      float depth = textureLod(uDepth, uv, 0.0).r;
       vec4 view = uUnproject * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
       bool car = onCar(view.xyz / view.w);
 
@@ -105,8 +106,8 @@ const FRAG = /* glsl */ `
       if (rush) {
         vec2 drag = from / max(r, 1e-3) * vec2(1.0 / aspect, 1.0) * 0.015 * aspect * uSpeed * outer * outer;
         vec3 sum = vec3(0.0);
-        for (int i = 1; i <= 5; i++) sum += min(texture2D(inputBuffer, uv - drag * float(i) * 0.2).rgb, 4.0);
-        col = max(col + (shown(sum * 0.2) - shown(texture2D(inputBuffer, uv).rgb)) * uDrag, 0.0);
+        for (int i = 1; i <= 5; i++) sum += min(textureLod(inputBuffer, uv - drag * float(i) * 0.2, 0.0).rgb, 4.0);
+        col = max(col + (shown(sum * 0.2) - shown(textureLod(inputBuffer, uv, 0.0).rgb)) * uDrag, 0.0);
 
         float turn = (atan(from.y, from.x) / 6.2831853 + 0.5) * ${LINES.toFixed(1)};
         int n = int(min(turn, ${(LINES - 1).toFixed(1)}));
@@ -123,7 +124,7 @@ const FRAG = /* glsl */ `
       if (uImpact > 0.0) {
         vec2 out_ = (uv - uHit) * vec2(aspect, 1.0);
         float far = length(out_);
-        float l = grey(seen(shown(texture2D(inputBuffer, uv).rgb)));
+        float l = grey(seen(shown(textureLod(inputBuffer, uv, 0.0).rgb)));
         // The road and the sky are the paper. What stands on the road is
         // black but for what is lit in it; further off only its darkest is,
         // so the near shapes stand clear of the street behind them.
@@ -146,7 +147,7 @@ const FRAG = /* glsl */ `
     }
     // What is drawn over it all, in its own colours (premultiplied).
     if (uOverOn > 0.0) {
-      vec4 over = texture2D(uOver, uv);
+      vec4 over = textureLod(uOver, uv, 0.0);
       col = col * (1.0 - over.a) + over.rgb;
     }
     outputColor = vec4(col, inputColor.a);
@@ -325,18 +326,15 @@ export function createPicture() {
     },
     /** Every program the over scene draws with, built now. */
     async warm(renderer) {
-      const hidden = over.children.filter((o) => !o.visible);
-      for (const o of hidden) o.visible = true;
-      try {
-        await renderer.compileAsync(over, camera);
+      if (!shared.uDepth.value) return;
+      await drawnAhead(renderer, () => {
         const was = renderer.getRenderTarget();
-        if (shared.uDepth.value) {
-          draw(renderer);
-          renderer.setRenderTarget(was);
-        }
-      } finally {
+        const hidden = over.children.filter((o) => !o.visible);
+        for (const o of hidden) o.visible = true;
+        draw(renderer);
         for (const o of hidden) o.visible = false;
-      }
+        renderer.setRenderTarget(was);
+      });
     },
     dispose() {
       target.dispose();

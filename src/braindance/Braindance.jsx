@@ -143,6 +143,7 @@ export default function Braindance() {
     if (!jacked || !canvasRef.current) return undefined;
     let alive = true;
     let engine = null;
+    const leaving = new AbortController();
     // G before there is a city to drive in is kept until there is.
     let roamFirst = false;
     const early = (event) => {
@@ -159,11 +160,13 @@ export default function Braindance() {
         createBraindance(canvasRef.current, {
           reduced: reducedRef.current,
           drive,
+          signal: leaving.signal,
           onProgress: (p) => alive && set({ progress: p }),
           onFirstFrame: () => alive && set({ status: "ready" }),
         }),
       )
       .then((e) => {
+        if (!e) return;
         if (!alive) {
           e.dispose();
           return;
@@ -189,6 +192,7 @@ export default function Braindance() {
       alive = false;
       window.removeEventListener("keydown", early);
       engineRef.current = null;
+      leaving.abort();
       engine?.dispose();
     };
   }, [jacked, drive, play]);

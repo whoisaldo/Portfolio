@@ -16,8 +16,20 @@ const BACK = 70; // metres turning round is counted as
  *  on. (Whoever finds a way over the graph asks this: chase-bikers.js too.) */
 export function groundStreets(graph) {
   const low = (e) => e.points.every(([, y]) => y < 0.5);
-  const over = graph.edges.filter((e) => !low(e)).flatMap((e) => e.points);
-  const built = (e) => e.points.filter(([x, , z]) => over.some(([a, , b]) => Math.abs(a - x) < 3 && Math.abs(b - z) < 3)).length > e.points.length / 4;
+  // (What is overhead, by the 3 m square it is over.)
+  const over = new Map();
+  const square = (x, z, i = 0, j = 0) => (Math.floor(x / 3) + i) * 65536 + Math.floor(z / 3) + j;
+  for (const e of graph.edges) if (!low(e)) for (const [x, , z] of e.points) over.set(square(x, z), [...(over.get(square(x, z)) ?? []), x, z]);
+  const under = (x, z) => {
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const at = over.get(square(x, z, i, j)) ?? [];
+        for (let k = 0; k < at.length; k += 2) if (Math.abs(at[k] - x) < 3 && Math.abs(at[k + 1] - z) < 3) return true;
+      }
+    }
+    return false;
+  };
+  const built = (e) => e.points.filter(([x, , z]) => under(x, z)).length > e.points.length / 4;
   return graph.edges.filter((e) => low(e) && !built(e));
 }
 

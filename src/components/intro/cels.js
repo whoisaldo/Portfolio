@@ -2,7 +2,7 @@
 // with automatic WebP fallback, and fetches in timeline waves so the opening
 // train starts immediately without choking audio or the 3D world.
 import { tallRush } from "./registration.js";
-import { createRelief } from "./relief.js";
+import { createRelief, unpacked } from "./relief.js";
 import crewAvif from "../../assets/Intro/crew.avif";
 import crewWebp from "../../assets/Intro/crew.webp";
 import crewTwoAvif from "../../assets/Intro/crew-two.avif";
@@ -162,12 +162,15 @@ const nears = {
   margins: marginsNear,
 };
 /** A picture already drawn, and on the graphics card: the film's canvas has
- *  nothing left to unpack when it puts it down. As an <img> is, to whoever asks. */
-function drawnOnce(image) {
+ *  nothing left to unpack when it puts it down. As an <img> is, to whoever
+ *  asks. (Out of `bitmap`, unpacked elsewhere: drawn from the <img> it is
+ *  unpacked again, on the page's own thread, a tenth of a second each.) */
+function drawnOnce(image, bitmap) {
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
-  canvas.getContext("2d").drawImage(image, 0, 0);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0);
+  bitmap.close();
   return Object.assign(canvas, { complete: true, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, decode: () => Promise.resolve() });
 }
 /** Those of the first two seconds. */
@@ -226,10 +229,13 @@ export function loadCels() {
     const settled = avifSupport !== null ? startWith(avifSupport) : detectAvif().then(startWith);
     promises[key] = settled;
     if (FIRST.includes(key)) {
-      settled.then(() => {
-        // (While the title is up; not in the film's own frames.)
-        if (images[key] === image && image.naturalWidth && !document.documentElement.dataset.intro) images[key] = drawnOnce(image);
-      });
+      // (While the title is up; not in the film's own frames.)
+      const wanted = () => images[key] === image && image.naturalWidth && !document.documentElement.dataset.intro;
+      settled.then(() => wanted() && unpacked(image)).then((bitmap) => {
+        if (!bitmap) return;
+        if (wanted()) images[key] = drawnOnce(image, bitmap);
+        else bitmap.close();
+      }, () => {});
     }
     if (relief && key in nears) {
       const depth = nears[key] && new Image();

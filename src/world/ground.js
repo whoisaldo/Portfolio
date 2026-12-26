@@ -47,11 +47,17 @@ const street = (s) => {
 };
 
 export const VNOISE = /* glsl */ `
+  // (hash12 at a cell's four corners, all of them at once.)
   float vnoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
-               mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+    vec4 x = fract((i.xxxx + vec4(0.0, 1.0, 0.0, 1.0)) * 0.1031);
+    vec4 y = fract((i.yyyy + vec4(0.0, 0.0, 1.0, 1.0)) * 0.1031);
+    vec4 d = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33);
+    x += d;
+    vec4 h = fract((x + (y + d)) * x);
+    h.xy = mix(h.xz, h.yw, f.x);
+    return mix(h.x, h.y, f.y);
   }
 `;
 

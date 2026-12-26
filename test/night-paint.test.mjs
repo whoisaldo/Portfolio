@@ -9,8 +9,11 @@ import { KIND_SOURCE } from "../src/world/kinds.js";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("a wall's light is one of two inks in every district", () => {
-  const inks = CEL_KEY.match(/return celNearer\(h, [\d.]+, [\d.]+\) \? vec3\([\d., ]+\) : vec3\([\d., ]+\);/g);
-  assert.equal(inks.length, DISTRICT_KEYS.length + PLACE_KEYS.length);
+  const ink = CEL_KEY.slice(CEL_KEY.indexOf("vec3 celInk("), CEL_KEY.indexOf("float celMedian("));
+  assert.match(ink, /return celNearer\(h, [^?]+\)\s+\? vec3\([^?:]+\)\s+: vec3\([^?:]+\);/);
+  const west = [...ink.matchAll(/celWithin\(p, vec4\(([^)]+)\), vec4\(([^)]+)\)/g)].flatMap((m) => m.slice(1).map((lanes) => lanes.split(",").map(Number)));
+  const wide = [0, 2, 4].flatMap((k) => west[k].map((x0, i) => west[k + 1][i] - x0));
+  assert.equal(wide.filter((w) => w > 0).length, DISTRICT_KEYS.length + PLACE_KEYS.length);
   for (const source of [CEL_KEY, CEL_GROUND, KIND_SOURCE]) assert.doesNotMatch(source, /NaN|undefined|#[0-9a-f]{6}/);
 });
 

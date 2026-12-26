@@ -18,12 +18,12 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { worldModelUrl, worldPackUrl, worldShopsUrl, worldExteriorPropsUrl } from "../data/world-assets.js";
 import { exteriorPropRecords } from "../data/world-exterior-records.js";
-import { createProps, opaqueOrder, preloadProps } from "./props.js";
+import { createPropsSteps, opaqueOrder, preloadProps } from "./props.js";
 import { bitmapTexture } from "./pictures.js";
 import { fetchUnpacked } from "./fetched.js";
 import { createMaterialKit, NEON } from "./materials.js";
 import { markBytes } from "./progress.js";
-import { createSigns } from "./signs.js";
+import { createSignsSteps, lettering } from "./signs.js";
 import { createBake } from "./spill.js";
 import { createGlints, createRoadMaterial, MIRROR_UNIFORMS } from "./road.js";
 import { createRoad } from "./road-path.js";
@@ -176,8 +176,8 @@ export function preloadPack(tier, pack, priority = pack === GARAGE_PACK ? "auto"
   return packCache.get(key);
 }
 
-export async function createCity(scene, renderer, shared, { tier, quality, reduced = false, signs: signWords = null, between = null }) {
-  const [{ scene: source, shops: shopSource, props: propsBuffer, exterior }] = await Promise.all([preloadCity(tier), preloadHolo(), preloadAds()]);
+export async function createCity(scene, renderer, shared, { tier, quality, reduced = false, signs: signWords = null, between = null, apart = false }) {
+  const [{ scene: source, shops: shopSource, props: propsBuffer, exterior }] = await Promise.all([preloadCity(tier), preloadHolo(), preloadAds(), lettering()]);
   const slice = async (steps) => {
     if (!between) return drain(steps);
     let r;
@@ -188,6 +188,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
   const root = source.clone(true);
   root.name = "night_city";
   root.updateMatrixWorld(true);
+  await pause();
 
   const anchors = new Map();
   const signMeshes = [];
@@ -240,7 +241,7 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
   maps.shops.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   maps.shops.needsUpdate = true;
 
-  const kit = createMaterialKit(shared, { maps, reduced });
+  const kit = createMaterialKit(shared, { maps, reduced, apart });
   // The workshop's own surfaces, from the garage pack's own pictures as it
   // is dressed (src/world/garage-materials.js).
   const garageMats = createGarageMaterials(shared, { kit, maxAnisotropy: renderer.capabilities.getMaxAnisotropy() });
@@ -285,9 +286,10 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
     out.setDrawRange(g.drawRange.start, g.drawRange.count);
     mesh.geometry = out;
   };
-  const dress = (meshes) => {
+  const dress = function* (meshes) {
     const sources = [];
     for (const mesh of meshes) {
+      yield;
       const name = mesh.material.name.replace(/^NCW_/, "").replace(/\.\d+$/, "");
       const assetKind = mesh.userData.assetKind ?? mesh.material.userData?.assetKind
         ?? (/garage_board|shop_photos/.test(`${mesh.name} ${name}`) ? "personal-photo" : /garage_screen|garage_identity_poster/.test(`${mesh.name} ${name}`) ? "identity-art" : null);
@@ -331,14 +333,15 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
     }
     return sources;
   };
-  const sources = dress(meshes);
+  const sources = await slice(dress(meshes));
 
   // The props: each prototype dressed in the kit's material by name, then
   // instanced where the props file puts them (src/world/props.js).
   // Meshopt's quantised positions carry their scale in the node, so each
   // prototype's node is baked into a plain geometry of its own first.
-  const dressProtos = (list) => {
+  const dressProtos = function* (list) {
     for (const mesh of list) {
+      yield;
       oldMaterials.add(mesh.material);
       const pname = mesh.material.name.replace(/^NCW_/, "").replace(/\.\d+$/, "");
       mesh.geometry = mergeMeshes([mesh], null);
@@ -348,10 +351,10 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
       mesh.removeFromParent();
     }
   };
-  dressProtos(protoMeshes);
+  await slice(dressProtos(protoMeshes));
   await pause();
   const visibility = createGarageVisibility(anchors);
-  const props = createProps(protoMeshes, propsBuffer, { phone: tier === "phone", reflectLayer: REFLECT_LAYER, visibleBox: visibility.test, visibilityKey: () => visibility.inside ? visibility.passKey : null, exterior, originalRecords: exteriorPropRecords[tier], deferWrite: Boolean(between) });
+  const props = await slice(createPropsSteps(protoMeshes, propsBuffer, { phone: tier === "phone", reflectLayer: REFLECT_LAYER, visibleBox: visibility.test, visibilityKey: () => visibility.inside ? visibility.passKey : null, exterior, originalRecords: exteriorPropRecords[tier], deferWrite: Boolean(between) }));
   if (props.writeInitialSteps) (await slice(props.writeInitialSteps())).apply();
   renderer.setOpaqueSort(opaqueOrder);
   sources.push(...props.sources);
@@ -438,14 +441,14 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
   await pause();
 
   // Signs: one atlas, one draw, and their light in the bake.
-  const signs = createSigns(signMeshes, shared, {
+  const signs = await slice(createSignsSteps(signMeshes, shared, {
     maxAnisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
     reduced,
     atlas: tier === "phone" ? 2048 : 4096,
     density: tier === "phone" ? 0.5 : 1,
     overrides: signWords,
     allStreet: true,
-  });
+  }));
   glints?.set(signs.shines);
   signs.mesh.layers.enable(REFLECT_LAYER);
   sources.push(...signs.sources);
@@ -618,6 +621,17 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
         mesh.userData.sector = list[0].userData.visibilitySector;
         mesh.name = `kit_${material.name}_${mesh.userData.sector}`;
       }
+      // The shops that are shut, of the same panes, where theirs is a program
+      // of its own (materials.js shop).
+      if (material.userData.shut) {
+        const shut = new Tiled(whole, material.userData.shut, cells, mesh.runs);
+        shut.name = mesh.name.replace(material.name, shut.material.name);
+        shut.layers.mask = mesh.layers.mask;
+        shut.renderOrder = mesh.renderOrder;
+        shut.matrixAutoUpdate = false;
+        Object.assign(shut.userData, mesh.userData);
+        mesh.userData.shut = shut;
+      }
       if (occluder && OCCLUDES.has(material.name) && !mesh.layers.isEnabled(REFLECT_LAYER)) {
         const twin = mesh.runs ? new Tiled(whole, occluder, cells, mesh.runs) : new THREE.Mesh(whole, occluder);
         twin.name = `occ_${material.name}`;
@@ -633,14 +647,12 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
       for (const { key, list, whole, mesh, prev, append } of made) {
         if (append) {
           append.send();
-          const twin = prev.mesh.userData.twin;
-          if (append.grown) {
-            prev.mesh.geometry = append.geometry;
-            if (twin) twin.geometry = append.geometry;
-            prev.whole.dispose();
+          const { twin, shut } = prev.mesh.userData;
+          for (const drawn of [prev.mesh, twin, shut]) {
+            if (append.grown && drawn) drawn.geometry = append.geometry;
+            drawn?.setRuns(append.runs);
           }
-          prev.mesh.setRuns(append.runs);
-          twin?.setRuns(append.runs);
+          if (append.grown) prev.whole.dispose();
           merged.set(key, { whole: append.geometry, mesh: prev.mesh, vertices: append.vertices, indices: append.indices });
           for (const part of list) part.removeFromParent();
           continue;
@@ -648,12 +660,14 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
         if (prev) {
           prev.mesh.removeFromParent();
           prev.mesh.userData.twin?.removeFromParent();
+          prev.mesh.userData.shut?.removeFromParent();
           prev.whole.dispose();
           // (The glass's instance matrix and vertex arrays; its material
           // is the props' too.)
           if (prev.mesh.isInstancedMesh) prev.mesh.dispose();
         }
         root.add(mesh);
+        if (mesh.userData.shut) root.add(mesh.userData.shut);
         if (mesh.userData.twin) occluders.add(mesh.userData.twin);
         merged.set(key, { whole, mesh });
         for (const part of list) part.removeFromParent();
@@ -666,8 +680,8 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
     commit.drawn = made.flatMap(({ whole, mesh, prev, append, bytes }) => {
       const object = append ? prev.mesh : mesh;
       const geometry = append ? append.geometry : whole;
-      const twin = object.userData.twin;
-      return [{ object, geometry, bytes, send: append?.send }, ...(twin ? [{ object: twin, geometry, bytes: 0 }] : [])];
+      const { twin, shut } = object.userData;
+      return [{ object, geometry, bytes, send: append?.send }, ...[twin, shut].filter(Boolean).map((o) => ({ object: o, geometry, bytes: 0 }))];
     });
     return commit;
   }
@@ -797,20 +811,17 @@ export async function createCity(scene, renderer, shared, { tier, quality, reduc
       }
       const more = [];
       for (const mesh of kitMeshes) {
-        more.push(...dress([mesh]));
+        more.push(...drain(dress([mesh])));
         await between();
       }
-      for (const mesh of packProtos) {
-        dressProtos([mesh]);
-        await between();
-      }
+      await run(dressProtos(packProtos));
       // Validate resources before adding light, props or geometry to shared
       // state. A failed map load can retry without duplicating a room.
       if (validate) validate();
       for (const node of packNamed) if (node.name === "garage_screen") await garage.bindScreen(node, { eager: true });
       let heldProps = null;
-      if (placements) heldProps = props.addPlacements([...protoMeshes, ...packProtos], placements, { hold: true });
-      else if (packProtos.length) heldProps = props.addProtos(packProtos, { hold: true });
+      if (placements) heldProps = await run(props.addPlacementsSteps([...protoMeshes, ...packProtos], placements, { hold: true }));
+      else if (packProtos.length) heldProps = await run(props.addProtosSteps(packProtos, { hold: true }));
       if (heldProps) more.push(...heldProps.sources);
       await between();
       const faces = await run(unpackSteps(batches));
