@@ -2350,8 +2350,9 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
       // A vertical sign hung on a block, the canyon's kind: a dark board, a
       // tube round its edge, a stack of characters' worth of strokes drawn
       // from a hash (lettering from across the city, without being any),
-      // and now and then a tube that drops out. Far off, its glow.
-      vec3 hangingSign(vec2 s, float cells, float seed, float t, vec3 c, float drawn, float tall) {
+      // and now and then a tube that drops out. Far off, its glow. pixel is
+      // how much of s a pixel covers.
+      vec3 hangingSign(vec2 s, float cells, float seed, float t, vec3 c, float drawn, float tall, vec2 pixel) {
         float frame = 1.0 - step(0.09, s.x) * step(s.x, 0.91) * step(0.02, s.y) * step(s.y, 0.98);
         vec2 g = vec2(s.x, s.y * cells);
         float cell = floor(g.y);
@@ -2370,7 +2371,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         // the sign, down it, said again after a gap if the sign is long.
         float word = wordDown(vec2((s.x - 0.1) / 0.8, (s.y - 0.02) / 0.96), tall * 1.2, hash12(vec2(seed, 7.9)));
         k = mix(k, word, drawn * uHasWords);
-        float px = max(fwidth(s.x), fwidth(g.y) * 0.3);
+        float px = max(pixel.x, pixel.y * cells * 0.3);
         float lit = mix(max(max(frame, min(k, 1.0) * step(0.14, s.x) * step(s.x, 0.86)), 0.26 * (1.0 - frame)), mix(0.36, 0.3, drawn), smoothstep(0.12, 0.4, px));
         float cut = step(0.992, hash12(vec2(floor(t * 12.0), seed * 37.0)));
         // One sign in three is a lightbox: lit right across, its word dark.
@@ -2779,9 +2780,11 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         if (clad) {
           col += tintCol * street * 1.6 * (1.0 - win.a) * (1.0 - uCel);
           float um = vHero.y * vHero.z;
+          bool podium = vHero.x < 0.5 && vWorld.y < 4.6 && vForm.x < 5.5;
+          vec4 front = vec4(0.0);
+          if (podium || (vHero.x > 1.5 && vWorld.y < 4.6)) front = shopFront(um, vWorld.y, vForm.z + mod(vHero.w, 4.0) * 3.0, wallC, spill);
           float near = 1.0 - smoothstep(0.1, 0.45, max(fwidth(vCells.x), fwidth(vCells.y)));
           if (vHero.x > 1.5 && vWorld.y < 4.6) {
-            vec4 front = shopFront(um, vWorld.y, vForm.z + mod(vHero.w, 4.0) * 3.0, wallC, spill);
             col = front.rgb;
             footLit = front.a;
           } else if (vHero.x > 1.5 && near > 0.01) {
@@ -2819,14 +2822,13 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
               col = bc * mix(1.1, 0.14, max(mark * near, edge * near));
               footLit = 1.0;
             }
-          } else if (vHero.x < 0.5 && vWorld.y < 4.6 && vForm.x < 5.5) {
+          } else if (podium) {
             // A tower's podium storey: shops along its foot as a block has
             // them (two towers in three; the third is shut at the street,
             // shutters between its piers), and in the middle of each face
             // its own door: glass doors between steel frames under a lit
             // canopy, the hall behind them lit from its ceiling.
             float hl = hash12(vec2(vForm.z, 6.6));
-            vec4 front = shopFront(um, vWorld.y, vForm.z + mod(vHero.w, 4.0) * 3.0, wallC, spill);
             if (hl < mix(0.2, 0.33, held)) {
               float pier = step(min(fract(um / 6.4), 1.0 - fract(um / 6.4)), 0.05);
               float slat = 0.55 + 0.45 * step(0.5, fract(vWorld.y * 7.0));
@@ -3087,6 +3089,24 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
           col += crownCol * (0.14 + 0.5 * step(fract(crownFloor), 0.62) * (0.5 + 0.5 * hash12(vec2(floor(crownFloor), vForm.z)))) * fresh;
           col = mix(col, lit, clamp(edge + bands, 0.0, 1.0));
         }
+        // What is hung here, if anything is: the last of the signs and boards
+        // below that covers this point, drawn once after them all (drawn in
+        // each place, the three signs and the three boards were a third of
+        // what the first skyline waited for). A sign: where on it this is, its
+        // size in metres, a character's height over its width, its seed and
+        // its colour. A board: where on it, its shape, which advert and its
+        // seed; how bright, and its rim's colour and how much of it is here.
+        bool signed_ = false;
+        bool boarded = false;
+        vec2 hungAt = vec2(0.0);
+        vec2 hungSize = vec2(1.0);
+        vec3 hungBy = vec3(1.0, 0.0, 1.0);
+        vec3 hungCol = vec3(0.0);
+        vec3 boardIs = vec3(1.0, 0.0, 0.0);
+        float boardGain = 1.0;
+        vec4 boardRim = vec4(0.0);
+        // (How much of a face a pixel covers: across it and up it, in metres.)
+        vec2 facePixel = vec2(fwidth(vHero.y) * vHero.z, bandPx);
         // Signs hung on the blocks: a vertical sign on some faces and a strip
         // of neon along a floor line on others, as the canyon's walls wear
         // them, so a district reads as streets of shops and not as boxes.
@@ -3104,7 +3124,11 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
               vec3 sc = neonOf(floor(hash12(vec2(fs * 91.0, 2.0)) * 4.0));
               if (hash12(vec2(fs * 91.0, 9.0)) > 0.7) sc = vec3(1.0, 0.86, 0.6);
               if (held < 0.5) sc = signCol(hash12(vec2(fs * 91.0, 2.0)));
-              col = hangingSign(vec2((um - u0) / sw, 1.0 - (vWorld.y - y0) / (y1 - y0)), max(1.0, floor((y1 - y0) / (sw * 1.1))), fs * 91.0, uTime * uMotion, sc, 1.0 - held, (y1 - y0) / sw);
+              signed_ = true;
+              hungAt = vec2((um - u0) / sw, 1.0 - (vWorld.y - y0) / (y1 - y0));
+              hungSize = vec2(sw, y1 - y0);
+              hungBy = vec3(1.1, fs * 91.0, 1.0 - held);
+              hungCol = sc;
               sign = 1.0;
             }
           } else if (fs > 0.72) {
@@ -3127,13 +3151,17 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
           float y1 = mix(vTier.y, vTier.x, 0.86);
           if (square > 0.5 && abs(mod(face, 4.0) - want) < 0.5 && vWorld.y > y0 && vWorld.y < y1 && vHero.y > 0.14 && vHero.y < 0.86) {
             vec2 s = vec2((vHero.y - 0.14) / 0.72, (vWorld.y - y0) / (y1 - y0));
-            col = screenAd(s, floor(vForm.y), fract(vForm.z * 7.31), uTime * uMotion);
+            signed_ = false;
             // One of the city's adverts, in place of the shape that stood
             // for one, under the same scanlines and inside a dark frame.
             if (held < 0.5 && uHasAds > 0.5) {
               float edge = 1.0 - step(0.02, s.x) * step(s.x, 0.98) * step(0.012, s.y) * step(s.y, 0.988);
-              col = mix(boardFace(vec2(1.0 - s.x, s.y), 0.72 * vHero.z / (y1 - y0), vKind.z + floor(uTime * uMotion / 14.0 + fract(vForm.z) * 0.15), vForm.z) * 1.5 * (0.84 + 0.16 * step(0.5, fract(s.y * 140.0))), vec3(0.01), edge);
-            }
+              boarded = true;
+              hungAt = vec2(1.0 - s.x, s.y);
+              boardIs = vec3(0.72 * vHero.z / (y1 - y0), vKind.z + floor(uTime * uMotion / 14.0 + fract(vForm.z) * 0.15), vForm.z);
+              boardGain = 1.5 * (0.84 + 0.16 * step(0.5, fract(s.y * 140.0)));
+              boardRim = vec4(vec3(0.01), edge);
+            } else col = screenAd(s, floor(vForm.y), fract(vForm.z * 7.31), uTime * uMotion);
             screen = 1.0;
           }
         }
@@ -3162,7 +3190,12 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
               // other one, and none is a white bar.)
               float hb = hash12(vec2(vForm.z, 17.3));
               if (held < 0.5) bc = hb < 0.24 ? vec3(0.16, 0.9, 1.0) : hb < 0.4 ? vec3(1.0, 0.58, 0.22) : hb < 0.54 ? vec3(1.0, 0.22, 0.62) : hb < 0.66 ? vec3(0.3, 1.0, 0.55) : hb < 0.77 ? vec3(1.0, 0.16, 0.12) : hb < 0.87 ? vec3(1.0, 0.86, 0.2) : hb < 0.94 ? vec3(0.3, 0.5, 1.0) : vec3(0.72, 0.36, 1.0);
-              col = hangingSign(vec2(mix((um - u0) / bw, 1.0 - (um - u0) / bw, 1.0 - held), 1.0 - (vWorld.y - y0) / (y1 - y0)), max(1.0, floor((y1 - y0) / (bw * 1.15))), vForm.z * 3.7, uTime * uMotion, bc, 1.0 - held, (y1 - y0) / bw);
+              signed_ = true;
+              boarded = false;
+              hungAt = vec2(mix((um - u0) / bw, 1.0 - (um - u0) / bw, 1.0 - held), 1.0 - (vWorld.y - y0) / (y1 - y0));
+              hungSize = vec2(bw, y1 - y0);
+              hungBy = vec3(1.15, vForm.z * 3.7, 1.0 - held);
+              hungCol = bc;
               sign = 1.0;
             }
           }
@@ -3172,12 +3205,18 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
             vec3 mc = hc < 0.45 ? vec3(0.16, 0.9, 1.0) : hc < 0.65 ? vec3(0.9, 0.95, 1.0) : hc < 0.82 ? vec3(1.0, 0.12, 0.2) : vec3(1.0, 0.58, 0.22);
             float k = clamp(markShape(mp, mark), 0.0, 1.0);
             col = mix(vec3(0.008, 0.009, 0.012), mc * 2.2, k);
+            signed_ = false;
+            boarded = false;
             // A board bolted to the face with one of the city's adverts on
             // it, a tube of light round it, in place of the mark.
             if (held < 0.5 && uHasAds > 0.5) {
               vec2 st = mp / 2.24 + 0.5;
               float tube = step(0.465, max(abs(st.x - 0.5), abs(st.y - 0.5)));
-              col = mix(boardFace(vec2(1.0 - st.x, st.y), 1.0, vKind.z + 5.0 * faceId, vForm.z + 7.0 + faceId) * 1.35, mc * 1.8, tube);
+              boarded = true;
+              hungAt = vec2(1.0 - st.x, st.y);
+              boardIs = vec3(1.0, vKind.z + 5.0 * faceId, vForm.z + 7.0 + faceId);
+              boardGain = 1.35;
+              boardRim = vec4(mc * 1.8, tube);
               k = 1.0;
             }
             sign = max(sign, k);
@@ -3202,7 +3241,11 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
           float y1 = min(y0 + bw * (5.0 + 6.0 * hash12(vec2(fs, 5.3))), vTier.x - 4.0);
           if (step(abs(quadrant - floor(quadrant + 0.5)), 0.3) > 0.5) {
             if (hash12(vec2(fs, 6.7)) < 0.7 && y1 - y0 > bw * 2.0 && um > u0 && um < u0 + bw && vWorld.y > y0 && vWorld.y < y1) {
-              col = hangingSign(vec2((um - u0) / bw, 1.0 - (vWorld.y - y0) / (y1 - y0)), max(1.0, floor((y1 - y0) / (bw * 1.15))), fs * 3.1, uTime * uMotion, signCol(hash12(vec2(fs, 8.9))), 1.0, (y1 - y0) / bw);
+              signed_ = true;
+              hungAt = vec2((um - u0) / bw, 1.0 - (vWorld.y - y0) / (y1 - y0));
+              hungSize = vec2(bw, y1 - y0);
+              hungBy = vec3(1.15, fs * 3.1, 1.0);
+              hungCol = signCol(hash12(vec2(fs, 8.9)));
               sign = 1.0;
             }
             float pw = min(W * 0.3, 26.0);
@@ -3212,7 +3255,12 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
             vec2 st = vec2((um - pu) / pw, (vWorld.y - py) / ph);
             if (hash12(vec2(fs, 12.1)) < 0.5 && py + ph < vTier.x - 3.0 && st.x > 0.0 && st.x < 1.0 && st.y > 0.0 && st.y < 1.0) {
               float rim = 1.0 - step(0.03, st.x) * step(st.x, 0.97) * step(0.05, st.y) * step(st.y, 0.95);
-              col = mix(boardFace(st, pw / ph, floor(hash12(vec2(fs, 13.9)) * 48.0), fs) * 1.35, signCol(hash12(vec2(fs, 14.7))) * 1.6, rim);
+              signed_ = false;
+              boarded = true;
+              hungAt = st;
+              boardIs = vec3(pw / ph, floor(hash12(vec2(fs, 13.9)) * 48.0), fs);
+              boardGain = 1.35;
+              boardRim = vec4(signCol(hash12(vec2(fs, 14.7))) * 1.6, rim);
               sign = 1.0;
             }
           }
@@ -3221,6 +3269,8 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         // between lit corners, its cap dark between two lines of the same
         // light.
         float screens = 0.0;
+        if (signed_) col = hangingSign(hungAt, max(1.0, floor(hungSize.y / (hungSize.x * hungBy.x))), hungBy.y, uTime * uMotion, hungCol, hungBy.z, hungSize.y / hungSize.x, facePixel / hungSize);
+        if (boarded) col = mix(boardFace(hungAt, boardIs.x, boardIs.y, boardIs.z) * boardGain, boardRim.rgb, boardRim.a);
         if (abs(style - 5.0) < 0.1 && onWall > 0.5 && parapet < 0.5 && vForm.w > 0.5) {
           vec3 rim = hash12(vec2(vForm.z, 8.8)) > 0.12 ? vec3(0.16, 0.9, 1.0) : vec3(1.0, 0.22, 0.72);
           if (vForm.w < 1.5) {
