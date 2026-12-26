@@ -28,7 +28,7 @@
 //            sign turns the concrete under it pink.
 //   surface  everything else: paint, concrete, metal, roofs, lit by the spill.
 import * as THREE from "three";
-import { COMMON, LAMPS, VERT_WORLD, VERT_WORLD_COLOR, WINDOWS } from "./glsl.js";
+import { COMMON, LAMPS, STANDS, VERT_WORLD, VERT_WORLD_COLOR, WINDOWS } from "./glsl.js";
 import { TAKEN } from "./takeover.js";
 import { CEL_GROUND } from "./cel-key.js";
 import { GROUND, VNOISE } from "./ground.js";
@@ -149,6 +149,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         ...(marks ? adverts() : { uAds: { value: null }, uHasAds: { value: 0 }, uPosters: { value: null } }),
       },
       vertexShader: /* glsl */ `
+        ${STANDS}
         attribute vec4 color;
         varying vec4 vColor;
         varying vec3 vWorld;
@@ -160,13 +161,8 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         uniform float uProp;
         varying float vProp;
         void main() {
-          #ifdef USE_INSTANCING
-          mat4 m = modelMatrix * instanceMatrix;
-          vProp = 1.0;
-          #else
-          mat4 m = modelMatrix;
-          vProp = uProp;
-          #endif
+          mat4 m = standing();
+          vProp = isOne() ? uProp : 1.0;
           vec4 w = m * vec4(position, 1.0);
           vWorld = w.xyz;
           vNormalW = normalize(mat3(m) * normal);
@@ -862,16 +858,29 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           // gave the shop: what the pane is from too far to see in.
           vec3 away = tradeLightV(kind, shop) * mix(vec3(1.0), L, 0.25) * 0.8;
 
+          // How far a shop's shutter is drawn down behind its glass: all but
+          // a few not at all.
+          float drop = fract(shop * 53.0);
+          float foot = GLASS * (0.45 + 0.3 * fract(drop * 31.0));
+          float gl = 1.0 - smoothstep(0.1, 0.3, px);
+          bool closed = vColor.b < 0.5;
+          bool drawn = !closed && gl > 0.0 && kind < 6.5 && drop < 0.14 && py > foot;
+          vec3 steel = vec3(0.1, 0.1, 0.115) * (0.7 + 0.3 * smoothstep(0.0, 0.6, fract(py / 0.085))) * (1.0 + 0.5 * step(py, foot + 0.06));
+
           vec3 col;
-          if (vColor.b < 0.5) {
+          float leak = 0.0;
+          if (closed) {
             // Shut: a roller shutter (src/world/marks.js), the street's light
             // along its slats, and at its foot a line of the shop's own.
-            float leak;
             vec2 sq = vec2(along, vWorld.y);
             float sid = wall * 7.0 + floor(dot(vWorld, n) * 0.37 + 0.123);
             float spray = tidy(vWorld.xz) > 0.5 ? -1.0 : 0.4;
-            vec3 steel = shutterAt(vec3(0.1, 0.1, 0.115), sq, sid, px, spray, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), wallMarks(sq, sid + 50.0, px, spray), leak);
-            col = celLit(steel, celShut(vec3(0.14) + street * 1.15), vWorld) + L * leak * 0.9;
+            steel = shutterAt(vec3(0.1, 0.1, 0.115), sq, sid, px, spray, vWorld.y - py, own > 0.5 ? vec2(vUv.x, py) : vec2(-1.0), wallMarks(sq, sid + 50.0, px, spray), leak);
+          }
+          // (Either's steel is lit here, once: celFloorLight, cel-key.js.)
+          if (closed || drawn) steel = celLit(steel, celShut(vec3(0.14) + street * 1.15), vWorld);
+          if (closed) {
+            col = steel + L * leak * 0.9;
           } else if (px > 0.6) {
             // Too far to see into: the light in its window.
             col = away * power * 0.52;
@@ -880,14 +889,11 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             vec3 d = vec3(dot(V, t), V.y, max(-dot(V, n), 1e-3));
             vec3 p = vec3(ax - cell * roomW, py, 0.0);
             float fine = 1.0 - smoothstep(0.02, 0.07, px);
-            col = shopRoom(p, d, roomW, kind, shop, seed, street, fine);
             // Now and then somebody standing at the window, against the
             // light (not in a shop that is shut).
-            vec3 f = p + d * (mix(0.5, 1.2, fract(seed * 43.0)) / d.z);
-            if (fract(seed * 59.0) < 0.3 && kind < 6.5) {
-              vec4 who = person(f.xy, roomW * mix(0.2, 0.8, fract(seed * 53.0)), fract(seed * 97.0), 0.0, away * 0.35 + street * 0.6, away * 0.08 + street * 0.08, fine);
-              col = mix(col, who.rgb, who.a);
-            }
+            vec4 who = vec4(away * 0.35 + street * 0.6, fract(seed * 59.0) < 0.3 && kind < 6.5 ? 1.0 : 0.0);
+            col = shopRoom(p, d, roomW, kind, shop, seed, street, fine, who, away * 0.08 + street * 0.08);
+            col = mix(col, who.rgb, who.a);
             col = mix(away, col, 1.0 - smoothstep(0.25, 0.6, px)) * power * 0.52;
             // What is on the glass itself, each shop's own, so that no lit
             // pane is bare whatever lies behind it and however the eye
@@ -896,7 +902,6 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
             // lettering, a small tube sign hung in it, and now and then the
             // shutter drawn part of the way down. Not where it would be
             // finer than a pixel, and not on a unit that is shut.
-            float gl = 1.0 - smoothstep(0.1, 0.3, px);
             if (gl > 0.0 && kind < 6.5) {
               vec2 g = vec2(p.x, py);
               float gs = fract(seed * 71.0);
@@ -926,12 +931,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
                 float dash = step(abs(c.y), 0.035) * step(abs(c.x), 0.2) * step(0.3, fract(c.x * 9.0));
                 col += neonOf(shop * 5.3 + gs) * (loop * 1.3 + dash * 0.9) * gl;
               }
-              float drop = fract(shop * 53.0);
-              float foot = GLASS * (0.45 + 0.3 * fract(drop * 31.0));
-              if (drop < 0.14 && py > foot) {
-                vec3 slat = vec3(0.1, 0.1, 0.115) * (0.7 + 0.3 * smoothstep(0.0, 0.6, fract(py / 0.085))) * (1.0 + 0.5 * step(py, foot + 0.06));
-                col = mix(col, celLit(slat, celShut(vec3(0.14) + street * 1.15), vWorld), gl);
-              }
+              if (drawn) col = mix(col, steel, gl);
             }
             // Mullions down the glass and a transom rail across it.
             float module = 1.3 + 0.7 * fract(shop * 17.0);

@@ -31,9 +31,10 @@ export const SHOP_FRONT = /* glsl */ `
     return shopSill(p) || p.x > ${n(FRONT.x0)} && p.x < ${n(FRONT.x1 + 0.95)} && p.z > ${n(FRONT.z0)} && p.z < ${n(FRONT.z1)} && p.y < ${n(FRONT.top)};
   }
   vec3 shopFrontPaint(float v, vec3 p) {
+    bool sill = shopSill(p);
+    float rag = brushed(sill ? p.zx * 1.1 : p.zy * vec2(0.5, 0.7));
     // The doorsill: dark concrete, and the tubes' green along each jamb.
-    if (shopSill(p)) return mix(${ink("#1d2a38")}, ${ink("#1a7a56")}, step(${n(DOOR.half)} - abs(p.z - (${n(DOOR.z)})), 0.75 + 0.2 * brushed(p.zx * 1.1)));
-    float rag = brushed(p.zy * vec2(0.5, 0.7));
+    if (sill) return mix(${ink("#1d2a38")}, ${ink("#1a7a56")}, step(${n(DOOR.half)} - abs(p.z - (${n(DOOR.z)})), 0.75 + 0.2 * rag));
     // The back of it, the shutters and the door's gear seen from the room.
     if (p.x > ${n(FRONT.x1)}) return mix(${ink("#223241")}, ${ink("#35505c")}, step(2.6, p.y)) * mix(1.0, 0.62, step(fract(p.y / 0.36), 0.12)) * clamp(pow(v * 4.0, 0.3), 0.6, 1.1);
     float run = brushed(vec2(p.z * 2.1, p.y * 0.22));

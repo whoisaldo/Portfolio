@@ -188,6 +188,14 @@ export const SHOP_ROOM = /* glsl */ `
     return vec4(col, 1.0);
   }
 
+  // Who is in the room behind this pixel, worked out before the room is
+  // (people, below): somebody on their feet, and somebody on a seat.
+  vec4 stander, sitter;
+  // A clinic's light (roomClinic's v).
+  vec3 clinicLight(float v) {
+    return v < 0.5 ? vec3(0.78, 1.0, 0.92) : (v < 1.5 ? vec3(1.0, 0.55, 0.62) : vec3(0.7, 0.86, 1.0));
+  }
+
   // A ray from p along d in a room W wide and D deep: where it lands (h),
   // on what (0 the back wall, 1 the ceiling, 2 the floor, 3 a side wall)
   // and how far along it.
@@ -288,8 +296,7 @@ export const SHOP_ROOM = /* glsl */ `
     t = 0.8 / d.z;
     w = p + d * t;
     if (t < tm && fract(seed * 29.0) < 0.6) {
-      vec4 who = person(w.xy, W * (0.25 + 0.5 * fract(seed * 37.0)), fract(seed * 61.0), 2.0, lit, lit * vec3(0.3, 0.32, 0.46), fine);
-      col = mix(col, who.rgb, who.a);
+      col = mix(col, stander.rgb, stander.a);
     }
     return col;
   }
@@ -331,8 +338,7 @@ export const SHOP_ROOM = /* glsl */ `
     float bar = FLOOR_Y + 1.08;
     float t = 3.0 / d.z;
     vec3 w = p + d * t;
-    vec4 man = person(w.xy, W * (0.3 + 0.4 * fract(seed * 19.0)), fract(seed * 61.0), 1.0, warm * 0.4 + acc * 0.12, warm * 0.09 + acc * 0.03, fine);
-    if (t < tm && man.a > 0.5) { col = man.rgb; tm = t; }
+    if (t < tm && stander.a > 0.5) { col = stander.rgb; tm = t; }
     // The counter's top, the lamps' pools on it.
     t = (bar - p.y) / min(d.y, -1e-4);
     w = p + d * t;
@@ -359,9 +365,7 @@ export const SHOP_ROOM = /* glsl */ `
     float stool = max(step(abs(sx), 0.17) * step(abs(w.y - FLOOR_Y - 0.74), 0.04), step(abs(sx), 0.025) * step(w.y, FLOOR_Y + 0.74));
     if (t < tm && w.x > 0.3 && w.x < W - 0.3) {
       if (stool > 0.5) col = warm * 0.008;
-      float here = hash12(vec2(floor(w.x / 0.75), seed * 53.0));
-      man = here < 0.55 ? vec4(0.0) : person(vec2(sx, w.y - 0.74 + SEAT), 0.0, fract(here * 57.0), 3.0, acc * 0.7 + warm * 0.25, warm * 0.07 + acc * 0.05, fine);
-      col = mix(col, man.rgb, man.a);
+      col = mix(col, sitter.rgb, sitter.a);
     }
     return col;
   }
@@ -434,10 +438,8 @@ export const SHOP_ROOM = /* glsl */ `
     float bar = FLOOR_Y + 1.02;
     float t = (D - 0.25) / d.z;
     vec3 w = p + d * t;
-    float cook = W * (0.3 + 0.4 * fract(seed * 19.0)) + 0.12 * sin(uTime * 0.6 + seed * 30.0);
     if (t < tm && w.y > FLOOR_Y + 1.1 && w.y < FLOOR_Y + 1.88 && abs(w.x - W * 0.5) < W * 0.36) {
-      vec4 man = person(w.xy, cook, 1.0 + fract(seed * 61.0), 1.0, vec3(0.92, 0.84, 0.7) * 0.8, vec3(0.5, 0.36, 0.3) * 0.6, fine);
-      if (man.a > 0.5) { col = man.rgb; tm = t; }
+      if (stander.a > 0.5) { col = stander.rgb; tm = t; }
     }
     // The counter before the pass: its top with bowls on it, its slatted front.
     t = (bar - p.y) / min(d.y, -1e-4);
@@ -459,11 +461,9 @@ export const SHOP_ROOM = /* glsl */ `
     w = p + d * t;
     float sx = (fract(w.x / 0.7) - 0.5) * 0.7;
     float stool = max(step(abs(sx), 0.16) * step(abs(w.y - FLOOR_Y - 0.7), 0.04), step(abs(sx), 0.025) * step(w.y, FLOOR_Y + 0.7));
-    float who = hash12(vec2(floor(w.x / 0.7), seed * 53.0));
     if (t < tm && w.x > 0.3 && w.x < W - 0.3) {
-      vec4 man = who < 0.45 ? vec4(0.0) : person(vec2(sx, w.y - 0.7 + SEAT), 0.0, fract(who * 57.0), 3.0, warm, warm * 0.3, fine);
-      if (max(stool, man.a) > 0.5) {
-        col = mix(vec3(0.02, 0.015, 0.012), man.rgb, man.a);
+      if (max(stool, sitter.a) > 0.5) {
+        col = mix(vec3(0.02, 0.015, 0.012), sitter.rgb, sitter.a);
         tm = t;
       }
     }
@@ -542,12 +542,7 @@ export const SHOP_ROOM = /* glsl */ `
     // Players at the back row.
     float t = (D - 0.8) / d.z;
     vec3 w = p + d * t;
-    float at = (floor(W * fract(seed * 19.0) / 0.8) + 0.5) * 0.8;
-    float two = step(at + 0.8, w.x);
-    if (t < tm && (two < 0.5 || fract(seed * 43.0) < 0.5)) {
-      vec4 man = person(w.xy, at + two * 1.6, fract(seed * 61.0 + two * 0.37), 2.0, neonOf(seed * 7.0 + two * 0.3) * 0.8, amb * 0.22, fine);
-      if (man.a > 0.5) { col = man.rgb; tm = t; }
-    }
+    if (t < tm && stander.a > 0.5) { col = stander.rgb; tm = t; }
     // The island: backs, slotted, their marquees' light over the top.
     t = 2.0 / d.z;
     w = p + d * t;
@@ -573,7 +568,7 @@ export const SHOP_ROOM = /* glsl */ `
     vec3 h;
     float face;
     float tm = boxHit(p, d, W, D, h, face);
-    vec3 lit = v < 0.5 ? vec3(0.78, 1.0, 0.92) : (v < 1.5 ? vec3(1.0, 0.55, 0.62) : vec3(0.7, 0.86, 1.0));
+    vec3 lit = clinicLight(v);
     vec3 green = v < 0.5 ? vec3(0.12, 1.0, 0.45) : (v < 1.5 ? vec3(1.0, 0.16, 0.5) : vec3(0.3, 0.75, 1.0));
     vec2 q = vec2(h.x, h.y - FLOOR_Y);
     vec3 col;
@@ -650,8 +645,7 @@ export const SHOP_ROOM = /* glsl */ `
     float bar = FLOOR_Y + 1.0;
     float t = (D - 0.8) / d.z;
     vec3 w = p + d * t;
-    vec4 man = person(w.xy, W * (0.55 + 0.25 * fract(seed * 19.0)), 1.0 + fract(seed * 61.0), 1.0, lit * 0.9, lit * vec3(0.4, 0.46, 0.5), fine);
-    if (t < tm && man.a > 0.5) { col = man.rgb; tm = t; }
+    if (t < tm && stander.a > 0.5) { col = stander.rgb; tm = t; }
     t = (bar - p.y) / min(d.y, -1e-4);
     w = p + d * t;
     if (d.y < 0.0 && t < tm && w.z > 2.3 && w.z < 2.75 && w.x > W * 0.36) { col = lit * 0.5; tm = t; }
@@ -679,8 +673,7 @@ export const SHOP_ROOM = /* glsl */ `
     float who = hash12(vec2(floor(w.x / 0.62), seed * 53.0));
     float seat = max(step(abs(sx), 0.25) * step(abs(w.y - FLOOR_Y - 0.45), 0.035), step(abs(sx), 0.25) * step(abs(w.y - FLOOR_Y - 0.72), 0.13) * step(0.3, who));
     if (w.x > W * 0.45 && w.x < W - 0.3) {
-      man = who < 0.6 ? vec4(0.0) : person(vec2(sx, w.y - 0.45 + SEAT), 0.0, fract(who * 57.0), 3.0, lit * 0.8, lit * vec3(0.16, 0.22, 0.24), fine);
-      col = mix(col, man.rgb, man.a);
+      col = mix(col, sitter.rgb, sitter.a);
       if (seat > 0.5) col = lit * vec3(0.05, 0.2, 0.16) * 0.5;
     }
     // A band of green film across the glass, a cross cut out of it a pane.
@@ -867,8 +860,7 @@ export const SHOP_ROOM = /* glsl */ `
     t = (D - 1.3) / d.z;
     w = p + d * t;
     if (t < tm && fract(seed * 29.0) < 0.6) {
-      vec4 man = person(w.xy, W * 0.42, fract(seed * 61.0), 2.0, lit * 0.8, lit * vec3(0.16, 0.17, 0.24), fine);
-      if (man.a > 0.5) { col = man.rgb; tm = t; }
+      if (stander.a > 0.5) { col = stander.rgb; tm = t; }
     }
     // The tube on its two cords, and its halo.
     t = 2.3 / d.z;
@@ -957,20 +949,106 @@ export const SHOP_ROOM = /* glsl */ `
     return tradeLight(kind);
   }
 
+  // Everybody the eye's ray could meet behind this pane, drawn by the one
+  // person() this shader has (it is by far its longest function, and every
+  // call of it is all of it built again): who the room's trade has on their
+  // feet, who it has on a seat, and somebody at the window. Each is on their
+  // own plane, z metres in. window is their two lights, and whether anybody
+  // is there; they come back drawn.
+  vec4 people(vec3 p, vec3 d, float W, float kind, float seed, float v, float fine, vec3 acc, vec4 window, vec3 windowDim) {
+    stander = sitter = vec4(0.0);
+    vec4 near = vec4(0.0);
+    float deep = fract(seed * 3.1);
+    float on = fract(seed * 19.0);
+    for (int i = 0; i < 3; i++) {
+      float z = -1.0, x0 = 0.0, who = fract(seed * 61.0), pose = 1.0;
+      vec3 lit = vec3(0.0), dim = vec3(0.0);
+      // A seat every so many metres, its height, and how many stand empty.
+      vec3 seat = vec3(0.0);
+      if (i == 2) {
+        z = window.a > 0.5 ? mix(0.5, 1.2, fract(seed * 43.0)) : -1.0;
+        x0 = W * mix(0.2, 0.8, fract(seed * 53.0));
+        who = fract(seed * 97.0);
+        pose = 0.0;
+        lit = window.rgb;
+        dim = windowDim;
+      } else if (kind < 0.5) {
+        z = i == 0 && fract(seed * 29.0) < 0.6 ? 0.8 : -1.0;
+        x0 = W * (0.25 + 0.5 * fract(seed * 37.0));
+        pose = 2.0;
+        lit = vec3(0.8, 0.93, 1.0);
+        dim = lit * vec3(0.3, 0.32, 0.46);
+      } else if (kind < 1.5) {
+        vec3 warm = vec3(1.0, 0.5, 0.22);
+        z = i == 0 ? 3.0 : 1.5;
+        x0 = W * (0.3 + 0.4 * on);
+        seat = vec3(0.75, 0.74, 0.55);
+        lit = i == 0 ? warm * 0.4 + acc * 0.12 : acc * 0.7 + warm * 0.25;
+        dim = i == 0 ? warm * 0.09 + acc * 0.03 : warm * 0.07 + acc * 0.05;
+      } else if (kind < 2.5) {
+        z = i == 0 ? 3.05 + 0.9 * deep : 1.4;
+        x0 = W * (0.3 + 0.4 * on) + 0.12 * sin(uTime * 0.6 + seed * 30.0);
+        who += 1.0;
+        seat = vec3(0.7, 0.7, 0.45);
+        lit = i == 0 ? vec3(0.92, 0.84, 0.7) * 0.8 : vec3(1.0, 0.66, 0.34);
+        dim = i == 0 ? vec3(0.5, 0.36, 0.3) * 0.6 : lit * 0.3;
+      } else if (kind < 3.5) {
+        z = i == 0 ? 3.6 + 1.4 * deep : -1.0;
+        // One at a machine, and every other room another two along.
+        x0 = (floor(W * on / 0.8) + 0.5) * 0.8;
+        float two = step(x0 + 0.8, p.x + d.x * z / d.z);
+        if (two > 0.5 && fract(seed * 43.0) >= 0.5) z = -1.0;
+        x0 += two * 1.6;
+        who = fract(seed * 61.0 + two * 0.37);
+        pose = 2.0;
+        lit = neonOf(seed * 7.0 + two * 0.3) * 0.8;
+        dim = vec3(0.32, 0.14, 0.62) * 0.22;
+      } else if (kind < 4.5) {
+        vec3 light = clinicLight(v);
+        z = i == 0 ? 3.0 + deep : 0.7;
+        x0 = W * (0.55 + 0.25 * on);
+        who += 1.0;
+        seat = vec3(0.62, 0.45, 0.6);
+        lit = light * (i == 0 ? 0.9 : 0.8);
+        dim = light * (i == 0 ? vec3(0.4, 0.46, 0.5) : vec3(0.16, 0.22, 0.24));
+      } else if (kind > 5.5 && kind < 6.5) {
+        z = i == 0 && fract(seed * 29.0) < 0.6 ? 3.5 + 1.5 * deep : -1.0;
+        x0 = W * 0.42;
+        pose = 2.0;
+        lit = vec3(0.95, 0.88, 0.55) * 0.8;
+        dim = vec3(0.95, 0.88, 0.55) * vec3(0.16, 0.17, 0.24);
+      }
+      if (z < 0.0) continue;
+      vec2 q = p.xy + d.xy * (z / d.z);
+      if (i == 1) {
+        float taken = hash12(vec2(floor(q.x / seat.x), seed * 53.0));
+        if (taken < seat.z) continue;
+        q = vec2((fract(q.x / seat.x) - 0.5) * seat.x, q.y - seat.y + SEAT);
+        x0 = 0.0;
+        who = fract(taken * 57.0);
+        pose = 3.0;
+      }
+      vec4 drawn = person(q, x0, who, pose, lit, dim, fine);
+      if (i == 0) stander = drawn; else if (i == 1) sitter = drawn; else near = drawn;
+    }
+    return near;
+  }
+
   // The room behind the glass at p (metres from the room's left wall, up
   // from the sill, 0 in) along d: its colour as it is lit. kind is the
   // trade, shop and seed the shop's and this room's own numbers, street the
   // street's light at the pane, fine 1 near and 0 where the detail would
-  // shimmer.
-  vec3 shopRoom(vec3 p, vec3 d, float roomW, float kind, float shop, float seed, vec3 street, float fine) {
+  // shimmer. window: who stands at the glass, see people.
+  vec3 shopRoom(vec3 p, vec3 d, float roomW, float kind, float shop, float seed, vec3 street, float fine, inout vec4 window, vec3 windowDim) {
     vec3 acc = neonOf(shop * 13.7 + 0.37);
+    // (Which of a clinic's or a clothes shop's three rooms: by the shop,
+    // away from the hero's lens.)
+    float v = floor(fract(shop * 7.31 + 0.13) * 3.0) * step(0.5, freeEye());
+    window = people(p, d, roomW, kind, seed, v, fine, acc, window, windowDim);
     if (kind < 0.5) return roomStore(p, d, roomW, seed, fine, acc);
     if (kind < 1.5) return roomBar(p, d, roomW, seed, fine, acc);
     if (kind < 2.5) return roomNoodle(p, d, roomW, seed, fine, acc);
     if (kind < 3.5) return roomArcade(p, d, roomW, seed, fine, acc);
-    // (Which of a clinic's or a clothes shop's three rooms: by the shop,
-    // away from the hero's lens.)
-    float v = floor(fract(shop * 7.31 + 0.13) * 3.0) * step(0.5, freeEye());
     if (kind < 4.5) return roomClinic(p, d, roomW, seed, fine, v);
     if (kind < 5.5) return roomBoutique(p, d, roomW, seed, fine, v);
     if (kind < 6.5) return roomWorkshop(p, d, roomW, seed, fine);

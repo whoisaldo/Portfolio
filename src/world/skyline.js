@@ -1439,11 +1439,16 @@ export async function createSkyline(scene, shared, { count = 2600, keepOut = [],
   const faces = lots.map(() => null);
   const bucket = new Map();
   const bucketOf = (b) => Math.floor(b.x / 160) * 4096 + Math.floor(b.z / 160);
-  const beside = (b, reach, self) => {
-    const out = [];
+  // Who stands within each of `reaches` of b.
+  const beside = (b, reaches, self) => {
+    const out = reaches.map(() => []);
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
-        for (const j of bucket.get(bucketOf({ x: b.x + dx * 160, z: b.z + dz * 160 })) ?? []) if (j !== self && !lots[j].gone && Math.hypot(lots[j].x - b.x, lots[j].z - b.z) < reach) out.push(faces[j]);
+        for (const j of bucket.get(bucketOf({ x: b.x + dx * 160, z: b.z + dz * 160 })) ?? []) {
+          if (j === self || lots[j].gone) continue;
+          const away = Math.hypot(lots[j].x - b.x, lots[j].z - b.z);
+          for (let k = 0; k < reaches.length; k++) if (away < reaches[k]) out[k].push(faces[j]);
+        }
       }
     }
     return out;
@@ -1453,7 +1458,7 @@ export async function createSkyline(scene, shared, { count = 2600, keepOut = [],
     const b = lots[i];
     const own = at(b);
     const gap = gapOf(b);
-    const [close, around, wide] = [beside(b, 80, i), beside(b, 150, i), beside(b, 300, i)];
+    const [close, around, wide] = beside(b, [80, 150, 300], i);
     const first = (list, ...taken) => taken.map((t) => list.find((k) => !t.includes(k))).find((k) => k !== undefined) ?? list[0];
     // (A megabuilding past the grid is dealt a kind and a band and
     // nothing else: it keeps the dark glass it was drawn with, and its
@@ -1517,10 +1522,13 @@ export async function createSkyline(scene, shared, { count = 2600, keepOut = [],
     if (!bucket.get(bucketOf(b)).includes(i)) bucket.get(bucketOf(b)).push(i);
     if (faces[i].worn) forms[i] = { ...s, screen: want === FEATURE.screen ? 1 + Math.floor(hash11(own + 55.5) * 4) : 0 };
   };
-  lots.map((b, i) => i)
+  const wearing = lots.map((b, i) => i)
     .filter((i) => lots[i].h >= 30 && !lots[i].gone && !lots[i].screens)
-    .sort((p, q) => gapOf(lots[p]) - gapOf(lots[q]) || p - q)
-    .forEach(dealFace);
+    .sort((p, q) => gapOf(lots[p]) - gapOf(lots[q]) || p - q);
+  for (const [n, i] of wearing.entries()) {
+    if (between && n % 50 === 0) await between();
+    dealFace(i);
+  }
   // And a head on every tower nothing capped that has none yet (the first
   // pass left a roof in five bare, and every roof with plant on it): a
   // lattice mast in three sections with a red lamp on each, a sign on a
@@ -1595,7 +1603,9 @@ export async function createSkyline(scene, shared, { count = 2600, keepOut = [],
       tips.push(...at2(fw * 0.45, fd * 0.45).flatMap((v, k) => (k ? [y + high + 1.6, v] : [v])));
     }
   };
+  if (between) await between();
   lots.forEach(unlessCleared((b, i) => headOn(b, i, crownRng)));
+  if (between) await between();
   // The landmarks past the grid carry a mast too, and a lamp at each of
   // its sections and on the corners of their roofs.
   lots.forEach((b, i) => {
@@ -2717,14 +2727,14 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         // windows, dealt again along the floor). Not one the page holds.
         // (Lit in strips it has its rooms already.)
         float close = (1.0 - smoothstep(90.0, 220.0, length(vWorld - uCam))) * (1.0 - held) * step(vHero.x, 0.5);
-        // (Asked for in a loop: written out twice, the windows were a fifth
-        // of what the graphics card needs before its first skyline.)
-        vec4 win = vec4(0.0);
-        int deals = close > 0.001 && districts < 0.5 ? 2 : 1;
-        for (int k = 0; k < deals; k++) {
-          vec4 more = windowsK(k == 0 ? cells : vCells + vec2(37.0, 0.0), k == 0 ? winParams : params, vWorld, step(0.0, vCells.y) * (1.0 - parapet), vDress.y, districts, k == 0 ? 1.0 : 0.0);
-          win = k == 0 ? more : mix(win, more, step(win.a + 0.01, more.a) * close);
-        }
+        // (Dealt again as a room's place along its floor, before the windows
+        // are drawn: drawn twice, they and what they call were half of what
+        // the graphics card had to build before the first skyline.)
+        vec2 dcx = dFdx(cells), dcy = dFdy(cells);
+        vec2 dealt = vec2(0.0, 1.0), own = floor(vCells);
+        if (districts < 0.5 && close > 0.001 && roomLit(own, params, vDress.y) < 0.5 && roomLit(own + vec2(37.0, 0.0), params, vDress.y) > 0.5) dealt = vec2(37.0, close);
+        cells.x += dealt.x;
+        vec4 win = windowsAt(cells, winParams, vWorld, step(0.0, vCells.y) * (1.0 - parapet), vDress.y, districts, 1.0, dFdx(vWorld), dFdy(vWorld), dcx, dcy, dealt);
         // Lit glass in the zone's light, and brighter than a room is: an
         // office floor left on. (A tower lit in strips keeps its own two
         // lights: yellow strips under a cyan zone's tint were green, and a
@@ -2737,10 +2747,10 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         // dark blue plane, not a hole.
         vec3 roofCol = vec3(0.012, 0.012, 0.016) + (uHazeColor * 0.3 + uGlowColor * 0.16) * uHaze * mix(0.35, 0.72, fresh) * max(n.y, 0.25);
         vec3 col = mix(win.rgb, roofCol, vRoof);
-        // Its paint in the light it has, as far as anything below asks: by the
-        // street (wallC), up its face (solidWall), a megabuilding's frame
-        // (frameWall). (In a loop, as the windows are: this one call was four,
-        // and a third of what the first skyline waited for.)
+        // Its paint in the light it has: by the street and on a block
+        // (wallC), up a tower's face and on a megabuilding's frame
+        // (solidWall). No point of a wall asks for both. (So one call for the
+        // two: it was four, and a third of what the first skyline waited for.)
         float dressCode = mod(floor(vDress.x + 0.5), 512.0);
         float pattern = floor(dressCode / 64.0);
         dressCode = mod(dressCode, 64.0);
@@ -2752,16 +2762,14 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
         // A tower takes the street's light on its first floors only: up a tall
         // dark wall it was a slab of the lamp's colour.
         vec3 street = clad ? quarterLight(vDress.w, held) * exp(-max(vWorld.y, 0.0) * 0.05) * mix(1.0, 0.55 * exp(-max(vWorld.y, 0.0) * 0.09), step(vHero.x, 0.5)) : vec3(0.0);
-        vec3 wallC = vec3(0.0);
-        vec3 solidWall = vec3(0.0);
-        vec3 frameWall = vec3(0.0);
-        for (int k = 0; k < 3; k++) {
-          if (!(k == 0 ? clad : k == 1 ? faced && (pattern > 1.5 || (worn > 0.5 && zoneStart > 0.5)) : faced && pattern > 6.5)) continue;
-          vec3 lit = celLit(tintCol, mix(vec3(k == 2 ? 1.3 : 0.6), vec3(k == 2 ? 0.1 : 0.03), uCel) + spill * 3.2 + (k == 0 ? street * 1.6 : vec3(0.0)), vWorld);
-          if (k == 0) wallC = lit;
-          else if (k == 1) solidWall = lit;
-          else frameWall = lit;
+        bool low = clad && (vHero.x > 1.5 || !faced);
+        vec3 lit = vec3(0.0);
+        if (low || (faced && (pattern > 1.5 || (worn > 0.5 && zoneStart > 0.5)))) {
+          float frame = low ? 0.0 : step(6.5, pattern);
+          lit = celLit(tintCol, vec3(mix(mix(0.6, 1.3, frame), mix(0.03, 0.1, frame), uCel)) + spill * 3.2 + (low ? street * 1.6 : vec3(0.0)), vWorld);
         }
+        vec3 wallC = lit;
+        vec3 solidWall = lit;
         // A dressed wall: the street's light up its first floors, and close
         // to, what a wall is made of. A block has shops at its foot and, over
         // them, a string course every few floors, piers every few bays,
@@ -2936,7 +2944,7 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
           float up = fract(vWorld.y / 36.0) * 36.0;
           float px = max(fwidth(vWorld.y), 0.05);
           float member = max(1.0 - smoothstep(1.5, 1.5 + px, brace), step(up, 2.4));
-          col = mix(col, frameWall + uHazeColor * 0.2 * uHaze * (1.0 - held), member);
+          col = mix(col, solidWall + uHazeColor * 0.2 * uHaze * (1.0 - held), member);
           win.a *= 1.0 - member;
           faceLit *= 1.0 - member;
           float lip = step(up, 0.45) * mix(1.0, 0.3, smoothstep(0.4, 1.6, px)) * (1.0 - held);

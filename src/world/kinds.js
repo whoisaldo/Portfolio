@@ -322,14 +322,11 @@ export const KIND_SOURCE = /* glsl */ `
   ${BASE}${PROP}${Object.values(KINDS).join("")}
   vec3 dress(vec3 c, vec3 p, vec3 n, float px, out float wear) {
     if (vProp > 0.5) return kindProp(c, p, wear);
-    if (uKind == ${KIND.trim}) {
-      vec2 h = abs(n.xz) / max(length(n.xz), 1e-3);
-      if (min(h.x, h.y) > 0.1) return kindTank(c, p, n, px, wear);
-      return kindConcrete(c, p, n, px, wear);
-    }
+    vec2 h = abs(n.xz) / max(length(n.xz), 1e-3);
+    bool shell = min(h.x, h.y) > 0.1;
+    if (uKind == ${KIND.tank} || (uKind == ${KIND.trim} && shell)) return kindTank(c, p, n, px, wear);
+    if (uKind == ${KIND.concrete} || uKind == ${KIND.trim}) return kindConcrete(c, p, n, px, wear);
     if (uKind == ${KIND.sheet}) return kindSheet(c, p, n, px, wear);
-    if (uKind == ${KIND.concrete}) return kindConcrete(c, p, n, px, wear);
-    if (uKind == ${KIND.tank}) return kindTank(c, p, n, px, wear);
     if (uKind == ${KIND.steel}) return kindSteel(c, p, n, px, wear);
     if (uKind == ${KIND.corrugated}) return kindCorrugated(c, p, n, px, wear);
     if (uKind == ${KIND.container}) return kindContainer(c, p, n, px, wear);
