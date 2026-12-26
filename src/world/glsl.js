@@ -20,8 +20,8 @@
 import { SPILL_RANGE } from "./spill.js";
 import { CEL_KEY } from "./cel-key.js";
 import { pot } from "./cel-paint.js";
-import { SHOP_FRONT, SHOP_LOFT } from "./shop-paint.js";
-import { ROOF_PAINT } from "./roof-paint.js";
+import { FRONT, SHOP_FRONT, SHOP_LOFT } from "./shop-paint.js";
+import { ROOF, ROOF_PAINT } from "./roof-paint.js";
 
 /** How many of the kit's lamps (lamp_<name>) the city lights with. */
 export const LAMPS = 12;
@@ -319,36 +319,46 @@ export const COMMON = /* glsl */ `
     #ifndef attribute
     if (key == 2.0) stands = step(face.y, 0.5);
     #endif
-    if (key == 2.0 && shopLine(albedo, world)) return mix(albedo * light, shopLinePaint(world), uCel);
-    if (key == 2.0 && shopLoft(world)) return mix(albedo * light, shopLoftPaint(v, l, world), uCel);
-    if (key == 2.0 && uSun.x + uSun.y <= 0.0 && shopFront(world)) return mix(albedo * light, shopFrontPaint(v, world), uCel);
-    #ifndef attribute
-    if (key == 2.0 && uSun.x + uSun.y <= 0.0 && roofTop(world)) return mix(albedo * light, roofPaint(v, light, l, world, face), uCel);
-    #endif
+    // (The workshop and the rooftop over it are painted by hand; the rest of
+    // the city, west of both, need not ask for each.)
+    if (key == 2.0 && world.x > ${(Math.min(FRONT.x0, ROOF.x0) - 1).toFixed(1)}) {
+      if (shopLine(albedo, world)) return mix(albedo * light, shopLinePaint(world), uCel);
+      if (shopLoft(world)) return mix(albedo * light, shopLoftPaint(v, l, world), uCel);
+      if (uSun.x + uSun.y <= 0.0 && shopFront(world)) return mix(albedo * light, shopFrontPaint(v, world), uCel);
+      #ifndef attribute
+      if (uSun.x + uSun.y <= 0.0 && roofTop(world)) return mix(albedo * light, roofPaint(v, light, l, world, face), uCel);
+      #endif
+    }
     vec3 paint = albedo / v * clamp(pow(v * 10.0, 0.35), 0.45, 2.0);
     // (Santo Domingo's dark is deep brown: #1a1009 and #3f2a18.)
     float brown = key > 0.0 ? celSodium(world.xz) : 0.0;
     vec3 shade = CEL_FLOOR + mix(vec3(0.0099, 0.0100, 0.0149), vec3(0.0110, 0.0050, 0.0010), brown) * mix(vec3(1.0), paint, 0.5);
     vec3 base = CEL_FLOOR + mix(vec3(0.0690, 0.0761, 0.1018), vec3(0.0900, 0.0520, 0.0260), brown) * paint;
-    vec3 lit = celHue(light);
-    if (key == 1.0) lit = celKey(lit, world);
-    if (key == 2.0) {
-      lit = celInk(lit, world.xz);
-      l *= 1.0 - 0.6 * celMedian(world);
-      paint = mix(vec3(max(paint.r, max(paint.g, paint.b))), paint, 0.4);
-      // (What is right beside the eye, a rail's top with it, is dark against
-      // what is not.)
-      lit *= mix(1.0, 0.62, stands) * mix(1.0, mix(0.65, 1.0, smoothstep(8.0, 14.0, distance(world, uCam))), max(stands, step(uCam.y - 1.2, world.y)));
-    }
-    lit *= paint;
-    vec3 deep = CEL_FLOOR + lit * 0.17;
-    lit = CEL_FLOOR + lit * 0.9;
+    if (key == 2.0) l *= 1.0 - 0.6 * celMedian(world);
     // (Santo Domingo has its few lamps and no signs: their light is a shape
     // on a wall as it is.)
     float wall = mix(CEL_LIT, mix(CEL_WALL, 0.95, brown), stands);
     vec3 inks = mix(shade, base, smoothstep(CEL_BASE - 0.0125, CEL_BASE + 0.0125, l));
-    inks = mix(inks, mix(base, deep, 0.75), stands * smoothstep(CEL_DEEP - 0.0125, CEL_DEEP + 0.0125, l));
-    inks = mix(inks, lit, smoothstep(wall - 0.0125, wall + 0.0125, l));
+    float dim = stands * smoothstep(CEL_DEEP - 0.0125, CEL_DEEP + 0.0125, l);
+    float bright = smoothstep(wall - 0.0125, wall + 0.0125, l);
+    // (The ink of the light is found only where the light shows: most of the
+    // city is in its dark, and every one of its points looked it up.)
+    if (dim + bright > 0.0) {
+      vec3 lit = celHue(light);
+      if (key == 1.0) lit = celKey(lit, world);
+      if (key == 2.0) {
+        lit = celInk(lit, world.xz);
+        paint = mix(vec3(max(paint.r, max(paint.g, paint.b))), paint, 0.4);
+        // (What is right beside the eye, a rail's top with it, is dark against
+        // what is not.)
+        lit *= mix(1.0, 0.62, stands) * mix(1.0, mix(0.65, 1.0, smoothstep(8.0, 14.0, distance(world, uCam))), max(stands, step(uCam.y - 1.2, world.y)));
+      }
+      lit *= paint;
+      vec3 deep = CEL_FLOOR + lit * 0.17;
+      lit = CEL_FLOOR + lit * 0.9;
+      inks = mix(inks, mix(base, deep, 0.75), dim);
+      inks = mix(inks, lit, bright);
+    }
     #ifndef attribute
     inks = mix(inks, sunlit, sun);
     #endif

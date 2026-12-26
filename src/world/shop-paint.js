@@ -6,7 +6,7 @@
 import { pot } from "./cel-paint.js";
 
 const DOOR = { z: -215, half: 3, top: 4.6 };
-const FRONT = { x0: 450.9, x1: 452.45, z0: -229.95, z1: -199.6, top: 9.6 };
+export const FRONT = { x0: 450.9, x1: 452.45, z0: -229.95, z1: -199.6, top: 9.6 };
 
 const ink = (hex) => `vec3(${pot(hex).map((v) => v.toFixed(4)).join(", ")})`;
 const n = (v) => v.toFixed(3);
