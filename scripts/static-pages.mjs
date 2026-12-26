@@ -33,7 +33,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
-import { WIDEST } from "../src/front/reel-frames.js";
+import { oldHashes } from "../src/data/site.js";
+import { SHORT, WIDEST } from "../src/front/reel-frames.js";
 import { atomFeed, builtAssets, fontFiles, leadRatio, loadPrerender, robots, sitemap, stillLead, stylesInPage, themeScript, usedCss, withStaticCopy } from "./site-files.mjs";
 import { llmsFullTxt, llmsTxt, pageText, resumeJson, siteJson } from "./site-data.mjs";
 import { links, profile } from "../src/data/profile.js";
@@ -97,9 +98,14 @@ const entryScript = `/${manifest["index.html"].file}`;
 // rest is asked for together. The requests for the film and the cars are left for
 // what reads them (useStory.js, early.js). Only the homepage has any of this,
 // so it goes in after the other pages, and 404.html, are copied.
+//
+// An old link to a part of the playground (Root.jsx) opens this page only to
+// leave it, so it gets the script alone, and is not shown the copy.
 const QUICK_MS = 250;
-// The picture is not waited for any longer than this.
+// Neither the picture nor the film is waited for any longer than this. (A slow
+// line has the film in about half of its.)
 const PATIENCE_MS = 2500;
+const FILM_PATIENCE_MS = 6000;
 function homeHints() {
   const files = (key, seen = new Set()) => {
     if (seen.has(key) || manifest[key].isEntry) return seen;
@@ -124,17 +130,18 @@ function homeHints() {
   const film = { tall: built("src/assets/front/reel-tall.bin"), wide: built("src/assets/front/reel-wide.bin"), play: `/${manifest[chunkKey("src/front/reel.js", "reel")].file}` };
   const early = `(function(){
 var d=document,h=d.head,m=function(q){return matchMedia(q).matches},done=0,w=window.early={},c=new AbortController;
-function styles(){var n=${1 + frontCss.length};${JSON.stringify([`/${entryCss}`, ...frontCss])}.forEach(function(u){var l=d.createElement("link");l.rel="stylesheet";l.crossOrigin="";l.media="print";l.href=u;l.onload=function(){if(--n)return;[].forEach.call(d.querySelectorAll("link[media=print]"),function(x){x.media="all"});var f=d.getElementById("first-css");f&&f.remove()};h.insertBefore(l,d.getElementById("first-css"))})}
+function styles(){var n=${1 + frontCss.length},all=1;${JSON.stringify([`/${entryCss}`, ...frontCss])}.forEach(function(u){var l=d.createElement("link"),on=function(){if(--n)return;[].forEach.call(d.querySelectorAll("link[media=print]"),function(x){x.media="all"});var f=d.getElementById("first-css");all&&f&&f.remove()};l.rel="stylesheet";l.crossOrigin="";l.media="print";l.fetchPriority="high";l.href=u;l.onload=on;l.onerror=function(){all=0;on()};h.insertBefore(l,d.getElementById("first-css"))})}
 function ask(f){f.forEach(function(u){var l=d.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=u;h.append(l)})}
 function site(then){if(done)return;done=1;styles();ask(${JSON.stringify([...scripts].map((key) => `/${manifest[key].file}`))});var s=d.createElement("script");s.type="module";s.crossOrigin="";s.onload=then;s.src="${entryScript}";h.append(s)}
 function cars(){if(w.asked)return;w.stop=function(){c.abort()};w.cars=fetch("${built("src/assets/front/cars.bin.gz")}",{priority:"low",signal:c.signal});w.cars.catch(function(){});ask(${JSON.stringify(drawing)})}
+if(${JSON.stringify(oldHashes.map((id) => `#${id}`))}.indexOf(location.hash)>=0){h.insertAdjacentHTML("beforeend","<style>#static-copy{display:none}</style>");return site()}
 if(m("(prefers-reduced-motion: reduce)")||(navigator.connection&&navigator.connection.saveData))return site();
-var p=new Image,t=setTimeout(go,${PATIENCE_MS}),reel=window.VideoDecoder&&!m("(min-aspect-ratio: ${WIDEST})"),give;
-d.documentElement.dataset.film="";w.film=new Promise(function(g){give=g});w.film.catch(function(){});import("${film.play}").then(function(r){r.play(w.film)},function(){});
+var p=new Image,t=setTimeout(go,${PATIENCE_MS}),reel=window.VideoDecoder&&!m("(min-aspect-ratio: ${WIDEST})")&&!m("(max-height: ${SHORT}px)"),give,film=w.film=new Promise(function(g){give=g}),play=import("${film.play}");
+d.documentElement.dataset.film="";film.catch(function(){});play.catch(function(){});w.start=function(){play.then(function(r){r.play(film)}).catch(function(){})};
 function go(){if(!t)return;clearTimeout(t);t=0;
 var quick=performance.now()<${QUICK_MS},rest=function(){site(cars)},all;
 if(reel)give(fetch(m("(max-aspect-ratio: 86/100)")?"${film.tall}":"${film.wide}").then(function(r){all=r.clone().arrayBuffer();return r}));
-if(quick||!reel){site();cars()}else w.film.then(function(){return all}).then(rest,rest)}
+if(quick||!reel){site();cars()}else{setTimeout(rest,${FILM_PATIENCE_MS});film.then(function(){return all}).then(rest,rest)}}
 p.onload=p.onerror=go;p.src=m("${phone}")?"${picture("tall")}":"${picture("wide")}"})();`.replace(/\n/g, "");
   return [
     `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${phone}" href="${picture("tall")}" />`,
@@ -398,8 +405,9 @@ console.log(`static-pages: /sitemap.xml (${listed.length} pages), /robots.txt, /
 
 // The homepage has a copy of itself too, so it is on the screen and scrolls
 // before any of its script is in. A reader who gets no cars has it laid out
-// for that from the start (useStory.js, `without`).
-const still = `<script>if(matchMedia("(prefers-reduced-motion: reduce)").matches||(navigator.connection&&navigator.connection.saveData))document.querySelector(".td").dataset.stage="off"</script>`;
+// for that from the start (useStory.js, `without`). For the others the film
+// starts now that there is something for it to be over.
+const still = `<script>if(matchMedia("(prefers-reduced-motion: reduce)").matches||(navigator.connection&&navigator.connection.saveData))document.querySelector(".td").dataset.stage="off";window.early&&early.start&&early.start()</script>`;
 // (Its script is asked for by those hints, in its turn.)
 const unscripted = swap(template, /\s*<script type="module"[^>]*><\/script>/, "", "entry script");
 const drawn = withStaticCopy(swap(unscripted, /<\/head>/, () => `${homeHints().trimStart()}  </head>`, "</head>"), builtAssets(prerender.renderHome(), manifest, writeSmall) + still);

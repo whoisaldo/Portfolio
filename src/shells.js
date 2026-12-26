@@ -1,5 +1,6 @@
 // src/shells.js: the site's two halves (Root.jsx), each in a file of its own,
 // and which of them an address is in.
+import { oldHashes } from "./data/site";
 import { askForPage } from "./front/pages";
 import { part } from "./lib/part";
 
@@ -15,6 +16,10 @@ export function isFront(pathname) {
   );
 }
 
-/** The code for the page at `pathname`, asked for before anything is drawn
+/** A link from when the playground was at "/", to one of its sections. */
+export const isOldLink = ({ pathname, hash }) => pathname === "/" && oldHashes.includes(hash.slice(1));
+
+/** The code for the page at `location`, asked for before anything is drawn
  *  (main.jsx). Resolves when it is in. */
-export const arrive = (pathname) => (isFront(pathname) ? Promise.all([Front.ask(), askForPage(pathname)]) : App.ask());
+export const arrive = (location) =>
+  isFront(location.pathname) && !isOldLink(location) ? Promise.all([Front.ask(), askForPage(location.pathname)]) : App.ask();

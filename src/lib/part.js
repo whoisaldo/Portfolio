@@ -23,7 +23,10 @@ export function part(load) {
     );
     return coming;
   };
-  const Part = lazy(() => (module ? { then: (done) => done(module) } : ask()));
+  // One already on its way may only have been asked for in case it was wanted
+  // (stale-build.js), so if that fails it is asked for again.
+  const want = () => (coming ? coming.catch(ask) : ask());
+  const Part = lazy(() => (module ? { then: (done) => done(module) } : want()));
   Part.ask = ask;
   return Part;
 }

@@ -14,6 +14,9 @@ export const PLACES = [0, ...STRETCHES.flatMap(([from, to, n]) => Array.from({ l
 
 /** The widest window the film is wide enough for, to its height. */
 export const WIDEST = 2.8;
+/** The tallest a window is that has its chapters laid out another way
+ *  (teardown.css, 34rem), and no film. */
+export const SHORT = 544;
 
 /** Which frame the page is at, at `place`, and how far on to the next. */
 export function frameAt(place) {

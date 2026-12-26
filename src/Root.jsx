@@ -14,16 +14,14 @@
 // it and everything under it forward to the homepage. So does /work with no
 // project named, which has no page of its own. The query string goes along,
 // because a tracked link (stats.aliyounes.dev, ?s=) carries its code there.
-import React, { Suspense } from "react";
+import React, { Suspense, useLayoutEffect } from "react";
 import { preload } from "react-dom";
 import { Navigate, useLocation } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { PLAYGROUND, atPlayground, sections } from "./data/site";
+import { PLAYGROUND, atPlayground } from "./data/site";
 import { currentCoverAvif } from "./components/intro/cover";
-import { App, Front, isFront } from "./shells";
-
-// "teardown" is the garage's old name; Home.jsx still honours it.
-const OLD_HASHES = new Set([...sections.map((s) => s.id), "teardown"]);
+import { removeStaticCopy } from "./lib/static-copy";
+import { App, Front, isFront, isOldLink } from "./shells";
 
 const isRecruiters = (pathname) => pathname === "/recruiters" || pathname.startsWith("/recruiters/");
 const isWorkIndex = (pathname) => pathname.replace(/\/+$/, "") === "/work";
@@ -36,10 +34,18 @@ export default function Root() {
     preload(currentCoverAvif(), { as: "image", type: "image/avif", fetchPriority: "high" });
   }
 
+  // An old link opens the homepage's file, with its copy of itself, on the way
+  // to the playground. (The front's pages each take theirs away.)
+  useLayoutEffect(() => {
+    if (front) return;
+    removeStaticCopy();
+    document.body.classList.remove("front");
+  }, [front]);
+
   if (isRecruiters(pathname) || isWorkIndex(pathname)) {
     return <Navigate to={`/${search}`} replace />;
   }
-  if (front && pathname === "/" && OLD_HASHES.has(hash.slice(1))) {
+  if (isOldLink({ pathname, hash })) {
     return <Navigate to={PLAYGROUND + hash} replace />;
   }
 

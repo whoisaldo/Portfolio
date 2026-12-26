@@ -18,9 +18,9 @@ export function useTitle(title) {
 
 // The homepage and the blog's are served with a copy of themselves ahead of #root,
 // drawn by these same components at build time (scripts/static-pages.mjs),
-// so they can be read, and scrolled, before any script has come. The copy goes in the commit that puts the
-// page itself in, before the browser paints either, so a reader never sees
-// both, or neither.
+// so they can be read, and scrolled, before any script has come. The copy goes
+// in the commit that puts the page itself in, before the browser paints either,
+// so a reader never sees both, or neither.
 export function useStaticCopyGone() {
   useLayoutEffect(removeStaticCopy, []);
 }

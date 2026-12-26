@@ -33,8 +33,24 @@ export function reloadOnce(storage, now = Date.now(), online = true) {
   }
 }
 
+let trying = 0;
+/** `load()`, for a part that is only likely to be wanted: that it could not be
+ *  had is no reason to load the page again under a reader. If they do go there
+ *  it is asked for again (part.js), and then it is. */
+export async function inCase(load) {
+  trying++;
+  try {
+    await load();
+  } catch {
+    // Said when it is wanted.
+  } finally {
+    trying--;
+  }
+}
+
 /** Loads the page again at the address it is at, if reloadOnce says so. */
 export function reloadForNewBuild() {
+  if (trying) return;
   let storage = null;
   try {
     storage = window.sessionStorage;

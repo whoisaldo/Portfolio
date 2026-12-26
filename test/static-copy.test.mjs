@@ -15,12 +15,12 @@ import { loadModule, unload } from "./page.mjs";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const h = React.createElement;
 
-let ErrorBoundary, Root, useStaticCopyGone, keepStaticMedia;
+let ErrorBoundary, Root, useStaticCopyGone, keepStaticMedia, removeStaticCopy;
 before(async () => {
   ({ default: ErrorBoundary } = await loadModule("/src/components/ErrorBoundary.jsx"));
   ({ default: Root } = await loadModule("/src/Root.jsx"));
   ({ useStaticCopyGone } = await loadModule("/src/front/lib.js"));
-  ({ keepStaticMedia } = await loadModule("/src/lib/static-copy.js"));
+  ({ keepStaticMedia, removeStaticCopy } = await loadModule("/src/lib/static-copy.js"));
 });
 after(unload);
 
@@ -55,6 +55,39 @@ const guarded = (child) => h(ErrorBoundary, { resetKey: "k" }, h(Suspense, { fal
 async function settle(done) {
   for (let i = 0; i < 1000 && !done(); i++) await act(() => new Promise((r) => setTimeout(r, 10)));
 }
+
+test("a link from when the playground was here leaves nothing of the homepage's copy on it", async () => {
+  served();
+  document.body.classList.add("front");
+  await act(async () => root.render(h(MemoryRouter, { initialEntries: ["/#garage"] }, h(Root))));
+  assert.ok(!copy(), "the copy is gone, whatever of the playground has come");
+  assert.ok(!document.body.classList.contains("front"));
+  await act(async () => root.unmount());
+  root = null;
+});
+
+test("the page finds its reader where the copy left them: the same chapter, the same link", () => {
+  const chapters = (tops) => Object.entries(tops).map(([name]) => `<section data-chapter="${name}"><a href="/${name}">Go</a><button>Play</button></section>`).join("");
+  document.body.innerHTML = `<div id="static-copy">${chapters({ one: 0, two: 0 })}</div><div id="root">${chapters({ one: 0, two: 0 })}</div>`;
+  // The copy's first chapter is not laid out, and is guessed taller than it is.
+  const boxes = { "#static-copy": { one: [-2000, -100], two: [-100, 900] }, "#root": { one: [-2000, -700], two: [-700, 300] } };
+  for (const [side, tops] of Object.entries(boxes))
+    for (const [name, [top, bottom]] of Object.entries(tops)) document.querySelector(`${side} [data-chapter="${name}"]`).getBoundingClientRect = () => ({ top, bottom });
+  const moved = [];
+  const { scrollBy } = window;
+  Object.defineProperty(window, "scrollY", { configurable: true, value: 2000 });
+  window.scrollBy = ({ top }) => moved.push(top);
+  try {
+    document.querySelector('#static-copy a[href="/two"]').focus();
+    removeStaticCopy();
+    assert.ok(!copy());
+    assert.deepEqual(moved, [-600]);
+    assert.ok(document.activeElement === document.querySelector('#root a[href="/two"]'), "the link they had tabbed to");
+  } finally {
+    delete window.scrollY;
+    window.scrollBy = scrollBy;
+  }
+});
 
 test("a page that throws as it renders: the error page shows alone", async () => {
   const said = logged();

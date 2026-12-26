@@ -28,6 +28,11 @@ export const sections = [
 
 export const navSections = sections.filter((s) => s.nav);
 
+// The hashes that were a section of the page at "/" while that was the
+// playground, which old links still name (Root.jsx). "teardown" is the
+// garage's old name; Home.jsx still honours it.
+export const oldHashes = [...sections.map((s) => s.id), "teardown"];
+
 // Where the scrolling page lives. It was "/" until the plain homepage took
 // that address (src/front/); every link that means "the cinematic's own home"
 // goes through this, so moving it again is one line.

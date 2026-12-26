@@ -463,26 +463,28 @@ test("a work page is in its own HTML too, its pictures files of the build's", ()
 test("its head asks for things in the order they are wanted, all together on a quick line", async () => {
   // (import() is the page's; here it is told of like the rest.)
   const script = file(shown, "index.html").match(/<script>(\(function\(\)\{var d=document[^\n]*?)<\/script>/)[1].replaceAll("import(", "load(");
-  const visit = ({ phone = false, tall = false, wide = false, still = false, saving = false, after = 100 } = {}) => {
+  const visit = ({ phone = false, tall = false, wide = false, short = false, still = false, saving = false, hash = "", after = 100 } = {}) => {
     const asked = [];
     const pictures = [];
     const tags = [];
     const played = [];
     const filmIn = [];
+    const timers = [];
+    const said = [];
     const link = (tag) => ({ tag, remove() {} });
     const add = (el) => {
       tags.push(el);
       asked.push(el.href ?? el.src);
     };
     const window = { VideoDecoder: function VideoDecoder() {} };
-    new Function("window", "matchMedia", "navigator", "Image", "document", "fetch", "performance", "setTimeout", "clearTimeout", "load", script)(
+    new Function("window", "matchMedia", "navigator", "Image", "document", "fetch", "performance", "setTimeout", "clearTimeout", "location", "load", script)(
       window,
-      (query) => ({ matches: query.includes("reduced-motion") ? still : query.includes("min-aspect") ? wide : query.includes("aspect") ? tall : phone }),
+      (query) => ({ matches: query.includes("reduced-motion") ? still : query.includes("max-height: 544px") ? short : query.includes("min-aspect") ? wide : query.includes("aspect") ? tall : phone }),
       { connection: { saveData: saving } },
       function Image() {
         pictures.push(this);
       },
-      { documentElement: { dataset: {} }, createElement: link, getElementById: () => link("style"), querySelectorAll: () => [], head: { append: add, insertBefore: add } },
+      { documentElement: { dataset: {} }, createElement: link, getElementById: () => link("style"), querySelectorAll: () => [], head: { append: add, insertBefore: add, insertAdjacentHTML: (_, more) => said.push(more) } },
       (url, options) => {
         asked.push(options ? `${url} ${options.priority}` : url);
         return new Promise((done, no) => {
@@ -495,8 +497,9 @@ test("its head asks for things in the order they are wanted, all together on a q
         });
       },
       { now: () => after },
-      () => 1,
+      (run, ms) => timers.push({ run, ms }),
       () => {},
+      { hash },
       async (url) => {
         asked.push(url);
         return {
@@ -507,7 +510,9 @@ test("its head asks for things in the order they are wanted, all together on a q
         };
       },
     );
-    return { window, asked, pictures, tags, played, filmIn };
+    // The page's copy is in.
+    window.early.start?.();
+    return { window, asked, pictures, tags, played, filmIn, timers, said };
   };
   const soon = () => new Promise((go) => setTimeout(go, 5));
   const site = ["/assets/index-a.css", "/assets/Front-b.css", "/assets/Front-b.js", "/assets/index-a.js"];
@@ -538,8 +543,56 @@ test("its head asks for things in the order they are wanted, all together on a q
   wide.pictures[0].onload();
   assert.deepEqual(wide.asked.slice(1), [...site, ...cars], "no film is wide enough");
 
+  // Nor for a phone on its side, which has no film to wait for.
+  const side = visit({ short: true, after: 1500 });
+  side.pictures[0].onload();
+  assert.deepEqual(side.asked.slice(1), [...site, ...cars]);
+
+  // One that starts and then stops coming is not waited for for ever.
+  const stuck = visit({ after: 1500 });
+  stuck.pictures[0].onload();
+  await soon();
+  assert.equal(stuck.asked.length, 2);
+  const { run, ms } = stuck.timers.at(-1);
+  assert.ok(ms > 3000 && ms <= 8000, `${ms} ms`);
+  run();
+  assert.deepEqual(stuck.asked.slice(2), site);
+
+  // An old link to a part of the playground is not shown the homepage.
+  const old = visit({ hash: "#garage" });
+  assert.deepEqual([old.asked, old.pictures.length], [site, 0]);
+  assert.match(old.said.join(), /#static-copy\{display:none\}/);
+  assert.deepEqual(visit({ hash: "#career" }).said, []);
+
   // Neither of these readers gets the cars, or a film of them.
   for (const reader of [{ still: true }, { saving: true }]) assert.deepEqual(visit(reader).asked, site);
+});
+
+test("its stylesheets take over together, and one that never comes leaves what was in the page", () => {
+  const script = file(shown, "index.html").match(/<script>(\(function\(\)\{var d=document[^\n]*?)<\/script>/)[1].replaceAll("import(", "load(");
+  const visit = () => {
+    const links = [];
+    const kept = { first: true };
+    const document = {
+      documentElement: { dataset: {} },
+      createElement: (tag) => ({ tag }),
+      getElementById: () => ({ remove: () => (kept.first = false) }),
+      querySelectorAll: () => links.filter((l) => l.media === "print"),
+      head: { append() {}, insertBefore: (l) => links.push(l) },
+    };
+    new Function("window", "matchMedia", "navigator", "document", "location", script)({}, () => ({ matches: true }), {}, document, { hash: "" });
+    return { links, kept };
+  };
+  const well = visit();
+  assert.equal(well.links.length, 2);
+  well.links[0].onload();
+  assert.deepEqual([well.links.map((l) => l.media), well.kept.first], [["print", "print"], true]);
+  well.links[1].onload();
+  assert.deepEqual([well.links.map((l) => l.media), well.kept.first], [["all", "all"], false]);
+  const badly = visit();
+  badly.links[0].onerror();
+  badly.links[1].onload();
+  assert.deepEqual([badly.links.map((l) => l.media), badly.kept.first], [["all", "all"], true]);
 });
 
 /** A JPEG's size from its frame header, read here without the build's tools. */

@@ -53,4 +53,4 @@ const draw = () =>
       </BrowserRouter>
     </React.StrictMode>
   );
-arrive(window.location.pathname).then(draw, draw);
+arrive(window.location).then(draw, draw);

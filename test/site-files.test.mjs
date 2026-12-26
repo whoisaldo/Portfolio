@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { Window } from "happy-dom";
 import sharp from "sharp";
-import { RELOAD_PLACE, absoluteUrls, atomFeed, escapeXml, fontFiles, leadRatio, loadPrerender, robots, sitemap, stillLead, themeScript, withStaticCopy } from "../scripts/site-files.mjs";
+import { RELOAD_PLACE, absoluteUrls, atomFeed, escapeXml, fontFiles, leadRatio, loadPrerender, robots, sitemap, stillLead, themeScript, usedCss, withStaticCopy } from "../scripts/site-files.mjs";
 import { parsePost } from "../src/front/frontmatter.js";
 
 const SITE = "https://example.test";
@@ -65,24 +65,49 @@ test("on a reload the copy is put where the reader was, from the place Front.jsx
 
   const run = ({ type, key, saved }) => {
     const scrolled = [];
+    const copy = { dataset: {}, style: {} };
     vm.runInNewContext(RELOAD_PLACE, {
       performance: { getEntriesByType: () => [{ type }] },
       history: { state: key ? { key } : null },
       sessionStorage: { getItem: () => saved },
-      window: { scrollTo: (x, y) => scrolled.push([x, y]) },
+      window: { scrollTo: (x, y) => scrolled.push([x, y, copy.dataset.whole]) },
+      document: { getElementById: () => copy },
       JSON,
     });
     return scrolled;
   };
-  const saved = JSON.stringify([["default", 40], ["k7", 1800], ["k9", 300]]);
-  assert.deepEqual(run({ type: "reload", key: "k7", saved }), [[0, 1800]]);
+  const saved = JSON.stringify([["default", 40], ["k7", 1800], ["k9", 300], ["top", 0]]);
+  // With all of it laid out, which a page at its top does not need.
+  assert.deepEqual(run({ type: "reload", key: "k7", saved }), [[0, 1800, ""]]);
+  assert.deepEqual(run({ type: "reload", key: "top", saved }), [[0, 0, undefined]]);
   // The tab's first entry has no key of its own.
-  assert.deepEqual(run({ type: "reload", key: null, saved }), [[0, 40]]);
+  assert.deepEqual(run({ type: "reload", key: null, saved }), [[0, 40, ""]]);
   // Not a reload, a place never kept, nothing stored, or a store that cannot be read.
   assert.deepEqual(run({ type: "navigate", key: "k7", saved }), []);
   assert.deepEqual(run({ type: "reload", key: "other", saved }), []);
   assert.deepEqual(run({ type: "reload", key: "k7", saved: null }), []);
   assert.deepEqual(run({ type: "reload", key: "k7", saved: "{not json" }), []);
+});
+
+test("a page's styles are those something in it could match, by its classes, and no others", () => {
+  const kept = (css, html = '<main class="a b md:c"><i class="d"></i></main>') => usedCss(css, html).replace(/\s+/g, " ").trim();
+  for (const css of [
+    ".a { x: y }",
+    ".a .d:hover { x: y }",
+    "main > :nth-child(n + 4) { x: y }",
+    ".md\\:c { x: y }",
+    ".a:not(.gone) { x: y }",
+    ".a:has(.gone) { x: y }",
+    // One of them is enough, and one that names no class is one.
+    ".a :is(.gone, .d) { x: y }",
+    ".a i:is(:nth-child(n + 4), .gone) { x: y }",
+    ".a:where(.b:not(.gone), .gone) { x: y }",
+  ])
+    assert.equal(kept(css), css);
+  for (const css of [".gone { x: y }", ".a .gone { x: y }", ".a:is(.gone, .gone-too) { x: y }", ".gone:not(.a) { x: y }"]) assert.equal(kept(css), "", css);
+  assert.equal(kept(".a, .gone { x: y }"), ".a { x: y }");
+  assert.equal(kept("@media (width > 1px) { .gone { x: y } }"), "");
+  assert.equal(kept("@keyframes on { to { x: y } } @keyframes off { to { x: y } } .a { animation: on 1s }"), "@keyframes on { to { x: y } } .a { animation: on 1s }");
 });
 
 test("a srcset that is one data: address is left as it is in the feed", () => {

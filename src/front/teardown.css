@@ -39,8 +39,10 @@
 /* The copy of the page that comes in its HTML (scripts/static-pages.mjs) is for
    what is seen until the site's own is up: the first screens, and any other
    once it is come to. Set in type all at once, the twelve of them take a slow
-   machine a quarter of a second, before it has shown the first. */
-#static-copy main > :nth-child(n + 4) { content-visibility: auto; contain-intrinsic-height: auto 200svh; }
+   machine a quarter of a second, before it has shown the first. (A reload part
+   of the way down has to have them all, to be where it was: site-files.mjs,
+   RELOAD_PLACE.) */
+#static-copy:not([data-whole]) main > :nth-child(n + 4) { content-visibility: auto; contain-intrinsic-height: auto 200svh; }
 #static-copy main > :nth-child(5) { contain-intrinsic-height: auto 810svh; }
 
 /* Words come up as they are reached (useStory.js). */

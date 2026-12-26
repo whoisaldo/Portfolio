@@ -20,7 +20,7 @@
 // on over the page React puts in that one's place.
 import tallUrl from "../assets/front/reel-tall.bin?url";
 import wideUrl from "../assets/front/reel-wide.bin?url";
-import { NAMES, PLACES, STEPS, WIDEST, frameAt } from "./reel-frames";
+import { NAMES, PLACES, SHORT, STEPS, WIDEST, frameAt } from "./reel-frames";
 import { ease, follow, placeOf, stateAt, stepsOf } from "./story";
 
 // Frames decoded ahead of the one on show: enough for a flick of the wheel,
@@ -140,6 +140,8 @@ export function play(film = null) {
   if (!playing) {
     const started = start(film);
     playing = started?.over() ? null : started;
+    // Its body is read once: the next visit to the page asks for its own.
+    if (window.early) delete window.early.film;
   }
   return playing;
 }
@@ -150,8 +152,8 @@ export const reel = () => playing;
 function start(film) {
   const tall = window.innerWidth < window.innerHeight * 0.86;
   const root = document.documentElement;
-  // A short window has its chapters laid out another way (teardown.css).
-  if (window.innerHeight <= 34 * 16) {
+  // (Or this has come too late, and the cars are up, or the reader elsewhere.)
+  if (window.innerHeight <= SHORT || document.querySelector(".td")?.dataset.stage !== "wait") {
     delete root.dataset.film;
     return null;
   }
@@ -180,7 +182,7 @@ function start(film) {
   const wake = () => {
     if (!raf && !over) raf = requestAnimationFrame(tick);
   };
-  // The still goes on without it.
+  // The still goes on without it, from where the page is.
   const noFilm = () => {
     if (decoder && decoder.state !== "closed") decoder.close();
     decoder = null;
@@ -190,6 +192,9 @@ function start(film) {
     onIt?.close();
     onIt = null;
     held = -1;
+    shown = 0;
+    if (covered && !over && page) page.board.dataset.on = "false";
+    covered = false;
     canvas.style.visibility = "hidden";
     // Let go of once the cars have settled in: the browser finishes all it has
     // given the graphics card first, and waits for that.
