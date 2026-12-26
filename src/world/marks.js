@@ -50,9 +50,13 @@ export const MARKS = /* glsl */ `
     float dm = 1e3;
     float h9 = hash12(vec2(seed, 9.0));
     if (hand < 4.0) {
+      // (To a fixed end, here and in piece: a loop whose end is worked out has
+      // a guard put in it on a Mac, and every wall in the city took half as
+      // long again.)
       // (Humps: where the next one starts.)
       float x = 0.05;
-      for (int i = 0; i < (hand < 1.0 ? 3 : 6); i++) {
+      for (int i = 0; i < 6; i++) {
+        if (i > 2 && hand < 1.0) break;
         float fi = float(i);
         vec2 r = vec2(hash12(vec2(seed, fi * 3.1)), hash12(vec2(seed, fi * 7.7)));
         if (hand < 1.0) {
@@ -167,7 +171,8 @@ export const MARKS = /* glsl */ `
       // The word, and again for the block letters' shadow (up and to the
       // left of it) or what a roller's paint runs down from.
       float d = 1.0, d2 = 1.0;
-      for (int i = 0; i < (k > 1.0 && k < 5.0 ? 2 : 1); i++) {
+      for (int i = 0; i < 2; i++) {
+        if (i > 0 && (k < 1.0 || k > 5.0)) break;
         float e = word(i == 0 ? u : (k < 3.0 ? u + vec2(-0.08, 0.08) : vec2(u.x, 0.2)), seed, n, k < 1.0 ? 1.0 : (k > 5.0 ? 0.5 : 0.0));
         if (i == 0) d = e; else d2 = e;
       }

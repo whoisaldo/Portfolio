@@ -3,6 +3,7 @@
 // (sources.js).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { askedFor, drawnAhead, makeInTurn, whenMade } from "../src/world/programs.js";
 import { spare, writeSources } from "../src/world/sources.js";
 
@@ -82,4 +83,16 @@ test("a source keeps all it reads, and is spared the rest", () => {
   writeSources(gl, { uCel: "0.0" });
   gl.shaderSource(null, body);
   assert.match(given[0], /const float uCel = 0\.0;/);
+});
+
+test("no shader's loop ends where it has to be worked out (marks.js, tagLine)", () => {
+  const folder = new URL("../src/world/", import.meta.url);
+  const open = [];
+  for (const file of readdirSync(folder).filter((f) => f.endsWith(".js"))) {
+    const text = readFileSync(new URL(file, folder), "utf8");
+    for (const [loop, end] of text.matchAll(/for \((?:int|float) \w+ = [^;]+; \w+ <=? ([^;]+); [^)]+\)/g)) {
+      if (!/^(-?[\d.]+|[A-Z][A-Z_]+|\$\{[^}]+\})$/.test(end)) open.push(`${file}: ${loop}`);
+    }
+  }
+  assert.deepEqual(open, []);
 });
