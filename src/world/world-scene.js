@@ -89,7 +89,7 @@ import { garageScrollFor } from "./scroll-stage.js";
 import { scrollToY } from "../lib/scroll.js";
 import { retryStalledLoad } from "./load-deadline.js";
 import { fetchUnpacked } from "./fetched.js";
-import { writeSources } from "./sources.js";
+import { onDirect3D, writeSources } from "./sources.js";
 import { askedFor, drawn, makeInTurn, whenMade } from "./programs.js";
 import * as worldAssets from "../data/world-assets.js";
 import { GARAGE_PHOTOS_ENABLED } from "../components/garage/features.js";
@@ -280,6 +280,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
     powerPreference: "high-performance",
   });
   writeSources(renderer.getContext(), { uCel: cel ? "1.0" : "0.0" });
+  const apart = onDirect3D(renderer.getContext());
   renderer.setClearColor(0x050506, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Tone mapping is the last effect in the post chain (src/world/post.js).
@@ -426,6 +427,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
       keepOut,
       reduced,
       page: !alwaysDirected,
+      apart,
       facades: [c.maps.facade_t0, c.maps.facade_t1, c.maps.facade_t2],
       between: cityBetween,
     });
@@ -637,7 +639,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const building = (isIntroPlaying() ? yieldFrame() : Promise.resolve())
     .then(() => {
       citySliceStart = performance.now();
-      return createCity(scene, renderer, shared, { tier, quality, reduced, signs, between: cityBetween });
+      return createCity(scene, renderer, shared, { tier, quality, reduced, signs, apart, between: cityBetween });
     })
     .then(setUp);
 
@@ -1651,8 +1653,9 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   // is anything `ready()` says is not.
   const PICTURES_MS = 4000;
   // The ones that keep the graphics card longest when they are first drawn
-  // (the skyline two seconds, the garage's front more than one).
-  const HEAVY = ["skyline", "placeholder", "metal", "shop", "facade", "facade_end", "asphalt", "far_street"];
+  // (the skyline two seconds, the garage's front more than one), and the ones
+  // that take longest to be made (which are apart on Windows: sources.js).
+  const HEAVY = ["skyline", "shop", "skyline_blocks", "skyline_towers", "concrete", "door_panel", "trim", "print", "shop_shut", "crew", "placeholder", "metal", "facade", "facade_end", "asphalt", "far_street"];
   // How many are made at a time: half the processor's cores, and the page and
   // everything else on the machine keeps the rest.
   const ROOM = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1));

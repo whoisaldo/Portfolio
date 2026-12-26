@@ -563,7 +563,7 @@ function topCentre(b, s) {
   return [b.x + Math.cos(b.yaw) * ox + Math.sin(b.yaw) * oz, b.z - Math.sin(b.yaw) * ox + Math.cos(b.yaw) * oz];
 }
 
-export async function createSkyline(scene, shared, { count = 2600, keepOut = [], reduced = false, page = false, between = null } = {}) {
+export async function createSkyline(scene, shared, { count = 2600, keepOut = [], reduced = false, page = false, between = null, apart = false } = {}) {
   // The city's adverts: the kit's billboards own the atlas (materials.js),
   // and the far city's boards, screens and columns show the same set.
   // Until it has landed (or were the kit ever without a billboard) they
@@ -3316,6 +3316,19 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
     `,
   });
   material.name = "skyline";
+  // `apart` (sources.js onDirect3D): the blocks' walls, the towers' and every
+  // roof are each a program of their own, with which it is written in.
+  const program = (name, ...known) => {
+    const m = new THREE.ShaderMaterial({ uniforms: material.uniforms, vertexShader: material.vertexShader, fragmentShader: known.reduce((s, [what, is]) => s.replace(what, is), material.fragmentShader) });
+    m.name = name;
+    return m;
+  };
+  const roof = (is) => [/(varying float )?\bvRoof\b/g, (all, declared) => (declared ? all : is)];
+  const programs = !apart ? [] : [
+    program("skyline_blocks", roof("0.0"), [/vHero\.x/g, "2.0"]),
+    program("skyline_towers", roof("0.0"), [/vHero\.x > 1\.5/g, "false"], [/step\(1\.5, vHero\.x\)/g, "0.0"]),
+    program("skyline_roofs", roof("1.0")),
+  ];
 
   // Per building: where (x, z, turn), its footprint and roof and parapet, its
   // tiers' heights and footprints, its cut, kind, dressing and screen.
@@ -3424,7 +3437,14 @@ ${solid.map(([x0, z0, x1, z1]) => `        k *= 1.0 - step(${g1(x0 - 1.1)}, p.x)
     geometry.instanceCount = list.length;
     // The city's extent: the shader puts every vertex where it is.
     geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(300, 120, -400), 2400);
-    const mesh = new THREE.Mesh(geometry, material);
+    if (apart) {
+      const corners = [...geometry.index.array];
+      const walls = corners.filter((v) => geometry.attributes.aPart.getY(v) < 0.5);
+      geometry.setIndex([...walls, ...corners.filter((v) => geometry.attributes.aPart.getY(v) > 0.5)]);
+      geometry.addGroup(0, walls.length, 0);
+      geometry.addGroup(walls.length, corners.length - walls.length, 1);
+    }
+    const mesh = new THREE.Mesh(geometry, apart ? [programs[slots === 2 ? 0 : 1], programs[2]] : material);
     cullers.push(cullable(mesh, Object.keys(attrs), spheres));
     scene.add(mesh);
     return mesh;
@@ -4243,6 +4263,7 @@ ${colGlow.join("\n")}
       blocks.geometry.dispose();
       squares.geometry.dispose();
       material.dispose();
+      programs.forEach((m) => m.dispose());
       skyGeo.dispose();
       painting?.dispose();
       sky.geometry.dispose();

@@ -41,6 +41,7 @@ import { MARKS } from "./marks.js";
 import { createWetFloor } from "./wet.js";
 import { bitmapTexture } from "./pictures.js";
 import { paintElevation } from "./facade-paint.js";
+import { written } from "./sources.js";
 
 const advertAtlasCache = new Map();
 export function preloadAdverts(small = false) {
@@ -68,7 +69,9 @@ const OUT = /* glsl */ `
   #include <colorspace_fragment>
 `;
 
-export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
+/** `apart`: each kind of surface, and a shop that is shut, is a program of its
+ *  own (sources.js onDirect3D). */
+export function createMaterialKit(shared, { maps = {}, reduced = false, apart = false } = {}) {
   const made = new Map();
   const all = [];
   const textures = [];
@@ -124,7 +127,18 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
     // (Each of those is a uniform, not a define: every surface is one
     // program, so a frame's surfaces are one render pipeline a vertex
     // layout and not one a material (ANGLE's Metal backend keeps 96 a frame
-    // and makes every one again past that: see Baked in props.js).)
+    // and makes every one again past that: see Baked in props.js). With
+    // `apart` each is written in, and what it leaves out is not compiled.)
+    const is = {
+      uKind: detail ? KIND[detail] : 0,
+      uTinted: tinted ? 1 : 0,
+      uWall: wall !== null ? 1 : 0,
+      uDoor: door ? 1 : 0,
+      uShutter: shutter ? 1 : 0,
+      uPaving: paving ? 1 : 0,
+      uLane: lane ? 1 : 0,
+      uKerb: kerb ? 1 : 0,
+    };
     const m = keep(new THREE.ShaderMaterial({
       side: both ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: {
@@ -138,14 +152,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         uSky: { value: sky },
         uSpray: { value: wall ?? 0.4 },
         uProp: { value: 0 },
-        uKind: { value: detail ? KIND[detail] : 0 },
-        uTinted: { value: tinted ? 1 : 0 },
-        uWall: { value: wall !== null ? 1 : 0 },
-        uDoor: { value: door ? 1 : 0 },
-        uShutter: { value: shutter ? 1 : 0 },
-        uPaving: { value: paving ? 1 : 0 },
-        uLane: { value: lane ? 1 : 0 },
-        uKerb: { value: kerb ? 1 : 0 },
+        ...Object.fromEntries(Object.entries(is).map(([name, value]) => [name, { value }])),
         ...(marks ? adverts() : { uAds: { value: null }, uHasAds: { value: 0 }, uPosters: { value: null } }),
       },
       vertexShader: /* glsl */ `
@@ -171,7 +178,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           gl_Position = projectionMatrix * viewMatrix * w;
         }
       `,
-      fragmentShader: /* glsl */ `
+      fragmentShader: written(/* glsl */ `
         ${COMMON}
         ${VNOISE}
         ${GROUND}
@@ -612,7 +619,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           gl_FragColor = vec4(col, 1.0);
           ${OUT}
         }
-      `,
+      `, apart ? is : {}),
     }));
     m.name = key;
     made.set(key, m);
@@ -781,9 +788,13 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
   const trades = { panes: 0, signed: 0, alley: 0 };
   const shop = () => {
     if (made.has("shop")) return made.get("shop");
-    const m = keep(new THREE.ShaderMaterial({
-      uniforms: { ...shared, ...adverts() },
-      vertexShader: VERT_WORLD_COLOR,
+    const uniforms = { ...shared, ...adverts() };
+    // `closed` is told of a pane by its colour; or (`apart`) written in, in a
+    // program that draws only the panes it is true of.
+    const program = (closed) => keep(new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: closed === null ? VERT_WORLD_COLOR : VERT_WORLD_COLOR.replace(/\}\s*$/, `  if (color.b < 0.5 != ${closed}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+        }`),
       fragmentShader: /* glsl */ `
         ${COMMON}
         ${VNOISE}
@@ -863,7 +874,7 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
           float drop = fract(shop * 53.0);
           float foot = GLASS * (0.45 + 0.3 * fract(drop * 31.0));
           float gl = 1.0 - smoothstep(0.1, 0.3, px);
-          bool closed = vColor.b < 0.5;
+          bool closed = ${closed ?? "vColor.b < 0.5"};
           bool drawn = !closed && gl > 0.0 && kind < 6.5 && drop < 0.14 && py > foot;
           vec3 steel = vec3(0.1, 0.1, 0.115) * (0.7 + 0.3 * smoothstep(0.0, 0.6, fract(py / 0.085))) * (1.0 + 0.5 * step(py, foot + 0.06));
 
@@ -956,6 +967,11 @@ export function createMaterialKit(shared, { maps = {}, reduced = false } = {}) {
         }
       `,
     }));
+    const m = program(apart ? false : null);
+    if (apart) {
+      m.userData.shut = program(true);
+      m.userData.shut.name = "shop_shut";
+    }
     // Deal each shop mesh's panes their trades the first time it is drawn
     // (its district's signs are posted by then). The colours it rewrites
     // reach the card on the next frame.

@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { askedFor, drawnAhead, makeInTurn, whenMade } from "../src/world/programs.js";
-import { spare, writeSources } from "../src/world/sources.js";
+import { onDirect3D, spare, writeSources, written } from "../src/world/sources.js";
 
 // A driver with a clock of its own: each program takes `each` ms.
 const driver = (each = 40) => {
@@ -83,6 +83,19 @@ test("a source keeps all it reads, and is spared the rest", () => {
   writeSources(gl, { uCel: "0.0" });
   gl.shaderSource(null, body);
   assert.match(given[0], /const float uCel = 0\.0;/);
+});
+
+test("what a program is written with is a constant of its type, and no other name is touched", () => {
+  const text = "uniform float uWall;\nuniform int uKind;\nuniform float uWallAt;\nif (uWall > 0.5) x = uKind;";
+  assert.equal(written(text, { uWall: 1, uKind: 3 }), "const float uWall = 1.0;\nconst int uKind = 3;\nuniform float uWallAt;\nif (uWall > 0.5) x = uKind;");
+  assert.equal(written(text, {}), text);
+});
+
+test("Windows is told by its driver, with the extension or without", () => {
+  const gl = (name, ext) => ({ RENDERER: 1, getExtension: () => (ext ? { UNMASKED_RENDERER_WEBGL: 2 } : null), getParameter: (p) => (p === (ext ? 2 : 1) ? name : "WebKit WebGL") });
+  assert.ok(onDirect3D(gl("ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)", true)));
+  assert.ok(!onDirect3D(gl("ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)", true)));
+  assert.ok(!onDirect3D(gl("Mali-G710", false)));
 });
 
 test("no shader's loop ends where it has to be worked out (marks.js, tagLine)", () => {
