@@ -1,0 +1,85 @@
+// test/programs.test.mjs: a first visit's programs, made without holding the
+// page up (src/world/programs.js), and what their sources are spared
+// (sources.js).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { askedFor, drawnAhead, makeInTurn, whenMade } from "../src/world/programs.js";
+import { spare, writeSources } from "../src/world/sources.js";
+
+// A driver with a clock of its own: each program takes `each` ms.
+const driver = (each = 40) => {
+  const clock = { t: 0 };
+  const seen = { asked: [], drawn: [], most: 0, early: 0 };
+  const programs = new Map();
+  const isReady = (p) => clock.t >= p.at + each;
+  const ask = (o) => {
+    if (!programs.has(o)) {
+      const p = { at: clock.t, program: {}, isReady: () => isReady(p), getUniforms: () => { p.known = true; if (!isReady(p)) seen.early++; }, getAttributes() {} };
+      programs.set(o, p);
+      seen.asked.push(o);
+    }
+    seen.most = Math.max(seen.most, [...programs.values()].filter((p) => !isReady(p)).length);
+    return [programs.get(o)];
+  };
+  const draw = async (some) => {
+    for (const o of some) {
+      if (!isReady(programs.get(o)) || !programs.get(o).known) seen.early++;
+      seen.drawn.push(o);
+    }
+    clock.t += 5;
+  };
+  const wait = async (ms) => { clock.t += ms; };
+  return { ask, draw, wait, now: () => clock.t, seen, clock };
+};
+
+const list = Array.from({ length: 30 }, (_, i) => `m${i}`);
+
+test("everything is made and drawn once, a few at a time, and nothing before it can be", async () => {
+  const { seen, ...by } = driver();
+  await makeInTurn(list, { room: 4, ...by, stop: () => false });
+  assert.deepEqual([...seen.drawn].sort(), [...list].sort());
+  assert.equal(seen.early, 0);
+  assert.ok(seen.most <= 4, `${seen.most} at once`);
+});
+
+test("two of a kin are never being made at once", async () => {
+  const { seen, ...by } = driver();
+  const pairs = ["a1", "a2", "b1", "a3", "c1"];
+  await makeInTurn(pairs, { room: 8, kin: (o) => o[0], ...by, stop: () => false });
+  assert.deepEqual(seen.asked.slice(0, 3), ["a1", "b1", "c1"]);
+  assert.ok(seen.asked.indexOf("a2") > seen.asked.indexOf("c1"));
+  assert.ok(seen.drawn.indexOf("a1") < seen.drawn.indexOf("a2") && seen.drawn.indexOf("a2") < seen.drawn.indexOf("a3"));
+});
+
+test("somebody who leaves has no more asked for", async () => {
+  const { seen, ...by } = driver();
+  await makeInTurn(list, { room: 4, ...by, stop: () => seen.asked.length >= 6 });
+  assert.ok(seen.asked.length <= 7, `${seen.asked.length} asked`);
+});
+
+test("what is drawn ahead is asked for, made, known, and then drawn", async () => {
+  const did = [];
+  let looks = 0;
+  const program = { program: {}, isReady: () => ++looks > 2, getUniforms: () => did.push("known"), getAttributes() {} };
+  const gl = { fenceSync: () => ({}), flush() {}, isContextLost: () => false, getSyncParameter: () => 1, SIGNALED: 1, deleteSync() {} };
+  const renderer = { info: { programs: [{}] }, getContext: () => gl, render: () => did.push("drawn"), compile() { did.push("asked"); this.info.programs.push(program); } };
+  await drawnAhead(renderer, () => renderer.render());
+  assert.deepEqual(did, ["asked", "known", "drawn"]);
+  assert.deepEqual(askedFor(renderer, () => {}), []);
+  await whenMade(renderer, [{ program: undefined }], () => false); // one let go meanwhile
+});
+
+test("a source keeps all it reads, and is spared the rest", () => {
+  const head = "#define SHADER_NAME shop\n#define DOUBLE_SIDED \n#define USE_INSTANCING\n";
+  const body = "uniform float uCel;\nuniform vec2 uCelSize;\nvoid main() { gl_FragColor = vec4(uCel); }\n";
+  assert.equal(spare(head + body, { uCel: "1.0" }), "#define USE_INSTANCING\nconst float uCel = 1.0;\nuniform vec2 uCelSize;\nvoid main() { gl_FragColor = vec4(uCel); }\n");
+  // (Whoever asks isOne() reads it from the mesh; whoever reads the macro keeps it.)
+  assert.doesNotMatch(spare(`${head}bool isOne() { return true; }\n`), /USE_INSTANCING/);
+  const sided = `${head}#ifdef DOUBLE_SIDED\n#endif\n`;
+  assert.match(spare(sided), /#define DOUBLE_SIDED/);
+  const given = [];
+  const gl = { shaderSource: (_, source) => given.push(source) };
+  writeSources(gl, { uCel: "0.0" });
+  gl.shaderSource(null, body);
+  assert.match(given[0], /const float uCel = 0\.0;/);
+});

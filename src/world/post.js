@@ -61,12 +61,14 @@ const BRAINDANCE = /* glsl */ `
   uniform float uShutterDepth;
   uniform float uShutterOn;
   float bdHash(float n) { return fract(sin(n) * 43758.5453123); }
-  // The split at one point: red one way, blue the other.
+  // The split at one point: red one way, blue the other. (Here and in the
+  // passes below a read inside a branch says its level: there is one only,
+  // and a card that has to find it by the slope reads it branch or no.)
   vec3 bdSplit(vec2 p, float split) {
     return vec3(
-      texture2D(inputBuffer, p + vec2(split, 0.0)).r,
-      texture2D(inputBuffer, p).g,
-      texture2D(inputBuffer, p - vec2(split * 1.3, 0.0)).b);
+      textureLod(inputBuffer, p + vec2(split, 0.0), 0.0).r,
+      textureLod(inputBuffer, p, 0.0).g,
+      textureLod(inputBuffer, p - vec2(split * 1.3, 0.0), 0.0).b);
   }
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
     float e = clamp(uEnvelope, 0.0, 1.0);
@@ -91,6 +93,11 @@ const BRAINDANCE = /* glsl */ `
     px = min(px, 0.025 * resolution.y);
     vec3 col;
     if (px < 1.0) {
+      // (At rest the picture is the one already read.)
+      if (e <= 0.0 && split <= 0.0) {
+        outputColor = inputColor;
+        return;
+      }
       col = bdSplit(suv, split);
     } else {
       // A tap every three pixels or so along the smear, offset per pixel
@@ -108,7 +115,7 @@ const BRAINDANCE = /* glsl */ `
         vec3 w = vec3(1.0 + 1.4 * t, 1.0, 1.0 - 1.4 * t);
         vec3 c;
         if (wide) c = bdSplit(q, split);
-        else c = texture2D(inputBuffer, q).rgb;
+        else c = textureLod(inputBuffer, q, 0.0).rgb;
         sum += c * w;
         weight += w;
       }
@@ -325,7 +332,7 @@ const GLASS = /* glsl */ `
       m = max(m, pane(p, uPanes[i], uPaneInfo[i]));
     }
     if (m <= 0.0) return;
-    vec3 b = texture2D(uGlassMap, uv).rgb * uDarken;
+    vec3 b = textureLod(uGlassMap, uv, 0.0).rgb * uDarken;
     // Eased toward the ceiling by luminance, so a hue survives the frost.
     float l = dot(b, vec3(0.2126, 0.7152, 0.0722));
     vec3 frost = b / (1.0 + l / uCeiling);
@@ -432,14 +439,14 @@ const INK = /* glsl */ `
   }
   ${ROOF_INK}
   float inkOver(float d) { return (1.0 - d * (1.0 - cameraNear / cameraFar)) / cameraNear; }
-  float inkAt(vec2 uv) { return inkOver(readDepth(uv)); }
+  float inkAt(vec2 uv) { return inkOver(textureLod(depthBuffer, uv, 0.0).r); }
   vec3 inkBrush(vec3 here, vec2 uv) {
     vec2 o = max(1.0, resolution.y / 900.0) * texelSize;
     vec4 sum[4];
     float sq[4];
     for (int i = 0; i < 4; i++) { sum[i] = vec4(0.0); sq[i] = 0.0; }
     for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
-      vec3 t = texture2D(inputBuffer, uv + vec2(float(x), float(y)) * o).rgb;
+      vec3 t = textureLod(inputBuffer, uv + vec2(float(x), float(y)) * o, 0.0).rgb;
       // (A light is as bright as it shows: else one lamp is all the sum.)
       float l = dot(t, vec3(0.2126, 0.7152, 0.0722));
       t /= 1.0 + l;
@@ -645,9 +652,19 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
   if (cel) glitch.uniforms.get("uSplit").value = 0;
   // Anything the caller adds runs on the graded picture (the braindance's
   // layers, src/braindance/layers.js); the cinematic adds nothing.
-  effects.push(tone, grade, ...extra);
-  const pass = new EffectPass(camera, ...effects);
+  effects.push(tone, grade);
+  const pass = new EffectPass(camera, ...effects, ...extra);
   composer.addPass(pass);
+  // While one of them has little to do it may have a `light` one to do it: a
+  // shader is as slow as all that is in it, drawn or not, so those frames
+  // have a pass of their own.
+  const heavy = extra.filter((e) => e.light);
+  const light = heavy.length ? new EffectPass(camera, ...effects, ...extra.map((e) => e.light ?? e)) : null;
+  if (light) {
+    composer.addPass(light);
+    pass.renderToScreen = true;
+    light.enabled = false;
+  }
 
   return {
     composer,
@@ -659,6 +676,7 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
     // Warm just the post-processing programs before the city compiles.
     prepare() {
       cityPass.enabled = false;
+      if (light) pass.enabled = light.enabled = true;
       try {
         composer.render(0);
       } finally {
@@ -703,6 +721,7 @@ export function createPost(renderer, scene, camera, quality, { extra = [], cel =
     },
     render(dt) {
       if (ink) ink.uniforms.get("uInkTurn").value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / composer.inputBuffer.height;
+      if (light) pass.enabled = !(light.enabled = heavy.every((e) => e.idle));
       composer.render(dt);
     },
     dispose() {
