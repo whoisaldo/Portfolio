@@ -468,6 +468,7 @@ test("its head asks for things in the order they are wanted, all together on a q
     const pictures = [];
     const tags = [];
     const played = [];
+    const filmIn = [];
     const link = (tag) => ({ tag, remove() {} });
     const add = (el) => {
       tags.push(el);
@@ -486,7 +487,11 @@ test("its head asks for things in the order they are wanted, all together on a q
         asked.push(options ? `${url} ${options.priority}` : url);
         return new Promise((done, no) => {
           options?.signal.addEventListener("abort", () => no(options.signal.reason));
-          if (url.includes("reel")) done({ clone: () => ({ arrayBuffer: async () => played.push("film in") }) });
+          // As a response is: once it is being read there is no copying it.
+          if (url.includes("reel")) {
+            const film = { reading: false, clone: () => (film.reading ? no(new TypeError("being read")) : { arrayBuffer: () => new Promise((all) => filmIn.push(all)) }) };
+            done(film);
+          }
         });
       },
       { now: () => after },
@@ -494,10 +499,15 @@ test("its head asks for things in the order they are wanted, all together on a q
       () => {},
       async (url) => {
         asked.push(url);
-        return { play: () => played.push("playing") };
+        return {
+          play: (film) => {
+            played.push("playing");
+            film.then((response) => (response.reading = true));
+          },
+        };
       },
     );
-    return { window, asked, pictures, tags, played };
+    return { window, asked, pictures, tags, played, filmIn };
   };
   const soon = () => new Promise((go) => setTimeout(go, 5));
   const site = ["/assets/index-a.css", "/assets/Front-b.css", "/assets/Front-b.js", "/assets/index-a.js"];
@@ -516,6 +526,9 @@ test("its head asks for things in the order they are wanted, all together on a q
   assert.equal(slow.pictures[0].src, "/assets/hero-tall-e.webp");
   slow.pictures[0].onload();
   assert.deepEqual(slow.asked.slice(1), ["/assets/reel-tall-j.bin"], "the film has the line to itself");
+  await soon();
+  assert.equal(slow.asked.length, 2, "until all of it is in");
+  slow.filmIn.forEach((all) => all());
   await soon();
   assert.deepEqual(slow.asked.slice(2), site, "then the site's script");
   slow.tags.find((t) => t.tag === "script").onload();

@@ -668,9 +668,14 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
     clearTimeout(quiet);
     quiet = setTimeout(() => leaving.abort(new Error(`Nothing of the cars came for ${QUIET_MS / 1000} s.`)), QUIET_MS);
   };
-  heard();
   owned.push({ dispose: () => clearTimeout(quiet) });
-  const ask = () => readSections(cars(leaving.signal), 3, heard);
+  const ask = () => {
+    heard();
+    const coming = readSections(cars(leaving.signal), 3, heard);
+    // All of it in, or none of the rest coming: there is nothing to hear.
+    Promise.allSettled(coming).then(() => clearTimeout(quiet));
+    return coming;
+  };
   const sections = ask();
   let again = null;
   const section = (n) =>
@@ -695,16 +700,20 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
   const everything = Promise.all([section(2), further()]);
   for (const p of [primed, placed4, everything]) p.catch(() => {});
 
-  const goFurther = async () => {
+  // What the page has further down, in order: each `by` a chapter, the one it
+  // had better be there by, and `must` if that cannot be drawn without it. (The
+  // photographs that turn and the panels' films have pictures in the page.)
+  const plan = async () => {
     const [last, { PANELS, createPanel, createBeams, createDrawn, createPlate }] = await everything;
     const { skins, grid, starts } = last.head;
     const compiled = (node) => renderer.compileAsync(node, camera, scene);
-    // Each with the chapter by which it had better be there.
     const steps = [];
-    const by = (chapter, ...some) => steps.push(...some.map((step) => [() => at().past(chapter), step]));
+    const by = (chapter, ...some) => steps.push(...some.map((step) => ({ by: chapter, step, must: false })));
+    const must = (chapter, ...some) => steps.push(...some.map((step) => ({ by: chapter, step, must: true })));
     by("parts", ...later.slice(0, 1).map((thing) => () => made(thing)));
     // The road the S6 drives, and what is under its hood by the end of it.
-    by("intro", () => rooms.light("ink"), async () => {
+    // (Both grounds that the cars are on: the page may have opened on either.)
+    must("intro", () => Promise.all([rooms.light("ink"), rooms.light("volt")]), async () => {
       const made = createBeams();
       owned.push(made);
       scene.add(made.node);
@@ -712,7 +721,7 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       await rehearse([made.node]);
       beams = made;
     });
-    by("intro", async () => {
+    must("intro", async () => {
       if (!(await placed6)) return;
       for (const { mesh, look } of await build(last, (name) => rig.nodes.get(name))) {
         // Drawn before the paint, as they are when they come with it.
@@ -728,27 +737,24 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       return [name, material];
     }));
     const grids = new Float32Array(last.bytes.buffer, last.bytes.byteOffset + starts.panels, grid * PANELS.length);
-    PANELS.forEach(({ piece, skin: of, arc }, i) =>
-      by(
-        "work",
-        async () => {
-          const panel = createPanel(pieces[piece], { home: grids.slice(i * grid, (i + 1) * grid), skin: skin[of], arc });
-          owned.push(panel);
-          scene.add(panel.node);
-          await compiled(panel.under);
-          await rehearse([panel.under]);
-          panels[i] = panel;
-        },
-        // And its film: the poster, and what a playing one is drawn with.
-        async () => {
-          await panels[i].rehearse(compiled);
-          if (films[i]) await panels[i].film(await arrived(films[i]));
-          await rehearse([panels[i].over]);
-        },
-      ),
-    );
+    PANELS.forEach(({ piece, skin: of, arc }, i) => {
+      must("work", async () => {
+        const panel = createPanel(pieces[piece], { home: grids.slice(i * grid, (i + 1) * grid), skin: skin[of], arc });
+        owned.push(panel);
+        scene.add(panel.node);
+        await compiled(panel.under);
+        await rehearse([panel.under]);
+        panels[i] = panel;
+      });
+      // And its film: the poster, and what a playing one is drawn with.
+      by("work", async () => {
+        await panels[i].rehearse(compiled);
+        if (films[i]) await panels[i].film(await arrived(films[i]));
+        await rehearse([panels[i].over]);
+      });
+    });
     // The city: the page it is cut out of, and the S4 as a drawing.
-    by("more", async () => {
+    must("more", async () => {
       const made = createPlate();
       owned.push(made);
       scene.add(made.node);
@@ -756,7 +762,7 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       await rehearse([made.node]);
       plate = made;
     });
-    by("more", async () => {
+    must("more", async () => {
       const made = createDrawn(s4, worn4, (material, twin) => {
         const lamp = lamps.find((l) => l.material === material);
         if (lamp) lamps.push({ ...lamp, material: twin });
@@ -768,19 +774,28 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       toon = made;
     });
     by("link", () => rooms.light("bone").then(() => rooms.done()), ...later.slice(1).map((thing) => () => made(thing)));
-    await inTurn(steps, () => alive);
+    return steps;
   };
 
   (async () => {
     resize();
     await rooms.light(at().ground);
     await Promise.all([primed, placed4]);
-    let went = null;
+    const planned = everything.then(plan);
+    planned.catch(() => {});
+    const done = new Set();
+    const run = async (steps, due) => {
+      await inTurn(steps.map((it) => [() => due || at().past(it.by), it.step]), () => alive);
+      for (const it of steps) done.add(it);
+    };
     for (;;) {
       if (!alive) return;
       const here = at();
       if (!here.early) {
-        await Promise.all([placed6, rooms.light(here.ground), (went ??= goFurther())]);
+        // Come to somewhere further down, or got there first: what is drawn
+        // there, before any of it is.
+        await Promise.all([placed6, rooms.light(here.ground)]);
+        await run((await planned).filter((it) => it.must && !done.has(it) && at().past(it.by)), true);
         break;
       }
       if (!here.six || six || alone) break;
@@ -802,14 +817,13 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
     if (late) {
       placed6.then(async (here) => {
         if (!alive) return;
-        if (here) {
-          came = performance.now();
-        }
+        if (here) came = performance.now();
         onSix?.(here);
         wake();
       });
     }
-    await (went ?? goFurther());
+    // (Should the last of the file never come, the cars go on without it.)
+    await run((await planned.catch(() => [])).filter((it) => !done.has(it)), false);
     judging = true;
     if (alive) performance.mark("td-ready");
   })().catch(fail);

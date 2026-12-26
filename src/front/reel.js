@@ -208,6 +208,7 @@ function start(film) {
     noFilm();
     canvas.remove();
     double?.remove();
+    page = null;
   };
 
   // --- The film ---

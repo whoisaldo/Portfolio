@@ -132,9 +132,9 @@ if(m("(prefers-reduced-motion: reduce)")||(navigator.connection&&navigator.conne
 var p=new Image,t=setTimeout(go,${PATIENCE_MS}),reel=window.VideoDecoder&&!m("(min-aspect-ratio: ${WIDEST})"),give;
 d.documentElement.dataset.film="";w.film=new Promise(function(g){give=g});w.film.catch(function(){});import("${film.play}").then(function(r){r.play(w.film)},function(){});
 function go(){if(!t)return;clearTimeout(t);t=0;
-var quick=performance.now()<${QUICK_MS},rest=function(){site(cars)};
-if(reel)give(fetch(m("(max-aspect-ratio: 86/100)")?"${film.tall}":"${film.wide}"));
-if(quick||!reel){site();cars()}else w.film.then(function(r){return r.clone().arrayBuffer()}).then(rest,rest)}
+var quick=performance.now()<${QUICK_MS},rest=function(){site(cars)},all;
+if(reel)give(fetch(m("(max-aspect-ratio: 86/100)")?"${film.tall}":"${film.wide}").then(function(r){all=r.clone().arrayBuffer();return r}));
+if(quick||!reel){site();cars()}else w.film.then(function(){return all}).then(rest,rest)}
 p.onload=p.onerror=go;p.src=m("${phone}")?"${picture("tall")}":"${picture("wide")}"})();`.replace(/\n/g, "");
   return [
     `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${phone}" href="${picture("tall")}" />`,
