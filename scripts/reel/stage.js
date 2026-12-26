@@ -6,7 +6,13 @@ import { stateAt } from "../../src/front/story.js";
 import { mountTeardown } from "../../src/three/teardown/scene.js";
 
 const canvas = document.getElementById("stage");
-const frame = () => new Promise((go) => requestAnimationFrame(go));
+// The next frame, with the cars drawn in it: asked for a frame at a time, the
+// scene takes none of them for how fast this machine is (governor.js), and does
+// not draw any less sharply for the time a picture takes to be read.
+const frame = () => {
+  scene.wake();
+  return new Promise((go) => requestAnimationFrame(go));
+};
 let posed = null;
 
 /** The cars at `place`, `scale` pixels to the metre, on a canvas of that size
@@ -36,12 +42,11 @@ window.pose = async ({ width, height, middle, place, tall, scale, labels }) => {
   return { png: url.slice(url.indexOf(",") + 1), labels: named.map(({ el }) => el.style.translate.split(" ").map(parseFloat)) };
 };
 
-mountTeardown(canvas, {
+const scene = mountTeardown(canvas, {
   mostRatio: 2,
   cars: (signal) => fetch(carsUrl, { signal }),
   at: () => ({ ground: "volt", six: true, early: true, past: () => false }),
-  // Still moving, for as long as the page is open, so what is posed is drawn.
-  read: (now) => ({ now, state: null, screens: [], things: [], labels: [], px: 0, py: 0, float: 0, ...posed, moving: true }),
+  read: (now) => ({ now, state: null, screens: [], things: [], labels: [], px: 0, py: 0, float: 0, ...posed, moving: false }),
   onReady: () => (document.title = "ready"),
   onFail: () => (document.title = "failed"),
 });

@@ -4,7 +4,8 @@ import { before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { S4_FINISH, loadS4, loadS6 } from "../scripts/pack-cars.mjs";
+import sharp from "sharp";
+import { S4_FINISH, checkMaterial, loadS4, loadS6, pack } from "../scripts/pack-cars.mjs";
 import { INSPECT_RIG, groupParts, underHood } from "../src/three/car/slim.js";
 import { mergeMeshes } from "../src/world/merge.js";
 import { readMeshes, readPieces, readRig, readSections } from "../src/three/teardown/cars.js";
@@ -112,6 +113,41 @@ test("the S6's hood and wheels are where the model's are, and its hood opens", a
   }
   car.userData.setHoodProgress(1);
   assert.ok(nodes.get("hood_strut_mount").getWorldPosition(a).y > 1.1);
+});
+
+// Whatever else is in the file: where its pictures go and the pictures, what is
+// lit, the lamps, the panels. As they are drawn, since how small a run of
+// numbers packs, and so the way it is written, is the machine's.
+test("the file is what the packer makes of the models as they are", async () => {
+  const fresh = await Promise.all(readSections(reply(Buffer.concat(await pack())), 3));
+  const said = ({ head: { parts, starts, pictures, ...rest } }) => ({ ...rest, pictures: pictures.map(({ repeat }) => repeat) });
+  const texels = async ({ head, bytes }) => {
+    let at = head.starts.pictures;
+    const all = [];
+    for (const { bytes: size } of head.pictures) all.push(await sharp(bytes.slice(at, (at += size))).raw().toBuffer());
+    return all;
+  };
+  const equal = (a, b, what) => assert.ok(Buffer.from(a.buffer, a.byteOffset, a.byteLength).equals(Buffer.from(b.buffer, b.byteOffset, b.byteLength)), `${what}: run npm run home:cars`);
+  for (const [i, section] of sections.entries()) {
+    assert.deepEqual(said(fresh[i]), said(section), "run npm run home:cars");
+    const [a, b] = [meshesOf(fresh[i]), meshesOf(section)];
+    a.forEach(({ node, geometry }, n) => {
+      assert.deepEqual(Object.keys(geometry.attributes), Object.keys(b[n].geometry.attributes));
+      for (const [name, { array }] of Object.entries(geometry.attributes)) equal(array, b[n].geometry.attributes[name].array, `${node}'s ${name}`);
+      equal(geometry.index.array, b[n].geometry.index.array, `${node}'s triangles`);
+    });
+    const [p, q] = [await texels(fresh[i]), await texels(section)];
+    p.forEach((picture, n) => equal(picture, q[n], `picture ${n}`));
+  }
+  const panels = ({ head, bytes }) => bytes.subarray(head.starts.panels, head.starts.panels + head.grid * 4 * 3);
+  equal(panels(fresh[2]), panels(sections[2]), "the panels");
+});
+
+test("a material with something the file has no place for is not lost without a word", () => {
+  const material = (more) => new THREE.MeshPhysicalMaterial({ name: "made up", side: THREE.DoubleSide, ...more });
+  checkMaterial(material({ color: 0x123456, roughness: 0.3, opacity: 0.4, transparent: true }));
+  checkMaterial(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }));
+  for (const more of [{ alphaTest: 0.5 }, { roughnessMap: new THREE.Texture() }, { sheen: 1 }, { vertexColors: true }, { side: THREE.FrontSide }]) assert.throws(() => checkMaterial(material(more)), /made up/);
 });
 
 test("a car's tones fit the list its shader has", () => {

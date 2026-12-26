@@ -3,6 +3,8 @@
 // work out for every point is worked out here the same way, in numbers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { roughSamples, softSamples } from "../src/three/teardown/rooms.js";
 
 const LEVELS = 11;
@@ -34,6 +36,14 @@ function threes(level) {
   }
   return samples;
 }
+
+// The shaders themselves are not run here, and what three reads the picture with
+// is three's. So a three with another of either says so.
+test("three makes and reads its picture as it did when this was written", () => {
+  const read = (file) => readFileSync(new URL(`../node_modules/three/src/${file}`, import.meta.url));
+  const print = createHash("sha256").update(read("extras/PMREMGenerator.js")).update(read("renderers/shaders/ShaderChunk/cube_uv_reflection_fragment.glsl.js")).digest("hex").slice(0, 16);
+  assert.equal(print, "5b5374d1a8a92ff5", "three has changed them: compare src/three/teardown/rooms.js with PMREMGenerator again, on the page as well, and put the new print here");
+});
 
 const close = (a, b) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-6, `${a} is not ${b}`));
 

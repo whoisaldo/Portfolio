@@ -235,6 +235,23 @@ function writePart(mesh, owner, pictured) {
   };
 }
 
+// What of a material the file has a place for. (`side` is glass's own affair:
+// both of them, whatever it is on.)
+const WRITTEN = new Set(["color", "roughness", "metalness", "_clearcoat", "clearcoatRoughness", "transparent", "opacity", "depthWrite", "emissive", "emissiveIntensity", "map", "emissiveMap", "normalMap", "normalScale"]);
+const MARKS = new Set(["uuid", "type", "name", "userData", "version", "defines", "side"]);
+const PLAIN = new THREE.MeshPhysicalMaterial();
+/** Throws if `m` has anything else that would show: it would be lost. */
+export function checkMaterial(m) {
+  if (m.side !== THREE.DoubleSide) throw new Error(`${m.name}: drawn from one side, and all of them are drawn from both here`);
+  for (const key of Object.keys(PLAIN)) {
+    if (WRITTEN.has(key) || MARKS.has(key) || m[key] === undefined) continue;
+    const [has, plain] = [m[key], PLAIN[key]];
+    // (How a bumpy lacquer is scaled says nothing without one.)
+    const same = plain?.equals ? plain.equals(has) || key === "clearcoatNormalScale" : Array.isArray(plain) ? String(plain) === String(has) : plain === has;
+    if (!same) throw new Error(`${m.name}: it has a ${key}, which the file has no place for`);
+  }
+}
+
 const round = (n, by = 1e6) => Math.round(n * by) / by;
 const rgb = (color) => color.toArray().map((n) => round(n));
 
@@ -387,6 +404,7 @@ async function writeMeshes(head, store, car, groups, pictureOf, finish = null) {
     head.meshes.push([owner === car ? null : owner.name, worn, meshes.length]);
     const shows = Boolean(material && (material.map || material.emissiveMap || material.normalMap));
     for (const mesh of meshes) {
+      checkMaterial(mesh.material);
       const part = writePart(mesh, owner, shows);
       store.put("matrices", new Float64Array([...part.matrix, ...part.turn]));
       // One that is the same as another, somewhere else, is written once.
