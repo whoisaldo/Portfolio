@@ -3,7 +3,7 @@
 
 // A turn at the back of the browser's queue. Not a timer: those are held back
 // to 4 ms each once they are nested, and to a second in a hidden tab.
-const turn = () =>
+export const turn = () =>
   new Promise((go) => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {
@@ -12,6 +12,13 @@ const turn = () =>
     };
     port2.postMessage(0);
   });
+
+/** A generator's work straight through, for who can wait for it. */
+export const drain = (steps) => {
+  let step;
+  do { step = steps.next(); } while (!step.done);
+  return step.value;
+};
 
 /** `pace()`, awaited between pieces of work, gives the page a turn once
  *  `budget` ms have gone since the last, and rejects once `signal` aborts.
