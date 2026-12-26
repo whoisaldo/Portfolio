@@ -75,7 +75,7 @@ export async function makeInTurn(list, { room, ask, draw, kin = () => null, stop
   let asking = true;
   const made = [];
   const busy = new Set(); // asked for and not drawn yet
-  const unmade = () => new Set(waiting.flatMap((w) => w.programs)).size;
+  const unmade = () => new Set(waiting.flatMap((w) => w.programs.filter((p) => !isMade(p)))).size;
   const look = () => {
     const t = now();
     waiting = waiting.filter((w) => {

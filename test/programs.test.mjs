@@ -43,6 +43,15 @@ test("everything is made and drawn once, a few at a time, and nothing before it 
   assert.ok(seen.most <= 4, `${seen.most} at once`);
 });
 
+test("a program that is made makes room, whatever it was asked for with", async () => {
+  const { seen, clock, ...by } = driver();
+  const slow = { at: 0, program: {}, isReady: () => clock.t >= 400, getUniforms() {}, getAttributes() {} };
+  const asked = [];
+  const ask = (o) => { asked.push([o, clock.t]); return o === "m0" ? [slow, ...by.ask(o)] : by.ask(o); };
+  await makeInTurn(list.slice(0, 6), { room: 2, ...by, ask, stop: () => false });
+  assert.ok(asked[1][1] < 100, `the second waited ${asked[1][1]} ms`);
+});
+
 test("two of a kin are never being made at once", async () => {
   const { seen, ...by } = driver();
   const pairs = ["a1", "a2", "b1", "a3", "c1"];

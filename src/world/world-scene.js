@@ -1658,7 +1658,7 @@ export function createWorldScene(canvas, { tier = "high", onFirstFrame, onLost, 
   const HEAVY = ["skyline", "shop", "skyline_blocks", "skyline_towers", "concrete", "door_panel", "trim", "print", "shop_shut", "crew", "placeholder", "metal", "facade", "facade_end", "asphalt", "far_street"];
   // How many are made at a time: half the processor's cores, and the page and
   // everything else on the machine keeps the rest.
-  const ROOM = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1));
+  const ROOM = Math.min(8, Math.max(2, (navigator.hardwareConcurrency || 4) >> 1));
   const materialOf = (o) => (Array.isArray(o.material) ? o.material[0] : o.material);
   /** The same, a few at a time (programs.js): what `compileFor` gives back,
    *  filling up as it goes, and `done` when it has. And each thing's first
