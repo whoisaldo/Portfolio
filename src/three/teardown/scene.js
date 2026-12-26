@@ -16,7 +16,7 @@ import { LEVELS, govern, sharpness, start } from "./governor.js";
 import { CORNERS } from "./pieces.js";
 import { createRooms } from "./rooms.js";
 import { createShade } from "./shade.js";
-import { arrived, inTurn } from "./prepare.js";
+import { arrived, frame as nextFrame, inTurn } from "./prepare.js";
 import { createPace } from "./slices.js";
 
 const { clamp, lerp, smoothstep, degToRad } = THREE.MathUtils;
@@ -96,8 +96,9 @@ function drawnInSoftware(gl) {
  * drawn at less on a very large screen and on a machine that cannot keep up
  * (governor.js). `cars` asks for the cars' file, and is asked again if it
  * comes to nothing. `at()` is where the page is now: the `ground` it is on,
- * whether the S6 is on it (`six`), and whether it is still at its start
- * (`early`), where the cars are all there is to draw. `things` and `films` are what
+ * whether the S6 is on it (`six`), whether it is still at its start (`early`),
+ * where the cars are all there is to draw, and whether it has got to a chapter
+ * (`past`, by its name). `things` and `films` are what
  * the page has for later: the photographs that turn, and the panels' posters.
  */
 export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: later = [], films = [], onSix, onReady, onFail }) {
@@ -209,13 +210,34 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
     }
     glowOn(specks, true, 0, 1);
     glows.pop();
-    for (const o of specks.children) o.frustumCulled = false;
     owned.push(flat);
     scene.add(specks);
     await renderer.compileAsync(scene, camera);
-    if (!alive) return;
-    unseen(() => renderer.render(scene, camera));
+    // A frame each: a graphics card that is busy with one draws nothing else,
+    // the page's scrolling and its film with it (reel.js).
+    for (const speck of [...specks.children, shade4.mesh]) {
+      if (!alive) return;
+      await rehearse([speck]);
+      await nextFrame();
+    }
     specks.removeFromParent();
+  };
+  /** A car's meshes on the graphics card before it is first seen, some of them
+   *  a frame. */
+  const bring = async (meshes) => {
+    await primed;
+    let some = [];
+    let corners = 0;
+    for (const mesh of meshes) {
+      some.push(mesh);
+      corners += mesh.geometry.attributes.position.count;
+      if (corners < 40000 && mesh !== meshes.at(-1)) continue;
+      if (!alive) return;
+      await rehearse(some);
+      if (!ready) await nextFrame();
+      some = [];
+      corners = 0;
+    }
   };
   // To a corner of the canvas, where the page or the next frame covers it.
   const unseen = (draw) => {
@@ -284,6 +306,7 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       glowOn(cut[name].node, front, (front ? 1 : -1) * cut[name].size.z * 0.5, Math.sign(cut[name].home.x));
     }
     s4.add(car);
+    await bring(worn4.map(({ mesh }) => mesh));
     pieces = cut;
   };
 
@@ -293,7 +316,7 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
     const { car, nodes } = rig;
     // Its daytime strips and tail lamps are lit at rest, its low beams only
     // at full.
-    await build(section, (name) => nodes.get(name), (look, made) => look.emissive && made.forEach((m) => lampOf(m, /DRL_LED|tail_/.test(look.name) ? 0.4 : 0, 1.6)));
+    const worn = await build(section, (name) => nodes.get(name), (look, made) => look.emissive && made.forEach((m) => lampOf(m, /DRL_LED|tail_/.test(look.name) ? 0.4 : 0, 1.6)));
     for (const [front, place] of section.head.lights) {
       const holder = new THREE.Object3D();
       holder.position.fromArray(place);
@@ -301,6 +324,7 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       glowOn(holder, front, 0, Math.sign(place[0]));
     }
     s6.add(car);
+    await bring(worn.map(({ mesh }) => mesh));
     six = car;
   };
 
@@ -518,8 +542,9 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
   };
 
   // Draw all there is in `what`, shown or not, to a corner of the canvas and
-  // under the next frame, for what it needs to be on the graphics card. Of the
-  // cars' own scene `what` is a part, and only that is drawn.
+  // under the next frame, for what it needs to be on the graphics card: a scene
+  // of its own with its `eye`, or a list of things in the cars', of which only
+  // those are drawn. One can be `wearing` another material.
   const rehearsals = [];
   const rehearse = (what, { eye = null, wearing = null } = {}) =>
     new Promise((done) => {
@@ -531,12 +556,16 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
           o[key] = value;
           undo.push(() => (o[key] = was));
         };
-        if (wearing) set(what, "material", wearing);
-        what.traverse((o) => {
-          set(o, "visible", true);
+        const wanted = eye ? null : new Set(what.flatMap((o) => {
+          const all = [];
+          o.traverse((x) => all.push(x));
+          return all;
+        }));
+        if (wearing) set(what[0], "material", wearing);
+        (eye ? what : scene).traverse((o) => {
+          set(o, "visible", !(o.isMesh || o.isSprite) || !wanted || wanted.has(o));
           set(o, "frustumCulled", false);
         });
-        for (let o = what; o.parent; o = o.parent) for (const other of o.parent.children) set(other, "visible", other === o);
         unseen(() => renderer.render(eye ? what : scene, eye ?? camera));
         for (const back of undo.reverse()) back();
         done();
@@ -670,27 +699,27 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
     const [last, { PANELS, createPanel, createBeams, createDrawn, createPlate }] = await everything;
     const { skins, grid, starts } = last.head;
     const compiled = (node) => renderer.compileAsync(node, camera, scene);
+    // Each with the chapter by which it had better be there.
     const steps = [];
-    const step = (...some) => steps.push(...some);
+    const by = (chapter, ...some) => steps.push(...some.map((step) => [() => at().past(chapter), step]));
+    by("parts", ...later.slice(0, 1).map((thing) => () => made(thing)));
     // The road the S6 drives, and what is under its hood by the end of it.
-    step(() => rooms.light("bone"), () => rooms.light("ink").then(() => rooms.done()));
-    step(async () => {
+    by("intro", () => rooms.light("ink"), async () => {
       const made = createBeams();
       owned.push(made);
       scene.add(made.node);
       await compiled(made.node);
-      await rehearse(made.node);
+      await rehearse([made.node]);
       beams = made;
     });
-    step(async () => {
+    by("intro", async () => {
       if (!(await placed6)) return;
       for (const { mesh, look } of await build(last, (name) => rig.nodes.get(name))) {
         // Drawn before the paint, as they are when they come with it.
         if (look) mesh.renderOrder = -0.5;
-        await rehearse(mesh);
+        await rehearse([mesh]);
       }
     });
-    step(...later.slice(0, 1).map((thing) => () => made(thing)));
     // The panels that become the products' screens.
     const skin = Object.fromEntries(Object.entries(skins).map(([name, { color, ...more }]) => {
       const material = new THREE.MeshPhysicalMaterial({ ...more, side: THREE.DoubleSide, transparent: true });
@@ -699,28 +728,35 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       return [name, material];
     }));
     const grids = new Float32Array(last.bytes.buffer, last.bytes.byteOffset + starts.panels, grid * PANELS.length);
-    step(
-      ...PANELS.map(({ piece, skin: of, arc }, i) => async () => {
-        const panel = createPanel(pieces[piece], { home: grids.slice(i * grid, (i + 1) * grid), skin: skin[of], arc });
-        owned.push(panel);
-        scene.add(panel.node);
-        await compiled(panel.node);
-        await panel.rehearse(compiled);
-        await rehearse(panel.node);
-        panels[i] = panel;
-      }),
-      ...PANELS.map((_, i) => () => films[i] && arrived(films[i]).then((img) => panels[i]?.film(img))),
+    PANELS.forEach(({ piece, skin: of, arc }, i) =>
+      by(
+        "work",
+        async () => {
+          const panel = createPanel(pieces[piece], { home: grids.slice(i * grid, (i + 1) * grid), skin: skin[of], arc });
+          owned.push(panel);
+          scene.add(panel.node);
+          await compiled(panel.under);
+          await rehearse([panel.under]);
+          panels[i] = panel;
+        },
+        // And its film: the poster, and what a playing one is drawn with.
+        async () => {
+          await panels[i].rehearse(compiled);
+          if (films[i]) await panels[i].film(await arrived(films[i]));
+          await rehearse([panels[i].over]);
+        },
+      ),
     );
     // The city: the page it is cut out of, and the S4 as a drawing.
-    step(async () => {
+    by("more", async () => {
       const made = createPlate();
       owned.push(made);
       scene.add(made.node);
       await compiled(made.node);
-      await rehearse(made.node);
+      await rehearse([made.node]);
       plate = made;
     });
-    step(async () => {
+    by("more", async () => {
       const made = createDrawn(s4, worn4, (material, twin) => {
         const lamp = lamps.find((l) => l.material === material);
         if (lamp) lamps.push({ ...lamp, material: twin });
@@ -728,10 +764,10 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       owned.push(made);
       scene.add(made.shade.mesh);
       await made.compile(compiled);
-      await made.rehearse((mesh, twin) => rehearse(mesh, { wearing: twin }));
+      await made.rehearse((mesh, twin) => rehearse([mesh], { wearing: twin }));
       toon = made;
     });
-    step(...later.slice(1).map((thing) => () => made(thing)));
+    by("link", () => rooms.light("bone").then(() => rooms.done()), ...later.slice(1).map((thing) => () => made(thing)));
     await inTurn(steps, () => alive);
   };
 
@@ -767,7 +803,6 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       placed6.then(async (here) => {
         if (!alive) return;
         if (here) {
-          await rehearse(s6);
           came = performance.now();
         }
         onSix?.(here);

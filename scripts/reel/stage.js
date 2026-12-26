@@ -39,7 +39,7 @@ window.pose = async ({ width, height, middle, place, tall, scale, labels }) => {
 mountTeardown(canvas, {
   mostRatio: 2,
   cars: (signal) => fetch(carsUrl, { signal }),
-  at: () => ({ ground: "volt", six: true, early: true }),
+  at: () => ({ ground: "volt", six: true, early: true, past: () => false }),
   // Still moving, for as long as the page is open, so what is posed is drawn.
   read: (now) => ({ now, state: null, screens: [], things: [], labels: [], px: 0, py: 0, float: 0, ...posed, moving: true }),
   onReady: () => (document.title = "ready"),

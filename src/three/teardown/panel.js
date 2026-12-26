@@ -142,7 +142,10 @@ export function createPanel(piece, { home, skin, arc }) {
   const surface = skin.clone();
   surface.side = THREE.DoubleSide;
   surface.transparent = true;
-  const film = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  // A sheet hardly ever has both its sides behind one another, so it is drawn
+  // once and not a side at a time, each with a program of its own.
+  surface.forceSinglePass = true;
+  const film = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 0, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const node = new THREE.Group();
   const under = new THREE.Mesh(geometry, surface);
   const over = new THREE.Mesh(geometry, film);
@@ -172,6 +175,8 @@ export function createPanel(piece, { home, skin, arc }) {
 
   return {
     node,
+    under,
+    over,
     /** The element the film is taken from: the page's own <video> once it has
      *  a frame, its poster until then. A poster is decoded off to one side, so
      *  it is on the panel a little after this is asked; resolves when it is. */

@@ -537,7 +537,8 @@ export function useStory(root, canvas, ride) {
       const { clientWidth: width, clientHeight: view } = canvas.current;
       const { steps, to } = where(view);
       const { ground, six } = stateAt(names, steps, to, width < view * 0.86);
-      return { ground, six: around(six), early: stepAt(steps, to).i <= names.indexOf("intro") };
+      const chapter = stepAt(steps, to).i;
+      return { ground, six: around(six), early: chapter <= names.indexOf("intro"), past: (name) => chapter >= names.indexOf(name) };
     };
 
     import("../three/teardown/scene.js")

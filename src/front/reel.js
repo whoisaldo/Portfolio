@@ -191,7 +191,9 @@ function start(film) {
     onIt = null;
     held = -1;
     canvas.style.visibility = "hidden";
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    // Let go of once the cars have settled in: the browser finishes all it has
+    // given the graphics card first, and waits for that.
+    if (gl) setTimeout(() => gl.getExtension("WEBGL_lose_context")?.loseContext(), 6000);
     wake();
   };
   const stop = () => {

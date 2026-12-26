@@ -9,7 +9,7 @@
 
 // After the next frame is on the screen. A reader who is scrolling leaves the
 // browser no idle time to wait for, and is the one who needs this done.
-const frame = () =>
+export const frame = () =>
   new Promise((go) => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {
@@ -21,12 +21,24 @@ const frame = () =>
     else requestAnimationFrame(() => port2.postMessage(0));
   });
 
-/** Each of `steps`, a frame apart. One that fails is made when it is met, as
- *  it would have been. */
+// How many frames the page has to stand still for to be at rest.
+const AT_REST = 8;
+
+/** Each of `steps`, `[due, step]`, in turn. A step can hold the page up for a
+ *  few frames, the first time a machine is given a program, so it waits for the
+ *  reader to stop for a moment, which they do all the time, or for `due()`: it
+ *  is about to be needed. One that fails is made when it is met, as it would
+ *  have been. */
 export async function inTurn(steps, alive) {
-  for (const step of steps) {
-    await frame();
-    if (!alive()) return;
+  let at = window.scrollY;
+  let still = 0;
+  for (const [due, step] of steps) {
+    do {
+      await frame();
+      if (!alive()) return;
+      still = window.scrollY === at ? still + 1 : 0;
+      at = window.scrollY;
+    } while (still < AT_REST && !due());
     await Promise.resolve(step()).catch((error) => import.meta.env.DEV && console.warn(error));
   }
 }
