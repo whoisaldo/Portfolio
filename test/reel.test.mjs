@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { madeFrom } from "../scripts/reel/made-from.mjs";
 import { NAMED } from "../src/front/named.js";
 import { NAMES, PLACES, STEPS, frameAt } from "../src/front/reel-frames.js";
 import { CHAPTERS, caughtUp, stateAt } from "../src/front/story.js";
@@ -38,6 +39,7 @@ test("nothing jumps from one frame to the next", () => {
 for (const name of ["wide", "tall"])
   test(`the ${name} film has every frame once, all of it, and where the named parts are`, () => {
     const { file, head, start } = open(name);
+    assert.equal(head.from, madeFrom(name === "tall"), "the cars or what they do in the opening have changed: run npm run home:reel");
     assert.deepEqual(head.parts.map(([frame]) => frame).sort((a, b) => a - b), PLACES.map((_, i) => i), "run npm run home:reel after changing which moments are filmed");
     assert.equal(head.parts[0][0], 0, "its first part stands alone");
     assert.equal(file.length, start + head.parts.reduce((sum, [, size]) => sum + size, 0));

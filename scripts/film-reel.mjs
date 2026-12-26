@@ -27,6 +27,7 @@ import { createServer } from "vite";
 import { NAMED } from "../src/front/named.js";
 import { NAMES, PLACES, STEPS } from "../src/front/reel-frames.js";
 import { ease, stateAt } from "../src/front/story.js";
+import { madeFrom } from "./reel/made-from.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -159,6 +160,7 @@ function pack(name, { width, height, middle }, frames) {
     const step = Math.min(...packets.map(({ pts }) => pts).filter((pts) => pts > 0));
     const first = Math.min(...packets.map(({ pts }) => pts));
     const head = {
+      from: madeFrom(name === "tall"),
       codec: `avc1.${avcc.subarray(1, 4).toString("hex")}`,
       setup: avcc.toString("base64"),
       width,
