@@ -31,6 +31,11 @@ export default function Minimap({ engineRef }) {
     canvas.width = SIZE * dpr;
     canvas.height = SIZE * dpr;
     const ctx = canvas.getContext("2d");
+    // (Here and not at each drawing, where it had the page's styles worked
+    // out again every frame.)
+    ctx.font = "600 11px 'JetBrains Mono Variable', monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
     const recorded = e.map;
     const road = e.parts.city.road;
     const path = new Path2D();
@@ -155,9 +160,6 @@ export default function Minimap({ engineRef }) {
       ctx.translate(SIZE / 2, SIZE / 2);
       ctx.rotate(bd.camera.yaw - Math.PI);
       ctx.fillStyle = "#fcee0a";
-      ctx.font = "600 11px 'JetBrains Mono Variable', monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
       ctx.translate(0, -(SIZE / 2 - 12));
       ctx.rotate(-(bd.camera.yaw - Math.PI));
       ctx.fillText("N", 0, 0);
