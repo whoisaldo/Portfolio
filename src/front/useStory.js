@@ -122,6 +122,7 @@ export function useStory(root, canvas, ride) {
       if (gone) return;
       scene.current?.stop();
       scene.current = null;
+      film?.stop();
       undo();
       setStage("off");
     };
@@ -270,9 +271,10 @@ export function useStory(root, canvas, ride) {
     };
 
     let place = null;
-    // A reader who was scrolling before the cars were up has not seen them
-    // come apart, so they start whole and catch the page up: how much of it
-    // there was when they came, and when that was.
+    // A reader who was scrolling before the cars were up, and had no film of
+    // them (reel.js), has not seen them come apart, so they start whole, or
+    // where the film had got to, and catch the page up: how much of it there
+    // was when they came, and when that was.
     let missed = 0;
     let since = 0;
     let before = 0;
@@ -284,7 +286,8 @@ export function useStory(root, canvas, ride) {
     const flightAt = names.indexOf("real");
     const ahead = ({ i }) => {
       if (flightAt < 0) return;
-      if (i >= names.indexOf("work")) album.fetch();
+      // Not while the cars are coming: they are two megabytes, for later.
+      if (i >= names.indexOf("work") && place !== null) album.fetch();
       album.near(i >= flightAt - 2 && i <= flightAt + 1);
     };
 
@@ -299,7 +302,7 @@ export function useStory(root, canvas, ride) {
       if (place === null) {
         place = to;
         since = now;
-        if (stepAt(steps, to).i < names.indexOf("intro")) missed = to;
+        if (stepAt(steps, to).i < names.indexOf("intro")) missed = Math.max(0, to - (film?.at() ?? 0));
       } else place = follow(place, to, dt);
       const step = stepAt(steps, place);
       ahead(step);
@@ -462,6 +465,13 @@ export function useStory(root, canvas, ride) {
       return { now, state, slot, screens, things: near, labels: named, road: ground, city: street, px: pointer.px, py: pointer.py, float, moving };
     };
 
+    // And until then the opening is a film of itself (reel.js), which the page
+    // may have started already.
+    let film = null;
+    import("./reel").then(({ play }) => {
+      if (!gone && place === null) film = play(window.early?.film);
+    }, () => {});
+
     // Until the car is up the photographs still fly: that needs no car.
     let waiting = 0;
     const early = () => {
@@ -552,6 +562,8 @@ export function useStory(root, canvas, ride) {
               if (words.getBoundingClientRect().top < window.innerHeight) words.dataset.rise = "in";
             }
             setStage("live");
+            // Over the page until the cars are on it.
+            requestAnimationFrame(() => requestAnimationFrame(() => film?.stop()));
             // Unlocked: both cars blink, as they do at a key.
             timers.push(setTimeout(() => scene.current?.flash(), 450));
             const stir = () => {
@@ -568,6 +580,7 @@ export function useStory(root, canvas, ride) {
 
     return () => {
       gone = true;
+      film?.stop();
       album.stop();
       timers.forEach(clearTimeout);
       cancelAnimationFrame(waiting);

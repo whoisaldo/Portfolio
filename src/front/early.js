@@ -10,7 +10,11 @@ import carsUrl from "../assets/front/cars.bin.gz?url";
 /** A promise of the response. Aborting `signal` stops it. */
 export function askForCars(signal) {
   const early = window.early?.cars;
-  if (!early) return fetch(carsUrl, { signal, priority: "low" });
+  if (!early) {
+    // And the page need not ask later.
+    if (window.early) window.early.asked = true;
+    return fetch(carsUrl, { signal, priority: "low" });
+  }
   // Its body is read once.
   delete window.early.cars;
   signal.addEventListener("abort", () => window.early.stop(), { once: true });

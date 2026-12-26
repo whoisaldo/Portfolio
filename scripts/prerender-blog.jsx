@@ -1,6 +1,6 @@
 // scripts/prerender-blog.jsx: the blog's pages as their components draw them,
-// for scripts/static-pages.mjs to put in the HTML it serves. And the homepage
-// and the work pages the same way, for their text only (site-data.mjs): they
+// for scripts/static-pages.mjs to put in the HTML it serves, and the homepage
+// the same way. And the work pages, for their text only (site-data.mjs): they
 // are served without a copy.
 //
 // The same BlogIndex and BlogPost the site runs, from the same posts, through

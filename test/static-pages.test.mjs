@@ -37,6 +37,7 @@ const TEMPLATE = `<!doctype html>
     <meta property="og:description" content="The home page." />
     <meta name="twitter:title" content="Home" />
     <meta name="twitter:description" content="The home page." />
+    <script type="module" crossorigin src="/assets/index-a.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-a.css">
   </head>
   <body class="bg-ink">
@@ -50,6 +51,10 @@ const MANIFEST = {
   "src/assets/front/teardown/hero-wide.webp": { file: "assets/hero-wide-d.webp" },
   "src/assets/front/teardown/hero-tall.webp": { file: "assets/hero-tall-e.webp" },
   "src/assets/front/cars.bin.gz": { file: "assets/cars.bin-f.gz" },
+  "src/assets/front/reel-wide.bin": { file: "assets/reel-wide-i.bin" },
+  "src/assets/front/reel-tall.bin": { file: "assets/reel-tall-j.bin" },
+  "src/front/reel.js": { file: "assets/reel-k.js", name: "reel", isDynamicEntry: true, imports: ["_opening-l.js"] },
+  "_opening-l.js": { file: "assets/opening-l.js" },
   "src/three/teardown/scene.js": { file: "assets/scene-g.js", name: "scene", isDynamicEntry: true, imports: ["_three-h.js", "index.html"] },
   "_three-h.js": { file: "assets/three-h.js" },
   "src/front/BlogPost.jsx": { file: "assets/BlogPost-c.js", name: "BlogPost", isDynamicEntry: true, css: ["assets/BlogPost-c.css"] },
@@ -419,53 +424,92 @@ test("a plain post's page and the homepage are as they were", () => {
   assert.deepEqual(preloads, ["/assets/chakra-600.woff2", "/assets/barlow-400.woff2"]);
 });
 
-test("only the homepage asks for its own scripts and first picture in its head", () => {
-  const home = file(shown, "index.html");
-  const added = html(home).querySelectorAll('link[rel="modulepreload"], link[rel="preload"]');
-  assert.deepEqual([...added].map((l) => [l.getAttribute("href"), l.getAttribute("media")]), [
+test("the homepage is in its own HTML, with the styles it needs, and only it is", () => {
+  const home = html(file(shown, "index.html"));
+  assert.match(home.querySelector("#static-copy h1").textContent, /Ali\s+Younes/);
+  assert.equal(home.querySelector("#root").childNodes.length, 0);
+  // Drawn from the source, its pictures are where the build put them.
+  assert.equal(home.querySelector("#static-copy .td-poster").getAttribute("src"), "/assets/hero-wide-d.webp");
+  assert.doesNotMatch(file(shown, "index.html"), /\/src\/assets/);
+  // Nothing in its head is waited for before it is drawn.
+  assert.equal(home.querySelectorAll('link[rel="stylesheet"], script[src]').length, 0);
+  assert.match(home.querySelector("#first-css").textContent, /Chakra Petch/);
+  const asked = [...home.querySelectorAll('link[rel="modulepreload"], link[rel="preload"]')].map((l) => [l.getAttribute("href"), l.getAttribute("media")]);
+  assert.deepEqual(asked, [
     ["/assets/hero-tall-e.webp", "(max-width: 767px)"],
     ["/assets/hero-wide-d.webp", "not all and (max-width: 767px)"],
-    ["/assets/Front-b.js", null],
-    ["/assets/Front-b.css", null],
+    ["/assets/reel-k.js", null],
+    ["/assets/opening-l.js", null],
   ]);
-  const without = home.replace(/ *<link rel="(?:module)?preload"[^>]*>\n/g, "").replace(/ *<script>\(function[^\n]*<\/script>\n/, "").replace(/\s+/g, " ");
-  assert.equal(without, TEMPLATE.replace(/\s+/g, " "), "and is the build's otherwise");
   for (const route of ["playground", "blog", "blog/harbour-lights", "privateblog"]) {
-    assert.doesNotMatch(file(shown, `${route}/index.html`), /modulepreload|hero-/, route);
+    assert.doesNotMatch(file(shown, `${route}/index.html`), /modulepreload|hero-|first-css/, route);
+    assert.match(file(shown, `${route}/index.html`), /<script type="module" crossorigin src="\/assets\/index-a\.js">/, route);
   }
 });
 
-test("its head asks for the cars and what draws them once the first picture is in, and not before", async () => {
-  const script = file(shown, "index.html").match(/<script>(\(function[^\n]*)<\/script>/)[1];
-  const visit = ({ phone = false, still = false, saving = false } = {}) => {
+test("its head asks for things in the order they are wanted, all together on a quick line", async () => {
+  // (import() is the page's; here it is told of like the rest.)
+  const script = file(shown, "index.html").match(/<script>(\(function\(\)\{var d=document[^\n]*?)<\/script>/)[1].replaceAll("import(", "load(");
+  const visit = ({ phone = false, tall = false, still = false, saving = false, after = 100 } = {}) => {
     const asked = [];
     const pictures = [];
-    const window = {};
-    const run = new Function("window", "matchMedia", "navigator", "Image", "document", "fetch", script);
-    run(
+    const tags = [];
+    const played = [];
+    const link = (tag) => ({ tag, remove() {} });
+    const add = (el) => {
+      tags.push(el);
+      asked.push(el.href ?? el.src);
+    };
+    const window = { VideoDecoder: function VideoDecoder() {} };
+    new Function("window", "matchMedia", "navigator", "Image", "document", "fetch", "performance", "setTimeout", "clearTimeout", "load", script)(
       window,
-      (query) => ({ matches: query.includes("reduced-motion") ? still : phone }),
+      (query) => ({ matches: query.includes("reduced-motion") ? still : query.includes("aspect") ? tall : phone }),
       { connection: { saveData: saving } },
       function Image() {
         pictures.push(this);
       },
-      { createElement: () => ({}), head: { append: (link) => asked.push(link.href) } },
-      (url, { signal, priority }) => {
-        asked.push(`${url} ${priority}`);
-        return new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
+      { documentElement: { dataset: {} }, createElement: link, getElementById: () => link("style"), querySelectorAll: () => [], head: { append: add, insertBefore: add } },
+      (url, options) => {
+        asked.push(options ? `${url} ${options.priority}` : url);
+        return new Promise((done, no) => {
+          options?.signal.addEventListener("abort", () => no(options.signal.reason));
+          if (url.includes("reel")) done({ clone: () => ({ arrayBuffer: async () => played.push("film in") }) });
+        });
+      },
+      { now: () => after },
+      () => 1,
+      () => {},
+      async (url) => {
+        asked.push(url);
+        return { play: () => played.push("playing") };
       },
     );
-    return { window, asked, pictures };
+    return { window, asked, pictures, tags, played };
   };
-  const { window, asked, pictures } = visit();
-  assert.deepEqual([pictures.length, pictures[0].src, asked.length], [1, "/assets/hero-wide-d.webp", 0]);
-  pictures[0].onload();
-  assert.deepEqual(asked, ["/assets/cars.bin-f.gz low", "/assets/scene-g.js", "/assets/three-h.js"]);
-  window.early.stop();
-  await assert.rejects(window.early.cars);
-  assert.equal(visit({ phone: true }).pictures[0].src, "/assets/hero-tall-e.webp");
-  // Neither of these readers gets the cars.
-  for (const reader of [{ still: true }, { saving: true }]) assert.equal(visit(reader).pictures.length, 0);
+  const soon = () => new Promise((go) => setTimeout(go, 5));
+  const site = ["/assets/index-a.css", "/assets/Front-b.css", "/assets/Front-b.js", "/assets/index-a.js"];
+  const cars = ["/assets/cars.bin-f.gz low", "/assets/scene-g.js", "/assets/three-h.js"];
+
+  const quick = visit();
+  assert.deepEqual([quick.pictures[0].src, quick.asked], ["/assets/hero-wide-d.webp", ["/assets/reel-k.js"]]);
+  quick.pictures[0].onload();
+  assert.deepEqual(quick.asked.slice(1), ["/assets/reel-wide-i.bin", ...site, ...cars]);
+  await soon();
+  assert.ok(quick.played.includes("playing"));
+  quick.window.early.stop();
+  await assert.rejects(quick.window.early.cars);
+
+  const slow = visit({ phone: true, tall: true, after: 1500 });
+  assert.equal(slow.pictures[0].src, "/assets/hero-tall-e.webp");
+  slow.pictures[0].onload();
+  assert.deepEqual(slow.asked.slice(1), ["/assets/reel-tall-j.bin"], "the film has the line to itself");
+  await soon();
+  assert.deepEqual(slow.asked.slice(2), site, "then the site's script");
+  slow.tags.find((t) => t.tag === "script").onload();
+  assert.deepEqual(slow.asked.slice(2 + site.length), cars, "and then the cars");
+
+  // Neither of these readers gets the cars, or a film of them.
+  for (const reader of [{ still: true }, { saving: true }]) assert.deepEqual(visit(reader).asked, site);
 });
 
 /** A JPEG's size from its frame header, read here without the build's tools. */

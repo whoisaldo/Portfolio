@@ -1,7 +1,10 @@
 /* The homepage's "Ask AI" (AskBox.jsx, AskForm.jsx, Ask.jsx). */
 .ask-input { background: #39393e; }
 .ask-input:focus-within { background: #fcee0a; }
-.ask-key { display: grid; place-content: center; width: 25px; height: 25px; border: 1px solid #414145; color: #bfbfc2; }
+/* JetBrains Mono's "/" and nothing else of it: the one letter of that face on
+   the homepage, whose whole file is 40 KB. */
+@font-face { font-family: "Key"; src: url(data:font/woff2;base64,d09GMgABAAAAAAHEAA4AAAAAA3QAAAFwAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVReADQRCAogPAE2AiQDBgsGAAQgBXIHIBuRAgAuC3hDfKob4rVjO1rQqumMAP69ujjx8Px+zHPvf6gk02SNJJogW4JsUUMmQepEPEQiNNsWyhoCz8c238e0cSSyTkuYJ9HmmpZPVqzJMZPf/yv+ZVPTlDoRPnJ0ckBtZRAEgFkWiEccWNR2p0AkcJONTmCKT44KNOqTkLXWYIylwC9AoNGElMLUgqPV905M9qDkjlyqIS9yB2zMf8QuzViCpAFAAMD6Cngwo1Z9/Uz1FZMQkBP5giG6EOoluqkYo5wdjl/B/vHqKm1CrR45BRklLoldiCdUemDeoBIy2oEAiQrdVIFumiEoisDML5vfZwEeWmlDSFAQKGgEFECUzb973rtFvWc4WCLI2bJZ0144919V/YPX58DfTY1X7qhvqJUg+FfkDsFPkCRC9CCW+gTpSr1rtQIAVBI1VqiiNEit7Cpo1prFTaKNeo7UzjFhaOfg52rlbWbn5ODoq+tr5epkY+jhZuVOBX6nCSEAAAA=) format("woff2"); }
+.ask-key { font-family: "Key", "JetBrains Mono Variable", ui-monospace, monospace; display: grid; place-content: center; width: 25px; height: 25px; border: 1px solid #414145; color: #bfbfc2; }
 .answer-panel::before {
   content: "";
   position: absolute;
