@@ -36,6 +36,13 @@
 /* One that is on its way has no use for a picture of how it ends. */
 [data-film] .td-parts .td-poster { display: none; }
 
+/* The copy of the page that comes in its HTML (scripts/static-pages.mjs) is for
+   what is seen until the site's own is up: the first screens, and any other
+   once it is come to. Set in type all at once, the twelve of them take a slow
+   machine a quarter of a second, before it has shown the first. */
+#static-copy main > :nth-child(n + 4) { content-visibility: auto; contain-intrinsic-height: auto 200svh; }
+#static-copy main > :nth-child(5) { contain-intrinsic-height: auto 810svh; }
+
 /* Words come up as they are reached (useStory.js). */
 [data-rise] { transition: opacity .5s cubic-bezier(.16, .9, .25, 1), translate .6s cubic-bezier(.16, .9, .25, 1); }
 .td[data-stage="live"] [data-rise=""]:not(:focus-within) { opacity: 0; translate: 0 28px; }
