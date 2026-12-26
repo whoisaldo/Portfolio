@@ -12,6 +12,9 @@ const STRETCHES = [[0, 1, 36], [1, 1.4, 16], [1.4, 2, 10]];
 /** The place of each frame, first to last. */
 export const PLACES = [0, ...STRETCHES.flatMap(([from, to, n]) => Array.from({ length: n }, (_, i) => from + ((to - from) * (i + 1)) / n))];
 
+/** The widest window the film is wide enough for, to its height. */
+export const WIDEST = 2.8;
+
 /** Which frame the page is at, at `place`, and how far on to the next. */
 export function frameAt(place) {
   if (place <= 0) return 0;

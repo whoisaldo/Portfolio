@@ -57,11 +57,13 @@ const MANIFEST = {
   "_opening-l.js": { file: "assets/opening-l.js" },
   "src/three/teardown/scene.js": { file: "assets/scene-g.js", name: "scene", isDynamicEntry: true, imports: ["_three-h.js", "index.html"] },
   "_three-h.js": { file: "assets/three-h.js" },
+  "src/front/WorkPage.jsx": { file: "assets/WorkPage-m.js", name: "WorkPage", isDynamicEntry: true },
   "src/front/BlogPost.jsx": { file: "assets/BlogPost-c.js", name: "BlogPost", isDynamicEntry: true, css: ["assets/BlogPost-c.css"] },
 };
 const ENTRY_CSS =
   "@font-face{font-family:'Chakra Petch';font-weight:700;src:url(/assets/chakra-600.woff2) format(\"woff2\")}" +
-  "@font-face{font-family:Barlow;font-weight:400;src:url(/assets/barlow-400.woff2) format(\"woff2\")}";
+  "@font-face{font-family:Barlow;font-weight:400;src:url(/assets/barlow-400.woff2) format(\"woff2\")}" +
+  "@font-face{font-family:Barlow;font-weight:600;src:url(/assets/barlow-600.woff2) format(\"woff2\")}";
 
 // The post chunk's, with the magazine page's faces.
 const POST_CSS =
@@ -447,10 +449,21 @@ test("the homepage is in its own HTML, with the styles it needs, and only it is"
   }
 });
 
+test("a work page is in its own HTML too, its pictures files of the build's", () => {
+  const page = html(file(shown, "work/eternal-monitor/index.html"));
+  assert.match(page.querySelector("#static-copy h1").textContent, /Eternal\s+Monitor/);
+  assert.equal(page.querySelector('link[rel="stylesheet"][href="/assets/Front-b.css"]') !== null, true);
+  assert.doesNotMatch(file(shown, "work/eternal-monitor/index.html"), /\/src\/assets|data:image\/(?:avif|webp|png|jpeg)/);
+  const [small] = file(shown, "work/eternal-monitor/index.html").match(/\/assets\/[\w-]+-[0-9a-f]{8}\.(?:avif|webp|png|jpg)/);
+  assert.ok(readFileSync(join(shown, small)).length > 0, `${small} is there`);
+  // The blog's as well.
+  assert.doesNotMatch(file(shown, "blog/index.html"), /\/src\/assets/);
+});
+
 test("its head asks for things in the order they are wanted, all together on a quick line", async () => {
   // (import() is the page's; here it is told of like the rest.)
   const script = file(shown, "index.html").match(/<script>(\(function\(\)\{var d=document[^\n]*?)<\/script>/)[1].replaceAll("import(", "load(");
-  const visit = ({ phone = false, tall = false, still = false, saving = false, after = 100 } = {}) => {
+  const visit = ({ phone = false, tall = false, wide = false, still = false, saving = false, after = 100 } = {}) => {
     const asked = [];
     const pictures = [];
     const tags = [];
@@ -463,7 +476,7 @@ test("its head asks for things in the order they are wanted, all together on a q
     const window = { VideoDecoder: function VideoDecoder() {} };
     new Function("window", "matchMedia", "navigator", "Image", "document", "fetch", "performance", "setTimeout", "clearTimeout", "load", script)(
       window,
-      (query) => ({ matches: query.includes("reduced-motion") ? still : query.includes("aspect") ? tall : phone }),
+      (query) => ({ matches: query.includes("reduced-motion") ? still : query.includes("min-aspect") ? wide : query.includes("aspect") ? tall : phone }),
       { connection: { saveData: saving } },
       function Image() {
         pictures.push(this);
@@ -507,6 +520,10 @@ test("its head asks for things in the order they are wanted, all together on a q
   assert.deepEqual(slow.asked.slice(2), site, "then the site's script");
   slow.tags.find((t) => t.tag === "script").onload();
   assert.deepEqual(slow.asked.slice(2 + site.length), cars, "and then the cars");
+
+  const wide = visit({ wide: true, after: 1500 });
+  wide.pictures[0].onload();
+  assert.deepEqual(wide.asked.slice(1), [...site, ...cars], "no film is wide enough");
 
   // Neither of these readers gets the cars, or a film of them.
   for (const reader of [{ still: true }, { saving: true }]) assert.deepEqual(visit(reader).asked, site);

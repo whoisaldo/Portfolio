@@ -200,7 +200,7 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
     const pictured = speck([...plain, ["uv", 2]]);
     const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
     const tones = finish.tones([]);
-    const glass = { opacity: 0.5, depthWrite: false, clearcoatRoughness: 0 };
+    const glass = { name: "glass", opacity: 0.5, depthWrite: false, clearcoatRoughness: 0 };
     for (const [geometry, look, pictures] of [[bare, PAINT], [pictured, PAINT], [pictured, { ...PAINT, normalMap: 0, normalScale: [1, 1] }, [flat]], [bare, glass]]) {
       for (const material of finish.paint(look, tones, pictures)) {
         specks.add(new THREE.Mesh(geometry, material));

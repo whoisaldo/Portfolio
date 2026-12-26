@@ -35,13 +35,16 @@ const only = process.argv[2];
 // A window of each shape: its size in pixels, how far down it the middle of
 // what the camera looks at is, and the size of the first two chapters' slots
 // in it (teardown.css), which say how large the cars are. There is more room
-// under the middle than over it for the S6, which leaves that way.
+// under the middle than over it for the S6, which leaves that way, and more to
+// the sides than either has, for a window as wide as WIDEST in reel-frames.js
+// and for a phone whose browser's bars take its height: the cars are smaller
+// there, and there is more to see round them.
 const SHAPES = {
-  wide: { width: 1760, height: 1008, middle: 440, slots: [[0.86 * 1760, 0.52 * 800], [0.88 * 1760, 0.71 * 800]] },
-  tall: { width: 640, height: 912, middle: 352, slots: [[638, 524], [740, 538]] },
+  wide: { width: 2112, height: 1008, middle: 440, slots: [[0.86 * 1760, 0.52 * 800], [0.88 * 1760, 0.71 * 800]] },
+  tall: { width: 992, height: 1040, middle: 352, slots: [[638, 524], [740, 538]] },
 };
 // How hard it is packed: x264's, less being better.
-const CRF = 31;
+const CRF = 29;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

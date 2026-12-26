@@ -9,10 +9,11 @@
 // image stays the site's own (index.html). The app itself is unchanged; the
 // copy only differs in what a crawler reads before it runs.
 //
-// The homepage and the blog's pages carry their text as well, drawn at build
-// time by the same components the site runs (prerender-blog.jsx), so they are
-// on the screen before the site's script is in, and a reader, a crawler or a
-// link tool without JavaScript gets them. The other pages do not.
+// The homepage, the blog's pages and the work pages carry their text as well,
+// drawn at build time by the same components the site runs
+// (prerender-blog.jsx), so they are on the screen before the site's script is
+// in, and a reader, a crawler or a link tool without JavaScript gets them. The
+// playground and the private blog do not.
 //
 // From the same pages and posts it writes /sitemap.xml, /robots.txt and
 // /feed.xml (site-files.mjs), so a new post is in all of them by being a file,
@@ -32,6 +33,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
+import { WIDEST } from "../src/front/reel-frames.js";
 import { atomFeed, builtAssets, fontFiles, leadRatio, loadPrerender, robots, sitemap, stillLead, stylesInPage, themeScript, usedCss, withStaticCopy } from "./site-files.mjs";
 import { llmsFullTxt, llmsTxt, pageText, resumeJson, siteJson } from "./site-data.mjs";
 import { links, profile } from "../src/data/profile.js";
@@ -62,6 +64,15 @@ function chunkKey(source, name) {
   if (named.length !== 1) throw new Error(`static-pages: no one chunk for ${source} in the build's manifest`);
   return named[0];
 }
+// A picture the build put in the script instead of in a file of its own, for
+// a page's copy, which has it in neither (site-files.mjs, builtAssets).
+const writeSmall = (name, bytes) => {
+  const [, stem, type] = name.match(/^(.*)\.(\w+)$/);
+  const file = `assets/${stem.replace(/[^\w-]+/g, "-")}-${createHash("sha256").update(bytes).digest("hex").slice(0, 8)}.${type}`;
+  writeFileSync(join(dist, file), bytes);
+  return `/${file}`;
+};
+
 // The entry's own stylesheet is in index.html already.
 function cssOf(key, seen = new Set()) {
   if (seen.has(key) || manifest[key].isEntry) return [];
@@ -118,7 +129,7 @@ function ask(f){f.forEach(function(u){var l=d.createElement("link");l.rel="modul
 function site(then){if(done)return;done=1;styles();ask(${JSON.stringify([...scripts].map((key) => `/${manifest[key].file}`))});var s=d.createElement("script");s.type="module";s.crossOrigin="";s.onload=then;s.src="${entryScript}";h.append(s)}
 function cars(){if(w.asked)return;w.stop=function(){c.abort()};w.cars=fetch("${built("src/assets/front/cars.bin.gz")}",{priority:"low",signal:c.signal});w.cars.catch(function(){});ask(${JSON.stringify(drawing)})}
 if(m("(prefers-reduced-motion: reduce)")||(navigator.connection&&navigator.connection.saveData))return site();
-var p=new Image,t=setTimeout(go,${PATIENCE_MS}),reel=window.VideoDecoder,give;
+var p=new Image,t=setTimeout(go,${PATIENCE_MS}),reel=window.VideoDecoder&&!m("(min-aspect-ratio: ${WIDEST})"),give;
 d.documentElement.dataset.film="";w.film=new Promise(function(g){give=g});w.film.catch(function(){});import("${film.play}").then(function(r){r.play(w.film)},function(){});
 function go(){if(!t)return;clearTimeout(t);t=0;
 var quick=performance.now()<${QUICK_MS},rest=function(){site(cars)};
@@ -133,6 +144,7 @@ p.onload=p.onerror=go;p.src=m("${phone}")?"${picture("tall")}":"${picture("wide"
     `<script>${early}</script>`,
   ].map((tag) => `    ${tag}\n`).join("");
 }
+const workCss = [...new Set([...frontCss, ...cssOf(chunkKey("src/front/WorkPage.jsx", "WorkPage"))])];
 const postCss = [...new Set([...frontCss, ...cssOf(chunkKey("src/front/BlogPost.jsx", "BlogPost"))])];
 
 // The faces that set most of the top of a blog page: Chakra Petch 700 for
@@ -148,6 +160,8 @@ const fonts = fontFiles(readFileSync(join(dist, entryCss), "utf8"), [
   ["Chakra Petch", 700],
   ["Barlow", 400],
 ]);
+// A work page's first words are in Barlow 600 as well, and would wrap again.
+const workFonts = fontFiles(readFileSync(join(dist, entryCss), "utf8"), [["Barlow", 600]]);
 // A magazine post (MagazinePost.jsx) is set in faces of its own, from its
 // chunk's stylesheet: Barlow Condensed 600 for the name and the headline,
 // Barlow 700 for the deck and Source Serif 4 for the text. The same reason,
@@ -211,7 +225,8 @@ function writePage(route, { title, description, type = "website", noindex = fals
     html = html.replace(/<meta\s+name="robots"[^>]*>\s*/g, "");
     html = swap(html, /<\/head>/, `  <meta name="robots" content="noindex,nofollow" />\n  </head>`, "</head>");
   }
-  if (body) html = withStaticCopy(html, body, head);
+  // (It is drawn from the source, where its pictures have other addresses.)
+  if (body) html = withStaticCopy(html, builtAssets(body, manifest, writeSmall), head);
   if (extra) html = swap(html, /<\/head>/, () => `${extra}  </head>`, "</head>");
   mkdirSync(join(dist, route), { recursive: true });
   writeFileSync(join(dist, route, "index.html"), html);
@@ -357,13 +372,16 @@ const { module: work } = await runnerImport(fileURLToPath(new URL("../src/data/w
 const firstSentence = (s) => s.match(/^.{40,}?[.!?](?=\s|$)/)?.[0] ?? s;
 for (const slug of work.workSlugs) {
   const { kind, entry } = work.findWork(slug);
+  const drawn = prerender.renderWork(slug);
   writePage(`/work/${slug}`, {
     title: `${work.nameOf(kind, entry)} · ${NAME}`,
     description: kind === "project" ? entry.description : firstSentence(entry.description),
+    body: drawn,
+    head: { css: workCss, fonts: workFonts },
     page: {
       ...(kind === "project" ? { kind: "project", slug } : { kind: "page" }),
       name: work.nameOf(kind, entry),
-      text: pageText(prerender.renderWork(slug)),
+      text: pageText(drawn),
     },
   });
 }
@@ -382,12 +400,6 @@ console.log(`static-pages: /sitemap.xml (${listed.length} pages), /robots.txt, /
 // before any of its script is in. A reader who gets no cars has it laid out
 // for that from the start (useStory.js, `without`).
 const still = `<script>if(matchMedia("(prefers-reduced-motion: reduce)").matches||(navigator.connection&&navigator.connection.saveData))document.querySelector(".td").dataset.stage="off"</script>`;
-const writeSmall = (name, bytes) => {
-  const [, stem, type] = name.match(/^(.*)\.(\w+)$/);
-  const file = `assets/${stem.replace(/[^\w-]+/g, "-")}-${createHash("sha256").update(bytes).digest("hex").slice(0, 8)}.${type}`;
-  writeFileSync(join(dist, file), bytes);
-  return `/${file}`;
-};
 // (Its script is asked for by those hints, in its turn.)
 const unscripted = swap(template, /\s*<script type="module"[^>]*><\/script>/, "", "entry script");
 const drawn = withStaticCopy(swap(unscripted, /<\/head>/, () => `${homeHints().trimStart()}  </head>`, "</head>"), builtAssets(prerender.renderHome(), manifest, writeSmall) + still);

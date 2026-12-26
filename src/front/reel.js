@@ -20,7 +20,7 @@
 // on over the page React puts in that one's place.
 import tallUrl from "../assets/front/reel-tall.bin?url";
 import wideUrl from "../assets/front/reel-wide.bin?url";
-import { NAMES, PLACES, STEPS, frameAt } from "./reel-frames";
+import { NAMES, PLACES, STEPS, WIDEST, frameAt } from "./reel-frames";
 import { ease, follow, placeOf, stateAt, stepsOf } from "./story";
 
 // Frames decoded ahead of the one on show: enough for a flick of the wheel,
@@ -150,9 +150,8 @@ export const reel = () => playing;
 function start(film) {
   const tall = window.innerWidth < window.innerHeight * 0.86;
   const root = document.documentElement;
-  // A short window has its chapters laid out another way (teardown.css), and
-  // one far wider than the film would show where the film ends.
-  if (window.innerHeight <= 34 * 16 || window.innerWidth > window.innerHeight * 2.3) {
+  // A short window has its chapters laid out another way (teardown.css).
+  if (window.innerHeight <= 34 * 16) {
     delete root.dataset.film;
     return null;
   }
@@ -161,7 +160,7 @@ function start(film) {
   const canvas = document.createElement("canvas");
   canvas.className = "td-canvas td-reel";
   canvas.ariaHidden = "true";
-  const gl = typeof VideoDecoder === "undefined" ? null : canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, premultipliedAlpha: true });
+  const gl = typeof VideoDecoder === "undefined" || window.innerWidth > window.innerHeight * WIDEST ? null : canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, premultipliedAlpha: true });
   // (Its size is the page's to measure by, film or none.)
   document.body.append(canvas);
 
@@ -460,7 +459,11 @@ function start(film) {
   // React's page takes the place of the one that came with the HTML between two
   // frames, and has to be as that was by the second.
   const watch = new MutationObserver(() => {
-    if (page && !page.el.isConnected) tick(performance.now());
+    if (!page || page.el.isConnected) return;
+    tick(performance.now());
+    // And once more when it has settled: nothing else would, if that was too
+    // soon to say where it is scrolled to.
+    wake();
   });
   watch.observe(document.body, { childList: true });
   tick(performance.now());

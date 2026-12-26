@@ -26,7 +26,7 @@ import s6Wide from "../assets/front/teardown/link-wide.webp";
 import s6Tall from "../assets/front/teardown/link-tall.webp";
 import Picture from "../components/Picture";
 import ProjectImage from "../components/projects/ProjectImage";
-import { useTitle } from "./lib";
+import { useStaticCopyGone, useTitle } from "./lib";
 import { GiantName, Page, StudioLine } from "./parts";
 import { BrandIcon } from "./icons";
 import { StarCount, StudioStars } from "./Stars";
@@ -446,6 +446,7 @@ export default function WorkPage() {
   const { slug } = useParams();
   const hit = findWork(slug);
   const [shown, setShown] = useState(null);
+  useStaticCopyGone();
   useTitle(hit ? `${nameOf(hit.kind, hit.entry)} · ${profile.name}` : `Not found · ${profile.name}`);
 
   // A renamed entry forwards to its new address; see RENAMED_SLUGS.
