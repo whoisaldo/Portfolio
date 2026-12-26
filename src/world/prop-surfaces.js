@@ -1196,6 +1196,8 @@ export function createPropSurfaces(dressed) {
   // ones whose shader reads it, dealt or not (a print is a face's shader).
   const DEALT = ["paper", "face"];
   const READS = ["paper", "face", "print"];
+  // The ones the exterior's batches draw as well as the instances (props.js).
+  const BATCHED = ["paper", "face", "print", "worn"];
   // How strongly a lit face of the props' own lights the street (the bake).
   const LIGHT = { face: 0.33, paper: 0.9 };
   // The amber strip over the workbench, the old room's organising light
@@ -1208,7 +1210,7 @@ export function createPropSurfaces(dressed) {
     forName(name) {
       const n = clean(name);
       if (!makers[n]) return null;
-      if (!made.has(n)) made.set(n, Object.assign(makers[n](), { name: n, userData: { dealt: DEALT.includes(n), reads: READS.includes(n) } }));
+      if (!made.has(n)) made.set(n, Object.assign(makers[n](), { name: n, userData: { dealt: DEALT.includes(n), reads: READS.includes(n), batched: BATCHED.includes(n) } }));
       return made.get(n);
     },
     /** The light a part of that material gives the street, or 0. */

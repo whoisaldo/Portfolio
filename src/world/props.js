@@ -27,7 +27,8 @@
 // places either: the instances of <name> are dealt among it and them, and
 // each has a design of its own besides (a lantern's colour, a machine's
 // front), from where it stands (src/world/prop-deal.js). The props' own
-// materials read the design as an instanced attribute, aDeal.
+// materials read the design as an instanced attribute, _deal (in their own
+// text aDeal: localBatchMaterial).
 //
 // Most of those draws are small: of the two hundred a street view asks for,
 // over half carry under a thousand triangles, and a draw costs the page and
@@ -41,6 +42,7 @@
 import * as THREE from "three";
 import { worldPropsUrl } from "../data/world-assets.js";
 import { fetchUnpacked } from "./fetched.js";
+import { STANDS } from "./glsl.js";
 import { NEON } from "./materials.js";
 import { RULES, deal, settle } from "./prop-deal.js";
 import { createPropSurfaces } from "./prop-surfaces.js";
@@ -101,6 +103,9 @@ const _dir = new THREE.Vector3();
 
 // A static batch keeps the exact local inputs of the instanced shader.
 // World positions still describe its bounds and its signal/light geometry.
+// The instances themselves are drawn with this text too, their matrix read
+// where they have it (STANDS): with a text of their own Windows made the same
+// long program twice, half a minute of a first visit.
 function localBatchMaterial(material) {
   if (material.userData.localFrame) return material;
   material.userData.localFrame = true;
@@ -111,9 +116,11 @@ function localBatchMaterial(material) {
     attribute vec4 _instance_matrix_1;
     attribute vec4 _instance_matrix_2;
     attribute vec4 _instance_matrix_3;
+    ${STANDS}
+    mat4 placed() { return isOne() ? mat4(_instance_matrix_0, _instance_matrix_1, _instance_matrix_2, _instance_matrix_3) : instanceMatrix; }
   ` + material.vertexShader.replace(/\bposition\b/g, "_local_position")
     .replace(/\bnormal\b/g, "_local_normal")
-    .replace(/\binstanceMatrix\b/g, "mat4(_instance_matrix_0, _instance_matrix_1, _instance_matrix_2, _instance_matrix_3)")
+    .replace(/\binstanceMatrix\b/g, "placed()")
     .replace(/\baDeal\b/g, "_deal");
   return material;
 }
@@ -520,18 +527,23 @@ export function* createPropsSteps(protoMeshes, buffer, { phone = false, reflectL
         return { baked: baked.get(key), src: mine ? { geometry: src.geometry, material: mine, name: src.name, userData: src.userData } : src };
       }
       let geometry = src.geometry;
-      if (mine?.userData.reads) {
+      if (mine?.userData.batched) {
         // Its own geometry over the prototype's attributes (two prototypes
-        // may share one), for the deal each instance carries; or, where its
-        // material reads a deal it is not dealt (a print is a face that is
-        // no light), a deal of 0 for every instance, what it read with
-        // none (GL's default), so that it is the dealt ones' vertex layout
-        // and render pipeline.
+        // may share one), under the names a batch has them by, and for the
+        // deal each instance carries; or, where its material reads a deal it
+        // is not dealt (a print is a face that is no light), a deal of 0 for
+        // every instance, what it read with none (GL's default), so that it
+        // is the dealt ones' vertex layout and render pipeline.
         geometry = new THREE.BufferGeometry();
         geometry.index = src.geometry.index;
         for (const [key, attribute] of Object.entries(src.geometry.attributes)) geometry.setAttribute(key, attribute);
-        const deal = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
-        geometry.setAttribute("aDeal", mine.userData.dealt ? deal.setUsage(THREE.DynamicDrawUsage) : deal);
+        geometry.setAttribute("_local_position", src.geometry.attributes.position);
+        geometry.setAttribute("_local_normal", src.geometry.attributes.normal);
+        if (mine.userData.reads) {
+          const deal = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+          geometry.setAttribute("_deal", mine.userData.dealt ? deal.setUsage(THREE.DynamicDrawUsage) : deal);
+        }
+        localBatchMaterial(mine);
         owned.push(geometry);
       } else if (material.uniforms?.uKind && !src.geometry.attributes.color) {
         // A surface that reads no colour (city.js unread) carries what it
@@ -566,7 +578,7 @@ export function* createPropsSteps(protoMeshes, buffer, { phone = false, reflectL
     // out, the prototype's own mesh (`small`, for the light they give).
     const set = (extra, made) => {
       const instanced = made.filter((part) => !part.baked);
-      const one = { ...extra, matrices, deals: dealt, runs, instanced, small: made.filter((part) => part.baked).map((part) => part.src), aDeal: instanced.filter((im) => im.material.userData.dealt).map((im) => im.geometry.attributes.aDeal), n, count: 0, sig: -1 };
+      const one = { ...extra, matrices, deals: dealt, runs, instanced, small: made.filter((part) => part.baked).map((part) => part.src), aDeal: instanced.filter((im) => im.material.userData.dealt).map((im) => im.geometry.attributes._deal), n, count: 0, sig: -1 };
       for (const part of made) if (part.baked) part.baked.parts.push({ set: one, src: part.src });
       return one;
     };
