@@ -11,9 +11,14 @@
 //   leadRatio       a magazine lead's box, held at its size before it loads
 //   themeScript     a magazine copy in the theme its reader chose
 //   stillLead       a magazine copy's lead video, fetching nothing
+//   usedCss         the part of a stylesheet that a page's markup uses
+//   builtAssets     a copy's pictures, at the addresses the build gave them
+//   stylesInPage    a page's styles in its head, and their files after
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { marked } from "marked";
+import postcss from "postcss";
 import sharp from "sharp";
 import { runnerImport } from "vite";
 
@@ -78,13 +83,80 @@ export function withStaticCopy(html, markup, { css = [], fonts = [] } = {}) {
 // puts them back there once it runs (its SAVED places, kept in the tab's
 // sessionStorage by history entry). Until then the copy would show from the
 // top and then jump. This puts the copy at that place as soon as it is laid
-// out, from the same store, so Front finds the reader already there.
+// out, all of it (teardown.css), from the same store, so Front finds the
+// reader already there. (Its `land` says what the anchor is about. The copy is
+// out of the flow, so it has one of its own.)
 export const RELOAD_PLACE =
   `(function(){try{` +
   `if(performance.getEntriesByType("navigation")[0].type!=="reload")return;` +
   `var k=(history.state&&history.state.key)||"default",p=JSON.parse(sessionStorage.getItem("front:places"))||[];` +
-  `for(var i=p.length-1;i>=0;i--)if(p[i][0]===k){window.scrollTo(0,p[i][1]);return}` +
+  `for(var i=p.length-1;i>=0;i--)if(p[i][0]===k){var y=p[i][1],c=document.getElementById("static-copy");` +
+  `if(y){c.dataset.whole="";c.style.overflowAnchor="none"}window.scrollTo(0,y);return}` +
   `}catch(e){}})();`;
+
+const classesIn = (selector) => [...selector.matchAll(/\.((?:\\.|[\w-])+)/g)].map(([, name]) => name.replace(/\\(.)/g, "$1"));
+
+// Whether something with none but the classes in `used` could match `selector`.
+// One of those in :is() or :where() is enough, and what is in :not(), :has() or
+// :nth-child() does not have to be there.
+const NOBODY = "in-no-page";
+function could(selector, used) {
+  let left = selector;
+  for (let was = ""; was !== left; ) {
+    was = left;
+    left = left.replace(/:([\w-]+)\(([^()]*)\)/g, (_, name, list) => (!/^(is|where)$/.test(name) || list.split(",").some((one) => could(one, used)) ? "" : `.${NOBODY}`));
+  }
+  return classesIn(left).every((name) => used.has(name));
+}
+
+/** The rules of `css` that something in `html` could match, by its classes,
+ *  in their order, with the faces and the animations those name. What only
+ *  an event, a width or a state brings out is kept too. */
+export function usedCss(css, html) {
+  const used = new Set([...html.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, names]) => names.split(/\s+/)));
+  const root = postcss.parse(css);
+  root.walkRules((rule) => {
+    if (/keyframes$/.test(rule.parent.name ?? "")) return;
+    const kept = rule.selectors.filter((s) => could(s, used));
+    if (kept.length) rule.selectors = kept;
+    else rule.remove();
+  });
+  const named = new Set();
+  root.walkDecls(/^animation(-name)?$/, ({ value }) => value.split(/[\s,]+/).forEach((name) => named.add(name)));
+  root.walkAtRules(/keyframes$/, (rule) => {
+    if (!named.has(rule.params)) rule.remove();
+  });
+  root.walkAtRules((rule) => {
+    if (rule.nodes?.length === 0) rule.remove();
+  });
+  return root.toString();
+}
+
+/** `markup` with each picture in it at its built address, by the build's
+ *  `manifest`. It is drawn from the source, where they have others. One small
+ *  enough that the build put it in the script has no file, so `write(name,
+ *  bytes)` makes it one and says where: in the page they would all come
+ *  before the page did, and hardly any is in its first sight. */
+export function builtAssets(markup, manifest, write) {
+  return markup.replace(/\/(src\/assets\/[^"'\s,)?]+)/g, (_, address) => {
+    const path = decodeURIComponent(address);
+    if (manifest[path]) return `/${manifest[path].file}`;
+    const name = path.split("/").pop();
+    if (!/\.(avif|jpg|png|svg|webp)$/.test(name)) throw new Error(`static-pages: ${path} is on a page and not in the build`);
+    return write(name, readFileSync(join(fileURLToPath(new URL("..", import.meta.url)), path)));
+  });
+}
+
+/** `html` with `css`, all the styles its first sight needs, in its head, so it
+ *  is drawn as soon as it is in itself, and its stylesheets out of it. Those
+ *  are asked for with the site's script, and take over together once they are
+ *  all in (static-pages.mjs, homeHints): they say the same, and more, in the
+ *  same order. */
+export function stylesInPage(html, css) {
+  const without = html.replace(/ *<link rel="stylesheet"[^>]*>\n?/g, "");
+  if (without === html) throw new Error("static-pages: index.html links no stylesheet");
+  return without.replace(/<\/head>/, () => `  <style id="first-css">${css.replace(/<\/style/gi, "<\\/style")}</style>\n  </head>`);
+}
 
 /**
  * The woff2 file of each [family, weight] in a stylesheet's @font-face rules,

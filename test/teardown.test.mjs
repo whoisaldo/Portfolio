@@ -6,15 +6,8 @@ import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { sample } from "../src/three/teardown/panel.js";
+import { PANELS, sample } from "../src/three/teardown/panel.js";
 import { takeApart } from "../src/three/teardown/pieces.js";
-
-const drain = (steps) => {
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-  }
-};
 
 let pieces;
 before(async () => {
@@ -24,7 +17,7 @@ before(async () => {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), "");
   const car = gltf.scene;
   for (const child of [...car.children]) if (!child.getObjectByName("body")) child.removeFromParent();
-  pieces = drain(takeApart(car)).pieces;
+  pieces = takeApart(car);
 });
 
 // Three's own raycaster, ray by ray: what `sample` did before it cut the
@@ -83,8 +76,7 @@ function byRays(piece, from, right) {
 }
 
 test("the panels' grids are where rays cast at the model land", () => {
-  // The three in scene.js, and the way each is looked at.
-  for (const [name, from, right] of [["windscreen", [0, -0.55, -1], 1], ["hood", [0, -1, -0.32], 1], ["backlight", [0, -0.8, 1], -1]]) {
+  for (const { piece: name, from, right } of PANELS) {
     const at = new THREE.Vector3(...from);
     const now = sample(pieces[name], at, right);
     const then = byRays(pieces[name], at, right);

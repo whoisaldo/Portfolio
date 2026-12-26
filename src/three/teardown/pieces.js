@@ -4,13 +4,12 @@
 // boot are one welded shell, its lamps and its glass one mesh each. The shut
 // lines are modelled, as grooves with edges of their own, so sorting the
 // shell's triangles by which side of a line they sit on parts it where the
-// real panels part. Done here at load, from the one file every car on the
-// site already uses, so there is no second model to download.
+// real panels part. Done once, when the homepage's cars are packed
+// (scripts/pack-cars.mjs), from the one model every car on the site is.
 //
 // Everything is in the car's own space: metres, +Y up, +Z forward, +X the
 // driver's side.
 import * as THREE from "three";
-import { slimSteps } from "../car/slim.js";
 
 // Side view, (z, y): the outlines of the two doors, read off the grooves.
 const FRONT_DOOR = [[0.8, 0.95], [0.83, 0.6], [0.8, 0.2], [-0.235, 0.215], [-0.235, 0.6], [-0.3, 0.95]];
@@ -121,7 +120,7 @@ export const CORNERS = ["fl", "fr", "rl", "rr"];
  * in radians, and `wait`, how late in the burst it lets go (0 first). The
  * skin goes first, what is under it after, so it opens from the outside in.
  */
-const BURST = {
+export const BURST = {
   hood: { to: [0, 1.5, 0.62], turn: [-0.3, 0, 0], wait: 0 },
   sunroof: { to: [0, 1.62, -0.16], wait: 0.08 },
   roof: { to: [0, 1.08, -0.2], wait: 0.14 },
@@ -256,19 +255,19 @@ function shells(mesh) {
 const nameOf = (mesh) => (/^Mesh_?\d/.test(mesh.name) ? mesh.parent.name : mesh.name);
 
 /**
- * Take `car` (a createObject("s4")) apart in place. Its meshes end up under
- * one Object3D a piece, each set at the piece's own middle so it turns about
- * itself, and merged into a few draws a piece. Returns the pieces by name,
- * each `{ node, home, to, turn, wait }`, and what to dispose of. A generator:
- * it is a good part of a second on a phone, so whoever runs it can let the
- * page draw between steps (slices.js).
+ * Take `car` (the S4's model) apart in place. Its meshes end up under one
+ * Object3D a piece, each set at the piece's own middle so it turns about
+ * itself. Returns the pieces by name, each `{ node, home, size }`.
+ *
+ * It is a good part of a second on a phone, so it is not done there: the
+ * pieces are cut when the cars are packed (scripts/pack-cars.mjs) and arrive
+ * cut (cars.js).
  */
-export function* takeApart(car) {
+export function takeApart(car) {
   car.updateMatrixWorld(true);
   const meshes = [];
   car.traverse((o) => o.isMesh && meshes.push(o));
   const bins = new Map();
-  const made = [];
   const put = (piece, mesh, geometry) => {
     const copy = new THREE.Mesh(geometry, mesh.material);
     copy.matrixAutoUpdate = false;
@@ -280,7 +279,6 @@ export function* takeApart(car) {
     bins.get(piece).push(copy);
   };
   for (const mesh of meshes) {
-    yield;
     const name = nameOf(mesh);
     const corner = CORNERS.find((k) => {
       for (let p = mesh.parent; p && p !== car; p = p.parent) if (new RegExp(`^(steer|axle)_${k}$`).test(p.name)) return true;
@@ -299,7 +297,6 @@ export function* takeApart(car) {
     }
     const g = mesh.geometry;
     const { middles, list } = shells(mesh);
-    yield;
     const sorted = new Map();
     const sort = (piece, t) => {
       if (!sorted.has(piece)) sorted.set(piece, []);
@@ -309,14 +306,8 @@ export function* takeApart(car) {
       const whole = triangles.length > WELDED ? null : route(...middle, mesh.material.name);
       for (const t of triangles) sort(whole ?? route(...middles[t], mesh.material.name), t);
     }
-    for (const [piece, picked] of sorted) {
-      yield;
-      const part = subset(g, picked);
-      made.push(part);
-      put(piece, mesh, part);
-    }
+    for (const [piece, picked] of sorted) put(piece, mesh, subset(g, picked));
   }
-  yield;
   car.clear();
 
   const pieces = {};
@@ -336,17 +327,7 @@ export function* takeApart(car) {
     car.add(node);
     node.updateMatrixWorld(true);
     for (const m of parts) node.attach(m);
-    const { to = [0, 0, 0], turn = [0, 0, 0], wait = 0.2 } = BURST[name] ?? {};
-    pieces[name] = { name, node, home, size: box.getSize(new THREE.Vector3()), to: new THREE.Vector3(...to), turn: new THREE.Euler(...turn), wait };
+    pieces[name] = { name, node, home, size: box.getSize(new THREE.Vector3()) };
   }
-  const merged = yield* slimSteps(car, { rig: Object.values(pieces).map((p) => p.node.name), keepUnderHood: true });
-  return {
-    pieces,
-    paint: merged.material,
-    dispose() {
-      made.forEach((g) => g.dispose());
-      merged.geometries.forEach((g) => g.dispose());
-      merged.material?.dispose();
-    },
-  };
+  return pieces;
 }

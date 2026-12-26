@@ -10,7 +10,7 @@
 // on the square size, so nothing moves once it is drawn. To a screen reader
 // the calendar is one image with a sentence for its alternative; the three
 // numbers above it say the same in words, so nothing rests on colour.
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SectionLabel } from "./parts";
 import { StarMark } from "./Stars";
 import { ROW_GAP, calendarLayout, describe, formatCount, monthLabels, readCalendar, weeksOf, yearStats } from "./github-year";
@@ -41,12 +41,11 @@ export default function GithubYear({ calendar, starTotal, profile }) {
 
   const box = useRef(null);
   const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = box.current;
-    const measure = () => setWidth(el.getBoundingClientRect().width);
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
+  // Told its width once the page is laid out. Asked for it here, the browser
+  // would lay the whole homepage out twice over before it could show any.
+  useEffect(() => {
+    const watch = new ResizeObserver(([{ contentRect }]) => setWidth(contentRect.width));
+    watch.observe(box.current);
     return () => watch.disconnect();
   }, []);
 

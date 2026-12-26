@@ -10,18 +10,15 @@
 // /privateblog is a chunk of its own (./private/), so nobody reading the
 // public pages downloads any of it, and it holds no draft: every word of
 // one is fetched from stats.aliyounes.dev after its reader signs in.
-import React, { lazy, Suspense, useEffect, useLayoutEffect } from "react";
+import React, { Suspense, useEffect, useLayoutEffect } from "react";
 import { Routes, Route, useLocation, useNavigationType } from "react-router-dom";
 import { initBeacon, pageview } from "../lib/beacon";
+import { inCase } from "../lib/stale-build";
 import FrontHome from "./FrontHome";
 import BlogIndex from "./BlogIndex";
+import { BlogPost, PrivateBlog, ReadPost, WorkPage, askForPage } from "./pages";
 import "./front.css";
 import "./home.css";
-
-const BlogPost = lazy(() => import("./BlogPost"));
-const ReadPost = lazy(() => import("./ReadPost"));
-const WorkPage = lazy(() => import("./WorkPage"));
-const PrivateBlog = lazy(() => import("./private/PrivateBlog"));
 
 // Where the reader was on each page of this tab's history, by entry, so Back
 // and Forward put them there. The browser would, but the playground turns
@@ -42,6 +39,18 @@ export default function Front() {
   // The playground counts its visits; so does this.
   useEffect(() => initBeacon(), []);
   useEffect(() => pageview(), [pathname]);
+
+  // A page is asked for as its link is reached for, so it is there by the
+  // time the link is followed. One that fails is asked for again then.
+  useEffect(() => {
+    const reached = ({ target }) => {
+      const link = target.closest?.("a[href]");
+      if (link?.origin === window.location.origin) inCase(() => askForPage(link.pathname));
+    };
+    const on = ["pointerover", "touchstart", "focusin"];
+    for (const name of on) document.addEventListener(name, reached, { passive: true });
+    return () => on.forEach((name) => document.removeEventListener(name, reached));
+  }, []);
 
   // Turns off the playground's scanlines while this shell is up; see front.css.
   useLayoutEffect(() => {
@@ -67,7 +76,9 @@ export default function Front() {
   // A new page starts at its top. Back, forward and reload go to where the
   // reader was on that entry, or its top if this shell never saw it.
   useLayoutEffect(() => {
-    if (pathname === "/" && hash && (navigation !== "POP" || !places.has(key))) {
+    // (Unless they have been reading it, and scrolled, as its static copy.)
+    const reading = key === "default" && !places.has(key) && window.scrollY > 0;
+    if (pathname === "/" && hash && !reading && (navigation !== "POP" || !places.has(key))) {
       const section = document.getElementById(hash.slice(1));
       if (section) {
         section.scrollIntoView();
@@ -78,9 +89,9 @@ export default function Front() {
       window.scrollTo(0, 0);
       return undefined;
     }
-    // The page the tab opened on, never seen before. A blog page may already
-    // have been read, and scrolled, as its static copy (lib.js), so the
-    // reader stays where they are. Any other page is still at its top. Either
+    // The page the tab opened on, never seen before. It may already have been
+    // read, and scrolled, as its static copy (lib.js), so the reader stays
+    // where they are. A page with none is still at its top. Either
     // way that is this entry's place from now on: unkept, a page never
     // scrolled would have none, and Back to it would stay wherever the page
     // after it had been.

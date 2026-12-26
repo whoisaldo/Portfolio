@@ -27,7 +27,7 @@ import github from "../data/github.json";
 import s6Night from "../assets/front/photos/large/s6-night.webp";
 import boston from "../assets/front/photos/large/boston.webp";
 import { posts } from "./posts";
-import { handle, useTitle } from "./lib";
+import { handle, useStaticCopyGone, useTitle } from "./lib";
 import { BrandIcon } from "./icons";
 import { readCalendar } from "./github-year";
 import { Movable, PickupBoard } from "./Pickup";
@@ -43,6 +43,7 @@ import { Contact, FrontHeader, PlaygroundLink, PostList } from "./parts";
 import { StarCount, StudioStars } from "./Stars";
 import { hello } from "./hello";
 import { sizeOf } from "./letters";
+import { NAMED } from "./named";
 import { CHAPTERS } from "./story";
 import { setRide, useStory } from "./useStory";
 import "./teardown.css";
@@ -64,7 +65,9 @@ function Slot({ name, alt = "", eager = false, className = "", onClick }) {
       {posters[`${name}-wide`] && (
         <picture>
           <source media="(max-width: 767px)" srcSet={posters[`${name}-tall`]} />
-          <img className="td-poster" src={posters[`${name}-wide`]} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding="async" />
+          {/* The first is in its page's own copy already, and takes its place
+              in the same frame, so it is not left to be decoded after. */}
+          <img className="td-poster" src={posters[`${name}-wide`]} alt={alt} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} decoding={eager ? "sync" : "async"} />
         </picture>
       )}
     </div>
@@ -105,19 +108,6 @@ function Hero({ onFlash }) {
     </section>
   );
 }
-
-// The parts named on the car as it comes apart: a line of the build list
-// (src/data/garage.js), the piece it is on, and where on that piece, in
-// metres from its middle.
-const NAMED = [
-  { id: "tune", piece: "v6_cover", at: "0,0.06,0" },
-  { id: "intake", piece: "airbox", at: "-0.1,0.02,0.1" },
-  { id: "front-bumper", piece: "bumper_f", at: "0.5,-0.1,0.1" },
-  { id: "brakes", piece: "disc_fl", at: "0,-0.05,0" },
-  { id: "wheels", piece: "rim_fl", at: "0.1,-0.3,0" },
-  { id: "spoiler", piece: "spoiler", at: "0.3,0.02,0" },
-  { id: "exhaust", piece: "tips", at: "0.55,0,-0.1" },
-];
 
 function Parts() {
   return (
@@ -186,7 +176,7 @@ function Intro() {
 
 /** A company's logo on a square of its own, dark or light. */
 function Logo({ src, plate = "ink" }) {
-  return <img src={src} alt="" className="td-plate" data-plate={plate} decoding="async" />;
+  return <img src={src} alt="" className="td-plate" data-plate={plate} loading="lazy" decoding="async" />;
 }
 
 // One stop on the road: what the job was, in front of the car's lights. Its
@@ -546,6 +536,7 @@ const gallery = [
 
 export default function FrontHome() {
   useTitle(`${profile.name} · Software Engineer`);
+  useStaticCopyGone();
   const root = useRef(null);
   const canvas = useRef(null);
   const ride = useRef({ to: 0, own: false, input: null });

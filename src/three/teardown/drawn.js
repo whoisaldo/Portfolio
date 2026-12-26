@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { createCarLines } from "../../world/car-lines.js";
 import { RIDERS, createRiders } from "../../world/heroes-car.js";
 import { CUT } from "../../front/cut.js";
+import { createShade } from "./shade.js";
 
 // Letters this near the one the page goes in by, in ems, can be behind the car.
 const NEAR = 1.4;
@@ -104,9 +105,9 @@ const HUES = [0xff2f7d, 0x36d6ff, 0xffb02e, 0x9a6bff, 0x35ffb0].map((hex) => new
 const EVERY = 1150;
 const PASSING = 0.0135;
 
-/** Where the city shows, for everything that is drawn in it and real out of
- *  it: the car, its lines and its shadow. */
-export const createDoor = () => ({
+// Where the city shows, for everything that is drawn in it and real out of
+// it: the car, its lines and its shadow.
+const createDoor = () => ({
   uDoor: { value: 0 },
   uEdges: { value: 0 },
   uEdge: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) },
@@ -114,9 +115,16 @@ export const createDoor = () => ({
   uPage: { value: new THREE.Vector3(1, 1, 1) },
 });
 
-/** `car` is the S4, whole, in the group it is moved by. */
-export function createDrawn(car, group, door) {
+/**
+ * `group` is what the S4 is moved by, and `worn` its meshes, each `{ mesh,
+ * paint }`: `paint(more)` makes the material the mesh has with `more` in its
+ * shader (finish.js). The car has those on only while the city is up, so
+ * the rest of the page neither draws with them nor waits for them. `onPaint`
+ * is told of each.
+ */
+export function createDrawn(group, worn, onPaint) {
   const riders = createRiders();
+  const door = createDoor();
   const uniforms = {
     ...door,
     uToCar: { value: new THREE.Matrix4() },
@@ -124,26 +132,36 @@ export function createDrawn(car, group, door) {
     uSignHue: { value: new THREE.Color() },
     uRiders: riders.uniform,
   };
-  const materials = new Set();
-  car.traverse((o) => o.isMesh && [].concat(o.material).forEach((m) => m.isMeshStandardMaterial && materials.add(m)));
-  for (const material of materials) {
-    const kind = /tinted_glass|window_glass_tint/.test(material.name) ? "glass" : /clear_lamp_lenses/.test(material.name) ? "lens" : "body";
-    material.customProgramCacheKey = () => `drawn:${kind}`;
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform mat4 uToCar;\nvarying vec3 vCelAt;\nvarying vec3 vCelN;")
-        .replace("#include <project_vertex>", `#include <project_vertex>
+  const change = (kind) => (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform mat4 uToCar;\nvarying vec3 vCelAt;\nvarying vec3 vCelN;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
         vCelAt = (uToCar * modelMatrix * vec4(transformed, 1.0)).xyz;
         vCelN = mat3(uToCar) * mat3(modelMatrix) * objectNormal;`);
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", `#include <common>
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>
           uniform mat4 uToCar; uniform vec3 uSign; uniform vec3 uSignHue; varying vec3 vCelAt; varying vec3 vCelN;
           ${DOOR}${LANDED}${kind === "glass" ? RIDERS : ""}`)
-        .replace("#include <opaque_fragment>", paint(kind))
-        .replace("#include <colorspace_fragment>", "#include <colorspace_fragment>\n  gl_FragColor = mix(gl_FragColor, vec4(drawnInk, 1.0), drawnOn);");
-    };
+      .replace("#include <opaque_fragment>", paint(kind))
+      .replace("#include <colorspace_fragment>", "#include <colorspace_fragment>\n  gl_FragColor = mix(gl_FragColor, vec4(drawnInk, 1.0), drawnOn);");
+  };
+  const kinds = Object.fromEntries(["glass", "lens", "body"].map((kind) => [kind, { key: `drawn:${kind}`, change: change(kind) }]));
+  const twins = new Map();
+  for (const { mesh, paint: like } of worn) {
+    const { material } = mesh;
+    if (!twins.has(material)) {
+      const twin = like(kinds[/tinted_glass/.test(material.name) ? "glass" : /clear_lamp_lenses/.test(material.name) ? "lens" : "body"]);
+      twins.set(material, twin);
+      onPaint(material, twin);
+    }
   }
+  const shade = createShade([0.92, 2.36], {
+    uniforms: door,
+    declare: DRAWN_SHADE,
+    paint: "if (door() > 0.5) { gl_FragColor = drawnShade(vAt); gl_FragColor.a *= step(0.5, uAlpha); return; }",
+  });
+  shade.mesh.visible = false;
   const lines = createCarLines({ value: 0 });
   // (#8f88bd, which is what the playground's come out as.)
   lines.paint([0.561, 0.533, 0.741]);
@@ -153,18 +171,47 @@ export function createDrawn(car, group, door) {
   lines.mesh.visible = false;
   group.add(lines.mesh);
 
+  let on = false;
+  const own = worn.map(({ mesh }) => [mesh, mesh.material]);
+  const wear = (drawn) => {
+    if (on === drawn) return;
+    on = drawn;
+    for (const [mesh, material] of own) mesh.material = drawn ? twins.get(material) : material;
+  };
+
   let lettered = null;
   let last = 0;
   return {
+    shade,
+    /** Its programs built, and then each drawn once, a frame each
+     *  (prepare.js), while the car has its own paint on. */
+    async compile(compiled) {
+      wear(true);
+      const done = [compiled(group), compiled(shade.mesh)];
+      wear(false);
+      await Promise.all(done);
+    },
+    async rehearse(once) {
+      const seen = new Set();
+      for (const [mesh, material] of own) {
+        const twin = twins.get(material);
+        if (seen.has(twin)) continue;
+        seen.add(twin);
+        await once(mesh, twin);
+      }
+      await once(lines.mesh);
+      await once(shade.mesh);
+    },
     /** `cut` is where the way in is on the page (plate.js), 0 to 1 of the way
      *  through it, or null; `whole`, that every piece of the car is on it. */
-    set({ cut, on, whole, driven, now, yaw, height, ratio }) {
-      uniforms.uDoor.value = !on ? 0 : cut ? 0.5 : 1;
-      lines.mesh.visible = on && whole;
+    set({ cut, on: here, whole, driven, now, yaw, height, ratio }) {
+      wear(here);
+      uniforms.uDoor.value = !here ? 0 : cut ? 0.5 : 1;
+      lines.mesh.visible = here && whole;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
-      riders.frame(dt, on ? { heading: yaw, v: 15 } : null);
-      if (!on) return;
+      riders.frame(dt, here ? { heading: yaw, v: 15 } : null);
+      if (!here) return;
       uniforms.uToCar.value.copy(group.matrixWorld).invert();
       const k = Math.floor(driven / EVERY);
       const into = driven - k * EVERY;
@@ -181,14 +228,18 @@ export function createDrawn(car, group, door) {
       uniforms.uCut.value.set(cut.x, cut.y, cut.focus[0], cut.focus[1]);
       uniforms.uPage.value.set(cut.em, height, ratio);
     },
-    dispose: () => lines.dispose(),
+    dispose() {
+      lines.dispose();
+      shade.dispose();
+      for (const twin of twins.values()) twin.dispose();
+    },
   };
 }
 
 /** What a drawn car leaves on a drawn road: one black shape under it, its
  *  back end where the brush ran out, and its tail lamps as two flat bars.
  *  For the fragment shader of the shadow (scene.js), in the car's metres. */
-export const DRAWN_SHADE = /* glsl */ `
+const DRAWN_SHADE = /* glsl */ `
   ${DOOR}
   float dry(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float waver(float t) { float f = fract(t); return mix(dry(floor(t)), dry(floor(t) + 1.0), f * f * (3.0 - 2.0 * f)); }

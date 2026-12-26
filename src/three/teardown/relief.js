@@ -53,11 +53,12 @@ const shadowShader = `
     gl_FragColor = vec4(0.0, 0.0, 0.0, a / 25.0 * uAlpha);
   }`;
 
-/** `{ src, depth }` are the two pictures' addresses, `deep` how far the
- *  nearest is from the furthest, as a share of the height. Resolves once
- *  both are in. */
-export async function createRelief({ src, depth, deep = 0.3, shadow = 0.3 }) {
-  const [map, far] = await Promise.all([loadPicture(src), loadPicture(depth)]);
+/** The two pictures one is made of, by their addresses, once both are in. */
+export const loadRelief = ({ src, depth }) => Promise.all([loadPicture(src), loadPicture(depth)]);
+
+/** Made of those two. `deep` is how far the nearest is from the furthest, as a
+ *  share of the height. */
+export function createRelief({ deep = 0.3, shadow = 0.3 }, [map, far]) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const { width, height } = map.image;

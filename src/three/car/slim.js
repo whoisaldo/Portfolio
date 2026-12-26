@@ -108,8 +108,10 @@ export function slim(car, options) {
   return step.value;
 }
 
-/** The same a part at a time, for a page that is being used meanwhile. */
-export function* slimSteps(car, { rig = RIG, keepUnderHood = false } = {}) {
+/** Which of the car's parts are drawn together: the plain ones a node of
+ *  `rig` carries (`painted`), and those of one material (`groups`), each
+ *  `{ owner, meshes }`. `like` is the first plain part's material. */
+export function groupParts(car, { rig = RIG, keepUnderHood = false } = {}) {
   car.updateMatrixWorld(true);
   const rigNodes = new Set(rig.map((n) => car.getObjectByName(n)).filter(Boolean));
   const ownerOf = (o) => {
@@ -138,6 +140,12 @@ export function* slimSteps(car, { rig = RIG, keepUnderHood = false } = {}) {
     if (!groups.has(key)) groups.set(key, { owner, meshes: [] });
     groups.get(key).meshes.push(o);
   });
+  return { painted, groups, hidden, like };
+}
+
+/** The same a part at a time, for a page that is being used meanwhile. */
+export function* slimSteps(car, options) {
+  const { painted, groups, hidden, like } = groupParts(car, options);
   for (const o of hidden) o.removeFromParent();
   // A merged part leaves the car with whatever hangs from it. Anything the
   // merge does not take (an anchor's empty, a group of other parts) moves up
