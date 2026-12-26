@@ -10,18 +10,14 @@
 // /privateblog is a chunk of its own (./private/), so nobody reading the
 // public pages downloads any of it, and it holds no draft: every word of
 // one is fetched from stats.aliyounes.dev after its reader signs in.
-import React, { lazy, Suspense, useEffect, useLayoutEffect } from "react";
+import React, { Suspense, useEffect, useLayoutEffect } from "react";
 import { Routes, Route, useLocation, useNavigationType } from "react-router-dom";
 import { initBeacon, pageview } from "../lib/beacon";
 import FrontHome from "./FrontHome";
 import BlogIndex from "./BlogIndex";
+import { BlogPost, PrivateBlog, ReadPost, WorkPage, askForPage } from "./pages";
 import "./front.css";
 import "./home.css";
-
-const BlogPost = lazy(() => import("./BlogPost"));
-const ReadPost = lazy(() => import("./ReadPost"));
-const WorkPage = lazy(() => import("./WorkPage"));
-const PrivateBlog = lazy(() => import("./private/PrivateBlog"));
 
 // Where the reader was on each page of this tab's history, by entry, so Back
 // and Forward put them there. The browser would, but the playground turns
@@ -42,6 +38,18 @@ export default function Front() {
   // The playground counts its visits; so does this.
   useEffect(() => initBeacon(), []);
   useEffect(() => pageview(), [pathname]);
+
+  // A page is asked for as its link is reached for, so it is there by the
+  // time the link is followed. One that fails is asked for again then.
+  useEffect(() => {
+    const reached = ({ target }) => {
+      const link = target.closest?.("a[href]");
+      if (link?.origin === window.location.origin) askForPage(link.pathname)?.catch(() => {});
+    };
+    const on = ["pointerover", "touchstart", "focusin"];
+    for (const name of on) document.addEventListener(name, reached, { passive: true });
+    return () => on.forEach((name) => document.removeEventListener(name, reached));
+  }, []);
 
   // Turns off the playground's scanlines while this shell is up; see front.css.
   useLayoutEffect(() => {
