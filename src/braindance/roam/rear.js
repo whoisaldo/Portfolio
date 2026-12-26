@@ -10,6 +10,7 @@
 // frame, the bars and the words round it are the interface's (Rearview.jsx).
 import * as THREE from "three";
 import { paintedPair } from "../../world/bikers.js";
+import { askedFor, drawnAhead, whenMade } from "../../world/programs.js";
 import { OUTLINE, REAR, dropAt } from "./rear-shape.js";
 
 const { width: W, height: H } = REAR;
@@ -270,17 +271,15 @@ export function createRear(pair, { reduced = false } = {}) {
       renderer.setRenderTarget(was);
       renderer.autoClear = auto;
     },
-    /** Every program the pair and this draw with, built now. (The city is
-     *  drawn into a target, with its own lights counted.) */
-    async warm(renderer, group, { scene, camera }) {
+    /** Every program this draws with, built now. */
+    async warm(renderer) {
       const was = renderer.getRenderTarget();
-      renderer.setRenderTarget(target);
-      const built = [renderer.compileAsync(group, camera, scene), renderer.compileAsync(two, eye)];
-      drawPair(renderer);
-      renderer.setRenderTarget(null);
-      built.push(renderer.compileAsync(over, eye));
-      renderer.setRenderTarget(was);
-      await Promise.all(built);
+      const glassed = askedFor(renderer, () => {
+        renderer.setRenderTarget(null);
+        renderer.render(over, eye);
+        renderer.setRenderTarget(was);
+      });
+      await Promise.all([whenMade(renderer, glassed, () => false), drawnAhead(renderer, () => drawPair(renderer))]);
     },
     dispose() {
       target.dispose();

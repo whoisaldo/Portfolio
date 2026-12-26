@@ -22,6 +22,7 @@
 // branch, and neither target is drawn.
 import * as THREE from "three";
 import { BlendFunction, Effect } from "postprocessing";
+import { drawnAhead } from "../../world/programs.js";
 import { silhouette } from "../../world/sandevistan.js";
 import { COVERED } from "./picture.js";
 import { CALM_COPIES, COPIES, createFan, createShards } from "./fan.js";
@@ -117,22 +118,22 @@ const FRAG = /* glsl */ `
     vec3 col = inputColor.rgb;
     if (uOn > 0.0) {
       float in_ = within(uv, resolution);
-      col = mix(col, toned(bright(texture2D(inputBuffer, uv).rgb)), clamp(in_ + 0.5, 0.0, 1.0) * uFade);
+      col = mix(col, toned(bright(textureLod(inputBuffer, uv, 0.0).rgb)), clamp(in_ + 0.5, 0.0, 1.0) * uFade);
       float s = resolution.y / 900.0;
       if (uDrawn > 0.0) {
-        vec4 fan = texture2D(uFan, uv) * clamp(in_ + 0.5, 0.0, 1.0) * uFade;
+        vec4 fan = textureLod(uFan, uv, 0.0) * clamp(in_ + 0.5, 0.0, 1.0) * uFade;
         col = col * (1.0 - fan.a) + fan.rgb;
       }
       // Its front: a hard bright band, and a dark line ahead of it.
       if (in_ > -5.0 * s && in_ < 13.0 * s) col = in_ < 0.0 ? uGreens[0] : uGreens[5];
       if (uDrawn > 0.0) {
         // The S4, as it is and a little brighter, in one dark line.
-        float car = texture2D(uMask, uv).r;
+        float car = textureLod(uMask, uv, 0.0).r;
         float near = car;
         vec2 o = 1.7 * s / resolution;
         for (int i = 0; i < 8; i++) {
           float a = float(i) * 0.7853982;
-          near = max(near, texture2D(uMask, uv + o * vec2(cos(a), sin(a))).r);
+          near = max(near, textureLod(uMask, uv + o * vec2(cos(a), sin(a)), 0.0).r);
         }
         col = mix(col, vec3(0.0015, 0.0022, 0.0030), near);
         vec3 own = inputColor.rgb;
@@ -321,18 +322,15 @@ export function createSandevistan({ reduced = false } = {}) {
         if (import.meta.env?.DEV) console.warn("[roam] no fan", err);
       }
       cut();
-      const hidden = over.children.filter((o) => !o.visible);
-      for (const o of hidden) o.visible = true;
-      try {
-        await Promise.all([over, stencil].map((s) => renderer.compileAsync(s, camera)));
-        if (effect.size && effect.depth) {
-          const was = renderer.getRenderTarget();
-          draw(renderer);
-          renderer.setRenderTarget(was);
-        }
-      } finally {
+      if (!effect.size || !effect.depth) return;
+      await drawnAhead(renderer, () => {
+        const was = renderer.getRenderTarget();
+        const hidden = over.children.filter((o) => !o.visible);
+        for (const o of hidden) o.visible = true;
+        draw(renderer);
         for (const o of hidden) o.visible = false;
-      }
+        renderer.setRenderTarget(was);
+      });
     },
     /** How the world and the car go this frame: `charge.step`, and what it
      *  sets off. */
