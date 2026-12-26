@@ -9,31 +9,21 @@
 //
 // Its own lazy chunk, with three.js shared with the playground's.
 import * as THREE from "three";
-import { cars, preloadCar, createObject } from "../car/object.js";
-import { tookOf } from "../car/ahead.js";
-import { slimSteps, INSPECT_RIG } from "../car/slim.js";
 import { around, driven } from "../../front/story.js";
-import { CORNERS, takeApart } from "./pieces.js";
-import { createBeams } from "./beams.js";
-import { createCube } from "./cube.js";
-import { DRAWN_SHADE, createDoor, createDrawn } from "./drawn.js";
-import { createPanel } from "./panel.js";
-import { createPlate } from "./plate.js";
-import { createRelief } from "./relief.js";
+import { readMeshes, readPictures, readPieces, readRig, readSections } from "./cars.js";
+import { PAINT, createFinish } from "./finish.js";
 import { LEVELS, govern, sharpness, start } from "./governor.js";
-import { gather, warm } from "./prepare.js";
+import { CORNERS } from "./pieces.js";
+import { createRooms } from "./rooms.js";
+import { createShade } from "./shade.js";
+import { arrived, inTurn } from "./prepare.js";
 import { createPace } from "./slices.js";
 
 const { clamp, lerp, smoothstep, degToRad } = THREE.MathUtils;
-// A model of which nothing has come for this long is not coming. One that is
-// only slow is waited for: the pictures hold the page meanwhile.
+// Cars of which nothing has come for this long are not coming. Ones that are
+// only slow are waited for: the pictures hold the page meanwhile.
 const QUIET_MS = 20000;
-// How long the S4, once here, waits for the S6 before the page goes on
-// without it, and how long the S6 takes to drive in when it comes after that.
-// It is not waited for at all when the S4 was SLOW_MS on the way: the S6 is
-// then as long again, and the page has waited enough.
-const PATIENCE_MS = 2500;
-const SLOW_MS = 4000;
+// How long the S6 takes to drive in when it comes after the page went on.
 const LATE_MS = 1500;
 // Getting the rest ready costs a frame here and there, which says nothing of
 // the machine: how it keeps up is judged after that, or after this long.
@@ -45,7 +35,6 @@ const OWN = 0.55;
 // illustration of it (MAX_DROP in src/world/garage-cars.js), not a ride
 // height anyone gave.
 const MAX_DROP = 0.055;
-const PAINT = { S4_metallic_grey: 0.16, S6_Quartz_Gray_paint: 0.18 };
 // The lens of the city's film, in metres: how high it was, and how far behind
 // the middle of the car it is here; and where the car's back wheels stand.
 const EYE_UP = 1.8;
@@ -53,75 +42,6 @@ const EYE_BACK = 6.1;
 const BACK_AXLE = 1.41;
 const HEAD = 0xeaf4ff;
 const TAIL = 0xff2a14;
-
-/** The room the car stands in, as light: its walls are the section's own
- *  ground, so the paint picks the page's colour up, under white panels for
- *  the highlights and black ones for the edges. */
-function room(pmrem, ground) {
-  const env = new THREE.Scene();
-  const disposables = [];
-  const add = (geometry, color, intensity, position, rotation = [0, 0, 0]) => {
-    const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide });
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(...position);
-    mesh.rotation.set(...rotation);
-    env.add(mesh);
-    disposables.push(geometry, material);
-  };
-  const flat = Math.PI / 2;
-  if (ground === "ink") {
-    add(new THREE.BoxGeometry(40, 16, 40), 0xffffff, 0.04, [0, 6, 0]);
-    add(new THREE.PlaneGeometry(9, 3.4), 0xf2f6ff, 2.3, [0, 7, 0], [flat, 0, 0]);
-    add(new THREE.PlaneGeometry(16, 0.7), 0xffffff, 4.2, [-8, 3.6, 6], [0, -Math.PI / 4, 0]);
-    add(new THREE.PlaneGeometry(16, 0.7), 0xffffff, 3.2, [8, 3.6, 6], [0, Math.PI / 4, 0]);
-    add(new THREE.PlaneGeometry(26, 1.6), 0xfcee0a, 1.7, [0, 3.4, -12]);
-    add(new THREE.PlaneGeometry(18, 0.8), 0xfcee0a, 1.1, [11, 1.2, -2], [0, flat, 0]);
-    add(new THREE.PlaneGeometry(18, 0.8), 0xffffff, 1.3, [-11, 1.2, -2], [0, flat, 0]);
-  } else {
-    // Grey paint in a wholly yellow room is olive, so the walls are only
-    // tinted; the full colour comes up from the floor, along the sills.
-    add(new THREE.BoxGeometry(40, 16, 40), ground === "volt" ? 0xc9c7b4 : 0xd8d6d0, ground === "volt" ? 0.42 : 0.4, [0, 6, 0]);
-    add(new THREE.PlaneGeometry(40, 40), ground === "volt" ? 0xfcee0a : 0xeceae4, ground === "volt" ? 0.13 : 0.5, [0, -1.9, 0], [flat, 0, 0]);
-    add(new THREE.PlaneGeometry(12, 5), 0xffffff, 4.6, [0, 8, 0], [flat, 0, 0]);
-    add(new THREE.PlaneGeometry(14, 1.1), 0xffffff, 6.5, [-9, 4, 6], [0, -Math.PI / 4, 0]);
-    add(new THREE.PlaneGeometry(14, 1.1), 0xffffff, 5, [9, 4, 6], [0, Math.PI / 4, 0]);
-    // Low in front, for the bumpers and the grilles' frames.
-    if (ground === "volt") add(new THREE.PlaneGeometry(12, 0.5), 0xffffff, 2.6, [0, 0.5, 13]);
-    // The dark the bright room needs, for the car to have edges.
-    add(new THREE.PlaneGeometry(30, 2.6), 0x000000, 0, [0, 1.2, 15]);
-    add(new THREE.PlaneGeometry(30, 2.6), 0x000000, 0, [0, 1.2, -15]);
-    add(new THREE.PlaneGeometry(30, 2.2), 0x000000, 0, [15, 1.4, 0], [0, flat, 0]);
-    add(new THREE.PlaneGeometry(30, 2.2), 0x000000, 0, [-15, 1.4, 0], [0, flat, 0]);
-  }
-  const target = pmrem.fromScene(env, 0.02);
-  for (const d of disposables) d.dispose();
-  return target;
-}
-
-/** A car's shadow on the page: dark close under it, soft past its edge. */
-function shadowPlane(door = null) {
-  const material = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { uHalf: { value: new THREE.Vector2(0.92, 2.36) }, uAlpha: { value: 0 }, ...door },
-    vertexShader: "varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `
-      varying vec2 vAt; uniform vec2 uHalf; uniform float uAlpha;
-      ${door ? DRAWN_SHADE : ""}
-      void main() {
-        ${door ? "if (door() > 0.5) { gl_FragColor = drawnShade(vAt); gl_FragColor.a *= step(0.5, uAlpha); return; }" : ""}
-        vec2 q = abs(vAt) - (uHalf - 0.35);
-        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.35;
-        float a = 0.62 * (1.0 - smoothstep(-0.5, 0.08, d)) + 0.26 * (1.0 - smoothstep(-0.2, 0.7, d));
-        gl_FragColor = vec4(0.0, 0.0, 0.0, a * uAlpha);
-      }`,
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.4, door ? 9.4 : 7.4), material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.004;
-  mesh.renderOrder = -1;
-  return mesh;
-}
 
 function glowTexture() {
   const c = document.createElement("canvas");
@@ -174,10 +94,13 @@ function drawnInSoftware(gl) {
 /**
  * `mostRatio` is the highest pixel ratio worth drawing at; the canvas is
  * drawn at less on a very large screen and on a machine that cannot keep up
- * (governor.js). `things` and `films` are what the page has for later: the
- * photographs that turn, and the panels' posters.
+ * (governor.js). `cars` asks for the cars' file, and is asked again if it
+ * comes to nothing. `at()` is where the page is now: the `ground` it is on,
+ * whether the S6 is on it (`six`), and whether it is still at its start
+ * (`early`), where the cars are all there is to draw. `things` and `films` are what
+ * the page has for later: the photographs that turn, and the panels' posters.
  */
-export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [], films = [], onSix, onReady, onFail }) {
+export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: later = [], films = [], onSix, onReady, onFail }) {
   let alive = true;
   let teardown = () => {};
   const fail = (error) => {
@@ -197,12 +120,7 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     fail();
   };
   canvas.addEventListener("webglcontextlost", lost);
-  // Asked for before anything is built here: they come meanwhile.
   const leaving = new AbortController();
-  const asked = { within: QUIET_MS, signal: leaving.signal };
-  const first = preloadCar("s4", asked);
-  const second = preloadCar("s6", asked).then(() => true, () => false);
-  first.catch(() => {});
   const pace = createPace({ signal: leaving.signal });
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl });
   renderer.setClearColor(0x000000, 0);
@@ -212,37 +130,20 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(25, 1, 0.1, 200);
-  const rooms = {};
-  const light = async () => {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    try {
-      for (const ground of ["volt", "bone", "ink"]) {
-        await pace();
-        rooms[ground] = room(pmrem, ground);
-      }
-    } finally {
-      pmrem.dispose();
-    }
-  };
+  const rooms = createRooms(renderer);
+  scene.environment = rooms.volt.texture;
   const EXPOSURE = { volt: 1.14, bone: 1.02, ink: 1.35 };
 
-  const owned = [];
+  const owned = [rooms];
   const s4 = new THREE.Group();
   const s6 = new THREE.Group();
   s6.visible = false;
-  // Where the page opens on the city (plate.js, drawn.js).
-  const door = createDoor();
-  let toon = null;
-  let fin = null;
-  const shade4 = shadowPlane(door);
-  const shade6 = shadowPlane();
-  shade6.material.uniforms.uHalf.value.set(0.96, 2.46);
-  const beams = createBeams();
-  const plate = createPlate();
-  scene.add(s4, s6, shade4, shade6, beams.node, plate.node);
+  const shade4 = createShade([0.92, 2.36]);
+  const shade6 = createShade([0.96, 2.46]);
+  scene.add(s4, s6, shade4.mesh, shade6.mesh);
+  owned.push(shade4, shade6);
 
   let pieces = null;
-  let panels = [];
   let away = {};
   const lamps = [];
   const glows = [];
@@ -250,6 +151,11 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
   // The S6 is not coming; or when it came, if that was after the page went on.
   let alone = false;
   let came = -1;
+  // Of what the page has further down (later.js), each when it is there.
+  let panels = [];
+  let toon = null;
+  let beams = null;
+  let plate = null;
   let ready = false;
   let raf = 0;
   let width = 0;
@@ -257,38 +163,15 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
   let flashFrom = -1;
   const glow = glowTexture();
   const quad = spriteGeometry();
-  owned.push(glow, quad, beams, plate);
-
-  const dress = (car) => {
-    car.traverse((o) => {
-      if (!o.isMesh) return;
-      o.castShadow = false;
-      o.receiveShadow = false;
-      const m = o.material;
-      const name = m.name.replace(/\.\d+$/, "");
-      if (PAINT[name] !== undefined) m.roughness = PAINT[name];
-      if (/cast_supercharger|coolant_reservoir/.test(name)) m.color.multiplyScalar(0.42);
-      // Near black, they are one dark lump once the car is open.
-      if (/charcoal_interior|engine_textured_plastic/.test(name)) {
-        m.color.set(0x34393f);
-        m.roughness = 0.62;
-      }
-      if (/tinted_glass|window_glass_tint/.test(m.name)) {
-        m.color.set(0x0b0e12);
-        m.roughness = 0.06;
-        m.metalness = 0;
-        m.transparent = true;
-        m.opacity = 0.82;
-        m.side = THREE.DoubleSide;
-      }
-    });
-  };
+  owned.push(glow, quad);
+  const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  white.colorSpace = THREE.SRGBColorSpace;
+  white.needsUpdate = true;
+  const finish = createFinish(white);
+  owned.push(white);
 
   // A lit material, at rest and at full, as a multiple of the model's own.
-  const lampOf = (material, rest, full) => {
-    const lit = material.emissive?.getHex() > 0 || material.emissiveMap;
-    if (lit && !lamps.some((l) => l.material === material)) lamps.push({ material, base: material.emissiveIntensity, rest, full });
-  };
+  const lampOf = (material, rest, full) => lamps.push({ material, base: material.emissiveIntensity, rest, full });
   // `side` is 1 on the driver's side of the car and -1 on the other.
   const glowOn = (node, front, z, side) => {
     const material = new THREE.SpriteMaterial({ map: glow, color: front ? HEAD : TAIL, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
@@ -300,92 +183,125 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     glows.push({ sprite, front, side });
   };
 
-  const placeFirst = async () => {
-    const car = await createObject("s4", { between: pace, signal: leaving.signal });
-    owned.push({ dispose: () => car.userData.dispose() });
-    for (const child of [...car.children]) if (!child.getObjectByName("body")) child.removeFromParent();
-    dress(car);
-    // The diffuser's fins stand edge on to whoever is right behind the car,
-    // four wires under its bumper, so from there (pose) they are left out.
-    car.traverse((o) => {
-      if (!o.isMesh || !/^carbon_diffuser_fin/.test(o.name)) return;
-      fin ??= o.material.clone();
-      o.material = fin;
-    });
-    if (fin) owned.push(fin);
-    let tint = null;
-    let paint = null;
-    car.traverse((o) => {
-      if (!o.isMesh) return;
-      if (/tinted_glass/.test(o.material.name)) tint ??= o.material;
-      if (/metallic_grey/.test(o.material.name)) paint ??= o.material;
-      lampOf(o.material, 0.7, 7);
-    });
-    const parts = await pace.run(takeApart(car));
-    pieces = parts.pieces;
-    if (parts.paint) parts.paint.clearcoatRoughness = 0.05;
-    owned.push(parts);
-    s4.add(car);
-    s4.updateMatrixWorld(true);
-    toon = createDrawn(car, s4, door);
-    owned.push(toon);
+  // One of everything both cars are drawn with, on a speck, so that the
+  // programs are being built while the cars are on their way, and have drawn
+  // once by the time they come: the first time with each has its own wait.
+  const specks = new THREE.Group();
+  const prime = async () => {
+    const speck = (names) => {
+      const geometry = new THREE.BufferGeometry();
+      for (const [name, size] of names) geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(size * 3), size));
+      geometry.setIndex([0, 1, 2]);
+      owned.push(geometry);
+      return geometry;
+    };
+    const plain = [["position", 3], ["normal", 3], ["tone", 1]];
+    const bare = speck(plain);
+    const pictured = speck([...plain, ["uv", 2]]);
+    const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+    const tones = finish.tones([]);
+    const glass = { opacity: 0.5, depthWrite: false, clearcoatRoughness: 0 };
+    for (const [geometry, look, pictures] of [[bare, PAINT], [pictured, PAINT], [pictured, { ...PAINT, normalMap: 0, normalScale: [1, 1] }, [flat]], [bare, glass]]) {
+      for (const material of finish.paint(look, tones, pictures)) {
+        specks.add(new THREE.Mesh(geometry, material));
+        owned.push(material);
+      }
+    }
+    glowOn(specks, true, 0, 1);
+    glows.pop();
+    for (const o of specks.children) o.frustumCulled = false;
+    owned.push(flat);
+    scene.add(specks);
+    await renderer.compileAsync(scene, camera);
+    if (!alive) return;
+    unseen(() => renderer.render(scene, camera));
+    specks.removeFromParent();
+  };
+  // To a corner of the canvas, where the page or the next frame covers it.
+  const unseen = (draw) => {
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 1, 1);
+    draw();
+    renderer.setScissorTest(false);
+  };
+
+  /** A section's meshes, painted and on what carries them: `nodeOf` a name. */
+  const build = async (section, nodeOf, tell) => {
+    const [pictures] = await Promise.all([readPictures(section), pace()]);
+    owned.push(...pictures);
+    const { materials } = section.head;
+    // A picture is in its own colours, but for the bumpy ones.
+    for (const { map } of materials) if (map !== undefined) pictures[map].colorSpace = THREE.SRGBColorSpace;
+    const tones = finish.tones(section.head.tones);
+    const painted = new Map();
+    const paint = (look) => {
+      if (!painted.has(look)) {
+        const made = finish.paint(materials[look] ?? PAINT, tones, pictures);
+        painted.set(look, made);
+        owned.push(...made);
+        if (materials[look]) tell?.(materials[look], made);
+      }
+      return painted.get(look);
+    };
+    const worn = [];
+    const steps = readMeshes(section);
+    for (;;) {
+      await pace();
+      const { done, value } = steps.next();
+      if (done) break;
+      if (!value) continue;
+      const { node, look, geometry } = value;
+      owned.push(geometry);
+      paint(look).forEach((material, i) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        nodeOf(node).add(mesh);
+        worn.push({ mesh, look: materials[look], paint: (more) => finish.paint(materials[look] ?? PAINT, tones, pictures, more)[i] });
+      });
+    }
+    return worn;
+  };
+
+  let worn4 = [];
+  // The diffuser's fins, which are four wires under the bumper to whoever is
+  // right behind the car, and are left out there.
+  let fins = [];
+  const placeFirst = async (section) => {
+    const cut = readPieces(section);
+    const car = new THREE.Group();
+    for (const { node } of Object.values(cut)) car.add(node);
+    const byNode = new Map(Object.values(cut).map(({ node }) => [node.name, node]));
+    worn4 = await build(section, (name) => byNode.get(name), (look, made) => look.emissive && made.forEach((m) => lampOf(m, 0.7, 7)));
     // Off the page: outward from the middle of the car, each its own way,
     // and always some way up or down so the four sides do not line up.
     const middle = new THREE.Vector3(0, 0.6, 0);
-    for (const piece of Object.values(pieces)) {
+    for (const piece of Object.values(cut)) {
       const d = piece.home.clone().add(piece.to).sub(middle);
       if (d.lengthSq() < 0.05) d.set(0.2, -1, -0.4);
       d.y += Math.sin(piece.home.z * 7 + piece.home.x * 11) * 0.5;
       away[piece.name] = d.normalize().multiplyScalar(9);
     }
-    panels = [
-      createPanel(pieces.windscreen, { from: [0, -0.55, -1], right: 1, skin: tint }),
-      createPanel(pieces.hood, { from: [0, -1, -0.32], right: 1, skin: paint, arc: 0.9 }),
-      createPanel(pieces.backlight, { from: [0, -0.8, 1], right: -1, skin: tint }),
-    ];
-    for (const panel of panels) {
-      scene.add(panel.node);
-      owned.push(panel);
-    }
     for (const [name, front] of [["head_l", 1], ["head_r", 1], ["tail_l", 0], ["tail_r", 0]]) {
-      glowOn(pieces[name].node, front, (front ? 1 : -1) * pieces[name].size.z * 0.5, Math.sign(pieces[name].home.x));
+      glowOn(cut[name].node, front, (front ? 1 : -1) * cut[name].size.z * 0.5, Math.sign(cut[name].home.x));
     }
+    s4.add(car);
+    pieces = cut;
   };
 
-  const placeSecond = async () => {
-    const car = await createObject("s6", { between: pace, signal: leaving.signal });
-    owned.push({ dispose: () => car.userData.dispose() });
-    dress(car);
-    car.updateMatrixWorld(true);
-    // Where its lamps are, before they are merged into the rest.
-    const lights = Object.fromEntries(["headlight_l", "headlight_r", "taillight_l", "taillight_r"].map((name) => [name, new THREE.Box3().setFromObject(car.getObjectByName(name))]));
-    const merged = await pace.run(slimSteps(car, { rig: INSPECT_RIG, keepUnderHood: true }));
-    if (merged.material) merged.material.clearcoatRoughness = 0.05;
-    owned.push({ dispose: () => {
-      merged.geometries.forEach((g) => g.dispose());
-      merged.material?.dispose();
-    } });
-    s6.add(car);
-    s6.updateMatrixWorld(true);
-    six = car;
+  let rig = null;
+  const placeSecond = async (section) => {
+    rig = readRig(section);
+    const { car, nodes } = rig;
     // Its daytime strips and tail lamps are lit at rest, its low beams only
     // at full.
-    car.traverse((o) => o.isMesh && lampOf(o.material, /DRL_LED|tail_/.test(o.material.name) ? 0.4 : 0, 1.6));
-    for (const [name, front] of [["headlight_l", 1], ["headlight_r", 1], ["taillight_l", 0], ["taillight_r", 0]]) {
-      const node = lights[name];
+    await build(section, (name) => nodes.get(name), (look, made) => look.emissive && made.forEach((m) => lampOf(m, /DRL_LED|tail_/.test(look.name) ? 0.4 : 0, 1.6)));
+    for (const [front, place] of section.head.lights) {
       const holder = new THREE.Object3D();
-      node.getCenter(holder.position);
-      holder.position.z = front ? node.max.z : node.min.z;
-      car.userData.parts.body.attach(holder);
-      glowOn(holder, front, 0, Math.sign(holder.position.x));
+      holder.position.fromArray(place);
+      nodes.get("body").add(holder);
+      glowOn(holder, front, 0, Math.sign(place[0]));
     }
-  };
-
-  // A car's shadow goes where it does.
-  const stand = (shade, car, alpha) => {
-    shade.position.set(car.position.x, 0.004, car.position.z);
-    shade.rotation.set(-Math.PI / 2, 0, car.rotation.y);
-    shade.material.uniforms.uAlpha.value = alpha;
+    s6.add(car);
+    six = car;
   };
 
   const centre = new THREE.Vector3();
@@ -410,7 +326,6 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     camera.aspect = width / height;
     camera.setViewOffset(width, height, width / 2 - (slot.x + slot.w / 2), height / 2 - (slot.y + slot.h / 2), width, height);
     scene.environmentRotation.y = 0;
-    if (fin) fin.visible = !frame.city;
     // On the street the lens is the film's own: level, as high off the road,
     // its horizon and its vanishing point where the film has them, and as
     // long as puts the car's back wheels at the foot of its slot.
@@ -426,7 +341,7 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     }
     camera.updateMatrixWorld(true);
 
-    if (scene.environment !== rooms[s.ground].texture) scene.environment = rooms[s.ground].texture;
+    if (rooms.lit(s.ground)) scene.environment = rooms[s.ground].texture;
     // On the road at night a street lamp goes over the car between one stop
     // and the next: the room turns round it once. Under the open hood there is
     // a light on.
@@ -434,7 +349,7 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     scene.environmentRotation.x = frame.road && s.ground === "ink" ? 2 * Math.PI * (frame.road.at % 1) - 0.95 * s.beam : 0;
     const { city } = frame;
     const deep = renderer.getPixelRatio();
-    const cut = plate.set(city, width, height, (height - city?.bottom) * deep, (height - city?.top) * deep);
+    const cut = plate?.set(city, width, height, (height - city?.bottom) * deep, (height - city?.top) * deep);
 
     // The S4.
     const yaw4 = degToRad(s.yaw4);
@@ -470,14 +385,20 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     }
     s4.visible = seen && Math.abs(s.roll) < 13.5;
     s4.updateMatrixWorld(true);
-    stand(shade4, s4, s4.visible ? s.shadow * (1 - s.away) * clamp(1 - s.lift * 1.4, 0, 1) : 0);
+    const under = s4.visible ? s.shadow * (1 - s.away) * clamp(1 - s.lift * 1.4, 0, 1) : 0;
 
     // Drawn, wherever the city shows.
-    toon.set({ cut, on: Boolean(city) && s4.visible, whole: s.burst <= 0 && s.away <= 0, driven: city?.driven ?? 0, now: frame.now, yaw: yaw4, height, ratio: deep });
+    const drawn = Boolean(city && toon) && s4.visible;
+    for (const mesh of fins) mesh.visible = !city;
+    shade4.mesh.visible = !drawn;
+    shade4.stand(s4, under);
+    if (toon) toon.shade.mesh.visible = drawn;
+    toon?.shade.stand(s4, under);
+    toon?.set({ cut, on: drawn, whole: s.burst <= 0 && s.away <= 0, driven: city?.driven ?? 0, now: frame.now, yaw: yaw4, height, ratio: deep });
 
     // The S6, along its own heading.
     s6.visible = Boolean(six) && around(s.six);
-    shade6.visible = s6.visible;
+    shade6.mesh.visible = s6.visible;
     let arriving = false;
     if (s6.visible) {
       let at = s.six;
@@ -491,7 +412,7 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
       const yaw = degToRad(s.yaw6);
       s6.position.set(s.x6 + Math.sin(yaw) * z, 0, s.z6 + Math.cos(yaw) * z);
       s6.rotation.y = yaw;
-      stand(shade6, s6, 1);
+      shade6.stand(s6, 1);
       for (const corner of CORNERS) six.userData.parts[`wheel_${corner}`].rotation.x = z / 0.3433;
       six.userData.setLowering(s.lower * MAX_DROP);
       six.userData.setHoodProgress(s.hood6);
@@ -501,7 +422,7 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     const { road } = frame;
     const metres = (scale * s.d) / (s.d + s.ty);
     const dpr = renderer.getPixelRatio();
-    beams.set({ on: road && s6.visible ? s.beam : 0, car: s6, road: road?.gone / metres, span: road?.span / metres, bottom: (height - road?.bottom) * dpr + 1, top: (height - road?.top) * dpr - 1 });
+    beams?.set({ on: road && s6.visible ? s.beam : 0, car: s6, road: road?.gone / metres, span: road?.span / metres, bottom: (height - road?.bottom) * dpr + 1, top: (height - road?.top) * dpr - 1 });
 
     // The lamps, and a flash of them when asked.
     let level = s.lamps;
@@ -549,12 +470,18 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     }
   };
 
+  // What the page has further down comes in a file of its own.
+  let coming = null;
+  const further = () => (coming ??= import("./later.js"));
+
   // The things that are not cars (relief.js, cube.js), each in its own small
   // scene, seen by a lens of its own set on its place in the page. Fetched
   // when first asked for; until then the page shows its flat picture.
   const lens = new THREE.PerspectiveCamera(25, 1, 0.1, 100);
   const things = new Map();
-  const build = async (thing) => {
+  const make = async (thing) => {
+    const { createCube, createRelief } = await further();
+    if (thing.id === "cube") await rooms.light("bone");
     const made = thing.id === "cube" ? createCube(rooms.bone.texture) : await createRelief(thing);
     if (!alive) return made.dispose();
     owned.push(made);
@@ -564,54 +491,59 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
       renderer.initTexture(texture);
     }
     made.pose({ yaw: 0, pitch: 0, solved: 0 });
-    await rehearse(made.scene, lens);
+    await rehearse(made.scene, { eye: lens });
     things.set(thing.id, made);
     wake();
   };
   const making = new Map();
-  const make = (thing) => {
-    if (!making.has(thing.id)) making.set(thing.id, build(thing));
+  const made = (thing) => {
+    if (!making.has(thing.id)) making.set(thing.id, make(thing));
     return making.get(thing.id);
   };
   const place = (thing) => {
-    const made = things.get(thing.id);
-    if (!made) {
-      make(thing).catch(() => {});
+    const it = things.get(thing.id);
+    if (!it) {
+      made(thing).catch(() => {});
       return;
     }
-    made.pose(thing);
+    it.pose(thing);
     const { rect } = thing;
-    lens.position.set(0, 0, made.d);
+    lens.position.set(0, 0, it.d);
     lens.aspect = width / height;
-    lens.fov = clamp((2 * Math.atan(height / (2 * made.d * Math.min(rect.w / made.w, rect.h / made.h))) * 180) / Math.PI, 1, 120);
+    lens.fov = clamp((2 * Math.atan(height / (2 * it.d * Math.min(rect.w / it.w, rect.h / it.h))) * 180) / Math.PI, 1, 120);
     lens.setViewOffset(width, height, width / 2 - (rect.x + rect.w / 2), height / 2 - (rect.y + rect.h / 2), width, height);
     renderer.clearDepth();
-    renderer.render(made.scene, lens);
+    renderer.render(it.scene, lens);
     if (thing.el.dataset.on !== "true") thing.el.dataset.on = "true";
   };
 
   // Draw all there is in `what`, shown or not, to a corner of the canvas and
-  // under the next frame, for what it needs to be on the graphics card.
+  // under the next frame, for what it needs to be on the graphics card. Of the
+  // cars' own scene `what` is a part, and only that is drawn.
   const rehearsals = [];
-  const rehearse = (what, eye) =>
+  const rehearse = (what, { eye = null, wearing = null } = {}) =>
     new Promise((done) => {
-      rehearsals.push(() => {
-        const hidden = [];
-        const culled = [];
+      const once = () => {
+        const undo = [];
+        const set = (o, key, value) => {
+          if (o[key] === value) return;
+          const was = o[key];
+          o[key] = value;
+          undo.push(() => (o[key] = was));
+        };
+        if (wearing) set(what, "material", wearing);
         what.traverse((o) => {
-          if (!o.visible) hidden.push(o);
-          if (o.frustumCulled) culled.push(o);
-          o.visible = true;
-          o.frustumCulled = false;
+          set(o, "visible", true);
+          set(o, "frustumCulled", false);
         });
-        renderer.setScissorTest(true);
-        renderer.setScissor(0, 0, 1, 1);
-        renderer.render(what, eye);
-        renderer.setScissorTest(false);
-        for (const o of hidden) o.visible = false;
-        for (const o of culled) o.frustumCulled = true;
+        for (let o = what; o.parent; o = o.parent) for (const other of o.parent.children) set(other, "visible", other === o);
+        unseen(() => renderer.render(eye ? what : scene, eye ?? camera));
+        for (const back of undo.reverse()) back();
         done();
-      });
+      };
+      // Before the first frame there is none to be under.
+      if (!ready) return once();
+      rehearsals.push(once);
       wake();
     });
 
@@ -658,6 +590,7 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     if (more || rehearsals.length) raf = requestAnimationFrame(tick);
   };
   const wake = () => {
+    stirred?.();
     if (alive && ready && !raf) raf = requestAnimationFrame(tick);
   };
 
@@ -689,64 +622,162 @@ export function mountTeardown(canvas, { mostRatio = 1, read, things: later = [],
     canvas.removeEventListener("webglcontextlost", lost);
     releaseLut(renderer, scene);
     for (const d of owned) d.dispose();
-    for (const plane of [shade4, shade6]) {
-      plane.geometry.dispose();
-      plane.material.dispose();
-    }
-    for (const r of Object.values(rooms)) r.dispose();
     renderer.dispose();
     if (!gl.isContextLost()) renderer.forceContextLoss();
   };
 
-  // Both open the page, so the S4 waits a moment for the S6; on a slow
-  // connection it goes on alone, and the S6 drives in when it comes. If it
-  // never does, the story is the S4's.
-  const settle = (here) => {
-    alone = !here;
-    onSix?.(here);
+  // --- Coming up -----------------------------------------------------------
+  //
+  // Three things are waited for and all are under way at once: the programs
+  // (prime), the light of the ground the page is on, and the cars. The page
+  // goes on as soon as what it is showing now can be drawn, so one still at
+  // its start does not wait for what is further down, and one already past
+  // where the S6 leaves does not wait for the S6. If that never comes, the
+  // story is the S4's.
+  let quiet = 0;
+  const heard = () => {
+    clearTimeout(quiet);
+    quiet = setTimeout(() => leaving.abort(new Error(`Nothing of the cars came for ${QUIET_MS / 1000} s.`)), QUIET_MS);
   };
-  const lit = light();
-  lit.catch(() => {});
-  first
-    .then(async () => {
-      const both = await Promise.race([second, new Promise((done) => setTimeout(done, tookOf(cars.s4.url) > SLOW_MS ? 0 : PATIENCE_MS))]);
+  heard();
+  owned.push({ dispose: () => clearTimeout(quiet) });
+  const ask = () => readSections(cars(leaving.signal), 3, heard);
+  const sections = ask();
+  let again = null;
+  const section = (n) =>
+    sections[n].catch((error) => {
+      leaving.signal.throwIfAborted();
+      if (import.meta.env.DEV) console.warn(error);
+      again ??= ask();
+      return again[n];
+    });
+  // Resolves the next time the page is scrolled.
+  let stirred = null;
+  const stir = () => new Promise((go) => (stirred = go));
+
+  const primed = prime();
+  const placed4 = section(0).then(placeFirst);
+  const placed6 = Promise.all([section(1), placed4])
+    .then(([it]) => placeSecond(it))
+    .then(() => true, () => {
+      alone = true;
+      return false;
+    });
+  const everything = Promise.all([section(2), further()]);
+  for (const p of [primed, placed4, everything]) p.catch(() => {});
+
+  const goFurther = async () => {
+    const [last, { PANELS, createPanel, createBeams, createDrawn, createPlate }] = await everything;
+    const { skins, grid, starts } = last.head;
+    const compiled = (node) => renderer.compileAsync(node, camera, scene);
+    const steps = [];
+    const step = (...some) => steps.push(...some);
+    // The road the S6 drives, and what is under its hood by the end of it.
+    step(() => rooms.light("bone"), () => rooms.light("ink").then(() => rooms.done()));
+    step(async () => {
+      const made = createBeams();
+      owned.push(made);
+      scene.add(made.node);
+      await compiled(made.node);
+      await rehearse(made.node);
+      beams = made;
+    });
+    step(async () => {
+      if (!(await placed6)) return;
+      for (const { mesh, look } of await build(last, (name) => rig.nodes.get(name))) {
+        // Drawn before the paint, as they are when they come with it.
+        if (look) mesh.renderOrder = -0.5;
+        await rehearse(mesh);
+      }
+    });
+    step(...later.slice(0, 1).map((thing) => () => made(thing)));
+    // The panels that become the products' screens.
+    const skin = Object.fromEntries(Object.entries(skins).map(([name, { color, ...more }]) => {
+      const material = new THREE.MeshPhysicalMaterial({ ...more, side: THREE.DoubleSide, transparent: true });
+      material.color.setRGB(...color);
+      owned.push(material);
+      return [name, material];
+    }));
+    const grids = new Float32Array(last.bytes.buffer, last.bytes.byteOffset + starts.panels, grid * PANELS.length);
+    step(
+      ...PANELS.map(({ piece, skin: of, arc }, i) => async () => {
+        const panel = createPanel(pieces[piece], { home: grids.slice(i * grid, (i + 1) * grid), skin: skin[of], arc });
+        owned.push(panel);
+        scene.add(panel.node);
+        await compiled(panel.node);
+        await panel.rehearse(compiled);
+        await rehearse(panel.node);
+        panels[i] = panel;
+      }),
+      ...PANELS.map((_, i) => () => films[i] && arrived(films[i]).then((img) => panels[i]?.film(img))),
+    );
+    // The city: the page it is cut out of, and the S4 as a drawing.
+    step(async () => {
+      const made = createPlate();
+      owned.push(made);
+      scene.add(made.node);
+      await compiled(made.node);
+      await rehearse(made.node);
+      plate = made;
+    });
+    step(async () => {
+      const made = createDrawn(s4, worn4, (material, twin) => {
+        const lamp = lamps.find((l) => l.material === material);
+        if (lamp) lamps.push({ ...lamp, material: twin });
+      });
+      owned.push(made);
+      scene.add(made.shade.mesh);
+      await made.compile(compiled);
+      await made.rehearse((mesh, twin) => rehearse(mesh, { wearing: twin }));
+      toon = made;
+    });
+    step(...later.slice(1).map((thing) => () => made(thing)));
+    await inTurn(steps, () => alive);
+  };
+
+  (async () => {
+    resize();
+    await rooms.light(at().ground);
+    await Promise.all([primed, placed4]);
+    let went = null;
+    for (;;) {
       if (!alive) return;
-      await lit;
-      await placeFirst();
-      if (both) await placeSecond();
-      if (!alive) return;
-      scene.environment = rooms.volt.texture;
-      resize();
-      await renderer.compileAsync(scene, camera);
-      if (!alive) return;
-      ready = true;
-      if (both !== undefined) settle(both);
-      tick(performance.now());
-      onReady?.();
-      wake();
-      const judge = setTimeout(() => (judging = true), JUDGE_MS);
-      // Left running it would keep a page that was left for as long.
-      owned.push({ dispose: () => clearTimeout(judge) });
-      const rest = { alive: () => alive, scene, camera, panels, films, things: later, compile: (node) => renderer.compileAsync(node, camera, scene), rehearse, make };
-      await warm(rest);
-      if (both === undefined) {
-        const late = await second;
+      const here = at();
+      if (!here.early) {
+        await Promise.all([placed6, rooms.light(here.ground), (went ??= goFurther())]);
+        break;
+      }
+      if (!here.six || six || alone) break;
+      await Promise.race([placed6, stir()]);
+    }
+    if (!alive) return;
+    scene.environment = rooms[at().ground].texture;
+    fins = worn4.filter(({ look }) => look?.fin).map(({ mesh }) => mesh);
+    ready = true;
+    const late = !six && !alone;
+    if (!late) onSix?.(!alone);
+    tick(performance.now());
+    onReady?.();
+    performance.mark("td-live");
+    wake();
+    const judge = setTimeout(() => (judging = true), JUDGE_MS);
+    // Left running it would keep a page that was left for as long.
+    owned.push({ dispose: () => clearTimeout(judge) });
+    if (late) {
+      placed6.then(async (here) => {
         if (!alive) return;
-        if (late) {
-          await placeSecond();
-          await renderer.compileAsync(scene, camera);
-          if (!alive) return;
-          await rehearse(scene, camera);
+        if (here) {
+          await rehearse(s6);
           came = performance.now();
         }
-        settle(late);
+        onSix?.(here);
         wake();
-      }
-      await gather(rest);
-      judging = true;
-      if (alive) performance.mark("td-ready");
-    })
-    .catch(fail);
+      });
+    }
+    await (went ?? goFurther());
+    judging = true;
+    if (alive) performance.mark("td-ready");
+  })().catch(fail);
 
   return {
     wake,

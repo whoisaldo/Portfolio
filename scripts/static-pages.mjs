@@ -71,18 +71,25 @@ const frontCss = cssOf(chunkKey("src/front/Front.jsx", "Front"));
 
 // What the homepage's first picture waits for. The entry script would ask
 // for these in turn: the homepage's code once it has run, and the picture
-// once that has. Named in the head they are asked for together. Nothing of
-// the 3D is here: it must not share the line with the picture, and the page
-// asks for it once the picture is in (useStory.js). Only the homepage has
-// them, so they go in after the other pages, and 404.html, are copied.
+// once that has. Named in the head they are asked for together.
+//
+// The cars and the code that draws them come next, and must not share the
+// line with the picture, so a few lines of script here ask for them the
+// moment it is in, whatever of the page's own code is still to come. The
+// request for the cars is left for the page to read (src/front/early.js).
+// Only the homepage has any of this, so it goes in after the other pages,
+// and 404.html, are copied.
 function homeHints() {
-  const scripts = new Set();
-  const walk = (key) => {
-    if (scripts.has(key) || manifest[key].isEntry) return;
-    scripts.add(key);
-    (manifest[key].imports ?? []).forEach(walk);
+  const files = (key, seen = new Set()) => {
+    if (seen.has(key) || manifest[key].isEntry) return seen;
+    seen.add(key);
+    (manifest[key].imports ?? []).forEach((k) => files(k, seen));
+    return seen;
   };
-  walk(chunkKey("src/front/Front.jsx", "Front"));
+  const scripts = files(chunkKey("src/front/Front.jsx", "Front"));
+  const drawing = [...files(chunkKey("src/three/teardown/scene.js", "scene"))].filter((key) => !scripts.has(key)).map((key) => `/${manifest[key].file}`);
+  const cars = manifest["src/assets/front/cars.bin.gz"]?.file;
+  if (!cars) throw new Error("static-pages: no cars.bin.gz in the build's manifest");
   const picture = (shape) => {
     const file = manifest[`src/assets/front/teardown/hero-${shape}.webp`]?.file;
     if (!file) throw new Error(`static-pages: no hero-${shape}.webp in the build's manifest`);
@@ -90,11 +97,23 @@ function homeHints() {
   };
   // The same rule as the page's own <picture> (Slot in FrontHome.jsx).
   const phone = "(max-width: 767px)";
+  const early =
+    `(function(){` +
+    // A reader who gets no cars (useStory.js).
+    `if(matchMedia("(prefers-reduced-motion: reduce)").matches||(navigator.connection&&navigator.connection.saveData))return;` +
+    `var p=new Image,c=new AbortController;` +
+    `p.onload=p.onerror=function(){` +
+    `window.early={cars:fetch("/${cars}",{priority:"low",signal:c.signal}),stop:function(){c.abort()}};` +
+    // Nobody may ever read it.
+    `window.early.cars.catch(function(){});` +
+    `${JSON.stringify(drawing)}.forEach(function(h){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=h;document.head.append(l)})};` +
+    `p.src=matchMedia("${phone}").matches?"${picture("tall")}":"${picture("wide")}"})();`;
   return [
     `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${phone}" href="${picture("tall")}" />`,
     `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="not all and ${phone}" href="${picture("wide")}" />`,
     ...[...scripts].map((key) => `<link rel="modulepreload" crossorigin href="/${manifest[key].file}" />`),
     ...frontCss.map((href) => `<link rel="preload" as="style" crossorigin href="${href}" />`),
+    `<script>${early}</script>`,
   ].map((tag) => `    ${tag}\n`).join("");
 }
 const postCss = [...new Set([...frontCss, ...cssOf(chunkKey("src/front/BlogPost.jsx", "BlogPost"))])];

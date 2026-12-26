@@ -10,13 +10,11 @@
 // who asks for less motion. Off, nothing is held and each chapter shows a
 // picture of its own instead (teardown.css).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { s4ModelUrl } from "../data/s4";
-import { s6ModelUrl } from "../data/s6";
-import { askAhead, dropAhead } from "../three/car/ahead";
 import { createAlbum } from "./photos";
 import { into } from "./cut";
+import { askForCars } from "./early";
 import { createRoad, drive, stopAt } from "./road";
-import { abreast, ease, empty, flight, follow, lowered, placeOf, stateAt, stepAt, stepsOf } from "./story";
+import { abreast, around, caughtUp, ease, empty, flight, follow, lowered, placeOf, stateAt, stepAt, stepsOf } from "./story";
 
 const media = (q) => window.matchMedia(q).matches;
 const GROUNDS = { volt: "#fcee0a", bone: "#eceae4", ink: "#0a0a0c" };
@@ -124,7 +122,6 @@ export function useStory(root, canvas, ride) {
       if (gone) return;
       scene.current?.stop();
       scene.current = null;
-      dropAhead();
       undo();
       setStage("off");
     };
@@ -273,6 +270,11 @@ export function useStory(root, canvas, ride) {
     };
 
     let place = null;
+    // A reader who was scrolling before the cars were up has not seen them
+    // come apart, so they start whole and catch the page up: how much of it
+    // there was when they came, and when that was.
+    let missed = 0;
+    let since = 0;
     let before = 0;
     let down = 0;
     const pointer = { x: 0, y: 0, px: 0, py: 0 };
@@ -294,10 +296,15 @@ export function useStory(root, canvas, ride) {
       const { steps, to } = where(view);
       const dt = Math.min(50, before ? now - before : 16);
       before = now;
-      place = place === null ? to : follow(place, to, dt);
+      if (place === null) {
+        place = to;
+        since = now;
+        if (stepAt(steps, to).i < names.indexOf("intro")) missed = to;
+      } else place = follow(place, to, dt);
       const step = stepAt(steps, place);
       ahead(step);
-      const state = stateAt(names, steps, place, tall);
+      const behind = missed * (1 - caughtUp(now - since));
+      const state = stateAt(names, steps, Math.max(0, place - behind), tall);
 
       const settle = 1 - Math.exp(-dt / 140);
       pointer.px += (pointer.x - pointer.px) * settle;
@@ -450,7 +457,7 @@ export function useStory(root, canvas, ride) {
 
       const float = apart && !coarse ? 1 : 0;
       const moving =
-        place !== to || down !== set.to || float > 0 || twitching || turning || Boolean(street?.driving) || !still;
+        place !== to || behind > 0 || down !== set.to || float > 0 || twitching || turning || Boolean(street?.driving) || !still;
       if (!moving) before = 0;
       return { now, state, slot, screens, things: near, labels: named, road: ground, city: street, px: pointer.px, py: pointer.py, float, moving };
     };
@@ -515,21 +522,20 @@ export function useStory(root, canvas, ride) {
     window.addEventListener("resize", wake);
     window.addEventListener("pointermove", point, { passive: true });
 
-    // The cars' files, as soon as the first picture is in and has no more use
-    // for the line, and not after three.js has come and been read.
-    const poster = el.querySelector(".td-poster");
-    const askForCars = () => {
-      if (gone) return;
-      askAhead([s4ModelUrl, s6ModelUrl]);
+    /** Where the page is now, as the scene asks before it draws. */
+    const at = () => {
+      const { clientWidth: width, clientHeight: view } = canvas.current;
+      const { steps, to } = where(view);
+      const { ground, six } = stateAt(names, steps, to, width < view * 0.86);
+      return { ground, six: around(six), early: stepAt(steps, to).i <= names.indexOf("intro") };
     };
-    if (!poster || poster.complete) askForCars();
-    else for (const event of ["load", "error"]) poster.addEventListener(event, askForCars, { once: true });
 
     import("../three/teardown/scene.js")
       .then(({ mountTeardown }) => {
         if (gone || !canvas.current) return;
-        askForCars();
         scene.current = mountTeardown(canvas.current, {
+          cars: askForCars,
+          at,
           mostRatio: coarse ? 1.75 : 2,
           read,
           things,
@@ -563,7 +569,6 @@ export function useStory(root, canvas, ride) {
     return () => {
       gone = true;
       album.stop();
-      dropAhead();
       timers.forEach(clearTimeout);
       cancelAnimationFrame(waiting);
       el.removeEventListener("click", chosen);

@@ -49,6 +49,9 @@ const MANIFEST = {
   "src/front/Front.jsx": { file: "assets/Front-b.js", name: "Front", isDynamicEntry: true, css: ["assets/Front-b.css"] },
   "src/assets/front/teardown/hero-wide.webp": { file: "assets/hero-wide-d.webp" },
   "src/assets/front/teardown/hero-tall.webp": { file: "assets/hero-tall-e.webp" },
+  "src/assets/front/cars.bin.gz": { file: "assets/cars.bin-f.gz" },
+  "src/three/teardown/scene.js": { file: "assets/scene-g.js", name: "scene", isDynamicEntry: true, imports: ["_three-h.js", "index.html"] },
+  "_three-h.js": { file: "assets/three-h.js" },
   "src/front/BlogPost.jsx": { file: "assets/BlogPost-c.js", name: "BlogPost", isDynamicEntry: true, css: ["assets/BlogPost-c.css"] },
 };
 const ENTRY_CSS =
@@ -425,11 +428,44 @@ test("only the homepage asks for its own scripts and first picture in its head",
     ["/assets/Front-b.js", null],
     ["/assets/Front-b.css", null],
   ]);
-  const without = home.replace(/ *<link rel="(?:module)?preload"[^>]*>\n/g, "").replace(/\s+/g, " ");
+  const without = home.replace(/ *<link rel="(?:module)?preload"[^>]*>\n/g, "").replace(/ *<script>\(function[^\n]*<\/script>\n/, "").replace(/\s+/g, " ");
   assert.equal(without, TEMPLATE.replace(/\s+/g, " "), "and is the build's otherwise");
   for (const route of ["playground", "blog", "blog/harbour-lights", "privateblog"]) {
     assert.doesNotMatch(file(shown, `${route}/index.html`), /modulepreload|hero-/, route);
   }
+});
+
+test("its head asks for the cars and what draws them once the first picture is in, and not before", async () => {
+  const script = file(shown, "index.html").match(/<script>(\(function[^\n]*)<\/script>/)[1];
+  const visit = ({ phone = false, still = false, saving = false } = {}) => {
+    const asked = [];
+    const pictures = [];
+    const window = {};
+    const run = new Function("window", "matchMedia", "navigator", "Image", "document", "fetch", script);
+    run(
+      window,
+      (query) => ({ matches: query.includes("reduced-motion") ? still : phone }),
+      { connection: { saveData: saving } },
+      function Image() {
+        pictures.push(this);
+      },
+      { createElement: () => ({}), head: { append: (link) => asked.push(link.href) } },
+      (url, { signal, priority }) => {
+        asked.push(`${url} ${priority}`);
+        return new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
+      },
+    );
+    return { window, asked, pictures };
+  };
+  const { window, asked, pictures } = visit();
+  assert.deepEqual([pictures.length, pictures[0].src, asked.length], [1, "/assets/hero-wide-d.webp", 0]);
+  pictures[0].onload();
+  assert.deepEqual(asked, ["/assets/cars.bin-f.gz low", "/assets/scene-g.js", "/assets/three-h.js"]);
+  window.early.stop();
+  await assert.rejects(window.early.cars);
+  assert.equal(visit({ phone: true }).pictures[0].src, "/assets/hero-tall-e.webp");
+  // Neither of these readers gets the cars.
+  for (const reader of [{ still: true }, { saving: true }]) assert.equal(visit(reader).pictures.length, 0);
 });
 
 /** A JPEG's size from its frame header, read here without the build's tools. */
