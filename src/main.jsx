@@ -3,6 +3,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import Root from "./Root.jsx";
+import { arrive } from "./shells";
 import { reloadForNewBuild } from "./lib/stale-build";
 
 // Self-hosted fonts. Same-origin woff2 means one connection, immutable caching
@@ -40,10 +41,16 @@ import "./index.css";
 // so): the page loads again at the address it is going to, once.
 window.addEventListener("vite:preloadError", reloadForNewBuild);
 
-ReactDOM.createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <Root />
-    </BrowserRouter>
-  </React.StrictMode>
-);
+// Drawn once the page's own code is in, so it is drawn whole the first time
+// (src/lib/part.js). One that fails is asked for again as it is drawn, and
+// the error shown there.
+const root = ReactDOM.createRoot(document.getElementById("root"));
+const draw = () =>
+  root.render(
+    <React.StrictMode>
+      <BrowserRouter>
+        <Root />
+      </BrowserRouter>
+    </React.StrictMode>
+  );
+arrive(window.location.pathname).then(draw, draw);

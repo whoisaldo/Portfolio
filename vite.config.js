@@ -17,6 +17,15 @@ export default defineConfig({
     // Which stylesheets each chunk brings, for scripts/static-pages.mjs to
     // link in the blog's pages. It reads the file and removes it.
     manifest: true,
+    rollupOptions: {
+      output: {
+        // The homepage's opening plays before any of the site's script is in
+        // (src/front/reel.js), so what it shares with that is a file of its
+        // own. Left to itself the bundler puts it in with things it is not
+        // for, sixty kilobytes of them.
+        manualChunks: (id) => (/\/src\/front\/(story|reel-frames)\.js$/.test(id) ? "opening" : undefined),
+      },
+    },
     // The 320px modal thumbnails land just under Vite's 4 KB inline limit, so
     // by default all 29 of them were base64'd into the entry chunk, about 107 KB
     // of images every visitor downloads before first paint, for a rail that

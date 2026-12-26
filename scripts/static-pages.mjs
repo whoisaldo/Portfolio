@@ -9,9 +9,11 @@
 // image stays the site's own (index.html). The app itself is unchanged; the
 // copy only differs in what a crawler reads before it runs.
 //
-// The blog's pages carry their text as well, drawn at build time by the same
-// components the site runs (prerender-blog.jsx), so a reader, a crawler or a
-// link tool without JavaScript gets the post. The other pages do not.
+// The homepage, the blog's pages and the work pages carry their text as well,
+// drawn at build time by the same components the site runs
+// (prerender-blog.jsx), so they are on the screen before the site's script is
+// in, and a reader, a crawler or a link tool without JavaScript gets them. The
+// playground and the private blog do not.
 //
 // From the same pages and posts it writes /sitemap.xml, /robots.txt and
 // /feed.xml (site-files.mjs), so a new post is in all of them by being a file,
@@ -26,11 +28,13 @@
 // picture in its head, once every copy of it has been made (homeHints).
 //
 // Run after `vite build`:  node scripts/static-pages.mjs dist
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
-import { atomFeed, fontFiles, leadRatio, loadPrerender, robots, sitemap, stillLead, themeScript, withStaticCopy } from "./site-files.mjs";
+import { WIDEST } from "../src/front/reel-frames.js";
+import { atomFeed, builtAssets, fontFiles, leadRatio, loadPrerender, robots, sitemap, stillLead, stylesInPage, themeScript, usedCss, withStaticCopy } from "./site-files.mjs";
 import { llmsFullTxt, llmsTxt, pageText, resumeJson, siteJson } from "./site-data.mjs";
 import { links, profile } from "../src/data/profile.js";
 
@@ -60,6 +64,15 @@ function chunkKey(source, name) {
   if (named.length !== 1) throw new Error(`static-pages: no one chunk for ${source} in the build's manifest`);
   return named[0];
 }
+// A picture the build put in the script instead of in a file of its own, for
+// a page's copy, which has it in neither (site-files.mjs, builtAssets).
+const writeSmall = (name, bytes) => {
+  const [, stem, type] = name.match(/^(.*)\.(\w+)$/);
+  const file = `assets/${stem.replace(/[^\w-]+/g, "-")}-${createHash("sha256").update(bytes).digest("hex").slice(0, 8)}.${type}`;
+  writeFileSync(join(dist, file), bytes);
+  return `/${file}`;
+};
+
 // The entry's own stylesheet is in index.html already.
 function cssOf(key, seen = new Set()) {
   if (seen.has(key) || manifest[key].isEntry) return [];
@@ -68,21 +81,34 @@ function cssOf(key, seen = new Set()) {
   return [...(chunk.imports ?? []).flatMap((k) => cssOf(k, seen)), ...(chunk.css ?? []).map((f) => `/${f}`)];
 }
 const frontCss = cssOf(chunkKey("src/front/Front.jsx", "Front"));
+const entryScript = `/${manifest["index.html"].file}`;
 
-// What the homepage's first picture waits for. The entry script would ask
-// for these in turn: the homepage's code once it has run, and the picture
-// once that has. Named in the head they are asked for together. Nothing of
-// the 3D is here: it must not share the line with the picture, and the page
-// asks for it once the picture is in (useStory.js). Only the homepage has
-// them, so they go in after the other pages, and 404.html, are copied.
+// What the homepage asks for, and when. All of it at once, each thing would
+// wait for every other on a slow line, and the page is on the screen and
+// scrolls without any of it. So a few lines of script in its head ask in the
+// order a reader needs them:
+//
+//   1  the first picture, and the faces the words are set in
+//   2  the opening's film (src/front/reel.js), which plays it as they scroll
+//   3  the site's own script
+//   4  the cars, and the code that draws them
+//
+// A picture that came this soon says the line is a fast one, and then the
+// rest is asked for together. The requests for the film and the cars are left for
+// what reads them (useStory.js, early.js). Only the homepage has any of this,
+// so it goes in after the other pages, and 404.html, are copied.
+const QUICK_MS = 250;
+// The picture is not waited for any longer than this.
+const PATIENCE_MS = 2500;
 function homeHints() {
-  const scripts = new Set();
-  const walk = (key) => {
-    if (scripts.has(key) || manifest[key].isEntry) return;
-    scripts.add(key);
-    (manifest[key].imports ?? []).forEach(walk);
+  const files = (key, seen = new Set()) => {
+    if (seen.has(key) || manifest[key].isEntry) return seen;
+    seen.add(key);
+    (manifest[key].imports ?? []).forEach((k) => files(k, seen));
+    return seen;
   };
-  walk(chunkKey("src/front/Front.jsx", "Front"));
+  const scripts = files(chunkKey("src/front/Front.jsx", "Front"));
+  const drawing = [...files(chunkKey("src/three/teardown/scene.js", "scene"))].filter((key) => !scripts.has(key)).map((key) => `/${manifest[key].file}`);
   const picture = (shape) => {
     const file = manifest[`src/assets/front/teardown/hero-${shape}.webp`]?.file;
     if (!file) throw new Error(`static-pages: no hero-${shape}.webp in the build's manifest`);
@@ -90,13 +116,35 @@ function homeHints() {
   };
   // The same rule as the page's own <picture> (Slot in FrontHome.jsx).
   const phone = "(max-width: 767px)";
+  const built = (source) => {
+    const file = manifest[source]?.file;
+    if (!file) throw new Error(`static-pages: no ${source} in the build's manifest`);
+    return `/${file}`;
+  };
+  const film = { tall: built("src/assets/front/reel-tall.bin"), wide: built("src/assets/front/reel-wide.bin"), play: `/${manifest[chunkKey("src/front/reel.js", "reel")].file}` };
+  const early = `(function(){
+var d=document,h=d.head,m=function(q){return matchMedia(q).matches},done=0,w=window.early={},c=new AbortController;
+function styles(){var n=${1 + frontCss.length};${JSON.stringify([`/${entryCss}`, ...frontCss])}.forEach(function(u){var l=d.createElement("link");l.rel="stylesheet";l.crossOrigin="";l.media="print";l.href=u;l.onload=function(){if(--n)return;[].forEach.call(d.querySelectorAll("link[media=print]"),function(x){x.media="all"});var f=d.getElementById("first-css");f&&f.remove()};h.insertBefore(l,d.getElementById("first-css"))})}
+function ask(f){f.forEach(function(u){var l=d.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=u;h.append(l)})}
+function site(then){if(done)return;done=1;styles();ask(${JSON.stringify([...scripts].map((key) => `/${manifest[key].file}`))});var s=d.createElement("script");s.type="module";s.crossOrigin="";s.onload=then;s.src="${entryScript}";h.append(s)}
+function cars(){if(w.asked)return;w.stop=function(){c.abort()};w.cars=fetch("${built("src/assets/front/cars.bin.gz")}",{priority:"low",signal:c.signal});w.cars.catch(function(){});ask(${JSON.stringify(drawing)})}
+if(m("(prefers-reduced-motion: reduce)")||(navigator.connection&&navigator.connection.saveData))return site();
+var p=new Image,t=setTimeout(go,${PATIENCE_MS}),reel=window.VideoDecoder&&!m("(min-aspect-ratio: ${WIDEST})"),give;
+d.documentElement.dataset.film="";w.film=new Promise(function(g){give=g});w.film.catch(function(){});import("${film.play}").then(function(r){r.play(w.film)},function(){});
+function go(){if(!t)return;clearTimeout(t);t=0;
+var quick=performance.now()<${QUICK_MS},rest=function(){site(cars)},all;
+if(reel)give(fetch(m("(max-aspect-ratio: 86/100)")?"${film.tall}":"${film.wide}").then(function(r){all=r.clone().arrayBuffer();return r}));
+if(quick||!reel){site();cars()}else w.film.then(function(){return all}).then(rest,rest)}
+p.onload=p.onerror=go;p.src=m("${phone}")?"${picture("tall")}":"${picture("wide")}"})();`.replace(/\n/g, "");
   return [
     `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="${phone}" href="${picture("tall")}" />`,
     `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="not all and ${phone}" href="${picture("wide")}" />`,
-    ...[...scripts].map((key) => `<link rel="modulepreload" crossorigin href="/${manifest[key].file}" />`),
-    ...frontCss.map((href) => `<link rel="preload" as="style" crossorigin href="${href}" />`),
+    // What plays the film is small, and is wanted the moment any of that is in.
+    ...[...files(chunkKey("src/front/reel.js", "reel"))].map((key) => `<link rel="modulepreload" crossorigin href="/${manifest[key].file}" />`),
+    `<script>${early}</script>`,
   ].map((tag) => `    ${tag}\n`).join("");
 }
+const workCss = [...new Set([...frontCss, ...cssOf(chunkKey("src/front/WorkPage.jsx", "WorkPage"))])];
 const postCss = [...new Set([...frontCss, ...cssOf(chunkKey("src/front/BlogPost.jsx", "BlogPost"))])];
 
 // The faces that set most of the top of a blog page: Chakra Petch 700 for
@@ -112,6 +160,8 @@ const fonts = fontFiles(readFileSync(join(dist, entryCss), "utf8"), [
   ["Chakra Petch", 700],
   ["Barlow", 400],
 ]);
+// A work page's first words are in Barlow 600 as well, and would wrap again.
+const workFonts = fontFiles(readFileSync(join(dist, entryCss), "utf8"), [["Barlow", 600]]);
 // A magazine post (MagazinePost.jsx) is set in faces of its own, from its
 // chunk's stylesheet: Barlow Condensed 600 for the name and the headline,
 // Barlow 700 for the deck and Source Serif 4 for the text. The same reason,
@@ -175,7 +225,8 @@ function writePage(route, { title, description, type = "website", noindex = fals
     html = html.replace(/<meta\s+name="robots"[^>]*>\s*/g, "");
     html = swap(html, /<\/head>/, `  <meta name="robots" content="noindex,nofollow" />\n  </head>`, "</head>");
   }
-  if (body) html = withStaticCopy(html, body, head);
+  // (It is drawn from the source, where its pictures have other addresses.)
+  if (body) html = withStaticCopy(html, builtAssets(body, manifest, writeSmall), head);
   if (extra) html = swap(html, /<\/head>/, () => `${extra}  </head>`, "</head>");
   mkdirSync(join(dist, route), { recursive: true });
   writeFileSync(join(dist, route, "index.html"), html);
@@ -321,13 +372,16 @@ const { module: work } = await runnerImport(fileURLToPath(new URL("../src/data/w
 const firstSentence = (s) => s.match(/^.{40,}?[.!?](?=\s|$)/)?.[0] ?? s;
 for (const slug of work.workSlugs) {
   const { kind, entry } = work.findWork(slug);
+  const drawn = prerender.renderWork(slug);
   writePage(`/work/${slug}`, {
     title: `${work.nameOf(kind, entry)} · ${NAME}`,
     description: kind === "project" ? entry.description : firstSentence(entry.description),
+    body: drawn,
+    head: { css: workCss, fonts: workFonts },
     page: {
       ...(kind === "project" ? { kind: "project", slug } : { kind: "page" }),
       name: work.nameOf(kind, entry),
-      text: pageText(prerender.renderWork(slug)),
+      text: pageText(drawn),
     },
   });
 }
@@ -342,8 +396,19 @@ writeFileSync(
 );
 console.log(`static-pages: /sitemap.xml (${listed.length} pages), /robots.txt, /feed.xml (${posts.length} posts)`);
 
-writeFileSync(join(dist, "index.html"), swap(template, /<\/head>/, () => `${homeHints().trimStart()}  </head>`, "</head>"));
-console.log("static-pages: / (its scripts and first picture asked for in its head)");
+// The homepage has a copy of itself too, so it is on the screen and scrolls
+// before any of its script is in. A reader who gets no cars has it laid out
+// for that from the start (useStory.js, `without`).
+const still = `<script>if(matchMedia("(prefers-reduced-motion: reduce)").matches||(navigator.connection&&navigator.connection.saveData))document.querySelector(".td").dataset.stage="off"</script>`;
+// (Its script is asked for by those hints, in its turn.)
+const unscripted = swap(template, /\s*<script type="module"[^>]*><\/script>/, "", "entry script");
+const drawn = withStaticCopy(swap(unscripted, /<\/head>/, () => `${homeHints().trimStart()}  </head>`, "</head>"), builtAssets(prerender.renderHome(), manifest, writeSmall) + still);
+// Its styles go in it too, so that nothing else has to come first: those of
+// what is in it, and of what is put over it before they have all come (reel.js).
+const styled = `${drawn}<img class="td-reel td-still">`;
+const styles = [`/${entryCss}`, ...frontCss].map((href) => usedCss(readFileSync(join(dist, href), "utf8"), styled)).join("\n");
+writeFileSync(join(dist, "index.html"), stylesInPage(drawn, styles));
+console.log("static-pages: / (with its text and its styles, and its scripts and first picture asked for in its head)");
 
 // The files for assistants, from exactly the pages in the sitemap.
 if (pages.map((p) => `${SITE}${p.url}`).join("\n") !== listed.map((p) => p.url).join("\n")) {

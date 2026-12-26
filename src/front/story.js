@@ -291,3 +291,9 @@ export function follow(at, to, dt) {
   const next = near + (to - near) * (1 - Math.exp(-dt / 95));
   return Math.abs(to - next) < 0.0004 ? to : next;
 }
+
+// How long cars that came late take to catch the page up.
+const CATCH_MS = 900;
+
+/** How much of what they missed they have caught up, `ms` after they came. */
+export const caughtUp = (ms) => 1 - (1 - clamp(ms / CATCH_MS)) ** 3;

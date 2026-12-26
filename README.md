@@ -78,7 +78,32 @@ The city behind the page is rebuilt from Blender, then optimised:
 ```bash
 python scripts/blender/run_mcp.py --script scripts/blender/build_night_city_world.py
 npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
+npm run home:cars      # -> src/assets/front/cars.bin.gz, from the car GLBs in public/models
+npm run home:reel      # -> src/assets/front/reel-{wide,tall}.bin; run after home:cars, or a
+                       #    change to the first two chapters' poses (needs ffmpeg and a GPU)
 ```
+
+## How the homepage opens
+
+Most readers scroll the moment they arrive, and what they scroll into is the S4
+coming apart, so the page answers the first scroll whatever has loaded:
+
+1. `/` is served with its own markup and the styles it needs (`static-pages.mjs`),
+   so it is drawn and scrolls before any script is in.
+2. The still it opens on goes where the cars would, from the first pixel, and
+   then a film of the opening plays by the scroll (`src/front/reel.js`). The
+   film is of the page's own scene, posed as `story.js` has it.
+3. The live cars take over in the same pose. They come in one file, already cut
+   up and merged as they are drawn (`scripts/pack-cars.mjs`, `cars.js`,
+   `pack.js`), are painted with one shader between them (`finish.js`), and stand
+   in reflections made on the spot (`rooms.js`).
+4. What is further down the page is made ready when the reader pauses, or when its
+   chapter is next (`prepare.js`).
+
+What is asked for goes in that order on a slow line, and all together on a fast
+one (`homeHints` in `static-pages.mjs`). `vite preview` of a plain `npm run build`
+has none of the first step: run `node scripts/static-pages.mjs dist` after it, as
+the deploy does, before judging how the page loads.
 
 ## Structure
 
@@ -97,7 +122,8 @@ npm run world:assets   # -> public/scenes/world/world-high.glb, world-phone.glb
   playground draws it wherever the city shows (`drawn.js`). Without
   WebGL, or with reduced motion, the chapters are pictures
   (`npm run teardown:posters`), and a machine that cannot keep up is drawn
-  less sharp (`governor.js`). Its words and work history are
+  less sharp (`governor.js`). How it starts is under "How the homepage opens"
+  below. Its words and work history are
   `src/data/home.js`. `posts.js` reads every Markdown file in
   `src/blog/`; the filename is the address
 - `src/App.jsx` the router, and the split between the two shells: the

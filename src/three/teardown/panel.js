@@ -12,6 +12,15 @@ import { loadPicture } from "./picture.js";
 const COLS = 32;
 const ROWS = 20;
 
+/** The three, in the order of their products: which piece of the car each
+ *  is, the way it is looked at, which way along X its picture reads, what it
+ *  is made of, and how high it goes on the way. */
+export const PANELS = [
+  { piece: "windscreen", from: [0, -0.55, -1], right: 1, skin: "tint", arc: 0.7 },
+  { piece: "hood", from: [0, -1, -0.32], right: 1, skin: "paint", arc: 0.9 },
+  { piece: "backlight", from: [0, -0.8, 1], right: -1, skin: "tint", arc: 0.7 },
+];
+
 /**
  * Sample `piece` (a takeApart piece, at home) as a grid. `from` is the way
  * it is looked at, a direction into it; `right` is which way along X the
@@ -20,7 +29,8 @@ const ROWS = 20;
  * Every point is the nearest place a ray along the look meets the piece. The
  * rays of a row all lie in one plane, so the triangles are cut by it once,
  * into lines, and a ray is a point on those, which is far less work than
- * trying each ray on each triangle.
+ * trying each ray on each triangle. (When the cars are packed:
+ * scripts/pack-cars.mjs.)
  */
 export function sample(piece, from, right) {
   const meshes = [];
@@ -109,8 +119,9 @@ export function sample(piece, from, right) {
   return points;
 }
 
-export function createPanel(piece, { from, right, skin, arc = 0.7 }) {
-  const home = sample(piece, new THREE.Vector3(...from), right);
+/** `home` is the piece as a grid (`sample`), taken when the cars were packed,
+ *  and `skin` what it is made of. */
+export function createPanel(piece, { home, skin, arc }) {
   const count = home.length / 3;
   const geometry = new THREE.BufferGeometry();
   const position = new THREE.BufferAttribute(new Float32Array(home), 3).setUsage(THREE.DynamicDrawUsage);
@@ -131,7 +142,10 @@ export function createPanel(piece, { from, right, skin, arc = 0.7 }) {
   const surface = skin.clone();
   surface.side = THREE.DoubleSide;
   surface.transparent = true;
-  const film = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  // A sheet hardly ever has both its sides behind one another, so it is drawn
+  // once and not a side at a time, each with a program of its own.
+  surface.forceSinglePass = true;
+  const film = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 0, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const node = new THREE.Group();
   const under = new THREE.Mesh(geometry, surface);
   const over = new THREE.Mesh(geometry, film);
@@ -161,6 +175,8 @@ export function createPanel(piece, { from, right, skin, arc = 0.7 }) {
 
   return {
     node,
+    under,
+    over,
     /** The element the film is taken from: the page's own <video> once it has
      *  a frame, its poster until then. A poster is decoded off to one side, so
      *  it is on the panel a little after this is asked; resolves when it is. */

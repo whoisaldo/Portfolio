@@ -21,10 +21,27 @@
   height: 100lvh;
   z-index: 1;
   pointer-events: none;
-  opacity: 0;
+  /* Not to be seen, and not nothing: at nothing the browser leaves it out, and
+     is a few frames late with it when it is wanted. */
+  opacity: .004;
 }
 .td[data-stage="live"] .td-canvas { opacity: 1; }
 .td[data-stage="off"] .td-canvas { display: none; }
+/* The opening's film, until the cars are up (reel.js): the page is as it is
+   with them, for as far as it goes. */
+.td-canvas.td-reel { opacity: 1; }
+.td-still { position: fixed; left: 0; top: 0; z-index: 1; max-width: none; object-fit: contain; transform-origin: 0 0; pointer-events: none; visibility: hidden; }
+[data-reel="still"] .td-still { visibility: visible; }
+[data-reel] .td-hero .td-poster { visibility: hidden; }
+/* One that is on its way has no use for a picture of how it ends. */
+[data-film] .td-parts .td-poster { display: none; }
+
+/* The copy of the page that comes in its HTML (scripts/static-pages.mjs) is for
+   what is seen until the site's own is up: the first screens, and any other
+   once it is come to. Set in type all at once, the twelve of them take a slow
+   machine a quarter of a second, before it has shown the first. */
+#static-copy main > :nth-child(n + 4) { content-visibility: auto; contain-intrinsic-height: auto 200svh; }
+#static-copy main > :nth-child(5) { contain-intrinsic-height: auto 810svh; }
 
 /* Words come up as they are reached (useStory.js). */
 [data-rise] { transition: opacity .5s cubic-bezier(.16, .9, .25, 1), translate .6s cubic-bezier(.16, .9, .25, 1); }
@@ -136,9 +153,11 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-slot { position: absolute; }
 .td[data-stage="live"] :is(.td-hero, .td-end) .td-slot { pointer-events: auto; cursor: pointer; }
 .td-poster { position: absolute; left: -10%; top: -10%; width: 120%; max-width: none; height: 120%; object-fit: contain; }
-.td[data-stage="live"] .td-poster { visibility: hidden; }
+/* (Not there, rather than not seen, or each would still be fetched as the
+   page got to it.) */
+.td[data-stage="live"] .td-poster { display: none; }
 /* No S6, or not yet: its two chapters keep their pictures. */
-.td[data-stage="live"]:not([data-six="on"]) :is(.td-work, .td-link-chapter) .td-poster { visibility: visible; }
+.td[data-stage="live"]:not([data-six="on"]) :is(.td-work, .td-link-chapter) .td-poster { display: block; }
 .td[data-stage="live"]:not([data-six="on"]) :is(.td-work .td-labels, .td-ride) { visibility: hidden; }
 
 /* The name, and the car in front of it. */
@@ -147,7 +166,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-hero .td-name { position: absolute; inset-inline: 0; top: max(5.25rem, 13svh); }
 .td-hero .td-front { height: 100%; }
 .td-hero .td-slot { left: 7%; width: 86%; top: 28%; height: 52%; }
-.td[data-stage="live"] .td-hero-words { opacity: calc(1 - var(--gone, 0) * 4.5); }
+:is([data-reel] .td, .td[data-stage="live"]) .td-hero-words { opacity: calc(1 - var(--gone, 0) * 4.5); }
 .td-hero-words { position: absolute; inset: auto var(--edge) var(--edge); display: flex; align-items: end; justify-content: space-between; gap: 2rem; }
 .td-hero-words > div:first-child { max-width: 25rem; }
 .td-hero-words .td-statement span { display: block; }
@@ -160,7 +179,7 @@ a.td-count:hover > span { text-decoration-color: currentColor; }
 .td-parts .td-slot { inset: 14% 3% 15% 9%; }
 .td-parts-words { position: absolute; left: var(--edge); bottom: var(--edge); max-width: 23rem; transition: opacity .3s, translate .3s; }
 .td-parts-words .td-body { text-wrap: balance; }
-.td[data-stage="live"] .td-labels:not([data-on="true"]) ~ .td-parts-words { opacity: 0; translate: 0 12px; }
+:is([data-reel] .td, .td[data-stage="live"]) .td-labels:not([data-on="true"]) ~ .td-parts-words { opacity: 0; translate: 0 12px; }
 .td-labels li { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .25s; }
 .td-labels[data-on="true"] li { opacity: 1; }
 .td-labels[data-on="true"] li:nth-child(2) { transition-delay: 60ms; }
