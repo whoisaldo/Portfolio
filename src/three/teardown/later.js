@@ -5,4 +5,4 @@ export { createCube } from "./cube.js";
 export { createDrawn } from "./drawn.js";
 export { PANELS, createPanel } from "./panel.js";
 export { createPlate } from "./plate.js";
-export { createRelief } from "./relief.js";
+export { createRelief, loadRelief } from "./relief.js";

@@ -24,22 +24,41 @@ export const frame = () =>
 // How many frames the page has to stand still for to be at rest.
 const AT_REST = 8;
 
-/** Each of `steps`, `[due, step]`, in turn. A step can hold the page up for a
- *  few frames, the first time a machine is given a program, so it waits for the
- *  reader to stop for a moment, which they do all the time, or for `due()`: it
- *  is about to be needed. One that fails is made when it is met, as it would
- *  have been. */
+/** Each of `steps`, `{ step, due, needs, must }`, in turn. A step can hold the
+ *  page up for a few frames, the first time a machine is given a program, so it
+ *  waits for the reader to stop for a moment, which they do all the time, or for
+ *  `due()`: it is about to be needed. One that `needs()` something from the
+ *  network is passed by those after it while that is coming, and they are asked
+ *  for one at a time. The page goes on without one that fails, unless it `must`
+ *  be there: then this fails too. */
 export async function inTurn(steps, alive) {
+  const left = steps.map(({ step, due, needs, must }) => ({ step, due, needs, must, here: !needs }));
+  let coming = null;
   let at = window.scrollY;
   let still = 0;
-  for (const [due, step] of steps) {
-    do {
-      await frame();
-      if (!alive()) return;
-      still = window.scrollY === at ? still + 1 : 0;
-      at = window.scrollY;
-    } while (still < AT_REST && !due());
-    await Promise.resolve(step()).catch((error) => import.meta.env.DEV && console.warn(error));
+  while (left.length) {
+    if (!coming) {
+      const next = left.find((it) => !it.here);
+      const come = () => {
+        next.here = true;
+        coming = null;
+      };
+      if (next) coming = next.needs().then(come, come);
+    }
+    const next = left.find((it) => it.here);
+    if (!next) await coming;
+    await frame();
+    if (!alive()) return;
+    still = window.scrollY === at ? still + 1 : 0;
+    at = window.scrollY;
+    if (!next || (still < AT_REST && !next.due())) continue;
+    left.splice(left.indexOf(next), 1);
+    try {
+      await next.step();
+    } catch (error) {
+      if (next.must) throw error;
+      if (import.meta.env.DEV) console.warn(error);
+    }
   }
 }
 

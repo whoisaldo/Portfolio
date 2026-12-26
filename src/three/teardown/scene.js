@@ -74,12 +74,13 @@ function spriteGeometry() {
 
 /** three's lookup textures belong to the page, not to a renderer, and hold
  *  on to every renderer that drew with them. */
-function releaseLut(renderer, scene) {
+function releaseLut(renderer, scenes) {
   let lut = null;
-  scene.traverse((o) => {
-    if (lut || !o.material) return;
-    for (const m of [].concat(o.material)) lut ??= renderer.properties.get(m).uniforms?.dfgLUT?.value ?? null;
-  });
+  for (const scene of scenes)
+    scene.traverse((o) => {
+      if (lut || !o.material) return;
+      for (const m of [].concat(o.material)) lut ??= renderer.properties.get(m).uniforms?.dfgLUT?.value ?? null;
+    });
   lut?.dispose();
 }
 
@@ -503,10 +504,16 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
   // when first asked for; until then the page shows its flat picture.
   const lens = new THREE.PerspectiveCamera(25, 1, 0.1, 100);
   const things = new Map();
+  // The pictures one is made of. The cube is made of none.
+  const pictures = new Map();
+  const picturesOf = (thing) => {
+    if (!pictures.has(thing.id)) pictures.set(thing.id, further().then(({ loadRelief }) => loadRelief(thing)));
+    return pictures.get(thing.id);
+  };
   const make = async (thing) => {
     const { createCube, createRelief } = await further();
     if (thing.id === "cube") await rooms.light("bone");
-    const made = thing.id === "cube" ? createCube(rooms.bone.texture) : await createRelief(thing);
+    const made = thing.id === "cube" ? createCube(rooms.bone.texture) : createRelief(thing, await picturesOf(thing));
     if (!alive) return made.dispose();
     owned.push(made);
     await renderer.compileAsync(made.scene, lens);
@@ -649,7 +656,8 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
     watch.disconnect();
     document.removeEventListener("visibilitychange", wake);
     canvas.removeEventListener("webglcontextlost", lost);
-    releaseLut(renderer, scene);
+    // (Left before the cars had come, only the specks were drawn with one.)
+    releaseLut(renderer, [specks, scene]);
     for (const d of owned) d.dispose();
     renderer.dispose();
     if (!gl.isContextLost()) renderer.forceContextLoss();
@@ -663,27 +671,38 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
   // its start does not wait for what is further down, and one already past
   // where the S6 leaves does not wait for the S6. If that never comes, the
   // story is the S4's.
-  let quiet = 0;
-  const heard = () => {
-    clearTimeout(quiet);
-    quiet = setTimeout(() => leaving.abort(new Error(`Nothing of the cars came for ${QUIET_MS / 1000} s.`)), QUIET_MS);
-  };
-  owned.push({ dispose: () => clearTimeout(quiet) });
+  // One request for them, given up when it has gone quiet or the page is left.
   const ask = () => {
+    const call = new AbortController();
+    let quiet = 0;
+    let over = false;
+    const heard = () => {
+      clearTimeout(quiet);
+      if (!over) quiet = setTimeout(() => call.abort(new Error(`Nothing of the cars came for ${QUIET_MS / 1000} s.`)), QUIET_MS);
+    };
+    const end = () => {
+      over = true;
+      clearTimeout(quiet);
+    };
     heard();
-    const coming = readSections(cars(leaving.signal), 3, heard);
+    leaving.signal.addEventListener("abort", () => {
+      end();
+      call.abort();
+    });
+    const sections = readSections(cars(call.signal), 3, heard);
     // All of it in, or none of the rest coming: there is nothing to hear.
-    Promise.allSettled(coming).then(() => clearTimeout(quiet));
-    return coming;
+    Promise.allSettled(sections).then(end);
+    return { sections, call };
   };
-  const sections = ask();
+  const first = ask();
   let again = null;
+  // One that broke off is asked for once more. One that went quiet is not.
   const section = (n) =>
-    sections[n].catch((error) => {
-      leaving.signal.throwIfAborted();
+    first.sections[n].catch((error) => {
+      if (first.call.signal.aborted) throw error;
       if (import.meta.env.DEV) console.warn(error);
       again ??= ask();
-      return again[n];
+      return again.sections[n];
     });
   // Resolves the next time the page is scrolled.
   let stirred = null;
@@ -702,18 +721,21 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
 
   // What the page has further down, in order: each `by` a chapter, the one it
   // had better be there by, and `must` if that cannot be drawn without it. (The
-  // photographs that turn and the panels' films have pictures in the page.)
+  // photographs that turn and the panels' films have pictures in the page, and
+  // `needs` more from the network: what must be there does not wait for that.)
   const plan = async () => {
     const [last, { PANELS, createPanel, createBeams, createDrawn, createPlate }] = await everything;
     const { skins, grid, starts } = last.head;
     const compiled = (node) => renderer.compileAsync(node, camera, scene);
     const steps = [];
-    const by = (chapter, ...some) => steps.push(...some.map((step) => ({ by: chapter, step, must: false })));
+    const by = (chapter, step, needs = null) => steps.push({ by: chapter, step, needs, must: false });
     const must = (chapter, ...some) => steps.push(...some.map((step) => ({ by: chapter, step, must: true })));
-    by("parts", ...later.slice(0, 1).map((thing) => () => made(thing)));
+    const turns = (chapter, thing) => by(chapter, () => made(thing), thing.id === "cube" ? null : () => picturesOf(thing));
+    later.slice(0, 1).forEach((thing) => turns("parts", thing));
+    // The grounds the cars go on to, in order. (The page may have opened on any.)
+    must("intro", ...["bone", "ink", "volt"].map((ground) => () => rooms.light(ground)));
     // The road the S6 drives, and what is under its hood by the end of it.
-    // (Both grounds that the cars are on: the page may have opened on either.)
-    must("intro", () => Promise.all([rooms.light("ink"), rooms.light("volt")]), async () => {
+    must("intro", async () => {
       const made = createBeams();
       owned.push(made);
       scene.add(made.node);
@@ -738,20 +760,25 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
     }));
     const grids = new Float32Array(last.bytes.buffer, last.bytes.byteOffset + starts.panels, grid * PANELS.length);
     PANELS.forEach(({ piece, skin: of, arc }, i) => {
+      let there;
+      const panel = new Promise((go) => (there = go));
       must("work", async () => {
-        const panel = createPanel(pieces[piece], { home: grids.slice(i * grid, (i + 1) * grid), skin: skin[of], arc });
-        owned.push(panel);
-        scene.add(panel.node);
-        await compiled(panel.under);
-        await rehearse([panel.under]);
-        panels[i] = panel;
+        const made = createPanel(pieces[piece], { home: grids.slice(i * grid, (i + 1) * grid), skin: skin[of], arc });
+        owned.push(made);
+        scene.add(made.node);
+        await compiled(made.under);
+        await rehearse([made.under]);
+        panels[i] = made;
+        there(made);
       });
       // And its film: the poster, and what a playing one is drawn with.
       by("work", async () => {
         await panels[i].rehearse(compiled);
-        if (films[i]) await panels[i].film(await arrived(films[i]));
         await rehearse([panels[i].over]);
-      });
+      }, films[i] && (async () => {
+        const poster = await arrived(films[i]);
+        await (await panel).film(poster);
+      }));
     });
     // The city: the page it is cut out of, and the S4 as a drawing.
     must("more", async () => {
@@ -773,7 +800,8 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
       await made.rehearse((mesh, twin) => rehearse([mesh], { wearing: twin }));
       toon = made;
     });
-    by("link", () => rooms.light("bone").then(() => rooms.done()), ...later.slice(1).map((thing) => () => made(thing)));
+    by("link", () => rooms.done());
+    later.slice(1).forEach((thing) => turns("link", thing));
     return steps;
   };
 
@@ -785,7 +813,7 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
     planned.catch(() => {});
     const done = new Set();
     const run = async (steps, due) => {
-      await inTurn(steps.map((it) => [() => due || at().past(it.by), it.step]), () => alive);
+      await inTurn(steps.map((it) => ({ ...it, due: () => due || at().past(it.by) })), () => alive);
       for (const it of steps) done.add(it);
     };
     for (;;) {
@@ -822,8 +850,9 @@ export function mountTeardown(canvas, { mostRatio = 1, cars, at, read, things: l
         wake();
       });
     }
-    // (Should the last of the file never come, the cars go on without it.)
-    await run((await planned.catch(() => [])).filter((it) => !done.has(it)), false);
+    // Should what the rest of the page cannot be drawn without not come, the
+    // page is told with pictures after all.
+    await run((await planned).filter((it) => !done.has(it)), false);
     judging = true;
     if (alive) performance.mark("td-ready");
   })().catch(fail);
